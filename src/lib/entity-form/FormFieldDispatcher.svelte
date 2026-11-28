@@ -30,7 +30,7 @@
 		PayloadOptionsSource,
 		SequenceDirective,
 	} from '@primebrick/ui';
-	import { flagCodeForBcp47, toDisplayString, numericKindOf, uomUnitSymbol, UNIT_CATEGORIES, type MetaColumnUomKind } from '@primebrick/ui';
+	import { toDisplayString, numericKindOf, uomUnitSymbol, UNIT_CATEGORIES, languageOptions, type MetaColumnUomKind } from '@primebrick/ui';
 	import type { NumericUomSpec } from '@primebrick/ui';
 	import type { Decimal } from '@primebrick/ui';
 	import { currencySymbol } from '$lib/currency';
@@ -259,6 +259,7 @@
 		'sequence_pattern',
 		'iana_tz',
 		'i18n_key',
+		'lang',
 	]);
 
 	/** Filter-surface map — the DIFFERENCES from form (everything else is
@@ -280,6 +281,7 @@
 		'phone',
 		'text',
 		'iana_tz_multi',
+		'lang_multi',
 		'revive_interval',
 		'revive_offset',
 		'i18n_key_filter',
@@ -347,6 +349,8 @@
 		// references EXISTING keys), no `custom.*` suggestion seeding (no
 		// record context), no languages CTA.
 		if (column.format === 'i18n_key') return 'i18n_key_filter';
+		// `lang` — the same closed language vocabulary, IN semantics.
+		if (column.format === 'lang') return 'lang_multi';
 		const resolved = deriveControl();
 		if (resolved === 'subject_combo' || resolved === 'json' || resolved === 'rule_filter' || resolved === 'payload_map' || resolved === 'schedule_spec' || resolved === 'sequence' || resolved === 'sequence_pattern')
 			return 'text';
@@ -377,6 +381,7 @@
 		if (format === 'sequence') return 'sequence';
 		if (format === 'sequence_pattern') return 'sequence_pattern';
 		if (format === 'i18n_key') return 'i18n_key';
+		if (format === 'lang') return 'lang';
 		// `rule_filter` wins over the jsonb fallback — a RuleFilter[]
 		// column renders the guided composer, never raw JSON first.
 		if (format === 'rule_filter') return 'rule_filter';
@@ -670,6 +675,11 @@
 	 *  no fetch, no state. Picker order: browser zone → UTC → primary
 	 *  zones of the supported UI locales → the sorted rest. */
 	const ianaPinnedCount = getPinnedIanaTimeZones({ locales: UI_LANGS }).length;
+	// `format:'lang'` — THE canonical language vocabulary, lifted into ui
+	// (single source shared with the payload-map `locales` resolution).
+	// Static: the supported set changes only through the governed
+	// release-scoped process, never at runtime.
+	const langOptions = languageOptions();
 	const ianaTzOptions = getPrioritizedIanaTimeZones({ locales: UI_LANGS }).map(
 		// `_icon`/`_icon_color` — the option-row anatomy, same contract as
 		// the census vocabularies (globe tinted like `send`/sky-500);
@@ -882,11 +892,9 @@
 			}));
 		}
 		if (src.values_source === 'locales') {
-			return UI_LANGS.map((tag) => ({
-				value: tag,
-				label: new Intl.DisplayNames([tag], { type: 'language' }).of(tag) ?? tag,
-				_flag: flagCodeForBcp47(tag) ?? undefined,
-			}));
+			// The lifted canonical vocabulary — the SAME options the
+			// `format:'lang'` control renders (one source, both contexts).
+			return languageOptions();
 		}
 		return [];
 	};
@@ -1116,6 +1124,23 @@
 		disabled={effectiveLocked}
 		{...controlProps}
 	/>
+{:else if control === 'lang'}
+	<!-- `format:"lang"` — the canonical language picker: the lifted ui
+	     vocabulary (SUPPORTED_LANGUAGES autonyms + flags) — the SAME options
+	     the payload-map `locales` source resolves (one source, both
+	     contexts). Single pick — the value IS the BCP-47 wire tag. -->
+	<ComboSelect
+		mode="single"
+		bind:value={stringValue.value}
+		options={langOptions}
+		valueField="value"
+		labelField="label"
+		flagField="_flag"
+		display="detailed"
+		{placeholder}
+		disabled={effectiveLocked}
+		{...controlProps}
+	/>
 {:else if control === 'i18n_key'}
 	<!-- `format:"i18n_key"` — translation-key pick/create; the shared
 	     `i18nKeyOptions` vocabulary + `custom.*` suggestion, same ComboSelect
@@ -1313,6 +1338,20 @@
 		labelField="label"
 		iconField="_icon"
 		iconColorField="_icon_color"
+		{placeholder}
+		disabled={effectiveLocked}
+		{...controlProps}
+	/>
+{:else if control === 'lang_multi'}
+	<!-- `format:"lang"` on the filter surface — IN semantics, multi pick,
+	     same canonical vocabulary. -->
+	<ComboSelect
+		mode="multi"
+		bind:value={arrayValue.value}
+		options={langOptions}
+		valueField="value"
+		labelField="label"
+		flagField="_flag"
 		{placeholder}
 		disabled={effectiveLocked}
 		{...controlProps}
