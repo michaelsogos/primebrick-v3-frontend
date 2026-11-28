@@ -40,9 +40,12 @@ import type {
 	ListResponse,
 	MetaColumn,
 } from '$lib/entity-list/types';
+import { dict } from '$lib/i18n';
+import { translateMaybeKey } from '$lib/i18n/translate-maybe-key';
 import type { DeepReadonly } from '@primebrick/ui';
 import { SvelteURLSearchParams } from 'svelte/reactivity';
 import { toDisplayString } from '@primebrick/ui';
+import { fromStore } from 'svelte/store';
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -83,6 +86,17 @@ export function useEntityRefOptions(
 		loadingMore: false,
 		total: 0,
 	});
+
+	/** The ref-option label resolution contract (the target meta authors
+	 *  `display_field` — dict rows store an i18n KEY there): the renderer
+	 *  translates it, non-key values render verbatim. Presence-checked
+	 *  through the ONE canonical boundary. `fromStore` keeps the read
+	 *  reactive — a language switch re-translates already-loaded labels,
+	 *  no refetch (the useCensusSubjectOptions pattern). */
+	const mergedDict = fromStore(dict);
+	const translatedOptions = $derived(
+		_state.options.map((o) => ({ ...o, label: translateMaybeKey(mergedDict.current, o.label) })),
+	);
 
 	const entity = $derived(column()?.type === 'ref' ? column()?.ref?.entity : undefined);
 	/** Stored-value column on the target — `ref.value_field` overrides
@@ -270,7 +284,12 @@ export function useEntityRefOptions(
 
 	return {
 		get state() {
-			return _state as DeepReadonly<typeof _state>;
+			return {
+				options: translatedOptions,
+				loading: _state.loading,
+				loadingMore: _state.loadingMore,
+				total: _state.total,
+			} as DeepReadonly<typeof _state>;
 		},
 		onSearchInput,
 		onLoadMore,
