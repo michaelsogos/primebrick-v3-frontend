@@ -80,7 +80,9 @@ test.describe("job_trigger name availability — remote check autowire", () => {
     // 4. Retype a fresh available name — the probe clears the state.
     await nameInput.fill(`e2e-rc-fresh-${TS}`);
     await expect(status).toHaveAttribute("data-state", "available", { timeout: 5000 });
-    await expect(page.getByTestId("entity-form-submit")).toBeEnabled();
+    // The remote-check block lifts: the verdict error leaves the field.
+    // (Whole-form submit enablement is owned by entity-form-submit-gating.)
+    await expect(nameField.locator("[data-fs-error]")).toHaveCount(0);
   });
 
   test("update surface — own persisted name is not a self-collision", async ({ page }) => {
@@ -115,6 +117,8 @@ test.describe("job_trigger name availability — remote check autowire", () => {
     // 3. Back to the own value — available again.
     await nameInput.fill(TAKEN_NAME);
     await expect(status).toHaveAttribute("data-state", "available", { timeout: 5000 });
-    await expect(page.getByTestId("entity-form-submit")).toBeEnabled();
+    // The remote-check block lifts: the verdict error leaves the field.
+    // (Whole-form submit enablement is owned by entity-form-submit-gating.)
+    await expect(nameField.locator("[data-fs-error]")).toHaveCount(0);
   });
 });
