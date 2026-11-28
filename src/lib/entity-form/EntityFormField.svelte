@@ -120,6 +120,7 @@
 const fieldDisabled = $derived(
 	disabled ||
 		column.kind !== undefined ||
+		column.system_generated === true ||
 		(column.immutable === true && mode !== 'create'),
 );
 /** Readonly state — collaboration conflict lock: a value-locked field

@@ -273,10 +273,19 @@
 						if (!isCreate && col?.immutable === true) continue;
 						let v = (updateForm.data as Record<string, unknown>)[placement.key];
 						if (v === '' || v === undefined) {
-							// seq-bound empty = untouched: the column is OMITTED —
-							// never null-written (the resolver would reject a
-							// non-directive write attempt).
-							if (col?.format !== 'sequence' && col?.nullable) entityPayload[placement.key] = null;
+							// Empty means UNTOUCHED by default: omit the column. The
+							// only null-write case is a deliberate clear of a value the
+							// surface initially carried — '' is the control binding
+							// sentinel, not user intent. Seq-bound empty is always
+							// untouched (the write tx allocates the default sequence).
+							const initialValue = initial[placement.key];
+							const clearedExisting =
+								col?.format !== 'sequence' &&
+								col?.nullable === true &&
+								initialValue !== undefined &&
+								initialValue !== '' &&
+								initialValue !== null;
+							if (clearedExisting) entityPayload[placement.key] = null;
 							continue;
 						}
 						if (col?.format === 'json' || col?.pg_type === 'jsonb' || col?.pg_type === 'json') {

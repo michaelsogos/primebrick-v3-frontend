@@ -101,20 +101,32 @@ test("browser: /crm/customers/create renders the standard entity form — never 
   expect(bodyText.includes("coming soon") || bodyText.includes("Coming soon"), "no coming-soon stub anymore").toBe(false);
 });
 
-test("browser: customer create end-to-end — fill, submit, land on the list, the row is there", async ({ page }) => {
-  // The full end-user loop never proven before this slice. End-user flow as
-  // the form is designed (FormFieldDispatcher sequence contract): code left
-  // empty is VALID on create — the server auto-allocates from the numbering
-  // sequence (manual non-conforming entries are zod-rejected). Status is a
-  // required combobox — options carry text but no accessible name (proven
-  // pattern: entity-events-choreography — [role=option]:visible + hasText).
-  // Evidence chain: submit → the app itself navigates to the list
-  // (EntityFormPage.onsaved) → the row is served in the table.
+test("browser: customer create end-to-end — system_generated code visible-disabled, submit enabled, row allocated", async ({ page }) => {
+  // Definitive system_generated end-user contract: the user SEES the code
+  // field, never edits it, and sees the forecast as a ghost preview inside
+  // the field; the assist popover is gone because there is nothing to choose.
+  // The preview is indicative — allocation happens in the create write tx.
+  // Evidence chain: disabled visible field + forecast → submit enabled →
+  // the app navigates to the list → the row serves the allocated code.
   const stamp = Date.now();
   const displayName = "E2E Customer " + stamp;
   await page.goto("/crm/customers/create", { waitUntil: "domcontentloaded" });
 
-  // display_name — the human field. Code stays empty: auto-allocated.
+  const codeField = page.getByTestId("entity-form-field-code");
+  await expect(codeField, "the code field stays visible on create").toBeVisible({ timeout: 5_000 });
+  const codeInput = codeField.locator("input").first();
+  await expect(codeInput, "the system_generated code input is always disabled on create").toBeDisabled({ timeout: 5_000 });
+  await expect(codeField.getByTestId("sequence-input-assist"), "no assist chrome on a system_generated field").toHaveCount(0);
+  await expect(codeInput, "the forecast renders as ghost preview inside the field").toHaveAttribute(
+    "placeholder",
+    /^CUST-\d{5}\s+—\s+\S+/,
+    { timeout: 5_000 },
+  );
+  const previewPlaceholder = await codeInput.getAttribute("placeholder");
+  const previewCode = previewPlaceholder?.match(/^CUST-\d{5}/)?.[0];
+  expect(previewCode, "the ghost preview carries a customer-code-shaped forecast").toMatch(/^CUST-\d{5}$/);
+
+  // display_name — the human field. Code stays untouched: auto-allocated.
   const nameInput = page.getByTestId("entity-form-field-display_name").locator("input").first();
   await expect(nameInput, "the display_name field renders").toBeVisible({ timeout: 5_000 });
   await nameInput.fill(displayName);
@@ -126,7 +138,7 @@ test("browser: customer create end-to-end — fill, submit, land on the list, th
   await activeOption.first().click();
 
   const submit = page.getByTestId("entity-form-submit");
-  await expect(submit, "a dirty valid form enables the create CTA").toBeEnabled({ timeout: 5_000 });
+  await expect(submit, "system_generated code is never required — the dirty valid form enables create").toBeEnabled({ timeout: 5_000 });
   await submit.click();
 
   // Post-create the host navigates to the list — evidence, never a sleep:
@@ -135,8 +147,7 @@ test("browser: customer create end-to-end — fill, submit, land on the list, th
     .poll(() => page.url(), { timeout: 5_000 })
     .toMatch(/\/crm\/customers$/);
   await expect(page.locator("table"), "the list table renders").toBeVisible({ timeout: 5_000 });
-  await expect(
-    page.locator("tr").filter({ hasText: displayName }).first(),
-    "the freshly created row is served in the list",
-  ).toBeVisible({ timeout: 5_000 });
+  const createdRow = page.locator("tr").filter({ hasText: displayName }).first();
+  await expect(createdRow, "the freshly created row is served in the list").toBeVisible({ timeout: 5_000 });
+  await expect(createdRow, "the server allocated the previewed code in the write transaction").toContainText(previewCode ?? "UNREACHABLE", { timeout: 5_000 });
 });

@@ -909,6 +909,7 @@
 		bind:value={seqValue.value}
 		existing={(served_record?.[column.key] ?? undefined) as string | undefined}
 		seq={column.seq}
+		system_generated={column.system_generated === true}
 		{service}
 		readonly={effectiveReadonly}
 		disabled={effectiveDisabled}
