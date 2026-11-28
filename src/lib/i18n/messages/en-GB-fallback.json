@@ -494,6 +494,7 @@
   "app.common.version_history": "Edit Log",
   "app.common.version_history_disabled": "Version history is not enabled for this entity",
   "app.common.view": "View",
+  "app.entity_form.depends_on_hint": "Depends on the value selected in {field}.",
   "app.docs.aria": "Documentation",
   "app.docs.back": "Back",
   "app.docs.collapse": "Collapse",
