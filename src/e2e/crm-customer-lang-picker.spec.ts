@@ -63,6 +63,21 @@ test.describe("crm customer preferred_locale — the canonical language picker",
       options.filter({ hasText: "Deutsch" }).first(),
       "Deutsch renders by its autonym",
     ).toBeVisible({ timeout: 5000 });
+    // Capitalization contract (user-ratified 2026-11-28): every label starts
+    // uppercase — autonyms differ by orthography (Deutsch/English vs
+    // italiano/français); the canonical picker capitalizes uniformly.
+    const capitalRow = options.filter({ hasText: /Italiano/ }).first();
+    await expect(
+      capitalRow,
+      "the Italian row renders CAPITALIZED — Italiano, never lowercase italiano",
+    ).toBeVisible({ timeout: 5000 });
+    const labelTexts = (await options.allTextContents()).map((x) => x.trim());
+    expect(labelTexts.length, "the closed vocabulary renders exactly the 7 canonical languages").toBe(7);
+    const lowercaseLabels = labelTexts.filter((x) => /^\p{Ll}/u.test(x));
+    expect(
+      lowercaseLabels,
+      `every language label starts uppercase — got lowercase: ${lowercaseLabels.join(", ")}`,
+    ).toHaveLength(0);
     await expect(
       options.first().locator(".fi").first(),
       "options carry flag rendering — the same detailed anatomy as the payload-map picker",
