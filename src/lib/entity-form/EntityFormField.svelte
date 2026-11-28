@@ -32,6 +32,7 @@
 	import type { MetaColumn, FormFieldPlacement } from '@primebrick/ui';
 	import type { CensusSubjectOption } from './use-census-subject-options.svelte';
 	import type { CallableDecl, EmitDecl } from '@primebrick/ui';
+	import type { RemoteCheckState } from '@primebrick/ui';
 
 	let {
 		column,
@@ -54,6 +55,7 @@
 		service,
 		translation_key,
 		pending_owner,
+		remoteCheck,
 	}: {
 		column: MetaColumn;
 		/** Declared `page_props.form` placement — placeholder_key /
@@ -98,6 +100,9 @@
 		/** Pending-translations queue owner — the entity's API base path;
 		 *  powers the i18n_key languages CTA + pending badge. */
 		pending_owner?: string;
+		/** Async availability-probe state for this field's unique group —
+		 *  drilled to the control's trailing status icon. */
+		remoteCheck?: RemoteCheckState;
 	} = $props();
 
 	// Construction guard — `column` is mount-stable (keyed per col.key in
@@ -213,6 +218,7 @@ const fieldReadonly = $derived(readonly);
 		{service}
 		{translation_key}
 		{pending_owner}
+		{remoteCheck}
 		bind:value
 		bind:record
 	/>

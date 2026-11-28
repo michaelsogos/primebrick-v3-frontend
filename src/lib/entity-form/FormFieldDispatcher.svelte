@@ -169,6 +169,9 @@
 		 *  path) — the languages CTA + pending-badge of `i18n_key`
 		 *  controls read it; absent → badge hidden, CTA still opens. */
 		pending_owner?: string;
+		/** Async availability-probe state (unique-group `check-exists`) —
+		 *  drilled to the text control's trailing status icon. */
+		remoteCheck?: import('@primebrick/ui').RemoteCheckState;
 	}
 
 	let {
@@ -193,6 +196,7 @@
 		service,
 		translation_key,
 		pending_owner,
+		remoteCheck,
 	}: Props = $props();
 
 	const control = $derived(
@@ -1381,5 +1385,5 @@
 		{/each}
 	</ButtonGroup>
 {:else}
-	<TextInput bind:value={stringValue.value} {placeholder} readonly={effectiveReadonly} disabled={effectiveDisabled} {...controlProps} />
+	<TextInput bind:value={stringValue.value} {placeholder} readonly={effectiveReadonly} disabled={effectiveDisabled} {remoteCheck} {...controlProps} />
 {/if}

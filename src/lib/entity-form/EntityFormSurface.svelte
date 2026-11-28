@@ -43,6 +43,8 @@
 		TranslatedFormFieldErrors,
 	} from '@primebrick/ui';
 	import EntityFormField from './EntityFormField.svelte';
+	import { UseRemoteCheck, type RemoteCheckState } from '@primebrick/ui';
+	import { toDisplayString } from '@primebrick/ui';
 	import EntityRecordUid from '../entity-list/sheets/EntityRecordUid.svelte';
 	import { buildEntityFormSchema, synthesizeFormDecl } from './build-entity-form-schema';
 	import { wireVersion } from './wire-version';
@@ -68,7 +70,7 @@
 	import type { FormPageDecl } from '@primebrick/ui';
 	import { seedPayloadMapEntries, type PayloadMap } from '@primebrick/ui';
 
-	import { SvelteMap } from 'svelte/reactivity';
+	import { SvelteMap, SvelteURLSearchParams } from 'svelte/reactivity';
 
 	let {
 		entity,
@@ -470,6 +472,147 @@
 		) => boolean,
 	);
 
+	// ── remote-check unique-probe wiring (derived contract) ─────────────
+	// Every `uniques` group served on meta columns gets ONE debounced
+	// probe against `<basePath>/check-exists` — the derived route the SDK
+	// contract describes. A group FIRES only when every member value is
+	// resolvable by this surface: form fields first, then (update) the
+	// hydrated record for members the form never carries. Verdicts:
+	//   - `taken` → validation error on every form-rendered member +
+	//     submit blocked (the wire-format key renders through the standard
+	//     translated field errors);
+	//   - `checking` → submit waits (in-flight verdict);
+	//   - `error` (transport) → NEVER a verdict, never blocks — the BE
+	//     unique constraint remains the enforcement net.
+	const uniqueGroups = $derived.by(() => {
+		const groups = new SvelteMap<string, string[]>();
+		for (const col of meta?.columns ?? []) {
+			for (const g of col.uniques ?? []) {
+				groups.set(g, [...(groups.get(g) ?? []), col.key]);
+			}
+		}
+		return groups;
+	});
+	const remoteChecks = new SvelteMap<string, UseRemoteCheck>();
+	const remoteCheckSignatures = new SvelteMap<string, string>();
+	const REMOTE_CHECK_ERROR_KEY = 'app.common.validation.remote_check_taken';
+
+	const remoteMemberValue = (key: string): unknown => {
+		if (formDecl.fields.some((f) => f.key === key)) return formObj ? $form[key] : undefined;
+		if (!isCreate) return servedRecord?.[key];
+		return undefined;
+	};
+
+	/** The probe state a form field renders — the first group the key
+	 *  belongs to, undefined when the field is outside every group. */
+	const remoteCheckFor = (key: string): RemoteCheckState | undefined => {
+		for (const [gkey, members] of uniqueGroups) {
+			if (!members.includes(key)) continue;
+			if (!formDecl.fields.some((f) => f.key === key)) continue;
+			return remoteChecks.get(gkey)?.state;
+		}
+		return undefined;
+	};
+
+	// Firing effect — schedules/resets probes on member-value changes. A
+	// signature guard keeps unchanged groups from re-probing on unrelated
+	// keystrokes (the form store is whole-object, so the effect re-runs on
+	// ANY field edit).
+	$effect(() => {
+		if (!formObj) return;
+		for (const [gkey, members] of uniqueGroups) {
+			let rc = remoteChecks.get(gkey);
+			if (!rc) {
+				rc = new UseRemoteCheck();
+				remoteChecks.set(gkey, rc);
+			}
+			const values = members.map((m) => remoteMemberValue(m));
+			const complete = values.every((v) => v !== undefined && v !== null && v !== '');
+			if (!complete) {
+				remoteCheckSignatures.delete(gkey);
+				rc.reset();
+				continue;
+			}
+			const filters: { field: string; op: string; value: string }[] = members.map((m, i) => ({
+				field: m,
+				op: '=',
+				value: toDisplayString(values[i]),
+			}));
+			// Update exclusion — the record itself never collides with its
+			// own persisted values.
+			if (!isCreate && recordUuid) {
+				filters.push({ field: meta?.uid ?? 'uuid', op: '!=', value: toDisplayString(recordUuid) });
+			}
+			const sig = extJsonStringify(filters);
+			if (remoteCheckSignatures.get(gkey) === sig) continue;
+			remoteCheckSignatures.set(gkey, sig);
+			const probeFilters = filters;
+			rc.schedule(async () => {
+				const params = new SvelteURLSearchParams();
+				probeFilters.forEach((f, i) => {
+					params.set(`filters[${i}][field]`, f.field);
+					params.set(`filters[${i}][op]`, f.op);
+					params.set(`filters[${i}][value]`, f.value);
+				});
+				const res = await apiFetch(`${basePath}/check-exists?${params.toString()}`);
+				if (!res.ok) throw new Error(`check-exists ${res.status}`);
+				const body = extJsonParse(await res.text()) as { available?: boolean };
+				return body.available === true;
+			});
+		}
+	});
+
+	// Error-channel effect — writes/clears the taken verdict inside the
+	// form's own error store (the same channel zod validation uses, so
+	// `useFormGuard.canSave` + `TranslatedFormFieldErrors` consume it
+	// unchanged). Reads `$errors` AND writes it: the write is conditional,
+	// so the loop converges — a zod rewrite wiping the verdict is repaired
+	// on the next pass.
+	$effect(() => {
+		if (!formObj) return;
+		const current = (($errors as Record<string, unknown>) ?? {}) as Record<string, unknown>;
+		for (const [gkey, members] of uniqueGroups) {
+			const rc = remoteChecks.get(gkey);
+			if (!rc) continue;
+			const state = rc.state;
+			for (const member of members) {
+				if (!formDecl.fields.some((f) => f.key === member)) continue;
+				const existing = Array.isArray(current[member]) ? (current[member] as string[]) : [];
+				const hasRemote = existing.some((e) => e.startsWith(REMOTE_CHECK_ERROR_KEY));
+				if (state === 'taken' && !hasRemote) {
+					errors.update((cur) => ({
+						...cur,
+						[member]: [
+							...(Array.isArray((cur as Record<string, unknown>)[member])
+								? ((cur as Record<string, unknown>)[member] as string[]).filter(
+										(e) => !e.startsWith(REMOTE_CHECK_ERROR_KEY),
+									)
+								: []),
+							REMOTE_CHECK_ERROR_KEY,
+						],
+					}));
+				} else if (state !== 'taken' && hasRemote) {
+					errors.update((cur) => {
+						const next = { ...cur } as Record<string, unknown>;
+						const filtered = (Array.isArray(next[member]) ? (next[member] as string[]) : []).filter(
+							(e) => !e.startsWith(REMOTE_CHECK_ERROR_KEY),
+						);
+						if (filtered.length) next[member] = filtered;
+						else delete next[member];
+						return next as typeof cur;
+					});
+				}
+			}
+		}
+	});
+
+	/** `true` while any probe is in flight or proven conflicted — closes
+	 *  the submit window the error channel alone cannot (a zod rewrite
+	 *  transiently wipes the verdict error). */
+	const remoteCheckBlocking = $derived(
+		[...remoteChecks.values()].some((rc) => rc.pending || rc.conflicted),
+	);
+
 	// Unsaved-changes guard — the SAME composable the form pages wire:
 	// nav guard + beforeunload + the shared confirm channel. `editing`
 	// gates it (a readonly sheet has nothing to lose). A confirmed leave
@@ -623,7 +766,7 @@
 			return formGuard.hasChanges;
 		},
 		get canSave() {
-			return formGuard.canSave;
+			return formGuard.canSave && !remoteCheckBlocking;
 		},
 		get submitting() {
 			return submitting;
@@ -691,6 +834,7 @@
 													: undefined}
 												readonly={collab.isConflicted(placement.key)}
 												disabled={!editing}
+												remoteCheck={remoteCheckFor(placement.key)}
 												{mode}
 												served_record={servedRecord ?? undefined}
 												service={svcCode ?? service}
