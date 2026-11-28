@@ -195,6 +195,12 @@ crashes, the console tells you exactly which pivot declaration is wrong, and
 the trace leads straight to the metadata authoring mistake. The same contract
 applies to `disabled_when` equality tests, which compare cross-type-safely.
 
+**`disabled_when.prop` fails closed whenever the pivot row is unresolvable**
+— while it loads AND while no pivot value is picked: a prop-gated dependent
+starts disabled and opens only when the resolved row proves the condition
+false. The gate never leaks a stale enabled state — and the cascade hint
+explains the wait to the user.
+
 ### Tooltips
 
 | Prop | What it does → enables on FE |
