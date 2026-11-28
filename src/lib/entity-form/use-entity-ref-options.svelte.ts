@@ -55,6 +55,10 @@ export type EntityRefOption = {
 	/** Raw uid — ComboSelect `display="detailed"` renders it as the
 	 *  secondary line (the value IS the uid; kept for explicitness). */
 	_sub: string;
+	/** Extra popover-search terms (ComboSelect `getSearchKeywords`) — the
+	 *  RAW stored label when the visible label is its translation, so the
+	 *  search matches both what the user sees and what the wire stores. */
+	_keywords?: string[];
 };
 
 const PAGE_SIZE = 50;
@@ -95,7 +99,15 @@ export function useEntityRefOptions(
 	 *  no refetch (the useCensusSubjectOptions pattern). */
 	const mergedDict = fromStore(dict);
 	const translatedOptions = $derived(
-		_state.options.map((o) => ({ ...o, label: translateMaybeKey(mergedDict.current, o.label) })),
+		_state.options.map((o) => {
+			const translated = translateMaybeKey(mergedDict.current, o.label);
+			// The popover search matches label+value+keywords (optMatchesTerm):
+			// a translated label alone would hide the RAW stored text — the
+			// user may type either. The raw label rides as a keyword so both
+			// directions match (user-ratified union semantics).
+			if (translated === o.label) return o;
+			return { ...o, label: translated, _keywords: [o.label] };
+		}),
 	);
 
 	const entity = $derived(column()?.type === 'ref' ? column()?.ref?.entity : undefined);
@@ -111,6 +123,13 @@ export function useEntityRefOptions(
 	let search = $state('');
 	let debounceTimer: ReturnType<typeof setTimeout> | undefined;
 	let seq = 0;
+	/** TRUE when the complete unfiltered vocabulary is client-side (always
+	 *  the case for dict-sized entities). A server search then can only
+	 *  DESTROY matches: `/list` is blind to translations, so typing what the
+	 *  user SEES would replace the exact complete set with an empty or
+	 *  key-matched subset. The combo's own filter over the complete set is
+	 *  exact — the refetch is skipped entirely. */
+	let vocabularyComplete = $state(false);
 
 	function mapRows(rows: Record<string, unknown>[]): EntityRefOption[] {
 		if (!meta) return [];
@@ -167,6 +186,7 @@ export function useEntityRefOptions(
 			const mapped = mapRows(data.rows ?? []);
 			_state.options = append ? [..._state.options, ...mapped] : mapped;
 			_state.total = Number(data.total ?? 0);
+			if (!q) vocabularyComplete = _state.options.length >= _state.total && _state.total > 0;
 			page = nextPage;
 		} catch {
 			// silent degradation — the combobox keeps what it has
@@ -192,6 +212,7 @@ export function useEntityRefOptions(
 			.then((m) => {
 				if (cancelled) return;
 				meta = m;
+				vocabularyComplete = false; // a new entity is a new vocabulary
 				void fetchPage(1, search, false).then(() => {
 					const pending = pendingSelected;
 					pendingSelected = [];
@@ -215,11 +236,16 @@ export function useEntityRefOptions(
 			return;
 		}
 		lastFilterSig = sig;
+		vocabularyComplete = false; // a scoped vocabulary is a different set
 		void fetchPage(1, search, false);
 	});
 
 	function onSearchInput(q: string) {
 		if (!entity || !meta) return;
+		// Complete vocabulary client-side — the combo filter is exact over
+		// the full set (label + raw-key keywords); a server round-trip is
+		// translation-blind and would only displace correct matches.
+		if (vocabularyComplete) return;
 		const committed = defaultSearchGate(q) ? q : '';
 		if (committed === search && page === 1) return;
 		clearTimeout(debounceTimer);

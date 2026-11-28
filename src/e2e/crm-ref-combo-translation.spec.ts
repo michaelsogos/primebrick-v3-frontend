@@ -56,6 +56,31 @@ test.describe("crm ref combos — dict labels render translated, never raw keys"
       privateOption,
       "the private type row renders its TRANSLATED label (Private/Privato/…)",
     ).toBeVisible({ timeout: 5000 });
+
+    // ── Popover search — union semantics over BOTH the raw stored key AND
+    //    the visible translation (user-ratified regression contract). ──
+    const popoverInput = page.locator('[data-slot="command-input"] input, [role="dialog"] input, [data-slot="popover-content"] input').first();
+    // Direction 1 — key text: `crm.entities` is in every type KEY and in NO
+    // translation of any language. Every type option must survive.
+    await popoverInput.fill("crm.entities");
+    await expect(
+      typeOptions.filter({ hasText: /privat/i }).first(),
+      "typing raw-key text keeps the matching options — the search covers the stored label",
+    ).toBeVisible({ timeout: 5000 });
+    await expect(
+      typeOptions.filter({ hasText: /pubblica|public/i }).first(),
+      "key-text search never narrows away sibling rows sharing the key namespace",
+    ).toBeVisible({ timeout: 5000 });
+    // Direction 2 — translation-only text: `pub` is in both PA translations
+    // (Pubblica/Public) and in NO key — the server cannot match it, the
+    // complete client-side vocabulary must filter exactly instead.
+    await popoverInput.fill("pub");
+    await expect(
+      typeOptions.filter({ hasText: /pubblica|public/i }).first(),
+      "typing translation text keeps the PA option — the search covers what the user SEES",
+    ).toBeVisible({ timeout: 5000 });
+    await popoverInput.fill("");
+
     await privateOption.click();
 
     // ── CREATE: same contract on the qualification combo. ──

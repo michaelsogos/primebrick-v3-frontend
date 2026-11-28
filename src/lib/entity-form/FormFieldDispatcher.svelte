@@ -1331,6 +1331,7 @@
 		labelField="label"
 		secondaryField="_sub"
 		display="detailed"
+		getSearchKeywords={(o) => ((o as { _keywords?: string[] })._keywords ?? [])}
 		onSearchInput={entityRef.onSearchInput}
 		onLoadMore={entityRef.onLoadMore}
 		loadingMore={entityRef.state.loadingMore}
