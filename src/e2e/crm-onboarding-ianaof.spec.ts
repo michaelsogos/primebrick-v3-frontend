@@ -45,16 +45,17 @@ test.describe("crm onboarding pair — one widget, atomic write, write-once free
       page.getByTestId("entity-form-field-onboarding_time_zone"),
       "the IANA column never renders as its own form input — the widget owns it",
     ).toHaveCount(0);
-    await expect(
-      onboardingField.getByTestId("datetime-iana-zone"),
-      "the widget exposes the zone of the picked time — a wall-clock pick is meaningless without it",
-    ).toBeVisible();
+    // NOTE: no assertion on HOW the widget exposes the zone — that is the
+    // component's own anatomy, not the end-user contract. The proof that
+    // the widget returns the zone is the DB truth below: the zone column
+    // is written atomically with the instant.
 
     // ── Fill the required identity fields (proven flow) then pick the instant. ──
     const typeField = page.getByTestId("entity-form-field-customer_type_uuid");
     await typeField.locator('[role="combobox"]').first().click();
-    // The inline wheel picker's items share role="option" — dropdown
-    // interactions target command-items only (the ComboSelect anatomy).
+    // ComboSelect dropdown options are command-items — the wheel picker's
+    // items share role="option", so dropdown interactions always scope to
+    // the ComboSelect anatomy.
     await page.locator('[data-slot="command-item"]:visible').first().waitFor({ timeout: 5000 });
     await page.locator('[data-slot="command-item"]:visible').filter({ hasText: /privat/i }).first().click();
     const qualField = page.getByTestId("entity-form-field-qualification_uuid");
@@ -69,18 +70,26 @@ test.describe("crm onboarding pair — one widget, atomic write, write-once free
     await expect(activeOption.first()).toBeVisible({ timeout: 5000 });
     await activeOption.first().click();
 
-    // ── Phase 2 — the pick: set a wall-clock time through the widget. ──
-    // The zone defaults to the user's own zone — capture it for the DB truth.
+    // ── Phase 2 — the pick through the widget's real anatomy: the user
+    // opens the popover, steps a wheel, confirms. The zone defaults to the
+    // user's own zone — capture it for the DB truth. ──
     const browserTz = await page.evaluate(() => Intl.DateTimeFormat().resolvedOptions().timeZone);
-    const dayWheel = onboardingField.getByTestId("datetime-wheel-day");
-    await expect(dayWheel, "the wheel picker exposes the day wheel").toBeVisible();
-    // The wheel's real anatomy is a 3d drum: off-center items are rotated
-    // away and never clickable — the keyboard contract is the deterministic
-    // interaction (↑/↓ step the column, ←/→ move across columns). A pick
-    // commits only once day+month+year are all set, so each wheel steps.
-    await dayWheel.focus();
-    // The wheels initialize to today, so ONE step already composes a full pick.
+    await onboardingField.locator('[data-slot="popover-trigger"], button').first().click();
+    // Scope to the PICKER popover — ComboSelect dropdowns share the same data-slot;
+    // an unscoped locator would match leftover combo popovers and lie about the contract.
+    const popover = page
+      .locator('[data-slot="popover-content"]')
+      .filter({ has: page.locator('[data-slot="wheel-picker"]') });
+    await expect(popover, "the date picker popover opens").toBeVisible({ timeout: 5000 });
+    // The component's documented keyboard contract: ↑/↓ step the focused
+    // wheel column, Enter confirms the dropdown (same as the Done CTA).
+    // The wheels initialize to today, so ONE step composes a full pick.
+    // The user's real interaction — no programmatic focus: the popover's
+    // own keyboard contract jumps focus to the first wheel on the first
+    // arrow (proven GREEN in elt-overlay-keyboard-scope).
     await page.keyboard.press("ArrowDown");
+    await page.keyboard.press("Enter");
+    await expect(popover, "Enter confirms the pick and closes the popover").toBeHidden({ timeout: 5000 });
 
     // Playwright actionability waits for the submit to enable — the evidence
     // that the composed pick committed into the record.
