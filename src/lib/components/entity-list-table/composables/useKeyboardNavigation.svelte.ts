@@ -32,6 +32,19 @@ export function useKeyboardNavigation<T>(options: {
     if (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA' || target.isContentEditable) return;
     if (target.closest('[role="menu"]') || target.closest('[role="menuitem"]')) return;
 
+    // Overlay keyboard-scope guard — this listener is window-level, so it
+    // fires for keys whose focus lives inside an overlay surface (a record
+    // sheet, a dialog, a picker popover, a combo dropdown). Those keys
+    // belong to the overlay, never to the list behind: without this guard
+    // Enter in a picker confirms the pick AND opens the row action menu.
+    // Ownership refinement: an overlay that CONTAINS this list (embedded
+    // list inside a sheet/dialog) does not strip the list of its own keys.
+    const overlay = target.closest(
+      '[role="dialog"], [data-slot="popover-content"], [data-slot="dropdown-menu-content"], [data-slot="command-dialog"]',
+    );
+    const tableRoot = options.tableRef();
+    if (overlay && !(tableRoot && overlay.contains(tableRoot))) return;
+
     // Skip table row navigation if any dropdown menu is open (menu has priority)
     if (options.dropdownMenuRow() !== null) return;
 
