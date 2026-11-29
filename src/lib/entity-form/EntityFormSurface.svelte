@@ -273,6 +273,15 @@
 						// `immutable` lifecycle — create-set, frozen for the record's
 						// life: never crosses the update write boundary.
 						if (!isCreate && col?.immutable === true) continue;
+						// `write_once` lifecycle — frozen once the persisted value
+						// exists: a frozen column never crosses the update write
+						// boundary; while still empty it writes normally.
+						if (!isCreate && col?.write_once === true) {
+							const persisted = (servedRecord as Record<string, unknown> | undefined)?.[
+								placement.key
+							];
+							if (persisted !== undefined && persisted !== null && persisted !== '') continue;
+						}
 						let v = (updateForm.data as Record<string, unknown>)[placement.key];
 						if (v === '' || v === undefined) {
 							// Empty means UNTOUCHED by default: omit the column. The
@@ -303,6 +312,17 @@
 						const src = col.type === 'avatar' ? col.avatar?.initials_field : undefined;
 						if (src && entityPayload[src] !== undefined) {
 							entityPayload[col.key] = ($form as Record<string, unknown>)[col.key];
+						}
+					}
+					// `@IanaOf` pair ride-along — the zone column is never a
+					// standalone form field, but when its instant partner
+					// crosses the wire the zone rides WITH it: ONE pick writes
+					// BOTH columns atomically, they never travel separately.
+					for (const col of meta?.columns ?? []) {
+						const zoneKey = col.datetime_iana_toggle?.record_iana_field;
+						if (zoneKey && entityPayload[col.key] !== undefined) {
+							const zoneValue = ($form as Record<string, unknown>)[zoneKey];
+							if (zoneValue !== undefined && zoneValue !== '') entityPayload[zoneKey] = zoneValue;
 						}
 					}
 					if (!isCreate) entityPayload.version = recordVersion;
@@ -775,6 +795,16 @@
 
 	const uidValue = $derived(servedRecord?.[meta?.uid ?? 'uuid']);
 	const formTwoCol = $derived(formDecl.fields.some((p) => (p.col ?? 1) > 1));
+	/** `@IanaOf` zone columns never render as standalone form fields — the
+	 *  pair widget owns them: ONE widget writes BOTH columns atomically.
+	 *  Derived from the served toggle contract, never authored placement. */
+	const ianaZoneKeys = $derived(
+		new Set(
+			(meta?.columns ?? [])
+				.map((c) => c.datetime_iana_toggle?.record_iana_field)
+				.filter((k): k is string => k !== undefined),
+		),
+	);
 </script>
 
 <svelte:window onbeforeunload={handleBeforeUnload} />
@@ -800,7 +830,7 @@
 			<div class="grid gap-4 {formTwoCol ? '@xl:grid-cols-2' : 'grid-cols-1'}">
 				{#each formDecl.fields as placement (placement.key)}
 					{@const col = columnMap.get(placement.key) as MetaColumn}
-					{#if col && !col.hidden}
+					{#if col && !col.hidden && !ianaZoneKeys.has(placement.key)}
 						<div
 							style={fieldStyle(placement)}
 							class="space-y-2 @max-xl:col-start-auto! @max-xl:col-end-auto! @max-xl:row-start-auto! @max-xl:row-end-auto! {fieldCollabClass(placement.key)}"

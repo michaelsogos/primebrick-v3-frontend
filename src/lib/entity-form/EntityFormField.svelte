@@ -118,15 +118,25 @@
 
 	const labelFor = $derived(controlProps?.id as string | undefined);
 
+/** write-once freeze — settable while the PERSISTED value is empty,
+ *  frozen forever once a value exists. Keys off `served_record` (the
+ *  persisted truth), never the live form value: a first write inside an
+ *  update surface stays correctable until the save lands. */
+const writeOnceFrozen = $derived.by(() => {
+	const persisted = served_record?.[column.key];
+	return persisted !== undefined && persisted !== null && persisted !== '';
+});
 /** Disabled state — surface-level non-editability (sheet without the
  *  pencil), `kind`-ed server projections (`calculated`/`virtual` — never
- *  writable by construction), or the `immutable` lifecycle frozen after
- *  creation. Renders the disabled chrome (grey border + muted bg). */
+ *  writable by construction), the `immutable` lifecycle frozen after
+ *  creation, or the `write_once` lifecycle frozen once the persisted
+ *  value exists. Renders the disabled chrome (grey border + muted bg). */
 const fieldDisabled = $derived(
 	disabled ||
 		column.kind !== undefined ||
 		column.system_generated === true ||
-		(column.immutable === true && mode !== 'create'),
+		(column.immutable === true && mode !== 'create') ||
+		(column.write_once === true && mode !== 'create' && writeOnceFrozen),
 );
 /** Readonly state — collaboration conflict lock: a value-locked field
  *  inside an editable form. Renders the readonly chrome (grey border +

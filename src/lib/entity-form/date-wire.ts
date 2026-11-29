@@ -75,9 +75,33 @@ export function isoToCalendarDate(
 	}
 }
 
+/** Zone offset in minutes (wall-clock minus UTC) at ONE instant — the
+ *  DST-correct primitive: the offset is a function of the instant, never
+ *  of "today". Derived through `Intl` format parts, no locale parsing. */
+function zoneOffsetMinutesAt(instant: Date, timeZone: string): number {
+	const parts = new Intl.DateTimeFormat('en-US', {
+		timeZone,
+		year: 'numeric',
+		month: '2-digit',
+		day: '2-digit',
+		hour: '2-digit',
+		minute: '2-digit',
+		second: '2-digit',
+		hour12: false,
+	}).formatToParts(instant);
+	const get = (t: string) => parseInt(parts.find((p) => p.type === t)?.value ?? '0', 10);
+	let hour = get('hour');
+	if (hour === 24) hour = 0;
+	const wallAsUtc = Date.UTC(get('year'), get('month') - 1, get('day'), hour, get('minute'), get('second'));
+	return (wallAsUtc - instant.getTime()) / 60000;
+}
+
 /** CalendarDate/CalendarDateTime → wire value: `date` keeps the plain
  *  date string; `datetime` converts through `timezone` back to a UTC
- *  ISO instant; `time` serializes `HH:mm:ss` (zone-naive). */
+ *  ISO instant; `time` serializes `HH:mm:ss` (zone-naive). The zoned
+ *  conversion resolves the offset AT THE PICKED INSTANT (two-pass for
+ *  DST-boundary precision) — a wall-clock pick in a different DST season
+ *  than today still lands on the correct instant. */
 export function calendarDateToUtcIso(
 	date: CalendarDate | CalendarDateTime | null,
 	timezone: string,
@@ -90,11 +114,12 @@ export function calendarDateToUtcIso(
 		return `${p(t.hour)}:${p(t.minute)}:${p(t.second)}`;
 	}
 	if (date instanceof CalendarDate) return date.toString();
-	const utcBase = new Date(
-		Date.UTC(date.year, date.month - 1, date.day, date.hour, date.minute, date.second),
-	);
-	const utcDate = new Date(utcBase.getTime() - getTimezoneOffset(timezone) * 60 * 1000);
-	return utcDate.toISOString();
+	const wallAsUtc = Date.UTC(date.year, date.month - 1, date.day, date.hour, date.minute, date.second);
+	const offset1 = zoneOffsetMinutesAt(new Date(wallAsUtc), timezone);
+	let utcMs = wallAsUtc - offset1 * 60000;
+	const offset2 = zoneOffsetMinutesAt(new Date(utcMs), timezone);
+	if (offset2 !== offset1) utcMs = wallAsUtc - offset2 * 60000;
+	return new Date(utcMs).toISOString();
 }
 
 /** `ColumnDefaultSpec.kind:"next_day_start_local"` — the computed
@@ -111,8 +136,5 @@ export function nextDayStartLocalIso(): string {
 }
 
 export function getTimezoneOffset(timezone: string): number {
-	const date = new Date();
-	const utcDate = new Date(date.toLocaleString('en-US', { timeZone: 'UTC' }));
-	const tzDate = new Date(date.toLocaleString('en-US', { timeZone: timezone }));
-	return (tzDate.getTime() - utcDate.getTime()) / (1000 * 60);
+	return zoneOffsetMinutesAt(new Date(), timezone);
 }

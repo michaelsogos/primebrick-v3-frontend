@@ -571,9 +571,48 @@
 		const recTz = recField ? (record?.[recField] as string | undefined) : undefined;
 		return recTz ?? timezone ?? getResolvedIanaTimeZone() ?? 'UTC';
 	});
+	// ── @IanaOf pair mode — the wall-clock pick is the source of truth:
+	//    the wheels edit a zone-naive CalendarDateTime; the wire instant AND
+	//    the zone column DERIVE from it atomically in one effect. A zone
+	//    change re-interprets the SAME wall-clock — the pick never shifts
+	//    under the user's hands. Non-pair datetimes keep the legacy
+    //    getter/setter conversion through `dateWireTz`. ──
+	const ianaZoneField = $derived(
+		surface === 'form' ? column.datetime_iana_toggle?.record_iana_field : undefined,
+	);
+	let pairWallClock = $state<CalendarDateTime | null>(null);
+	let pairInitialized = false;
+	$effect(() => {
+		if (!ianaZoneField) return;
+		const tz = timezone ?? getResolvedIanaTimeZone() ?? 'UTC';
+		if (!pairInitialized) {
+			pairInitialized = true;
+			// Load path — the persisted instant renders in the RECORD's own
+			// zone (the zone it was picked in), falling back to the picker's.
+			const persistedZone =
+				(record?.[ianaZoneField] as string | undefined) ??
+				(served_record?.[ianaZoneField] as string | undefined);
+			if (persistedZone && timezone === undefined) timezone = persistedZone;
+			pairWallClock = isoToCalendarDate(
+				typeof value === 'string' ? value : null,
+				'datetime',
+				persistedZone ?? tz,
+			) as CalendarDateTime | null;
+			return;
+		}
+		if (pairWallClock) {
+			// The atomic write — BOTH columns derive from the one pick: the
+			// UTC instant into the instant column, the zone id into the IANA
+			// partner. They never travel separately.
+			const iso = calendarDateToUtcIso(pairWallClock, tz, 'datetime');
+			if (value !== iso) value = iso ?? undefined;
+			if (record) record[ianaZoneField] = tz;
+		}
+	});
 	const dateValue = {
 		get value(): CalendarDate | CalendarDateTime | null {
 			if (surface === 'form') {
+				if (ianaZoneField) return pairWallClock;
 				return isoToCalendarDate(
 					typeof value === 'string' ? value : null,
 					dateWireType,
@@ -584,6 +623,10 @@
 		},
 		set value(v: CalendarDate | CalendarDateTime | null) {
 			if (surface === 'form') {
+				if (ianaZoneField) {
+					pairWallClock = v as CalendarDateTime | null;
+					return;
+				}
 				value = v === null ? undefined : calendarDateToUtcIso(v, dateWireTz, dateWireType);
 				return;
 			}
@@ -1296,6 +1339,9 @@
 {:else if control === 'phone'}
 	<PhoneInput bind:value={stringValue.value} {placeholder} readonly={effectiveReadonly} disabled={effectiveDisabled} {...controlProps} />
 {:else if control === 'date'}
+	<!-- `@IanaOf` pair columns render the INLINE wheel anatomy — ONE
+	     always-visible widget owns the pair (the zone column never gets
+	     a standalone input); plain datetimes keep the popover trigger. -->
 	<DateWheelPicker
 		bind:value={dateValue.value}
 		bind:timezone
@@ -1303,6 +1349,7 @@
 		includeTime={column.type === 'datetime' || column.format === 'datetime'}
 		timeOnly={column.format === 'time'}
 		disabled={effectiveLocked}
+		inline={ianaZoneField !== undefined}
 		{...controlProps}
 	/>
 {:else if control === 'badge_multi'}
