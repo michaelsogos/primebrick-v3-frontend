@@ -134,7 +134,3 @@ export function nextDayStartLocalIso(): string {
 	d.setHours(0, 0, 0, 0);
 	return d.toISOString();
 }
-
-export function getTimezoneOffset(timezone: string): number {
-	return zoneOffsetMinutesAt(new Date(), timezone);
-}

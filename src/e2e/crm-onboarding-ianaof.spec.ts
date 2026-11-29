@@ -50,12 +50,14 @@ test.describe("crm onboarding pair — one widget, atomic write, write-once free
     // ── Fill the required identity fields (proven flow) then pick the instant. ──
     const typeField = page.getByTestId("entity-form-field-customer_type_uuid");
     await typeField.locator('[role="combobox"]').first().click();
-    await page.getByRole("option").first().waitFor({ timeout: 5000 });
-    await page.getByRole("option").filter({ hasText: /privat/i }).first().click();
+    // The inline wheel picker's items share role="option" — dropdown
+    // interactions target command-items only (the ComboSelect anatomy).
+    await page.locator('[data-slot="command-item"]:visible').first().waitFor({ timeout: 5000 });
+    await page.locator('[data-slot="command-item"]:visible').filter({ hasText: /privat/i }).first().click();
     const qualField = page.getByTestId("entity-form-field-qualification_uuid");
     await qualField.locator('[role="combobox"]').first().click();
-    await page.getByRole("option").first().waitFor({ timeout: 5000 });
-    await page.getByRole("option").first().click();
+    await page.locator('[data-slot="command-item"]:visible').first().waitFor({ timeout: 5000 });
+    await page.locator('[data-slot="command-item"]:visible').first().click();
     await page.getByTestId("entity-form-field-display_name").locator("input").first().fill(NAME);
 
     // ── Phase 2 — the pick: set a wall-clock time through the widget. ──
