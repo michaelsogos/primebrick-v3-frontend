@@ -123,6 +123,10 @@ test.describe("crm onboarding pair — one widget, atomic write, write-once free
     await row.first().dblclick();
     const sheet = page.getByTestId("entity-record-sheet");
     await expect(sheet).toBeVisible({ timeout: 5000 });
+    // The record sheet opens READONLY by contract — edit mode is the pencil
+    // toggle. Write-once freeze must hold INSIDE edit mode: the pair frozen,
+    // every other field editable.
+    await page.getByTestId("entity-record-sheet-edit-toggle").click();
 
     const frozenField = sheet.getByTestId("entity-form-field-onboarding_at");
     await expect(

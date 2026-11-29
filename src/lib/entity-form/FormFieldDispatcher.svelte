@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { untrack } from 'svelte';
 	/**
 	 * FormFieldDispatcher — the entity-form twin of `ConfigValueInput`:
 	 * selects the CONTROL for one declared field from the served column
@@ -571,44 +572,80 @@
 		const recTz = recField ? (record?.[recField] as string | undefined) : undefined;
 		return recTz ?? timezone ?? getResolvedIanaTimeZone() ?? 'UTC';
 	});
-	// ── @IanaOf pair mode — the wall-clock pick is the source of truth:
-	//    the wheels edit a zone-naive CalendarDateTime; the wire instant AND
-	//    the zone column DERIVE from it atomically in one effect. A zone
-	//    change re-interprets the SAME wall-clock — the pick never shifts
-	//    under the user's hands. Non-pair datetimes keep the legacy
-    //    getter/setter conversion through `dateWireTz`. ──
+	// ── @IanaOf pair mode — the wall-clock pick is the source of truth.
+	//    Reactivity is strictly ONE-DIRECTIONAL (form → local display state);
+	//    EVERY form write lives in an event channel (the pick setter, the
+	//    zone proxy) — never in a reactive effect. A reactive writer
+	//    re-enters itself through the bindable channel: `record`/`value`
+	//    ARE the one superforms store the effect reads, so an unguarded
+	//    write loops the cascade synchronously (effect_update_depth_exceeded
+	//    — pilot trace 2026-11-29: `set record` surface←field←$effect).
+	//    A zone change re-interprets the SAME wall-clock — the pick never
+	//    shifts under the user's hands. Non-pair datetimes keep the legacy
+	//    getter/setter conversion through `dateWireTz`. ──
 	const ianaZoneField = $derived(
 		surface === 'form' ? column.datetime_iana_toggle?.record_iana_field : undefined,
 	);
 	let pairWallClock = $state<CalendarDateTime | null>(null);
-	let pairInitialized = false;
+
+	// Script-time init — intentional one-time read, untracked by contract:
+	// the persisted instant renders in the RECORD's own zone and the picker
+	// adopts it. Must precede the picker's instantiation — the component
+	// snapshots `timezone` at mount and never re-reads it.
+	untrack(() => {
+		if (!ianaZoneField) return;
+		const persistedZone =
+			(record?.[ianaZoneField] as string | undefined) ??
+			(served_record?.[ianaZoneField] as string | undefined);
+		if (persistedZone && timezone === undefined) timezone = persistedZone;
+		pairWallClock = isoToCalendarDate(
+			typeof value === 'string' ? value : null,
+			'datetime',
+			persistedZone ?? timezone ?? getResolvedIanaTimeZone() ?? 'UTC',
+		) as CalendarDateTime | null;
+	});
+
+	/** The atomic pair commit — EVENT channels only, never a reactive
+	 *  effect. BOTH columns derive from the one wall-clock pick: the UTC
+	 *  instant into the instant column, the zone id into the IANA partner.
+	 *  They never travel separately. Nothing picked → nothing to commit:
+	 *  the picker's mount-time zone initialization must not write the form. */
+	function commitPair() {
+		if (!ianaZoneField || !record || !pairWallClock) return;
+		const tz = timezone ?? getResolvedIanaTimeZone() ?? 'UTC';
+		value = calendarDateToUtcIso(pairWallClock, tz, 'datetime') ?? undefined;
+		record[ianaZoneField] = tz;
+	}
+
+	// External-write resync — strictly one-directional (form → display):
+	// a rebaseline / draft restore / collab merge re-renders the wall-clock.
+	// The pick commit round-trips to the SAME wall-clock, so the comparison
+	// leaves the user's pick untouched. Writes ONLY local state — never the
+	// form — no cycle by construction.
 	$effect(() => {
 		if (!ianaZoneField) return;
-		const tz = timezone ?? getResolvedIanaTimeZone() ?? 'UTC';
-		if (!pairInitialized) {
-			pairInitialized = true;
-			// Load path — the persisted instant renders in the RECORD's own
-			// zone (the zone it was picked in), falling back to the picker's.
-			const persistedZone =
-				(record?.[ianaZoneField] as string | undefined) ??
-				(served_record?.[ianaZoneField] as string | undefined);
-			if (persistedZone && timezone === undefined) timezone = persistedZone;
-			pairWallClock = isoToCalendarDate(
-				typeof value === 'string' ? value : null,
-				'datetime',
-				persistedZone ?? tz,
-			) as CalendarDateTime | null;
-			return;
-		}
-		if (pairWallClock) {
-			// The atomic write — BOTH columns derive from the one pick: the
-			// UTC instant into the instant column, the zone id into the IANA
-			// partner. They never travel separately.
-			const iso = calendarDateToUtcIso(pairWallClock, tz, 'datetime');
-			if (value !== iso) value = iso ?? undefined;
-			if (record) record[ianaZoneField] = tz;
+		const recTz = record?.[ianaZoneField] as string | undefined;
+		const tz = recTz ?? timezone ?? getResolvedIanaTimeZone() ?? 'UTC';
+		const wire = typeof value === 'string' && value !== '' ? value : null;
+		const current = pairWallClock ? calendarDateToUtcIso(pairWallClock, tz, 'datetime') : null;
+		if (wire !== current) {
+			pairWallClock = isoToCalendarDate(wire, 'datetime', tz) as CalendarDateTime | null;
 		}
 	});
+
+	/** Zone interception — a zone pick re-interprets the SAME wall-clock:
+	 *  the pick never shifts under the user's hands, the wire instant is
+	 *  re-committed for the new zone. Event channel, never reactive. */
+	const pairTimezone = {
+		get value(): string | undefined {
+			return timezone;
+		},
+		set value(tz: string | undefined) {
+			const changed = tz !== timezone;
+			timezone = tz;
+			if (changed && ianaZoneField) commitPair();
+		},
+	};
 	const dateValue = {
 		get value(): CalendarDate | CalendarDateTime | null {
 			if (surface === 'form') {
@@ -625,6 +662,7 @@
 			if (surface === 'form') {
 				if (ianaZoneField) {
 					pairWallClock = v as CalendarDateTime | null;
+					commitPair();
 					return;
 				}
 				value = v === null ? undefined : calendarDateToUtcIso(v, dateWireTz, dateWireType);
@@ -1339,17 +1377,16 @@
 {:else if control === 'phone'}
 	<PhoneInput bind:value={stringValue.value} {placeholder} readonly={effectiveReadonly} disabled={effectiveDisabled} {...controlProps} />
 {:else if control === 'date'}
-	<!-- `@IanaOf` pair columns render the INLINE wheel anatomy — ONE
-	     always-visible widget owns the pair (the zone column never gets
-	     a standalone input); plain datetimes keep the popover trigger. -->
+	<!-- `@IanaOf` pair columns render the SAME popover wheel anatomy —
+	     ONE widget owns the pair (the zone column never gets a standalone
+	     input); the zone rides the picker's own timezone channel. -->
 	<DateWheelPicker
 		bind:value={dateValue.value}
-		bind:timezone
+		bind:timezone={pairTimezone.value}
 		{placeholder}
 		includeTime={column.type === 'datetime' || column.format === 'datetime'}
 		timeOnly={column.format === 'time'}
 		disabled={effectiveLocked}
-		inline={ianaZoneField !== undefined}
 		{...controlProps}
 	/>
 {:else if control === 'badge_multi'}
