@@ -238,7 +238,7 @@ test.describe("crm onboarding pair — write boundary enforcement", () => {
 
     // ── Positive control 2: a bulk set not touching the pair is always
     //    legitimate — the freeze is per-slot, never per-row. ──
-    const noPair = await bulk([frozenRow], { status_reason: "bulk-note" });
+    const noPair = await bulk([frozenRow], { display_name: "bulk-note" });
     expect(
       noPair.status(),
       "bulk leaving the pair untouched succeeds — the freeze never locks the row",
