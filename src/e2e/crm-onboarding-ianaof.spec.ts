@@ -138,4 +138,42 @@ test.describe("crm onboarding pair — one widget, atomic write, write-once free
       "the freeze is per-pair, never per-form — every other field stays editable",
     ).toBeEnabled();
   });
+test("the iana-toggle CTA carries the design-system tooltip, never the native title", async ({ page }) => {
+    // Task 10 end-user contract: hovering the toggle CTA in the list header
+    // shows OUR styled tooltip with the seeded mode-aware copy; the browser-
+    // native title tooltip is gone; flipping the mode flips the copy.
+    test.setTimeout(60_000);
+    await loginAsTestAdmin(page);
+    await page.goto("/crm/customers", { waitUntil: "domcontentloaded" });
+
+    const cta = page.locator("[data-pb-datetime-iana-toggle]").first();
+    await expect(
+      cta,
+      "the iana-toggle CTA renders on the derived toggle column",
+    ).toBeVisible({ timeout: 5000 });
+
+    // The native surface is gone — no title attribute on the trigger.
+    expect(
+      await cta.getAttribute("title"),
+      "no native title tooltip — the design-system Tooltip owns the surface",
+    ).toBeNull();
+
+    // Browser mode (the default): hovering surfaces the browser-mode hint.
+    await cta.hover();
+    const browserHint = page.getByText("Shown in your browser time zone", { exact: false });
+    await expect(
+      browserHint.first(),
+      "hovering the CTA shows the seeded browser-mode copy in the rendered tooltip surface",
+    ).toBeVisible({ timeout: 5000 });
+
+    // Flip the mode — the copy follows the state, the contract survives the migration.
+    await cta.click();
+    await page.mouse.move(0, 0);
+    await cta.hover();
+    const recordHint = page.getByText("Shown in the stored IANA time zone", { exact: false });
+    await expect(
+      recordHint.first(),
+      "after the mode flip the copy switches to the record-mode hint — mode-aware contract intact",
+    ).toBeVisible({ timeout: 5000 });
+  });
 });
