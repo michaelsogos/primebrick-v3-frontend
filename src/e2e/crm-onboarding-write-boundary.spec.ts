@@ -189,8 +189,8 @@ test.describe("crm onboarding pair — write boundary enforcement", () => {
     const halfSet = await bulk([empty1, empty2], { onboarding_time_zone: "UTC" });
     expect(
       halfSet.status(),
-      "bulk set carrying ONLY the zone — malformed write of ONE logical field",
-    ).toBeGreaterThanOrEqual(400);
+      "bulk set carrying ONLY the zone — malformed write of ONE logical field (400 validation, never a 5xx crash)",
+    ).toBe(400);
 
     // ── BULK FREEZE: the batch mixes a frozen slot (frozenRow) with an
     //    empty one (empty1). The user asked for those values — the intent
@@ -202,8 +202,15 @@ test.describe("crm onboarding pair — write boundary enforcement", () => {
     });
     expect(
       mixed.status(),
-      "bulk touching even ONE already-set write-once slot rejects the whole batch",
-    ).toBeGreaterThanOrEqual(400);
+      "bulk touching even ONE already-set write-once slot rejects the whole batch (400 validation, never a 5xx crash)",
+    ).toBe(400);
+    // The user must know WHY their intent cannot be satisfied — the error
+    // surface carries the offending rows, never a bare rejection.
+    const mixedText = await mixed.text();
+    expect(
+      mixedText,
+      "the rejection tells the user WHICH rows block their intent — never a silent or bare refusal",
+    ).toMatch(/ERR12|frozen|write.once/i);
 
     // ── DB truth, all-or-nothing: the empty row must STILL be empty — if
     //    the pair landed on empty1 the batch was partially applied, which
