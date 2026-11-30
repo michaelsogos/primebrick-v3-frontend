@@ -100,8 +100,11 @@ carries the dirty guard instead). Pencil-off is the silent-discard path
 by contract: pending edits drop without a confirm.
 
 Save dispatches `PUT /entities/{entity}/{uuid}` with the canonical
-`{ entity: {...}, version }` envelope; the surface rebaselines and
-widgets return to readonly. Submit is gated by the zod schema —
+`{ entity: {...}, version }` envelope; the surface rebaselines, fires the
+`primebrick_<entity>_sync` BroadcastChannel refresh, and **the sheet closes**
+— the user lands back on the list, which the refresh repaints with the
+committed truth (the list IS the post-save surface — user-ratified contract
+2026-11-30). Submit is gated by the zod schema —
 required fields left empty block the request and surface per-field
 errors (no POST leaves the page). `immutable` columns stay disabled
 even in edit mode; `avatar` columns with `avatar.initials_field` derive
@@ -131,9 +134,10 @@ Create anatomy differs by construction, not by branches:
 - no pencil toggle (born editable), no uid/version badges, no lifecycle
   chip, no audit accordion — record-only sections are absent
 - `immutable` columns ARE editable (set-once semantics live on create)
-- commit POSTs `create.single` (no `version`), then the panel morphs
-  into update mode on the created row — canonical re-GET, pencil +
-  version badge + audit return
+- commit POSTs `create.single` (no `version`), then the sheet CLOSES exactly
+  like the update save — the list underneath refreshes through the same
+  BroadcastChannel and shows the new row (universal close-on-save, create
+  and update alike)
 - footer = Reset + **Create** (same surface CTAs as update, mode-driven
   label); the sheet's own ✕ is the abort — dirty fields trip the same
   native dirty-close confirm as update mode
