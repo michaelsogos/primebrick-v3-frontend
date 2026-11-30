@@ -513,6 +513,7 @@
   "app.docs.see_also": "See also",
   "app.docs.title": "Documentation",
   "app.docs.view_full": "View full page",
+  "app.entity_form.depends_on_hint": "Depends on the value selected in {field}",
   "app.entities.dict.hints.code": "The row's permanent identifier — lowercase letters, digits and underscores. It cannot be changed after creation.",
   "app.entities.dict.hints.code_title": "Row code",
   "app.entities.list.no_records": "No records",

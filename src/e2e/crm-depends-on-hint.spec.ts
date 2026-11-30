@@ -35,7 +35,9 @@ test.describe("crm depends_on hint — cascade-disabled fields explain themselve
     // ── Phase 1 — pick the private type: cascade closes, the hint
     //    explains WHY inline, interpolated with the pivot's label. ──
     await typeField.locator('[role="combobox"]').first().click();
-    const typeOptions = page.getByRole("option");
+    // The inline wheel picker renders role=option items in the same form —
+    // dropdown interactions target the ComboSelect command-item anatomy only.
+    const typeOptions = page.locator('[data-slot="command-item"]:visible');
     await expect(typeOptions.first()).toBeVisible({ timeout: 5000 });
     await typeOptions.filter({ hasText: /privat/i }).first().click();
 
