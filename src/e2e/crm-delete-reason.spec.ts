@@ -1,0 +1,226 @@
+import { test, expect } from "@playwright/test";
+import { loginAsTestAdmin } from "./helpers/admin-login";
+import { getPool } from "./helpers/db";
+
+/**
+ * `@ReasonOf("deleted_at")` — the end-user contract (arch-reason-field-binding
+ * plan, task 7). Deleting a customer asks WHY inside the SAME confirm dialog
+ * (the dialog merge — never a second dialog); the reason lands on the row as
+ * a translated badge in the hidden-by-default `deleted_at_reason` column;
+ * the column never renders in any form; the API double-enforces the pair;
+ * the reasons vocabulary is deletion-protected against orphaning active paths.
+ *
+ * RED-authored against the ratified contract — implementation conforms.
+ */
+
+const CRM = "/svc/crm/api/v1/entities/customer";
+const MARK = `e2e_reason_${Date.now().toString(36)}`;
+let seq = 0;
+
+async function createTempCustomer(page: import("@playwright/test").Page) {
+  const res = await page.request.post(CRM, {
+    data: { entity: { status: "ACTIVE", display_name: `${MARK} ${seq++}` } },
+  });
+  expect(res.ok(), `temp customer create failed: ${res.status()} ${await res.text()}`).toBeTruthy();
+  const body = (await res.json()) as { uuid?: string; entity?: { uuid?: string; version?: number } };
+  const uuid = body.uuid ?? body.entity?.uuid;
+  expect(uuid).toBeTruthy();
+  return uuid as string;
+}
+
+async function cleanup(page: import("@playwright/test").Page, uuid: string) {
+  const list = await page.request
+    .get(`${CRM}/list?deleted_records=ONLY&page_size=50`)
+    .catch(() => null);
+  if (!list?.ok()) return;
+  const body = (await list.json().catch(() => null)) as {
+    rows?: Array<{ uuid?: string; version?: number }>;
+    items?: Array<{ uuid?: string; version?: number }>;
+  } | null;
+  const row = (body?.rows ?? body?.items ?? []).find((r) => r.uuid === uuid);
+  if (!row?.uuid) return;
+  await page.request
+    .delete(`${CRM}/${row.uuid}/purge`, { params: { version: String(row.version ?? 0) } })
+    .catch(() => undefined);
+}
+
+test.describe("crm customers — @ReasonOf delete-reason contract", () => {
+  test.describe.configure({ mode: "serial" });
+
+  test("the merged delete dialog asks WHY — required, translated, confirm-gated — and the reason lands on the row", async ({ page }) => {
+    test.setTimeout(120_000);
+    await loginAsTestAdmin(page);
+    const uuid = await createTempCustomer(page);
+    const displayName = `${MARK} 0`;
+
+    await page.goto("/crm/customers", { waitUntil: "domcontentloaded" });
+    const row = page.locator("tr").filter({ hasText: displayName }).first();
+    await expect(row).toBeVisible({ timeout: 10_000 });
+
+    // ── Row actions → delete. ──
+    await row.getByLabel(/row actions|azioni riga/i).click();
+    await page.getByRole("menuitem", { name: /delete|elimin/i }).last().click();
+
+    // ── THE MERGE: ONE dialog, confirm copy + the required reason combobox. ──
+    const dialog = page.getByRole("dialog");
+    await expect(dialog).toBeVisible();
+    const reasonCombo = dialog.getByTestId("op-confirm-reason");
+    await expect(
+      reasonCombo,
+      "the merged confirm dialog embeds the reason combobox — the dialog merge is the ONLY capture path",
+    ).toBeVisible();
+
+    // ── Confirm is gated: disabled until a reason is chosen. ──
+    const confirmCta = dialog.getByRole("button", { name: /delete|elimin/i }).last();
+    await expect(confirmCta, "confirm must be disabled before a reason is selected").toBeDisabled();
+
+    // ── The vocabulary is the translated seed — never raw dotted keys. ──
+    await reasonCombo.click();
+    const options = page.getByRole("option");
+    await expect(options.first()).toBeVisible({ timeout: 5_000 });
+    const count = await options.count();
+    expect(count, "the seeded reasons vocabulary renders in the combobox").toBeGreaterThanOrEqual(5);
+    for (let i = 0; i < count; i++) {
+      const text = (await options.nth(i).innerText()).trim();
+      expect(text, `option ${i} renders translated copy, never the raw label_key`).not.toMatch(/\./);
+      expect(text.length).toBeGreaterThan(0);
+    }
+
+    // ── Pick the duplicate reason (locale-flexible match), confirm unlocks. ──
+    await options.filter({ hasText: /duplicat/i }).first().click();
+    await expect(confirmCta).toBeEnabled();
+    await confirmCta.click();
+    await expect(dialog).not.toBeVisible({ timeout: 8_000 });
+
+    // ── The row leaves the live list. ──
+    await expect(row).not.toBeVisible({ timeout: 8_000 });
+
+    // ── DB truth: the record carries the reason as the verbatim label_key. ──
+    const db = await getPool().query(
+      "SELECT deleted_at, deleted_at_reason FROM crm.customers WHERE uuid = $1",
+      [uuid],
+    );
+    expect(db.rowCount).toBe(1);
+    expect(db.rows[0].deleted_at, "the delete landed").not.toBeNull();
+    expect(
+      db.rows[0].deleted_at_reason,
+      "the stored reason is the reason row label_key — verbatim, self-contained history",
+    ).toMatch(/\.duplicate$/);
+
+    // ── The column exists hidden-by-default — toggleable, never absent. ──
+    await page.goto("/crm/customers", { waitUntil: "domcontentloaded" });
+    await page.getByTestId("elt-column-selector").first().click();
+    const toggle = page.getByTestId("columns-toggle-deleted_at_reason");
+    await expect(
+      toggle,
+      "the reason column is in the selector — hidden-by-default but NEVER absent",
+    ).toBeVisible();
+    await toggle.click();
+    await page.keyboard.press("Escape");
+
+    // ── Deleted view: the badge renders translated copy, never the raw key. ──
+    const deletedRow = page.locator("tr").filter({ hasText: displayName }).first();
+    await expect(deletedRow).toBeVisible({ timeout: 8_000 });
+    const badgeCell = deletedRow.locator("td").filter({ hasText: /duplicat/i }).first();
+    await expect(
+      badgeCell,
+      "the deleted row renders the reason as translated badge copy",
+    ).toBeVisible();
+
+    await cleanup(page, uuid);
+  });
+
+  test("the reason column never renders in forms — capture happens only in merged dialogs", async ({ page }) => {
+    test.setTimeout(60_000);
+    await loginAsTestAdmin(page);
+
+    await page.goto("/crm/customers/create", { waitUntil: "domcontentloaded" });
+    await expect(page.getByTestId("entity-form-surface")).toBeVisible();
+    await expect(
+      page.getByTestId("entity-form-field-deleted_at_reason"),
+      "the create form never renders the reason column — no form widget exists by contract",
+    ).toHaveCount(0);
+
+    await page.goto("/crm/customers", { waitUntil: "domcontentloaded" });
+    const row = page.locator("tr[data-row-uuid], tbody tr").first();
+    await expect(row).toBeVisible({ timeout: 5_000 });
+    await row.dblclick();
+    const sheet = page.getByTestId("entity-record-sheet");
+    await expect(sheet).toBeVisible({ timeout: 5_000 });
+    await expect(
+      sheet.getByTestId("entity-form-field-deleted_at_reason"),
+      "the record sheet never renders the reason column as an editable field",
+    ).toHaveCount(0);
+  });
+
+  test("the API double-enforces the pair — reasonless or foreign deletes are validation errors", async ({ page }) => {
+    test.setTimeout(60_000);
+    await loginAsTestAdmin(page);
+    const uuid = await createTempCustomer(page);
+
+    // ── Raw DELETE without the reason — the graph mandates it. ──
+    const bare = await page.request.delete(`${CRM}/${uuid}`, { params: { version: "1" } });
+    expect(
+      bare.status(),
+      "a reasonless delete of a @ReasonOf-bound transition is a coded client error, never a silent write",
+    ).toBeGreaterThanOrEqual(400);
+    expect(bare.status()).toBeLessThan(500);
+
+    // ── Raw DELETE with an invented reason — outside the matched vocabulary. ──
+    const foreign = await page.request.delete(`${CRM}/${uuid}`, {
+      params: { version: "1", reason: "invented.not.in.the.vocabulary" },
+    });
+    expect(
+      foreign.status(),
+      "a foreign reason — outside the matched set — is rejected the same way",
+    ).toBeGreaterThanOrEqual(400);
+
+    // ── The row is still alive: nothing wrote. ──
+    const db = await getPool().query("SELECT deleted_at FROM crm.customers WHERE uuid = $1", [uuid]);
+    expect(db.rows[0]?.deleted_at ?? null, "rejected writes never land").toBeNull();
+
+    await cleanup(page, uuid);
+  });
+
+  test("the reasons vocabulary is orphan-protected — deleting every active row is a coded error, zero writes", async ({ page }) => {
+    test.setTimeout(60_000);
+    await loginAsTestAdmin(page);
+
+    const REASONS = "/svc/crm/api/v1/entities/customer_deleted_at_reasons";
+    const list = await page.request.get(`${REASONS}/list?page_size=100`);
+    expect(
+      list.ok(),
+      "the auto-derived reasons vocabulary entity exists and serves its list",
+    ).toBeTruthy();
+    const body = (await list.json()) as {
+      rows?: Array<{ uuid: string; version: number }>;
+      items?: Array<{ uuid: string; version: number }>;
+    };
+    const rows = body.rows ?? body.items ?? [];
+    expect(rows.length, "the seeded vocabulary is populated").toBeGreaterThanOrEqual(5);
+
+    // ── Bulk-deleting ALL of them would orphan the active graph path —
+    //    the whole batch is rejected, atomically. ──
+    const bulk = await page.request.post(`${REASONS}/bulk-delete`, {
+      data: { items: rows.map((r) => ({ uuid: r.uuid, version: Number(r.version) })) },
+    });
+    expect(
+      bulk.status(),
+      "orphaning the active path is a coded client error — virtual referential integrity",
+    ).toBeGreaterThanOrEqual(400);
+    expect(bulk.status()).toBeLessThan(500);
+    const problem = (await bulk.json().catch(() => null)) as { type?: string; detail?: string } | null;
+    expect(
+      problem?.type ?? problem?.detail ?? "",
+      "the RFC7807 problem carries a coded, machine-readable reason",
+    ).toMatch(/in.use|orphan|reason/i);
+
+    // ── Zero writes: every row survived. ──
+    const after = await page.request.get(`${REASONS}/list?page_size=100`);
+    const afterBody = (await after.json()) as { rows?: unknown[]; items?: unknown[] };
+    expect(
+      (afterBody.rows ?? afterBody.items ?? []).length,
+      "the batch rejection is atomic — nothing deleted",
+    ).toBe(rows.length);
+  });
+});
