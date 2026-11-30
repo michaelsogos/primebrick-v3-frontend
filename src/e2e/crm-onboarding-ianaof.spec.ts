@@ -264,5 +264,66 @@ test("the iana-toggle CTA carries the design-system tooltip, never the native ti
       "the zone column exists in the column selector — hidden-by-default, user-toggleable",
     ).toBeVisible({ timeout: 5000 });
   });
+
+  test("tasks 12+13 — the pair widget trigger renders the SHORT shared-helper format and the selected IANA badge", async ({ page }) => {
+    // End-user contract: the closed trigger shows the compact short datetime
+    // (the table-cell vocabulary — never the long "16 maggio 2026 alle ore …")
+    // so the selected IANA zone is visible as a badge WITHOUT opening the
+    // popover. Seeded row, write-once frozen — pure display assertions.
+    test.setTimeout(90_000);
+    await loginAsTestAdmin(page);
+    await page.goto("/crm/customers", { waitUntil: "domcontentloaded" });
+
+    const browserTz = await page.evaluate(() => Intl.DateTimeFormat().resolvedOptions().timeZone);
+    const zone = browserTz === "Asia/Tokyo" ? "America/New_York" : "Asia/Tokyo";
+    // March is discriminative in every shell locale that matters: the short
+    // month ("mar"/"Mar") is always a strict prefix of the long one
+    // ("marzo"/"March") — the long name's presence is the proof of the bug.
+    const INSTANT = "2026-03-15T10:30:00.000Z";
+
+    const pool = getPool();
+    await pool.query(
+      "INSERT INTO crm.customers (code, status, display_name, onboarding_at, onboarding_time_zone) VALUES ($1, $2, $3, $4, $5)",
+      [`I5-${TS}`, "ACTIVE", `E2E IanaOf Trigger ${TS}`, INSTANT, zone],
+    );
+
+    await page.getByTestId("entity-search").locator("input").first().fill(`E2E IanaOf Trigger ${TS}`);
+    const row = page.locator("tr", { hasText: `E2E IanaOf Trigger ${TS}` });
+    await expect(row.first()).toBeVisible({ timeout: 5000 });
+    await row.first().dblclick();
+    const sheet = page.getByTestId("entity-record-sheet");
+    await expect(sheet).toBeVisible({ timeout: 5000 });
+
+    const field = sheet.getByTestId("entity-form-field-onboarding_at");
+    await expect(field, "the pair widget renders in the sheet").toBeVisible({ timeout: 5000 });
+    const trigger = field.locator("button").first();
+    await expect(trigger, "the widget trigger renders").toBeVisible({ timeout: 5000 });
+    const triggerText = (await trigger.innerText()).replace(/s+/g, " ");
+
+    // The month names as the user's own locale renders them — computed live,
+    // never hardcoded: the long month name in the trigger is the long-format
+    // bug; the short one is the contract.
+    const months = await page.evaluate((iso) => {
+      const d = new Date(iso);
+      const long = new Intl.DateTimeFormat(undefined, { month: "long" }).format(d);
+      const short = new Intl.DateTimeFormat(undefined, { month: "short" }).format(d);
+      return { long, short };
+    }, INSTANT);
+    expect(
+      triggerText.toLowerCase().includes(months.long.toLowerCase()) && months.long.toLowerCase() !== months.short.toLowerCase(),
+      `the trigger must NOT render the long month "${months.long}" — short shared-helper format is the contract (got: ${triggerText})`,
+    ).toBe(false);
+    expect(
+      triggerText.toLowerCase(),
+      `the trigger renders the short month "${months.short}" — the table-cell vocabulary`,
+    ).toContain(months.short.toLowerCase());
+
+    // Task 13 — the selected IANA zone is visible as a badge INSIDE the
+    // closed trigger: the user reads the zone without opening the popover.
+    await expect(
+      trigger.getByText(zone, { exact: false }),
+      "the selected IANA zone renders as a badge inside the trigger — visible without opening the popover",
+    ).toBeVisible({ timeout: 5000 });
+  });
 });
 

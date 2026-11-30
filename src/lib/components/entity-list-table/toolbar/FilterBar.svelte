@@ -3,7 +3,7 @@
   import { uiLang } from '$lib/i18n/store.svelte';
   import { Badge } from '@primebrick/ui';
   import { Button } from '@primebrick/ui';
-  import { toDisplayString } from '@primebrick/ui';
+  import { toDisplayString, formatUiDate, formatUiDateTime } from '@primebrick/ui';
   import { FILTER_OPERATOR_KEY } from '@primebrick/ui';
   import { X as XIcon } from '@primebrick/ui/vendor/lucide';
   import { Eraser as EraserIcon } from '@primebrick/ui/vendor/lucide';
@@ -45,12 +45,10 @@
       const date = new Date(isoString);
       if (isNaN(date.getTime())) return isoString;
 
+      // The shared short helpers — the same vocabulary as table cells,
+      // never a hand-rolled long format ("short ovunque", user-ratified).
       const isDateTime = isoString.includes('T') || isoString.includes(':');
-      const options: Intl.DateTimeFormatOptions = isDateTime
-        ? { dateStyle: "long", timeStyle: "medium" }
-        : { dateStyle: "long" };
-
-      return new Intl.DateTimeFormat($uiLang, options).format(date);
+      return isDateTime ? formatUiDateTime(date, $uiLang) : formatUiDate(date, $uiLang);
     } catch {
       return isoString;
     }
