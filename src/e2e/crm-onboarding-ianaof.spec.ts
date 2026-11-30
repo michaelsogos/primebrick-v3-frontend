@@ -20,11 +20,12 @@ import { getPool } from "./helpers/db";
 
 const TS = Date.now();
 const NAME = `E2E IanaOf ${TS}`;
+const NAME4 = `E2E IanaOf List ${TS}`;
 
 test.describe("crm onboarding pair — one widget, atomic write, write-once freeze", () => {
   test.afterAll(async () => {
     const pool = getPool();
-    await pool.query("DELETE FROM crm.customers WHERE display_name = $1", [NAME]);
+    await pool.query("DELETE FROM crm.customers WHERE display_name IN ($1, $2)", [NAME, NAME4]);
   });
 
   test("one coordinated widget writes both columns, then the pair freezes", async ({ page }) => {
@@ -176,4 +177,92 @@ test("the iana-toggle CTA carries the design-system tooltip, never the native ti
       "after the mode flip the copy switches to the record-mode hint — mode-aware contract intact",
     ).toBeVisible({ timeout: 5000 });
   });
+
+  test("pillar 4 — the list renders the zone-aware toggle column, the zone column hidden-by-default", async ({ page }) => {
+    // Coverage pinning of the list side: a row whose stored zone differs
+    // from the browser zone MUST render differently when the toggle flips,
+    // the zone id badge appears in record mode only, and the raw zone string
+    // is nowhere in the default table (no zone column, no badge).
+    test.setTimeout(90_000);
+    await loginAsTestAdmin(page);
+    await page.goto("/crm/customers", { waitUntil: "domcontentloaded" });
+
+    const browserTz = await page.evaluate(() => Intl.DateTimeFormat().resolvedOptions().timeZone);
+    const zone = browserTz === "Asia/Tokyo" ? "America/New_York" : "Asia/Tokyo";
+    const INSTANT = "2026-03-15T10:30:00.000Z";
+
+    const pool = getPool();
+    await pool.query(
+      "INSERT INTO crm.customers (code, status, display_name, onboarding_at, onboarding_time_zone) VALUES ($1, $2, $3, $4, $5)",
+      [`I4-${TS}`, "ACTIVE", NAME4, INSTANT, zone],
+    );
+
+    await page.getByTestId("entity-search").locator("input").first().fill(NAME4);
+    const row = page.locator("tr", { hasText: NAME4 });
+    await expect(row.first()).toBeVisible({ timeout: 5000 });
+
+    // Browser mode (the default): the zone id is NOWHERE in the rendered
+    // table — no zone column (hidden-by-default), no badge.
+    const table = page.locator("table").first();
+    expect(
+      (await table.innerText()).includes(zone),
+      "the zone id appears nowhere in the default render — zone column hidden-by-default, no badge in browser mode",
+    ).toBe(false);
+    const browserModeText = await row.first().innerText();
+
+    // Flip the toggle — record mode: the cell conversion visibly changes
+    // and the zone id badge appears inside the instant column.
+    const cta = page.locator("[data-pb-datetime-iana-toggle]").first();
+    await cta.click();
+    await expect(
+      page.locator("table").first().getByText(zone, { exact: false }).first(),
+      "record mode: the zone id badge renders with the stored IANA of the row",
+    ).toBeVisible({ timeout: 5000 });
+    const recordModeText = await row.first().innerText();
+    expect(
+      recordModeText,
+      "the flip visibly changes the rendered instant — browser zone vs the row's stored zone",
+    ).not.toBe(browserModeText);
+
+    // The conversion is the RIGHT one — the wall-clock of the instant as each
+    // zone shows it, format-agnostic: extract the rendered clock times and
+    // compare against the zone truth computed with plain Intl numbers (never
+    // string equality on localized formats — the session locale is not ours
+    // to control, AM/PM vs 24h is a rendering choice).
+    const clockOf = (text: string): [number, number] => {
+      const m = text.match(/(\d{1,2}):(\d{2})(?::\d{2})?\s*(AM|PM)?/i);
+      if (!m) throw new Error(`no clock time in cell text: ${JSON.stringify(text)}`);
+      let h = parseInt(m[1], 10);
+      if (m[3]?.toUpperCase() === "PM" && h < 12) h += 12;
+      if (m[3]?.toUpperCase() === "AM" && h === 12) h = 0;
+      return [h, parseInt(m[2], 10)];
+    };
+    const zoneClock = (tz: string): [number, number] => {
+      const parts = new Intl.DateTimeFormat("en-GB", {
+        timeZone: tz,
+        hour: "numeric",
+        minute: "2-digit",
+        hour12: false,
+      }).formatToParts(new Date(INSTANT));
+      const num = (type: string) => parseInt(parts.find((x) => x.type === type)?.value ?? "", 10);
+      return [num("hour") % 24, num("minute")];
+    };
+    expect(
+      clockOf(recordModeText),
+      "record mode renders the instant in the row's stored zone — the wall-clock a user in that zone reads",
+    ).toEqual(zoneClock(zone));
+    expect(
+      clockOf(browserModeText),
+      "browser mode renders the instant in the user's own zone — the two modes are distinct conversions",
+    ).toEqual(zoneClock(browserTz));
+
+    // The zone column EXISTS but stays hidden-by-default: present as a
+    // toggleable entry in the column selector, absent from the table.
+    await page.getByTestId("elt-column-selector").first().click();
+    await expect(
+      page.getByTestId("columns-toggle-onboarding_time_zone"),
+      "the zone column exists in the column selector — hidden-by-default, user-toggleable",
+    ).toBeVisible({ timeout: 5000 });
+  });
 });
+
