@@ -36,7 +36,7 @@
   import { Accordion, Badge, Button, DynamicIcon, SheetPanelFooter, SheetPanelLayout, toDisplayString } from '@primebrick/ui';
   import EntityFormSurface from '$lib/entity-form/EntityFormSurface.svelte';
   import EntityRecordUid from '../EntityRecordUid.svelte';
-  import { openSheet, setSheetCloseGuard } from '$lib/shell/sheets/sheet-manager.svelte';
+  import { closeSheet, openSheet, setSheetCloseGuard } from '$lib/shell/sheets/sheet-manager.svelte';
   import { isEntityOpAllowed } from '$lib/permissions.svelte';
   import { useAuditBox } from '$lib/composables/useAuditBox';
   import type { AuditData } from '$lib/utils/audit-data';
@@ -240,23 +240,14 @@
   );
 
   /** Post-commit — the surface already rebaselined, notified the parent
-   *  list and cleared the draft slot; the panel owns the morph. */
+   *  list and cleared the draft slot. The save CLOSES the sheet universally
+   *  (user-ratified contract 2026-11-30, create and update alike): the user
+   *  lands back on the list, which the already-fired BroadcastChannel refresh
+   *  repaints with the committed truth — the list IS the post-save surface. */
   function onsaved(row: Record<string, unknown> | null, op: 'create' | 'update') {
     if (!row) return;
-    if (op === 'update') {
-      record = row;
-      editing = false;
-      return;
-    }
-    // create → morph into update on the created row: the served record
-    // is the source of truth, never the echoed payload — canonical re-GET.
-    const uid = meta?.uid ?? 'uuid';
-    resolvedValue = row[uid];
-    heroUid = resolvedValue;
-    mode = 'update';
     editing = false;
-    record = row;
-    void load();
+    closeSheet();
   }
 
   /** Pencil toggle — OFF is the silent-discard path by contract: pending
