@@ -82,6 +82,17 @@ test.describe("crm onboarding pair — one widget, atomic write, write-once free
       .locator('[data-slot="popover-content"]')
       .filter({ has: page.locator('[data-slot="wheel-picker"]') });
     await expect(popover, "the date picker popover opens").toBeVisible({ timeout: 5000 });
+    // The timezone combo inside the popover is addressable by its kebab
+    // testid — the contract the revert accidentally rolled back (the fix
+    // existed as 0488b2f and was lost restoring the pre-inline state).
+    // The zone combo lives inside the Time tab — the user switches tabs to
+    // reach it, exactly like the end user does.
+    await popover.locator("button[aria-pressed]").last().click();
+    await expect(
+      popover.getByTestId("date-wheel-picker-timezone"),
+      "the timezone combo exposes its data-testid in the DOM — kebab-case contract",
+    ).toBeVisible({ timeout: 5000 });
+    await popover.locator("button[aria-pressed]").first().click();
     // The component's documented keyboard contract: ↑/↓ step the focused
     // wheel column, Enter confirms the dropdown (same as the Done CTA).
     // The wheels initialize to today, so ONE step composes a full pick.
