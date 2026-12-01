@@ -1,0 +1,62 @@
+import { test, expect } from "@playwright/test";
+import { loginAsTestAdmin } from "./helpers/admin-login";
+import { extJsonParse } from "@primebrick/core";
+
+/**
+ * audit-actors census — the WIRE contract end-user proof on the real stack
+ * (combo-api-pagination-plan.md, tasks 1+2). The dal-level spec proves the
+ * SQL semantics; this spec proves the envelope reaches the consumer through
+ * the gateway: pagination shape, ordering groups, server-side search.
+ */
+
+const JOB = "/svc/job/api/v1/entities/job_trigger/audit-actors";
+
+interface CensusEnvelope {
+  items: { value: string; label: string }[];
+  page: number;
+  page_size: number;
+  total: number | string | bigint;
+}
+
+test.describe("audit-actors census — wire contract", () => {
+  test("the endpoint answers the paged envelope: items + page + page_size + total", async ({ page }) => {
+    await loginAsTestAdmin(page);
+    const res = await page.request.get(`${JOB}?page=1&page_size=5`);
+    expect(res.status()).toBe(200);
+    const body = extJsonParse<CensusEnvelope>(await res.text());
+    expect(Array.isArray(body.items)).toBe(true);
+    expect(Number(body.page)).toBe(1);
+    expect(Number(body.page_size)).toBe(5);
+    expect(body.items.length).toBeLessThanOrEqual(5);
+    expect(Number(body.total)).toBeGreaterThan(0);
+  });
+
+  test("ordering groups: every resolved-name actor precedes every unresolved uuid", async ({ page }) => {
+    await loginAsTestAdmin(page);
+    const res = await page.request.get(`${JOB}?page=1&page_size=100`);
+    const body = extJsonParse<CensusEnvelope>(await res.text());
+    const uuidRe = /^[0-9a-f-]{36}$/i;
+    const isResolved = (i: { value: string; label: string }) => i.label !== i.value;
+    const firstUnresolvedUuid = body.items.findIndex((i) => !isResolved(i) && uuidRe.test(i.value));
+    const lastResolved = body.items.map((i, ix) => (isResolved(i) ? ix : -1)).filter((ix) => ix >= 0).pop() ?? -1;
+    if (firstUnresolvedUuid >= 0 && lastResolved >= 0) {
+      expect(lastResolved, "no resolved actor after an unresolved uuid").toBeLessThan(firstUnresolvedUuid);
+    }
+  });
+
+  test("search filters server-side: total shrinks and items match", async ({ page }) => {
+    await loginAsTestAdmin(page);
+    const all = extJsonParse<CensusEnvelope>(await (await page.request.get(`${JOB}?page=1&page_size=100`)).text());
+    const probe = all.items.find((i) => i.label.length >= 3);
+    expect(probe, "at least one census actor exists").toBeTruthy();
+    const term = probe!.label.slice(0, 4);
+    const res = await page.request.get(`${JOB}?page=1&page_size=100&search=${encodeURIComponent(term)}`);
+    const filtered = extJsonParse<CensusEnvelope>(await res.text());
+    expect(filtered.items.length).toBeGreaterThan(0);
+    expect(Number(filtered.total)).toBeLessThanOrEqual(Number(all.total));
+    for (const item of filtered.items) {
+      const hay = `${item.label} ${item.value}`.toLowerCase();
+      expect(hay).toContain(term.toLowerCase());
+    }
+  });
+});
