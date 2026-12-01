@@ -60,6 +60,16 @@ export interface AuditActorOptionsApi {
 	ensureSelectedLabels: (values: string[]) => void;
 }
 
+/** Row enrichment rides the census wire group (never re-derived client-side):
+ *  1 = resolved person → user/sky; 2 = fictitious system writer → bot/amber;
+ *  3 = orphan uuid → ghost/zinc. The glyph+color say "not a real user"
+ *  before a single label is read. */
+function actorChrome(group: number): { _icon: string; _icon_color: string } {
+	if (group === 2) return { _icon: 'bot', _icon_color: 'amber-500' };
+	if (group === 3) return { _icon: 'ghost', _icon_color: 'zinc-400' };
+	return { _icon: 'user', _icon_color: 'sky-500' };
+}
+
 export function useAuditActorOptions(
 	entity: () => string | undefined,
 	service: () => string | undefined = () => undefined,
@@ -96,7 +106,7 @@ export function useAuditActorOptions(
 				items?: { value: string; label?: string }[];
 				total?: number | string;
 			}>(await res.text());
-			const mapped = (data.items ?? []).map((i) => ({ value: i.value, label: i.label ?? i.value, _icon: 'user', _icon_color: 'sky-500' }));
+			const mapped = (data.items ?? []).map((i) => ({ value: i.value, label: i.label ?? i.value, ...actorChrome(Number(i.group ?? 1)) }));
 			_state.options = append ? [..._state.options, ...mapped] : mapped;
 			_state.total = Number(data.total ?? 0);
 			page = nextPage;
@@ -161,7 +171,7 @@ export function useAuditActorOptions(
 					const data = extJsonParse<{ items?: { value: string; label?: string }[] }>(await res.text());
 					const found = (data.items ?? [])
 						.filter((i) => i.value === v)
-						.map((i) => ({ value: i.value, label: i.label ?? i.value, _icon: 'user', _icon_color: 'sky-500' }));
+						.map((i) => ({ value: i.value, label: i.label ?? i.value, ...actorChrome(Number(i.group ?? 1)) }));
 					if (found.length === 0) return;
 					_state.options = [
 						...found.filter((f) => !_state.options.some((o) => o.value === f.value)),

@@ -206,4 +206,32 @@ test.describe("combo server paging — end-user results", () => {
     }
   });
 
+  test("group-differentiated icons: people user/sky, fictitious writers bot, orphan uuids ghost", async ({ page }) => {
+    const popover = await openCreatedByCombo(page);
+    const rows = popover.locator('[data-slot="command-item"]');
+    await expect(rows.first()).toBeVisible({ timeout: 10_000 });
+    const count = await rows.count();
+    expect(count).toBeGreaterThan(0);
+    const uuidRe = /^[0-9a-f-]{36}$/i;
+    let sawUser = false;
+    let sawBot = false;
+    let sawGhost = false;
+    for (let i = 0; i < count; i++) {
+      const text = (await rows.nth(i).innerText()).trim();
+      const firstLine = text.split("\n")[0] ?? "";
+      if (uuidRe.test(firstLine)) {
+        await expect(rows.nth(i).locator("svg.lucide-ghost").first(), `orphan row #${i} carries ghost`).toBeVisible();
+        sawGhost = true;
+      } else if (/^(system:|migration-)/.test(firstLine)) {
+        await expect(rows.nth(i).locator("svg.lucide-bot").first(), `fictitious row #${i} carries bot`).toBeVisible();
+        sawBot = true;
+      } else if (!sawUser) {
+        await expect(rows.nth(i).locator("svg.lucide-user").first(), `person row #${i} carries user`).toBeVisible();
+        sawUser = true;
+      }
+      if (sawUser && sawBot && sawGhost) break;
+    }
+    expect(sawUser, "at least one real person row visible").toBe(true);
+  });
+
 });

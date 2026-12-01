@@ -12,7 +12,7 @@ import { extJsonParse } from "@primebrick/core";
 const JOB = "/svc/job/api/v1/entities/job_trigger/audit-actors";
 
 interface CensusEnvelope {
-  items: { value: string; label: string }[];
+  items: { value: string; label: string; group: number }[];
   page: number;
   page_size: number;
   total: number | string | bigint;
@@ -70,4 +70,27 @@ test.describe("audit-actors census — wire contract", () => {
     const accepted = await page.request.get(`${JOB}?page=1&page_size=250`);
     expect(accepted.status()).toBe(200);
   });
+
+  test("every item carries its ordering group (1=person, 2=fictitious writer, 3=orphan uuid)", async ({ page }) => {
+    await loginAsTestAdmin(page);
+    const res = await page.request.get(`${JOB}?page=1&page_size=100`);
+    const body = extJsonParse<CensusEnvelope>(await res.text());
+    expect(body.items.length).toBeGreaterThan(0);
+    for (const item of body.items) {
+      expect([1, 2, 3], `${item.value} carries a valid group`).toContain(Number(item.group));
+    }
+    // group coherence: resolved-name rows are group 1; bare uuids with
+    // label===value are group 3; fictitious writers in between are group 2.
+    const uuidRe = /^[0-9a-f-]{36}$/i;
+    for (const item of body.items) {
+      if (uuidRe.test(item.value) && item.label === item.value) {
+        expect(Number(item.group), `orphan ${item.value} is group 3`).toBe(3);
+      }
+    }
+    // non-decreasing order — the wire ordering contract rides the group
+    const groups = body.items.map((i) => Number(i.group));
+    const sorted = [...groups].sort((a, b) => a - b);
+    expect(groups).toEqual(sorted);
+  });
+
 });
