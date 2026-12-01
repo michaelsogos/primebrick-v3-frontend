@@ -124,7 +124,11 @@ export function useAuditActorOptions(
 	function onSearchInput(q: string) {
 		if (!base) return;
 		const committed = defaultSearchGate(q) ? q : '';
-		if (committed === search && page === 1) return;
+		// Dedupe on the committed query alone — never on the page counter:
+		// after the user has scrolled (page > 1) a repeated same-query input
+		// must stay a no-op, or it would refetch page 1 in replace mode and
+		// reset the entire list (and the scroll position with it).
+		if (committed === search) return;
 		clearTimeout(debounceTimer);
 		debounceTimer = setTimeout(() => {
 			search = committed;

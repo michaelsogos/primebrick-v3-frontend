@@ -105,4 +105,91 @@ test.describe("combo server paging — end-user results", () => {
     await expect.poll(() => searchRequests.length, { timeout: 8_000 }).toBeGreaterThan(0);
     expect(decodeURIComponent(searchRequests[0])).toContain("search=prime");
   });
+
+  test("REAL user scroll (wheel): pages stream in, scroll never jumps to top, records beyond 100 reachable", async ({ page }) => {
+    const popover = await openCreatedByCombo(page);
+    const list = popover.locator('[data-slot="command-list"]');
+    await expect(list).toBeVisible({ timeout: 5_000 });
+
+    // Instrument BEFORE scrolling: mutation observer records whether item
+    // DOM nodes are destroyed/recreated (key-rebuild) vs preserved.
+    await list.evaluate((el) => {
+      const w = window as unknown as { __comboMutations: { removed: number; added: number } };
+      w.__comboMutations = { removed: 0, added: 0 };
+      const obs = new MutationObserver((mutations) => {
+        for (const m of mutations) {
+          m.removedNodes.forEach((n) => {
+            if (n instanceof HTMLElement && n.dataset.slot === "command-item") w.__comboMutations.removed++;
+          });
+          m.addedNodes.forEach((n) => {
+            if (n instanceof HTMLElement && n.dataset.slot === "command-item") w.__comboMutations.added++;
+          });
+        }
+      });
+      obs.observe(el, { childList: true, subtree: true });
+    });
+
+    // Wheel-scroll like a real user: mouse over the list, repeated wheel
+    // ticks — never a programmatic scrollTo.
+    const box = await list.boundingBox();
+    expect(box).toBeTruthy();
+    await page.mouse.move(box!.x + box!.width / 2, box!.y + box!.height / 2);
+
+    const scrollSamples: number[] = [];
+    for (let i = 0; i < 40; i++) {
+      await page.mouse.wheel(0, 400);
+      await page.waitForTimeout(120);
+      scrollSamples.push(await list.evaluate((el) => el.scrollTop));
+      // stop early once deep enough — beyond the first 100 items
+      const rendered = await list.locator('[data-slot="command-item"]').count();
+      if (rendered > 100 && scrollSamples[scrollSamples.length - 1] > 500) break;
+    }
+
+    // let the append settling complete (fetch + reactive flush)
+    await page.waitForTimeout(1500);
+
+    const finalScrollTop = await list.evaluate((el) => el.scrollTop);
+    const mutations = await list.evaluate(() => (window as unknown as { __comboMutations: { removed: number; added: number } }).__comboMutations);
+    const renderedItems = await list.locator('[data-slot="command-item"]').count();
+
+    // EVIDENCE rows — logged for the RED diagnosis, not assertions:
+    console.log("EVIDENCE mutations:", JSON.stringify(mutations), "rendered:", renderedItems, "finalScrollTop:", finalScrollTop);
+
+    // THE END-USER CONTRACT:
+    // 1. the user CAN reach records beyond the first 100 — the whole point
+    //    of the vertical (this is what the user cannot do today).
+    expect(renderedItems, "records beyond the first page must be reachable by scrolling").toBeGreaterThan(100);
+    // 2. the scroll NEVER jumps back to top — position survives the append.
+    expect(finalScrollTop, "scroll position survives — no flick to top").toBeGreaterThan(0);
+  });
+
+  test("REAL user scroll (arrow keys): highlight-driven scroll survives the append — no reset to first item", async ({ page }) => {
+    const popover = await openCreatedByCombo(page);
+    const list = popover.locator('[data-slot="command-list"]');
+    await expect(list).toBeVisible({ timeout: 5_000 });
+
+    // the user walks the list with arrow-down — the highlight moves, the
+    // list scrolls under it, the append zone arrives.
+    const input = popover.locator("[cmdk-input], input").first();
+    await input.focus();
+    const seen: { scrollTop: number; highlighted: string | null }[] = [];
+    for (let i = 0; i < 120; i++) {
+      await page.keyboard.press("ArrowDown");
+      await page.waitForTimeout(60);
+      if (i % 20 === 0) {
+        seen.push({
+          scrollTop: await list.evaluate((el) => el.scrollTop),
+          highlighted: await list.locator("[data-selected]").first().getAttribute("data-value").catch(() => null),
+        });
+      }
+    }
+    await page.waitForTimeout(1500);
+
+    const finalScrollTop = await list.evaluate((el) => el.scrollTop);
+    const renderedItems = await list.locator('[data-slot="command-item"]').count();
+    console.log("EVIDENCE arrows rendered:", renderedItems, "finalScrollTop:", finalScrollTop, "samples:", JSON.stringify(seen));
+
+    expect(renderedItems, "records beyond the first page must be reachable with arrow keys").toBeGreaterThan(100);
+    expect(finalScrollTop, "arrow-driven scroll position survives the append — no reset to top").toBeGreaterThan(0);
+  });
 });
