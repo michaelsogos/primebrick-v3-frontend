@@ -164,17 +164,23 @@ test.describe("crm customers — @ReasonOf delete-reason contract", () => {
     await loginAsTestAdmin(page);
     const uuid = await createTempCustomer(page);
 
+    // ── The live version — optimistic concurrency is exact, never assumed. ──
+    const vrow = await getPool().query("SELECT version FROM crm.customers WHERE uuid = $1", [uuid]);
+    const liveVersion = String(vrow.rows[0]?.version ?? 1);
+
     // ── Raw DELETE without the reason — the graph mandates it. ──
-    const bare = await page.request.delete(`${CRM}/${uuid}`, { params: { version: "1" } });
+    const bare = await page.request.delete(`${CRM}/${uuid}`, { params: { version: liveVersion } });
     expect(
       bare.status(),
       "a reasonless delete of a @ReasonOf-bound transition is a coded client error, never a silent write",
     ).toBeGreaterThanOrEqual(400);
     expect(bare.status()).toBeLessThan(500);
 
-    // ── Raw DELETE with an invented reason — outside the matched vocabulary. ──
+    // ── Raw DELETE with an invented reason — outside the matched vocabulary.
+    //    The first-class wire is the reasons envelope (bracket notation,
+    //    keyed by the source field): `reasons[deleted_at]=<label_key>`. ──
     const foreign = await page.request.delete(`${CRM}/${uuid}`, {
-      params: { version: "1", reason: "invented.not.in.the.vocabulary" },
+      params: { version: liveVersion, "reasons[deleted_at]": "invented.not.in.the.vocabulary" },
     });
     expect(
       foreign.status(),
@@ -184,6 +190,31 @@ test.describe("crm customers — @ReasonOf delete-reason contract", () => {
     // ── The row is still alive: nothing wrote. ──
     const db = await getPool().query("SELECT deleted_at FROM crm.customers WHERE uuid = $1", [uuid]);
     expect(db.rows[0]?.deleted_at ?? null, "rejected writes never land").toBeNull();
+
+    // ── The positive case seals the causality: a VALID reason is accepted
+    //    through the same wire — foreign rejection is about foreignness,
+    //    never about the envelope itself. ──
+    const vocab = await getPool().query(
+      "SELECT label_key FROM crm.customers_deleted_at_reasons WHERE deleted_at IS NULL ORDER BY sort LIMIT 1",
+    );
+    const validKey = vocab.rows[0]?.label_key as string;
+    expect(validKey, "the seeded vocabulary serves at least one active reason").toBeTruthy();
+    const accepted = await page.request.delete(`${CRM}/${uuid}`, {
+      params: { version: liveVersion, "reasons[deleted_at]": validKey },
+    });
+    const acceptedBody = await accepted.text().catch(() => "");
+    expect(
+      accepted.status(),
+      `a valid reason through the reasons envelope is accepted — wire says: ${acceptedBody.slice(0, 300)}`,
+    ).toBeLessThan(400);
+    const landed = await getPool().query("SELECT deleted_at, deleted_at_reason FROM crm.customers WHERE uuid = $1", [
+      uuid,
+    ]);
+    expect(landed.rows[0]?.deleted_at, "the accepted delete lands").not.toBeNull();
+    expect(
+      landed.rows[0]?.deleted_at_reason,
+      "the reason rides the same write — verbatim label_key, self-contained history",
+    ).toBe(validKey);
 
     await cleanup(page, uuid);
   });
