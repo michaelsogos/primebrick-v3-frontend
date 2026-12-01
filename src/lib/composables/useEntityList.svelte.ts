@@ -36,6 +36,7 @@
  */
 import { browser } from '$app/environment';
 import { onDestroy } from 'svelte';
+import { afterNavigate } from '$app/navigation';
 import { SvelteURLSearchParams } from 'svelte/reactivity';
 import { apiFetchWithTimeout } from '$lib/api';
 import { extJsonParse, extJsonStringify } from '$lib/api-ext';
@@ -252,6 +253,29 @@ export function useEntityList<TRow extends Record<string, unknown>>(opts: UseEnt
     );
   }
 
+  /** Last location.search the URL-apply ran for — the afterNavigate re-parse
+   *  skips identical applications (init already covers the first one). */
+  let urlSearchApplied: string | null = null;
+
+  /** URL filters WIN — replace semantics, never merge. When the location
+   *  carries filters the view must be EXACTLY the link's specification:
+   *  persisted/manual criteria are replaced wholesale, so a deep link can
+   *  never be polluted by stale state and positional url-filter-N ids of
+   *  two independent parse events can never coexist (each_key_duplicate).
+   *  Search/search_in apply only when present in the URL — absence does
+   *  not clear them. */
+  function applyUrlFiltersReplace(search: string) {
+    const url = parseUrlFilters(new SvelteURLSearchParams(search));
+    if (!url.hasUrlFilters) return;
+    _state.filterValues = { ...url.filterValues };
+    _state.advancedFilters = [...url.advancedFilters];
+    if (url.search) {
+      _state.search = url.search;
+      _state.appliedSearch = url.search;
+    }
+    if (url.searchIn.length) _state.searchInKeys = url.searchIn;
+  }
+
   function restorePersistentState() {
     if (stateRestored) return;
     stateRestored = true;
@@ -351,19 +375,8 @@ export function useEntityList<TRow extends Record<string, unknown>>(opts: UseEnt
         _state.search = srch;
         _state.appliedSearch = srch;
       }
-      // URL filters WIN over persisted state — `filteredListHref` deep
-      // links (ref_count / reverse_ref navigation) must land applied,
-      // before the first loadRows ships them.
-      const url = parseUrlFilters(new SvelteURLSearchParams(window.location.search));
-      if (url.hasUrlFilters) {
-        _state.filterValues = { ..._state.filterValues, ...url.filterValues };
-        if (url.advancedFilters.length) _state.advancedFilters = [..._state.advancedFilters, ...url.advancedFilters];
-        if (url.search) {
-          _state.search = url.search;
-          _state.appliedSearch = url.search;
-        }
-        if (url.searchIn.length) _state.searchInKeys = url.searchIn;
-      }
+      applyUrlFiltersReplace(window.location.search);
+      urlSearchApplied = window.location.search;
     } catch {
       // ignore bad storage payloads
     }
@@ -415,6 +428,19 @@ export function useEntityList<TRow extends Record<string, unknown>>(opts: UseEnt
    *  stale data). Also aborts the in-flight list fetch and clears the
    *  search debounce so no work at all continues for a dead instance. */
   let destroyed = false;
+  afterNavigate(({ to, type }) => {
+    if (!to) return;
+    if (type === 'enter' || destroyed) return;
+    const search = to.url.search;
+    if (!search || search === urlSearchApplied) return;
+    // Same-page deep-link navigation: replace state wholesale, then reload —
+    // without this the assistant's filtered navigation is a silent no-op
+    // whenever the user is already on the list.
+    applyUrlFiltersReplace(search);
+    urlSearchApplied = search;
+    if (_state.bootstrapped) void refreshRows();
+  });
+
   onDestroy(() => {
     destroyed = true;
     activeListController?.abort();

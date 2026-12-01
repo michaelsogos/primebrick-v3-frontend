@@ -280,13 +280,15 @@ test.describe("elt filters widget parity", () => {
     // Governed-vocabulary field — the operator set collapses to equality:
     // a combobox value picker can never fill contains/startsWith/endsWith
     // (user-reported: "starts with" on a timezone picker is nonsense).
+    // Count 4 = =/!= plus the null-tests IS NULL/IS NOT NULL offered on
+    // every nullable column since the null-test vertical (2026-12-01).
     const opLabel = page.locator("label", { hasText: /\boperator\b/i }).first();
     const opId = await opLabel.getAttribute("for");
     await page.locator(`[id="${opId}"]`).click();
     const opPopover = page.locator("[data-popover-content], [cmdk-list]").last();
     await expect(opPopover).toBeVisible({ timeout: 5_000 });
     const opRows = opPopover.locator("[cmdk-item], [role='option']");
-    await expect(opRows).toHaveCount(2, { timeout: 5_000 });
+    await expect(opRows).toHaveCount(4, { timeout: 5_000 });
     await page.keyboard.press("Escape");
 
     // Value → first census emit offered (multi combo on the filter surface).
