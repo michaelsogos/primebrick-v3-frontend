@@ -192,36 +192,101 @@ test.describe("elt filters widget parity", () => {
     await page.keyboard.press("Escape");
   });
 
-  test("audit actor combo renders display_name labels — never raw uuids on screen", async ({ page }) => {
-    // Capture the governed vocabulary: value = actor (uuid OR fictitious
-    // writer), label = user_profiles.display_name when the uuid resolves,
-    // else the raw actor. The combo MUST render `label`.
-    const respPromise = page.waitForResponse(
-      (r) => r.url().includes("/entities/job_trigger/audit-actors") && r.status() === 200,
-      { timeout: 5_000 },
-    );
+  test("audit actor combo — stable node, search-to-find, scroll-to-find, never raw uuids", async ({ page }) => {
+    // Task 8 redesign (combo-api-pagination-plan.md): never first-N
+    // visibility — the REAL user paths are the contract:
+    //   1. the combobox node is NEVER replaced while async state lands —
+    //      a click in that window must not die on a dead node;
+    //   2. search-to-find: typing in the popover hits the server and the
+    //      target renders with its display_name;
+    //   3. scroll-to-find: an item beyond the first render window appears
+    //      by scrolling — the user reaching for it, not the first page;
+    //   4. uuid contract over ALL rendered rows: a row showing a raw uuid
+    //      must be a genuine orphan (value === label on the wire) — no
+    //      silent-skip guard: a census without resolvable actors FAILS.
+    const census: { url: string; items: { value: string; label: string }[] }[] = [];
+    page.on("response", async (res) => {
+      if (res.url().includes("/entities/job_trigger/audit-actors") && res.status() === 200) {
+        const body = extJsonParse(await res.text()) as { items: { value: string; label: string }[] };
+        census.push({ url: res.url(), items: body.items });
+      }
+    });
     await page.goto(TRIGGERS, { waitUntil: "domcontentloaded" });
     await expect(page.locator("table tbody tr").first()).toBeVisible({ timeout: 5_000 });
     await openFiltersSheet(page);
-    const items = (await (await respPromise).text().then((t) => extJsonParse<Record<string, unknown>>(t))).items as { value: string; label: string }[];
-    expect(items.length).toBeGreaterThan(0);
 
     const { control } = await labeledControl(page, /created.?by/i);
+    const handle = await control.elementHandle();
+    expect(handle, "combobox handle captured").toBeTruthy();
+
+    // The census fetch lands AFTER the control mounts — wait for it, let
+    // the reactive dust settle, then the captured node must STILL be the
+    // live one in the DOM.
+    await expect.poll(() => census.length, { timeout: 8_000 }).toBeGreaterThan(0);
+    await expect
+      .poll(async () => page.evaluate((el) => el!.isConnected, handle), { timeout: 5_000 })
+      .toBe(true);
+    const nodeAlive = await page.evaluate((el) => el!.isConnected, handle);
+    expect(
+      nodeAlive,
+      "the combobox node was REPLACED while the census landed — user clicks in that window die on a dead node",
+    ).toBe(true);
+
     await control.click();
     const popover = page.locator("[data-popover-content], [cmdk-list]").last();
     await expect(popover).toBeVisible({ timeout: 5_000 });
+    const list = popover.locator('[data-slot="command-list"]');
+    const rows = () => list.locator('[data-slot="command-item"]');
 
-    for (const item of items.slice(0, 5)) {
-      await expect(popover.getByText(item.label, { exact: true }).first()).toBeVisible();
+    // — search-to-find ————————————————————————————————————————
+    const page1 = census[0].items;
+    const resolved = page1.find((i) => /^[0-9a-f-]{36}$/i.test(i.value) && i.label !== i.value);
+    expect(
+      resolved,
+      "census page 1 carries no resolved person — the uuid contract would be unverifiable (silent-skip forbidden)",
+    ).toBeTruthy();
+    const fragment = resolved!.label.slice(0, Math.max(4, Math.ceil(resolved!.label.length / 2)));
+    await popover.locator("input").first().fill(fragment);
+    await expect
+      .poll(() => census.some((c) => decodeURIComponent(c.url).includes("search=")), { timeout: 5_000 })
+      .toBe(true);
+    await expect(rows().getByText(resolved!.label, { exact: true }).first()).toBeVisible({ timeout: 5_000 });
+
+    // — uuid contract over ALL rendered rows ————————————————————————
+    const wireByValue = new Map(page1.map((i) => [i.value, i.label]));
+    const rowTexts = await rows().allTextContents();
+    expect(rowTexts.length, "search result rows rendered").toBeGreaterThan(0);
+    for (const text of rowTexts) {
+      const trimmed = text.trim();
+      if (/^[0-9a-f-]{36}$/i.test(trimmed)) {
+        const wireLabel = wireByValue.get(trimmed);
+        expect(
+          wireLabel === undefined || wireLabel === trimmed,
+          `raw uuid ${trimmed} on screen but the wire resolves it to "${wireLabel}" — the user sees a dead reference`,
+        ).toBe(true);
+      }
     }
-    // A uuid actor with a resolved profile shows display_name — the raw
-    // uuid string must NOT appear as an option.
-    const resolved = items.find(
-      (i) => /^[0-9a-f-]{36}$/i.test(i.value) && i.label !== i.value,
-    );
-    if (resolved) {
-      await expect(popover.getByText(resolved.label, { exact: true }).first()).toBeVisible();
-      await expect(popover.getByText(resolved.value, { exact: true })).toHaveCount(0);
+
+    // — scroll-to-find —————————————————————————————————————————
+    await popover.locator("input").first().fill("");
+    await expect.poll(async () => rows().count(), { timeout: 5_000 }).toBeGreaterThan(10);
+    // an item deep in page 1 — beyond the initial render window — is the
+    // reach target; scroll the REAL user way (wheel over the list).
+    const deep = page1[Math.min(30, page1.length - 1)];
+    const deepRow = rows().getByText(deep.label, { exact: true }).first();
+    if (await deepRow.isVisible().catch(() => false)) {
+      // already rendered — the window is wider than assumed; fine, the
+      // reach is trivially satisfied and the assertion below is moot.
+    } else {
+      const box = await list.boundingBox();
+      expect(box, "list geometry").toBeTruthy();
+      await page.mouse.move(box!.x + box!.width / 2, box!.y + box!.height / 2);
+      for (let step = 0; step < 30; step++) {
+        await page.mouse.wheel(0, 300);
+        await page.waitForTimeout(90);
+        if (await deepRow.isVisible().catch(() => false)) break;
+      }
+      await expect(deepRow, `deep item "${deep.label}" appears by scrolling — the user reaching past the first window`).toBeVisible();
     }
     await page.keyboard.press("Escape");
   });
