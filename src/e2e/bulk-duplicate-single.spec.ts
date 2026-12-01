@@ -52,7 +52,7 @@ test.describe("bulk duplicate — one selected row is enough", () => {
     await expect(dialog).toBeVisible({ timeout: 5000 });
     await dialog.locator("button").last().click();
 
-    await expect(dialog, "the dialog closes — the duplication completed").toBeHidden({ timeout: 10000 });
+    await expect(dialog, "the dialog closes — the duplication completed").toBeHidden({ timeout: 5000 });
 
     const pool = getPool();
     const count = await pool.query("SELECT COUNT(*)::int AS n FROM crm.customers WHERE display_name = $1", [NAME]);

@@ -59,4 +59,15 @@ test.describe("audit-actors census — wire contract", () => {
       expect(hay).toContain(term.toLowerCase());
     }
   });
+
+  test("page_size above the 250 wire ceiling → 422 ERR13, fail-closed never clamped", async ({ page }) => {
+    await loginAsTestAdmin(page);
+    const rejected = await page.request.get(`${JOB}?page=1&page_size=251`);
+    expect(rejected.status()).toBe(422);
+    const err = extJsonParse<{ internal_code?: string }>(await rejected.text());
+    expect(err.internal_code).toBe("ERR13");
+    // the ceiling itself is legitimate — 250 must pass
+    const accepted = await page.request.get(`${JOB}?page=1&page_size=250`);
+    expect(accepted.status()).toBe(200);
+  });
 });
