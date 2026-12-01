@@ -4,19 +4,33 @@ import { loginAsTestAdmin } from "./helpers/admin-login";
 /**
  * Translation curation — seeded editorial values are curated data, and a
  * correction must survive a fresh bootstrap (patch-provenance) AND reach
- * the running system (cache invalidation). First entry: the user curated
- * job.entities.job_schedule.plural it-IT → "Pianificazioni" — the formal
- * entity plural deliberately matches the nav chrome for this entity.
+ * the running system (cache invalidation).
+ *
+ * First entry: job.entities.job_schedule.plural curated to the bare noun
+ * in every language — the "Job" disambiguator is noise for the entity
+ * that IS the scheduling construct (user-curated editorial principle,
+ * applied per language with linguistic judgment, never mechanically).
+ * Nav keys are chrome and MAY diverge by design — they are not touched.
  */
 
-test.describe("translations curation — job_schedule plural it-IT", () => {
-  test('module dict serves "Pianificazioni" (not "Pianificazioni Job")', async ({ page }) => {
-    await loginAsTestAdmin(page);
-    const res = await page.request.get(`/api/v1/system/translations/job/it-IT`);
-    expect(res.status()).toBe(200);
-    const dict = (await res.json()) as Record<string, string>;
-    expect(dict["job.entities.job_schedule.plural"], "plural must be the curated value").toBe(
-      "Pianificazioni",
-    );
-  });
+const PLURAL_CURATED: Record<string, string> = {
+  "de-DE": "Zeitpläne",
+  "en-GB": "Schedules",
+  "en-US": "Schedules",
+  "es-ES": "Programaciones",
+  "fr-FR": "Planifications",
+  "it-IT": "Pianificazioni",
+  "pt-PT": "Agendamentos",
+};
+
+test.describe("translations curation — job_schedule plural bare noun", () => {
+  for (const [lang, expected] of Object.entries(PLURAL_CURATED)) {
+    test(`${lang}: module dict serves "${expected}"`, async ({ page }) => {
+      await loginAsTestAdmin(page);
+      const res = await page.request.get(`/api/v1/system/translations/job/${lang}`);
+      expect(res.status()).toBe(200);
+      const dict = (await res.json()) as Record<string, string>;
+      expect(dict["job.entities.job_schedule.plural"], `plural drifted in ${lang}`).toBe(expected);
+    });
+  }
 });
