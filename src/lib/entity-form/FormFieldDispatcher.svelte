@@ -61,6 +61,7 @@
 	import { UI_LANGS } from '$lib/i18n/languages';
 	import { uiLang } from '$lib/i18n/store.svelte';
 	import { shellNav } from '$lib/shell/modules-shell.svelte';
+	import { resolveEntityPluralKey } from '$lib/shell/entity-icon';
 	import { apiFetch } from '$lib/api';
 	import { openSheet } from '$lib/shell/sheets/sheet-manager.svelte';
 	import { Badge } from '@primebrick/ui';
@@ -1462,6 +1463,8 @@
 	     paged/search delegate is shared — `depends_on.filter_field`
 	     scopes the options `/list` on the form surface. -->
 	{@const refBind = surface === 'form' ? stringValue : arrayValue}
+	{@const refPluralKey = resolveEntityPluralKey(column.ref?.entity)}
+	{@const refNoun = refPluralKey ? $t(refPluralKey) : ''}
 	<ComboSelect
 		mode={surface === 'form' ? 'single' : 'multi'}
 		bind:value={refBind.value}
@@ -1469,12 +1472,15 @@
 		valueField="value"
 		labelField="label"
 		secondaryField="_sub"
+		iconField="_icon"
 		display="detailed"
 		getSearchKeywords={(o) => ((o as { _keywords?: string[] })._keywords ?? [])}
 		onSearchInput={entityRef.onSearchInput}
 		onLoadMore={entityRef.onLoadMore}
 		loadingMore={entityRef.state.loadingMore}
 		loading={entityRef.state.loading}
+		totalCount={entityRef.state.total}
+		paginationNoun={refNoun !== refPluralKey ? refNoun : ''}
 		{placeholder}
 		disabled={effectiveLocked}
 		{...controlProps}
@@ -1486,6 +1492,8 @@
 		options={auditActors.state.options as { value: string; label: string }[]}
 		valueField="value"
 		labelField="label"
+		iconField="_icon"
+		iconColorField="_icon_color"
 		loading={auditActors.state.loading}
 		onSearchInput={auditActors.onSearchInput}
 		onLoadMore={auditActors.onLoadMore}

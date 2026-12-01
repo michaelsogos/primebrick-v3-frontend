@@ -29,6 +29,7 @@
  * ignores them so a stale selection still resolves its display label.
  * A change in the serialized signature refetches from page 1.
  */
+import { resolveEntityIcon } from '$lib/shell/entity-icon';
 import { apiFetchWithTimeout, entityApiBase } from '$lib/api';
 import { extJsonParse, extJsonStringify } from '$lib/api-ext';
 import { fetchEntityMeta } from '$lib/entity-list/meta-cache';
@@ -59,6 +60,9 @@ export type EntityRefOption = {
 	 *  RAW stored label when the visible label is its translation, so the
 	 *  search matches both what the user sees and what the wire stores. */
 	_keywords?: string[];
+	/** Entity glyph — same icon for every row of the target entity, resolved
+	 *  from the authored nav/census; absent when the entity declares none. */
+	_icon?: string;
 };
 
 const PAGE_SIZE = 50;
@@ -134,6 +138,7 @@ export function useEntityRefOptions(
 	function mapRows(rows: Record<string, unknown>[]): EntityRefOption[] {
 		if (!meta) return [];
 		const uidKey = valueField ?? meta.uid;
+		const entityIcon = resolveEntityIcon(entity);
 		const labelKey = meta.display_field;
 		return rows.map((row) => {
 			const raw = row[uidKey];
@@ -148,6 +153,7 @@ export function useEntityRefOptions(
 						? value
 						: scalarKeyString(label, `ref option label '${labelKey}'`),
 				_sub: value,
+				...(entityIcon ? { _icon: entityIcon } : {}),
 			};
 		});
 	}

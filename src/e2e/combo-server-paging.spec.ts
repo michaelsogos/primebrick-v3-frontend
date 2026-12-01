@@ -192,4 +192,18 @@ test.describe("combo server paging — end-user results", () => {
     expect(renderedItems, "records beyond the first page must be reachable with arrow keys").toBeGreaterThan(100);
     expect(finalScrollTop, "arrow-driven scroll position survives the append — no reset to top").toBeGreaterThan(0);
   });
+  test("actor rows carry the user icon — same governed glyph+color family as send subjects", async ({ page }) => {
+    const popover = await openCreatedByCombo(page);
+    const rows = popover.locator('[data-slot="command-item"]');
+    await expect(rows.first()).toBeVisible({ timeout: 10_000 });
+    const count = await rows.count();
+    expect(count).toBeGreaterThan(0);
+    for (let i = 0; i < Math.min(count, 5); i++) {
+      await expect(
+        rows.nth(i).locator("svg.lucide-user").first(),
+        `row #${i} carries the user icon`,
+      ).toBeVisible();
+    }
+  });
+
 });

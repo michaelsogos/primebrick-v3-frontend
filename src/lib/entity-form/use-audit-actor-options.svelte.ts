@@ -96,7 +96,7 @@ export function useAuditActorOptions(
 				items?: { value: string; label?: string }[];
 				total?: number | string;
 			}>(await res.text());
-			const mapped = (data.items ?? []).map((i) => ({ value: i.value, label: i.label ?? i.value }));
+			const mapped = (data.items ?? []).map((i) => ({ value: i.value, label: i.label ?? i.value, _icon: 'user', _icon_color: 'sky-500' }));
 			_state.options = append ? [..._state.options, ...mapped] : mapped;
 			_state.total = Number(data.total ?? 0);
 			page = nextPage;
@@ -161,7 +161,7 @@ export function useAuditActorOptions(
 					const data = extJsonParse<{ items?: { value: string; label?: string }[] }>(await res.text());
 					const found = (data.items ?? [])
 						.filter((i) => i.value === v)
-						.map((i) => ({ value: i.value, label: i.label ?? i.value }));
+						.map((i) => ({ value: i.value, label: i.label ?? i.value, _icon: 'user', _icon_color: 'sky-500' }));
 					if (found.length === 0) return;
 					_state.options = [
 						...found.filter((f) => !_state.options.some((o) => o.value === f.value)),

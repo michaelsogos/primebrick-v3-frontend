@@ -31,6 +31,7 @@
   import { apiFetch, entityApiBase, routesCensusFromModules, ApiUnreachableError } from '$lib/api';
   import { serviceCodeOf } from '$lib/composables/use-service-availability.svelte';
   import { shellNav } from '$lib/shell/modules-shell.svelte';
+  import { resolveEntityIcon } from '$lib/shell/entity-icon';
   import { fetchEntityMeta, orderedColumns } from '$lib/entity-list';
   import { filteredEntityListHref } from '$lib/entity-list/entity-links';
   import { Accordion, Badge, Button, DynamicIcon, SheetPanelFooter, SheetPanelLayout, toDisplayString } from '@primebrick/ui';
@@ -175,22 +176,8 @@
    *  leaf carries one. `null` for uncensused entities → no icon renders
    *  (absent data → absent element, never an invented default). */
   const entityIcon = $derived.by(() => {
-    const listRoute = routeCensus.find(
-      (r) => r.entity === entity && (r.kind === 'list' || r.kind === 'dict'),
-    );
-    if (!listRoute) return null;
-    let icon: string | null = null;
-    for (const m of shellNav.modules) {
-      const stack = [...(m.nav ?? [])];
-      while (stack.length) {
-        const leaf = stack.pop()!;
-        if (leaf.href === listRoute.route && leaf.icon) { icon = leaf.icon; break; }
-        if (leaf.children) stack.push(...leaf.children);
-      }
-      if (icon) break;
-    }
-    icon ??= listRoute.icon ?? null;
-    return icon ? (RECORD_ICON_VARIANTS[icon] ?? icon) : null;
+    const raw = resolveEntityIcon(entity);
+    return raw ? (RECORD_ICON_VARIANTS[raw] ?? raw) : null;
   });
 
   const titleText = $derived.by(() => {
