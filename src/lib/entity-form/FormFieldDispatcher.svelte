@@ -889,6 +889,15 @@
 		if (selected.length > 0) entityRef.ensureSelectedLabels(selected);
 	});
 
+	// Same contract for audit actors: a restored selection can sit beyond
+	// the loaded census pages — resolve its label or the trigger chip
+	// degrades to the raw uuid.
+	$effect(() => {
+		if (control !== 'actor_multi') return;
+		const selected = arrayValue.value;
+		if (selected.length > 0) auditActors.ensureSelectedLabels(selected);
+	});
+
 	/** Boolean tri-state filter vocabulary — `any` clears the constraint. */
 	const booleanOptions = [
 		{ key: '', icon: null, labelKey: 'system.entities.list.boolean_any' },
@@ -1478,6 +1487,11 @@
 		valueField="value"
 		labelField="label"
 		loading={auditActors.state.loading}
+		onSearchInput={auditActors.onSearchInput}
+		onLoadMore={auditActors.onLoadMore}
+		loadingMore={auditActors.state.loadingMore}
+		totalCount={auditActors.state.total}
+		paginationNoun={$t('app.common.actors')}
 		{placeholder}
 		disabled={effectiveLocked}
 		{...controlProps}

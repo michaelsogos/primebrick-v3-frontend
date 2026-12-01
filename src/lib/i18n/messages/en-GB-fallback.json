@@ -305,6 +305,8 @@
   "app.common.load_failed": "Load failed",
   "app.common.loading": "Loading…",
   "app.common.loading_data": "Loading data…",
+  "app.common.showing_x_of_y": "Showing {loaded} of {total} {noun}",
+  "app.common.actors": "actors",
   "app.common.modified": "Modified",
   "app.common.modified_plural": "Modified",
   "app.common.more": "More",
