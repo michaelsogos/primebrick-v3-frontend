@@ -76,7 +76,7 @@ test.describe("combo server paging — end-user results", () => {
     const before = await countItems();
     await list.evaluate((el) => el.scrollTo({ top: el.scrollHeight }));
     // the append must complete — more items rendered than before
-    await expect.poll(countItems, { timeout: 8_000 }).toBeGreaterThan(before);
+    await expect.poll(countItems).toBeGreaterThan(before);
 
     // 3 — NO FLICK: after the append the scroll position is preserved,
     //     never reset to top (the user is reading mid-list).
@@ -102,7 +102,7 @@ test.describe("combo server paging — end-user results", () => {
     // "prime" — the resolved-name group; any term reaches the server,
     // the point is the wire carries it.
     await input.fill("prime");
-    await expect.poll(() => searchRequests.length, { timeout: 8_000 }).toBeGreaterThan(0);
+    await expect.poll(() => searchRequests.length).toBeGreaterThan(0);
     expect(decodeURIComponent(searchRequests[0])).toContain("search=prime");
   });
 
@@ -149,11 +149,9 @@ test.describe("combo server paging — end-user results", () => {
     await page.waitForTimeout(1500);
 
     const finalScrollTop = await list.evaluate((el) => el.scrollTop);
-    const mutations = await list.evaluate(() => (window as unknown as { __comboMutations: { removed: number; added: number } }).__comboMutations);
     const renderedItems = await list.locator('[data-slot="command-item"]').count();
 
     // EVIDENCE rows — logged for the RED diagnosis, not assertions:
-    console.log("EVIDENCE mutations:", JSON.stringify(mutations), "rendered:", renderedItems, "finalScrollTop:", finalScrollTop);
 
     // THE END-USER CONTRACT:
     // 1. the user CAN reach records beyond the first 100 — the whole point
@@ -187,7 +185,6 @@ test.describe("combo server paging — end-user results", () => {
 
     const finalScrollTop = await list.evaluate((el) => el.scrollTop);
     const renderedItems = await list.locator('[data-slot="command-item"]').count();
-    console.log("EVIDENCE arrows rendered:", renderedItems, "finalScrollTop:", finalScrollTop, "samples:", JSON.stringify(seen));
 
     expect(renderedItems, "records beyond the first page must be reachable with arrow keys").toBeGreaterThan(100);
     expect(finalScrollTop, "arrow-driven scroll position survives the append — no reset to top").toBeGreaterThan(0);
@@ -195,7 +192,7 @@ test.describe("combo server paging — end-user results", () => {
   test("actor rows carry the user icon — same governed glyph+color family as send subjects", async ({ page }) => {
     const popover = await openCreatedByCombo(page);
     const rows = popover.locator('[data-slot="command-item"]');
-    await expect(rows.first()).toBeVisible({ timeout: 10_000 });
+    await expect(rows.first()).toBeVisible();
     const count = await rows.count();
     expect(count).toBeGreaterThan(0);
     for (let i = 0; i < Math.min(count, 5); i++) {
@@ -209,7 +206,7 @@ test.describe("combo server paging — end-user results", () => {
   test("group-differentiated icons: people user/sky, fictitious writers bot, orphan uuids ghost", async ({ page }) => {
     const popover = await openCreatedByCombo(page);
     const rows = popover.locator('[data-slot="command-item"]');
-    await expect(rows.first()).toBeVisible({ timeout: 10_000 });
+    await expect(rows.first()).toBeVisible();
     const count = await rows.count();
     expect(count).toBeGreaterThan(0);
     const uuidRe = /^[0-9a-f-]{36}$/i;

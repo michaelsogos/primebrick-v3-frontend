@@ -1,4 +1,5 @@
 import { test, expect } from "@playwright/test";
+import { extJsonParse } from "@primebrick/core";
 import { loginAsTestAdmin } from "./helpers/admin-login";
 
 /**
@@ -29,7 +30,7 @@ test.describe("translations curation — job_schedule plural bare noun", () => {
       await loginAsTestAdmin(page);
       const res = await page.request.get(`/api/v1/system/translations/job/${lang}`);
       expect(res.status()).toBe(200);
-      const dict = (await res.json()) as Record<string, string>;
+      const dict = extJsonParse<Record<string, string>>(await res.text());
       expect(dict["job.entities.job_schedule.plural"], `plural drifted in ${lang}`).toBe(expected);
     });
   }

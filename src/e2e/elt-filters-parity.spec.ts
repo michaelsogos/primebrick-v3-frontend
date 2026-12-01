@@ -222,7 +222,7 @@ test.describe("elt filters widget parity", () => {
     // The census fetch lands AFTER the control mounts — wait for it, let
     // the reactive dust settle, then the captured node must STILL be the
     // live one in the DOM.
-    await expect.poll(() => census.length, { timeout: 8_000 }).toBeGreaterThan(0);
+    await expect.poll(() => census.length).toBeGreaterThan(0);
     await expect
       .poll(async () => page.evaluate((el) => el!.isConnected, handle), { timeout: 5_000 })
       .toBe(true);

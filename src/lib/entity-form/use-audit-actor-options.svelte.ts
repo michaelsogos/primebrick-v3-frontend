@@ -39,6 +39,7 @@ import { apiFetchWithTimeout, entityApiBase } from '$lib/api';
 import { extJsonParse } from '$lib/api-ext';
 import { defaultSearchGate } from '$lib/entity-list/search-gate';
 import type { DeepReadonly } from '@primebrick/ui';
+import { SvelteURLSearchParams } from 'svelte/reactivity';
 
 export type AuditActorOption = {
 	value: string;
@@ -96,14 +97,14 @@ export function useAuditActorOptions(
 		if (append) _state.loadingMore = true;
 		else _state.loading = true;
 		try {
-			const qs = new URLSearchParams();
+			const qs = new SvelteURLSearchParams();
 			qs.set('page', String(nextPage));
 			qs.set('page_size', String(PAGE_SIZE));
 			if (q) qs.set('search', q);
 			const res = await apiFetchWithTimeout(`${base}/audit-actors?${qs.toString()}`, undefined, 15_000);
 			if (!res.ok || mySeq !== seq) return;
 			const data = extJsonParse<{
-				items?: { value: string; label?: string }[];
+				items?: { value: string; label?: string; group?: number }[];
 				total?: number | string;
 			}>(await res.text());
 			const mapped = (data.items ?? []).map((i) => ({ value: i.value, label: i.label ?? i.value, ...actorChrome(Number(i.group ?? 1)) }));
@@ -160,7 +161,7 @@ export function useAuditActorOptions(
 		if (values.length === 0 || !base) return;
 		const missing = values.filter((v) => !_state.options.some((o) => o.value === v));
 		for (const v of missing) {
-			const qs = new URLSearchParams();
+			const qs = new SvelteURLSearchParams();
 			qs.set('page', '1');
 			qs.set('page_size', '10');
 			qs.set('search', v);
@@ -168,7 +169,7 @@ export function useAuditActorOptions(
 			void apiFetchWithTimeout(`${base}/audit-actors?${qs.toString()}`, undefined, 15_000)
 				.then(async (res) => {
 					if (!res.ok || mySeq !== seq) return;
-					const data = extJsonParse<{ items?: { value: string; label?: string }[] }>(await res.text());
+					const data = extJsonParse<{ items?: { value: string; label?: string; group?: number }[] }>(await res.text());
 					const found = (data.items ?? [])
 						.filter((i) => i.value === v)
 						.map((i) => ({ value: i.value, label: i.label ?? i.value, ...actorChrome(Number(i.group ?? 1)) }));

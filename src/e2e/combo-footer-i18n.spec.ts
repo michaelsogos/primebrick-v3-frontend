@@ -1,4 +1,5 @@
 import { test, expect } from "@playwright/test";
+import { extJsonParse } from "@primebrick/core";
 import { loginAsTestAdmin } from "./helpers/admin-login";
 
 /**
@@ -17,7 +18,7 @@ test.describe("combo footer i18n — seeded in all 7 languages", () => {
       await loginAsTestAdmin(page);
       const res = await page.request.get(`/api/v1/system/translations/public/${lang}`);
       expect(res.status()).toBe(200);
-      const dict = (await res.json()) as Record<string, string>;
+      const dict = extJsonParse<Record<string, string>>(await res.text());
       for (const key of KEYS) {
         expect(dict[key], `${key} missing in ${lang}`).toBeTruthy();
       }

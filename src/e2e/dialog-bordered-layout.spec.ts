@@ -17,7 +17,7 @@ test.describe("bordered dialog — strip flush to content, no white gap", () => 
     await loginAsTestAdmin(page);
     await page.goto("/crm/customers", { waitUntil: "domcontentloaded" });
     const row = page.locator("table tbody tr").first();
-    await expect(row).toBeVisible({ timeout: 8_000 });
+    await expect(row).toBeVisible();
 
     await row.getByLabel(/row actions|azioni riga/i).click();
     await page.getByRole("menuitem", { name: /delete|elimin/i }).last().click();

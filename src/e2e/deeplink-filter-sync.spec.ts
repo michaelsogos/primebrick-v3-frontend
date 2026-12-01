@@ -15,11 +15,6 @@ import { loginAsTestAdmin } from "./helpers/admin-login";
 const IS_NULL_LINK = "/crm/customers?filters[0][field]=onboarding_at&filters[0][op]=IS NULL";
 const NOT_NULL_LINK = "/crm/customers?filters[0][field]=onboarding_at&filters[0][op]=IS NOT NULL";
 
-/** Chips of the advanced-filter kind in the filter bar. */
-function advancedChips(page: import("@playwright/test").Page) {
-  return page.locator("[data-testid='advanced-filter-chip']");
-}
-
 test.describe("deep-link filter sync", () => {
   test("(a)+(b) sequential deep-links: no crash, no duplicates, the second link's view wins exactly", async ({ page }) => {
     await loginAsTestAdmin(page);
