@@ -1,6 +1,7 @@
 import { test, expect } from "@playwright/test";
 import { loginAsTestAdmin } from "./helpers/admin-login";
 import { getPool } from "./helpers/db";
+import { extJsonParse } from "@primebrick/core";
 
 /**
  * `@ReasonOf("deleted_at")` — the end-user contract (arch-reason-field-binding
@@ -22,7 +23,7 @@ async function createTempCustomer(page: import("@playwright/test").Page) {
     data: { entity: { status: "ACTIVE", display_name: `${MARK} ${seq++}` } },
   });
   expect(res.ok(), `temp customer create failed: ${res.status()} ${await res.text()}`).toBeTruthy();
-  const body = (await res.json()) as { uuid?: string; entity?: { uuid?: string; version?: number } };
+  const body = extJsonParse<{ uuid?: string; entity?: { uuid?: string; version?: number } }>(await res.text());
   const uuid = body.uuid ?? body.entity?.uuid;
   expect(uuid).toBeTruthy();
   return uuid as string;
@@ -33,10 +34,15 @@ async function cleanup(page: import("@playwright/test").Page, uuid: string) {
     .get(`${CRM}/list?deleted_records=ONLY&page_size=50`)
     .catch(() => null);
   if (!list?.ok()) return;
-  const body = (await list.json().catch(() => null)) as {
-    rows?: Array<{ uuid?: string; version?: number }>;
-    items?: Array<{ uuid?: string; version?: number }>;
-  } | null;
+  const body = await list
+    .text()
+    .then((t) =>
+      extJsonParse<{
+        rows?: Array<{ uuid?: string; version?: number }>;
+        items?: Array<{ uuid?: string; version?: number }>;
+      }>(t),
+    )
+    .catch(() => null);
   const row = (body?.rows ?? body?.items ?? []).find((r) => r.uuid === uuid);
   if (!row?.uuid) return;
   await page.request
@@ -55,7 +61,7 @@ test.describe("crm customers — @ReasonOf delete-reason contract", () => {
 
     await page.goto("/crm/customers", { waitUntil: "domcontentloaded" });
     const row = page.locator("tr").filter({ hasText: displayName }).first();
-    await expect(row).toBeVisible({ timeout: 10_000 });
+    await expect(row).toBeVisible();
 
     // ── Row actions → delete. ──
     await row.getByLabel(/row actions|azioni riga/i).click();
@@ -90,10 +96,10 @@ test.describe("crm customers — @ReasonOf delete-reason contract", () => {
     await options.filter({ hasText: /duplicat/i }).first().click();
     await expect(confirmCta).toBeEnabled();
     await confirmCta.click();
-    await expect(dialog).not.toBeVisible({ timeout: 8_000 });
+    await expect(dialog).not.toBeVisible();
 
     // ── The row leaves the live list. ──
-    await expect(row).not.toBeVisible({ timeout: 8_000 });
+    await expect(row).not.toBeVisible();
 
     // ── DB truth: the record carries the reason as the verbatim label_key. ──
     const db = await getPool().query(
@@ -120,7 +126,7 @@ test.describe("crm customers — @ReasonOf delete-reason contract", () => {
 
     // ── Deleted view: the badge renders translated copy, never the raw key. ──
     const deletedRow = page.locator("tr").filter({ hasText: displayName }).first();
-    await expect(deletedRow).toBeVisible({ timeout: 8_000 });
+    await expect(deletedRow).toBeVisible();
     const badgeCell = deletedRow.locator("td").filter({ hasText: /duplicat/i }).first();
     await expect(
       badgeCell,
@@ -192,10 +198,10 @@ test.describe("crm customers — @ReasonOf delete-reason contract", () => {
       list.ok(),
       "the auto-derived reasons vocabulary entity exists and serves its list",
     ).toBeTruthy();
-    const body = (await list.json()) as {
+    const body = extJsonParse<{
       rows?: Array<{ uuid: string; version: number }>;
       items?: Array<{ uuid: string; version: number }>;
-    };
+    }>(await list.text());
     const rows = body.rows ?? body.items ?? [];
     expect(rows.length, "the seeded vocabulary is populated").toBeGreaterThanOrEqual(5);
 
@@ -209,7 +215,10 @@ test.describe("crm customers — @ReasonOf delete-reason contract", () => {
       "orphaning the active path is a coded client error — virtual referential integrity",
     ).toBeGreaterThanOrEqual(400);
     expect(bulk.status()).toBeLessThan(500);
-    const problem = (await bulk.json().catch(() => null)) as { type?: string; detail?: string } | null;
+    const problem = await bulk
+      .text()
+      .then((t) => extJsonParse<{ type?: string; detail?: string }>(t))
+      .catch(() => null);
     expect(
       problem?.type ?? problem?.detail ?? "",
       "the RFC7807 problem carries a coded, machine-readable reason",
@@ -217,7 +226,7 @@ test.describe("crm customers — @ReasonOf delete-reason contract", () => {
 
     // ── Zero writes: every row survived. ──
     const after = await page.request.get(`${REASONS}/list?page_size=100`);
-    const afterBody = (await after.json()) as { rows?: unknown[]; items?: unknown[] };
+    const afterBody = extJsonParse<{ rows?: unknown[]; items?: unknown[] }>(await after.text());
     expect(
       (afterBody.rows ?? afterBody.items ?? []).length,
       "the batch rejection is atomic — nothing deleted",

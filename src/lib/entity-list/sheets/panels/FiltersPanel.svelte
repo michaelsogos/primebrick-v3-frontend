@@ -257,7 +257,10 @@
   function addAdvancedFilter() {
     if (!newFilterField) return;
     let value: AdvancedFilter['value'];
-    if (newFilterOperator === 'BETWEEN') {
+    if (newFilterOperator === 'IS NULL' || newFilterOperator === 'IS NOT NULL') {
+      // Null tests carry no value — the operator owns the semantics.
+      value = undefined;
+    } else if (newFilterOperator === 'BETWEEN') {
       const start = criterionValue(newFilterStart);
       const end = criterionValue(newFilterEnd);
       if (start == null || start === '' || end == null || end === '') return;
@@ -343,6 +346,8 @@
   }
 
   function summaryValue(col: MetaColumn | undefined, filter: AdvancedFilter): string {
+    // Null tests are valueless operators — nothing to summarize.
+    if (filter.operator === 'IS NULL' || filter.operator === 'IS NOT NULL') return '';
     const v = filter.value;
     if (Array.isArray(v)) return v.map((x) => badgeLabel(col, x)).join(', ');
     if (col?.type === 'boolean' || col?.pg_type === 'boolean') {
@@ -366,11 +371,13 @@
 
   const addDisabled = $derived(
     !newFilterField ||
-      (newFilterOperator === 'BETWEEN'
-        ? newFilterStart == null || newFilterStart === '' || newFilterEnd == null || newFilterEnd === ''
-        : newFilterValue == null ||
-          newFilterValue === '' ||
-          (Array.isArray(newFilterValue) && newFilterValue.length === 0)),
+      (newFilterOperator === 'IS NULL' || newFilterOperator === 'IS NOT NULL'
+        ? false
+        : newFilterOperator === 'BETWEEN'
+          ? newFilterStart == null || newFilterStart === '' || newFilterEnd == null || newFilterEnd === ''
+          : newFilterValue == null ||
+            newFilterValue === '' ||
+            (Array.isArray(newFilterValue) && newFilterValue.length === 0)),
   );
 </script>
 
@@ -541,9 +548,10 @@
             {/snippet}
           </PrimeField>
 
-          <PrimeField label={$t('system.entities.list.value')}>
-            {#snippet control({ id })}
-              {#if newFilterOperator === 'BETWEEN'}
+          {#if newFilterOperator !== 'IS NULL' && newFilterOperator !== 'IS NOT NULL'}
+            <PrimeField label={$t('system.entities.list.value')}>
+              {#snippet control({ id })}
+                {#if newFilterOperator === 'BETWEEN'}
                 <div class="space-y-2">
                   <FormFieldDispatcher
                     surface="filter"
@@ -580,7 +588,8 @@
                 />
               {/if}
             {/snippet}
-          </PrimeField>
+            </PrimeField>
+          {/if}
 
           {#if editingFilterId}
             <div class="flex gap-2">

@@ -1,6 +1,7 @@
 import { test, expect } from "@playwright/test";
 import { loginAsTestAdmin } from "./helpers/admin-login";
 import { getPool } from "./helpers/db";
+import { extJsonStringify } from "@primebrick/core";
 
 /**
  * `@IanaOf` — the coordinated datetime-iana pair, the end-user contract
@@ -242,7 +243,7 @@ test("the iana-toggle CTA carries the design-system tooltip, never the native ti
     // to control, AM/PM vs 24h is a rendering choice).
     const clockOf = (text: string): [number, number] => {
       const m = text.match(/(\d{1,2}):(\d{2})(?::\d{2})?\s*(AM|PM)?/i);
-      if (!m) throw new Error(`no clock time in cell text: ${JSON.stringify(text)}`);
+      if (!m) throw new Error(`no clock time in cell text: ${extJsonStringify(text)}`);
       let h = parseInt(m[1], 10);
       if (m[3]?.toUpperCase() === "PM" && h < 12) h += 12;
       if (m[3]?.toUpperCase() === "AM" && h === 12) h = 0;

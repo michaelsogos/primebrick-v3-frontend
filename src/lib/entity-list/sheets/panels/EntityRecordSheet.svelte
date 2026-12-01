@@ -244,7 +244,7 @@
    *  (user-ratified contract 2026-11-30, create and update alike): the user
    *  lands back on the list, which the already-fired BroadcastChannel refresh
    *  repaints with the committed truth — the list IS the post-save surface. */
-  function onsaved(row: Record<string, unknown> | null, op: 'create' | 'update') {
+  function onsaved(row: Record<string, unknown> | null, _op: 'create' | 'update') {
     if (!row) return;
     editing = false;
     closeSheet();
