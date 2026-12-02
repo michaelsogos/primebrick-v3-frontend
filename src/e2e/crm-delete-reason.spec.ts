@@ -246,13 +246,13 @@ test.describe("crm customers — @ReasonOf delete-reason contract", () => {
 
     // ── The settings leaf — a real dict page the user navigates to under
     //    /crm/settings/, the canonical dict placement. ──
-    await page.goto("/crm/settings/customers_deleted_at_reasons", { waitUntil: "domcontentloaded" });
+    await page.goto("/crm/settings/customers/deleted_at/reasons", { waitUntil: "domcontentloaded" });
     await expect(
       page.getByTestId("entity-dict-page"),
       "the vocabulary companion renders as the canonical dict page under settings",
     ).toBeVisible();
     await expect(
-      page.locator("[data-testid='entity-dict-page'] tr").first(),
+      page.getByTestId("dict-row-drag").first(),
       "the dict page renders its seeded rows",
     ).toBeVisible();
   });
@@ -286,12 +286,12 @@ test.describe("crm customers — @ReasonOf delete-reason contract", () => {
     expect(bulk.status()).toBeLessThan(500);
     const problem = await bulk
       .text()
-      .then((t) => extJsonParse<{ type?: string; detail?: string }>(t))
+      .then((t) => extJsonParse<{ type?: string; detail?: string; internal_code?: string }>(t))
       .catch(() => null);
     expect(
-      problem?.type ?? problem?.detail ?? "",
-      "the RFC7807 problem carries a coded, machine-readable reason",
-    ).toMatch(/in.use|orphan|reason/i);
+      problem?.internal_code ?? "",
+      "the RFC7807 problem carries the ERR14 stable code — consumers branch on the literal, never on prose",
+    ).toBe("ERR14");
 
     // ── Zero writes: every row survived. ──
     const after = await page.request.get(`${REASONS}/list?page_size=100`);
