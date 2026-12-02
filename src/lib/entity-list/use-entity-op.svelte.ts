@@ -67,6 +67,10 @@ export interface EntityOpConfirmRequest {
   };
   /** Rows matching the current filters — the 'all' scope count. */
   totalCount?: bigint;
+  /** Irreversible operation (purge-family) — the ONE confirm dialog renders
+   *  the destructive undo-warning banner at the end of its body. Derived at
+   *  the invocation point where the op is known; the host stays a renderer. */
+  irreversible?: boolean;
   /** `@ReasonOf` merged capture (D6) — present when the op's watched-field
    *  transition evaluates to an `ask` verdict: the ONE confirm dialog
    *  embeds the required vocabulary combobox and the confirm CTA stays
@@ -338,6 +342,7 @@ export async function runEntityOp(args: RunEntityOpArgs): Promise<boolean> {
       scopeChoice: args.scopeChoice,
       totalCount: args.totalCount,
       reasonCapture,
+      irreversible: /^purge./.test(op),
     });
     if (!confirmed) return false;
     // The merged dialog's selection IS the reason — the verbatim label_key

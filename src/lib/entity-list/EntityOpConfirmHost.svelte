@@ -30,6 +30,7 @@
    *  INSIDE the one confirm dialog and the CTA waits for a choice. */
   let capture = $derived(req?.reasonCapture);
   let confirmDisabled = $derived(capture != null && !entityOpState.reasonSelection);
+    let irreversible = $derived(req?.irreversible === true);
 
   /** `generic` gated ops (confirm_key-only custom ops) reuse the delete
    *  dialog anatomy — it is fully chrome-driven; the op's own
@@ -79,6 +80,7 @@
       open={true}
       children={reasonInput}
       {confirmDisabled}
+      {irreversible}
       {onOpenChange}
       isDeleting={entityOpState.busy}
       {onConfirm}
@@ -92,6 +94,7 @@
       open={true}
       children={reasonInput}
       {confirmDisabled}
+      {irreversible}
       {onOpenChange}
       selectedCount={req.count ?? 0}
       deleteScope={req.scopeChoice?.value}

@@ -6,6 +6,7 @@
   import { BorderedDialog } from '@primebrick/ui';
   import { Choicebox } from '@primebrick/ui';
   import { actionColorButtonVariant } from '@primebrick/ui';
+  import { EntityIrreversibleWarning } from '@primebrick/ui';
   import { getEntitiesNsContext } from '../context';
   import type { ActionChrome } from '../types';
 
@@ -39,6 +40,9 @@
     /** Confirm-with-input extension point — rendered between the question
      *  and the footer (e.g. the @ReasonOf merged reason combobox). */
     children?: Snippet;
+    /** Irreversible operation (purge-family) — renders the destructive
+     *  undo-warning banner at the end of the body. Soft deletes never set it. */
+    irreversible?: boolean;
     /** Extra confirm gate — the CTA stays disabled until the caller's
      *  input is satisfied (e.g. no reason chosen yet). */
     confirmDisabled?: boolean;
@@ -58,7 +62,8 @@
     onConfirm,
     onCancel,
     children,
-    confirmDisabled
+    confirmDisabled,
+    irreversible = false
   }: BulkDeleteDialogProps = $props();
 
   const ns = $derived(entities_ns ?? getEntitiesNsContext());
@@ -100,6 +105,11 @@
   {#if children}
     <div class="pb-4">
       {@render children()}
+    </div>
+  {/if}
+  {#if irreversible}
+    <div class="pb-4">
+      <EntityIrreversibleWarning />
     </div>
   {/if}
   <Dialog.Footer class="gap-2 sm:space-x-0">
