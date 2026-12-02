@@ -42,6 +42,7 @@ import { findActionEndpoint, fillActionPath } from './action-endpoints';
 import type { EntityAction, EntityActionEndpoint, EntityMeta } from './types';
 import { toDisplayString } from '@primebrick/ui';
 import { matchReasonGraphRow, resolveReasonVerdict } from '@primebrick/core';
+import { interpolateTemplate } from '$lib/template-interpolate';
 import type { ReasonGraphRow } from '@primebrick/core';
 
 /** Chrome fields an op may override via `meta.actions[op]` — the shape
@@ -180,7 +181,14 @@ function chromeOf(action?: EntityAction): EntityOpChrome | undefined {
 }
 
 function defaultRecordName(row: Record<string, unknown>, meta?: EntityMeta | null, uid = 'uuid'): string | undefined {
-  const candidate = row['code'] ?? (meta?.display_field ? row[meta.display_field] : undefined) ?? row[uid];
+  // The record identity is the SERVED `display_name` template — the same
+  // machinery titles/ref cells use (never a local code-first hack). Fallback
+  // chain only when the template cannot resolve (partial row / no meta).
+  if (meta?.display_name) {
+    const resolved = interpolateTemplate(meta.display_name, row);
+    if (!resolved.includes('${') && resolved.trim().length > 0) return resolved;
+  }
+  const candidate = (meta?.display_field ? row[meta.display_field] : undefined) ?? row[uid];
   return candidate === undefined || candidate === null ? undefined : toDisplayString(candidate);
 }
 

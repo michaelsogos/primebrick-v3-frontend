@@ -275,6 +275,8 @@
     {service}
     {translationKey}
     entities_ns={entitiesNs(meta)}
+    display_field={meta?.display_field}
+    display_name={meta?.display_name}
     bind:datetimeIanaModeByKey
     bind:datetimeIanaRenderTick
     {uid}

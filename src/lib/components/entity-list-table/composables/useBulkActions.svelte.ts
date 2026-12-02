@@ -27,6 +27,9 @@ export interface BulkActionsOptions {
   uid?: () => string;
   /** Entity columns — needed to map `filterValues` to list operators. */
   columns?: () => readonly MetaColumn[];
+  /** `meta.display_field`/`display_name` — the record-identity template. */
+  display_field?: () => string | undefined;
+  display_name?: () => string | undefined;
   /** Current list query state — scope=`all` re-applies them verbatim to
    *  enumerate the matching `uuid+version` set (same wire as `/list`). */
   search?: () => string;
@@ -61,6 +64,8 @@ export function useBulkActions(options: BulkActionsOptions) {
     rowByKey,
     uid: uidFn,
     columns: columnsFn,
+    display_field: displayFieldFn,
+    display_name: displayNameFn,
     search: searchFn,
     searchInKeys: searchInKeysFn,
     filterValues: filterValuesFn,
@@ -138,7 +143,7 @@ export function useBulkActions(options: BulkActionsOptions) {
   /** Minimal meta the invoker needs — the table carries the fields as
    *  separate getters, not a meta object. */
   function metaForOp(): EntityMeta {
-    return { actions: getActions?.(), entities_ns: entitiesNsFn?.(), uid: uidFn?.(), ...(columnsFn ? { columns: [...columnsFn()] } : {}) } as EntityMeta;
+    return { actions: getActions?.(), entities_ns: entitiesNsFn?.(), uid: uidFn?.(), ...(columnsFn ? { columns: [...columnsFn()] } : {}) , display_field: displayFieldFn?.(), display_name: displayNameFn?.() } as EntityMeta;
   }
 
   /** Selected rows for the bulk dialog's count + the invoker's bulk scope. */
