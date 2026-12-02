@@ -79,6 +79,9 @@ export interface EntityOpConfirmRequest {
   reasonCapture?: {
     field: string;
     options: { uuid: string; label_key: string }[];
+    /** Dev-authored capture-label override from the served facet — the host
+     *  falls back to the platform default question when absent/untranslated. */
+    capture_label_key?: string;
   };
   resolve: (confirmed: boolean) => void;
 }
@@ -325,7 +328,13 @@ export async function runEntityOp(args: RunEntityOpArgs): Promise<boolean> {
     if (evalResult?.kind === 'fixed' && evalResult.fixed_label_key) {
       reasonsParam = { [WATCHED]: evalResult.fixed_label_key };
     } else if (evalResult?.kind === 'ask' && evalResult.options) {
-      reasonCapture = { field: WATCHED, options: evalResult.options };
+      reasonCapture = {
+        field: WATCHED,
+        options: evalResult.options,
+        capture_label_key: (
+          captureCol as { reason_capture?: { capture_label_key?: string } }
+        ).reason_capture?.capture_label_key,
+      };
     }
   }
 

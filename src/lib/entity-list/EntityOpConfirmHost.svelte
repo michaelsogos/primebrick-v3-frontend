@@ -18,7 +18,7 @@
    * mount per-page instances for entity ops).
    */
   import { DeleteDialog } from '@primebrick/ui';
-  import { ComboSelect } from '@primebrick/ui';
+  import { ComboSelect, PrimeField } from '@primebrick/ui';
   import { t } from '$lib/i18n';
   import { RestoreDialog, BulkDeleteDialog, BulkRestoreDialog } from '$lib/components/entity-list-table/dialogs';
   import MfaStepUpDialog from '$lib/components/auth/MfaStepUpDialog.svelte';
@@ -29,6 +29,18 @@
   /** The merged reason capture (D6): present ⟺ the combobox renders
    *  INSIDE the one confirm dialog and the CTA waits for a choice. */
   let capture = $derived(req?.reasonCapture);
+  /** LA DOMANDA TRADOTTA — the capture question label: the dev-authored
+   *  override key when served AND translated, otherwise the platform
+   *  default question. The raw-key sentinel compare is the documented
+   *  missing-translation detector (i18n/index.ts). */
+  let captureLabel = $derived.by(() => {
+    const custom = capture?.capture_label_key;
+    if (custom) {
+      const translated = $t(custom);
+      if (translated !== custom) return translated;
+    }
+    return $t('app.common.op_confirm_reason_label');
+  });
   let confirmDisabled = $derived(capture != null && !entityOpState.reasonSelection);
     let irreversible = $derived(req?.irreversible === true);
 
@@ -54,19 +66,24 @@
 
 {#snippet reasonInput()}
   {#if capture}
-    <ComboSelect
-      mode="single"
-      value={entityOpState.reasonSelection ?? ''}
-      onChange={(v) => {
-        entityOpState.reasonSelection = typeof v === 'string' && v.length > 0 ? v : null;
-      }}
-      options={capture.options}
-      valueField="label_key"
-      labelField="label_key"
-      isLabelTranslated
-      placeholder={$t('app.common.op_confirm_reason_placeholder')}
-      data-testid="op-confirm-reason"
-    />
+    <PrimeField label={captureLabel} required>
+      {#snippet control({ id })}
+        <ComboSelect
+          {id}
+          mode="single"
+          value={entityOpState.reasonSelection ?? ''}
+          onChange={(v) => {
+            entityOpState.reasonSelection = typeof v === 'string' && v.length > 0 ? v : null;
+          }}
+          options={capture.options}
+          valueField="label_key"
+          labelField="label_key"
+          isLabelTranslated
+          placeholder={$t('app.common.op_confirm_reason_placeholder')}
+          data-testid="op-confirm-reason"
+        />
+      {/snippet}
+    </PrimeField>
   {/if}
 {/snippet}
 

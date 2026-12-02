@@ -76,6 +76,29 @@ test.describe("crm customers — @ReasonOf delete-reason contract", () => {
       "the merged confirm dialog embeds the reason combobox — the dialog merge is the ONLY capture path",
     ).toBeVisible();
 
+    // ── LA DOMANDA TRADOTTA: the capture is a LABELED field (PrimeField anatomy) —
+    //    the user-ratified standard question above the combobox, never a bare widget. ──
+    const reasonLabel = dialog.locator("label").filter({ hasText: /reason|motivo|motif|grund/i }).first();
+    await expect(
+      reasonLabel,
+      "the capture renders as a labeled field — the translated question above the combobox",
+    ).toBeVisible();
+    const labelText = (await reasonLabel.innerText()).trim();
+    expect(
+      labelText,
+      "the label carries the ratified platform copy (customer authors no override — the default applies)",
+    ).toMatch(/select a reason|seleziona un motivo|sélectionnez un motif|seleccione un motivo|wählen sie einen grund|selecione um motivo/i);
+    expect(labelText, "the label renders translated copy, never the raw dotted key").not.toMatch(/w+.w+./);
+    // ── Required by contract — the capture is mandatory, the field shows it. ──
+    await expect(
+      reasonLabel,
+      "the label carries the required marker — the capture is mandatory by contract",
+    ).toContainText("*");
+    // ── Label-for wiring — clicking the label focuses the control. ──
+    const forAttr = await reasonLabel.getAttribute("for");
+    const comboId = await reasonCombo.getAttribute("id");
+    expect(forAttr, "the label is wired to the combobox trigger (label-for/id)").toBeTruthy();
+    expect(forAttr).toBe(comboId);
     // ── Confirm is gated: disabled until a reason is chosen. ──
     const confirmCta = dialog.getByRole("button", { name: /delete|elimin/i }).last();
     await expect(confirmCta, "confirm must be disabled before a reason is selected").toBeDisabled();

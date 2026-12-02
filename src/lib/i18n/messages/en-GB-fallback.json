@@ -1211,5 +1211,6 @@
   "app.widgets.sequence.sez_sez2": "Section 2",
   "app.widgets.sequence.sez_sez3": "Section 3",
   "app.widgets.sequence.start": "Start",
-  "app.widgets.sequence.step": "Step"
+  "app.widgets.sequence.step": "Step",
+  "app.common.op_confirm_reason_label": "Select a reason for this operation"
 }
