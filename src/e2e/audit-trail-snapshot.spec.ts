@@ -1,5 +1,5 @@
 import { test, expect } from "@playwright/test";
-import { loginAsTestAdmin, E2E_ADMIN_USERNAME } from "./helpers/admin-login";
+import { loginAsTestAdmin } from "./helpers/admin-login";
 import { getPool } from "./helpers/db";
 import { extJsonParse } from "@primebrick/core";
 

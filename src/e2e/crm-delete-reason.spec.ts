@@ -219,6 +219,44 @@ test.describe("crm customers — @ReasonOf delete-reason contract", () => {
     await cleanup(page, uuid);
   });
 
+  test("the reason companions are canonical dict entities — meta, list and the settings page", async ({ page }) => {
+    test.setTimeout(90_000);
+    await loginAsTestAdmin(page);
+
+    for (const entity of ["customer_deleted_at_reasons", "customer_deleted_at_reason_graph"]) {
+      const base = `/svc/crm/api/v1/entities/${entity}`;
+
+      const meta = await page.request.get(`${base}/meta`);
+      expect(meta.ok(), `${entity} serves /meta — mounted by construction like every dict`).toBeTruthy();
+      const metaBody = extJsonParse<{ columns?: unknown[]; dict?: unknown; actions?: Array<{ op?: string }> }>(
+        await meta.text(),
+      );
+      expect(metaBody.columns?.length ?? 0, `${entity} meta carries the column dictionary`).toBeGreaterThan(0);
+      expect(metaBody.dict, `${entity} meta carries the dict facet — @Dict by construction`).toBeTruthy();
+      expect(
+        (metaBody.actions ?? []).some((a) => a.op === "list"),
+        `${entity} meta.actions advertises the list op`,
+      ).toBeTruthy();
+
+      const list = await page.request.get(`${base}/list?page_size=50`);
+      expect(list.ok(), `${entity} serves /list`).toBeTruthy();
+      const listBody = extJsonParse<{ rows?: unknown[]; items?: unknown[] }>(await list.text());
+      expect((listBody.rows ?? listBody.items ?? []).length, `${entity} serves seeded rows`).toBeGreaterThan(0);
+    }
+
+    // ── The settings leaf — a real dict page the user navigates to under
+    //    /crm/settings/, the canonical dict placement. ──
+    await page.goto("/crm/settings/customers_deleted_at_reasons", { waitUntil: "domcontentloaded" });
+    await expect(
+      page.getByTestId("entity-dict-page"),
+      "the vocabulary companion renders as the canonical dict page under settings",
+    ).toBeVisible();
+    await expect(
+      page.locator("[data-testid='entity-dict-page'] tr").first(),
+      "the dict page renders its seeded rows",
+    ).toBeVisible();
+  });
+
   test("the reasons vocabulary is orphan-protected — deleting every active row is a coded error, zero writes", async ({ page }) => {
     test.setTimeout(60_000);
     await loginAsTestAdmin(page);
