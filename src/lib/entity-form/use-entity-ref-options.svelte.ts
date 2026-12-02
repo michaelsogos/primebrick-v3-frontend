@@ -33,6 +33,7 @@ import { resolveEntityIcon } from '$lib/shell/entity-icon';
 import { apiFetchWithTimeout, entityApiBase } from '$lib/api';
 import { extJsonParse, extJsonStringify } from '$lib/api-ext';
 import { fetchEntityMeta } from '$lib/entity-list/meta-cache';
+import { normalizePagingEnvelope } from '$lib/entity-list/page-envelope';
 import { defaultSearchGate } from '$lib/entity-list/search-gate';
 import { scalarKeyString } from './depends-on';
 import type {
@@ -188,7 +189,7 @@ export function useEntityRefOptions(
 				15_000,
 			);
 			if (!res.ok || mySeq !== seq) return;
-			const data = extJsonParse<ListResponse<Record<string, unknown>>>(await res.text());
+			const data = normalizePagingEnvelope(extJsonParse<ListResponse<Record<string, unknown>>>(await res.text()));
 			const mapped = mapRows(data.rows ?? []);
 			_state.options = append ? [..._state.options, ...mapped] : mapped;
 			_state.total = Number(data.total ?? 0);
@@ -301,7 +302,7 @@ export function useEntityRefOptions(
 		void apiFetchWithTimeout(`${metaBasePath}/list?${qs.toString()}`, undefined, 15_000)
 			.then(async (res) => {
 				if (!res.ok || mySeq !== seq) return;
-				const data = extJsonParse<ListResponse<Record<string, unknown>>>(await res.text());
+				const data = normalizePagingEnvelope(extJsonParse<ListResponse<Record<string, unknown>>>(await res.text()));
 				const found = mapRows(data.rows ?? []);
 				if (found.length === 0) return;
 				// Prepend resolved selections — order-independent (ComboSelect

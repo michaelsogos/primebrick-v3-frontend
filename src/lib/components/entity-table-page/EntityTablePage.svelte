@@ -5,6 +5,7 @@
   import { resolve } from '$app/paths';
   import { onMount, untrack, type Snippet } from 'svelte';
   import { entitiesNs } from '$lib/utils/entity-meta';
+  import { normalizePageSizeOptions } from '$lib/entity-list/page-envelope';
   import { pushNotification } from '$lib/errors/app-errors';
   import { shellNav } from '$lib/shell/modules-shell.svelte';
   import { isSnakeCaseSingular } from '$lib/entity-list';
@@ -293,7 +294,7 @@
     onRowDblClick={effectiveOnRowDblClick}
     defaultView={list.viewMode}
     defaultSort={meta?.table?.default_sort}
-    pageSizeOptions={meta?.table?.page_size_options}
+    pageSizeOptions={normalizePageSizeOptions(meta?.table?.page_size_options)}
     selectionLabelKey={effectiveSelectionLabelKey}
     selectionLabelSingularKey={effectiveSelectionLabelSingularKey}
     {selectionLabelText}

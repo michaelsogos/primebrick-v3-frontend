@@ -63,8 +63,8 @@ import {
   nextSearchScopeKeys,
   resolvePresetSelection,
   resolvePresetConditions,
-  serviceApiBase
-} from '$lib/entity-list';
+  serviceApiBase,
+  normalizePagingEnvelope,} from '$lib/entity-list';
 import type { EntityMeta, AdvancedFilter, DeletionFilterMode, ListResponse, FilterCondition, VisibleKeyPrefs } from '$lib/entity-list/types';
 import { appendListFilterParams } from '$lib/entity-list/list-filter-params';
 import { sanitizeListState } from '$lib/entity-list/sanitize-list-state';
@@ -601,7 +601,7 @@ export function useEntityList<TRow extends Record<string, unknown>>(opts: UseEnt
       }
       throw new ApiListError(apiDetails.code ?? 'LIST_FAILED', res.status, apiDetails);
     }
-    const data = extJsonParse<ListResponse<TRow>>(await res.text());
+    const data = normalizePagingEnvelope(extJsonParse<ListResponse<TRow>>(await res.text()));
     if (destroyed) return;
     _state.rows = data.rows;
     _state.total = data.total;
@@ -951,7 +951,7 @@ export function useEntityList<TRow extends Record<string, unknown>>(opts: UseEnt
       void refreshRows();
     },
     onPageSizeChange(ps: number) {
-      _state.pageSize = Math.min(ps, PAGE_SIZE_MAX);
+      _state.pageSize = Math.min(Number(ps), PAGE_SIZE_MAX);
       _state.page = 1;
       void refreshRows({ clampPage: true });
     },

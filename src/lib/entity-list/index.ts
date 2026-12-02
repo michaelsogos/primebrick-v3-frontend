@@ -7,6 +7,7 @@ export { nextSearchScopeKeys } from './search-scope';
 export { useEntitySheetSync } from './use-entity-sheet-sync.svelte';
 export type { UseEntitySheetSyncOptions, EntitySheetPanelId } from './use-entity-sheet-sync.svelte';
 export { fetchEntityMeta, invalidateEntityMeta, clearEntityMetaCache } from './meta-cache';
+export { normalizePagingEnvelope, normalizePageSizeOptions } from './page-envelope';
 export { isStaleFieldRejection } from './api-list-error';
 export { findActionEndpoint, fillActionPath, isCustomActionVisible } from './action-endpoints';
 export { runEntityOp, entityOpState, entityOpMfa, settleEntityOpConfirm } from './use-entity-op.svelte';
