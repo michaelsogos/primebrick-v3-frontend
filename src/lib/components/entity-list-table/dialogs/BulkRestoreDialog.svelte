@@ -1,5 +1,6 @@
 <script lang="ts">
   import { t } from '$lib/i18n';
+  import type { Snippet } from 'svelte';
   import { Button } from '@primebrick/ui';
   import { Dialog } from '@primebrick/ui';
   import { BorderedDialog } from '@primebrick/ui';
@@ -35,6 +36,12 @@
     onRestoreScopeChange?: (scope: 'selected' | 'all') => void;
     onConfirm: () => void;
     onCancel: () => void;
+    /** Confirm-with-input extension point — rendered between the question
+     *  and the footer (e.g. the @ReasonOf merged reason combobox). */
+    children?: Snippet;
+    /** Extra confirm gate — the CTA stays disabled until the caller's
+     *  input is satisfied (e.g. no reason chosen yet). */
+    confirmDisabled?: boolean;
   }
 
   let {
@@ -49,7 +56,9 @@
     restoreScope = 'selected',
     onRestoreScopeChange,
     onConfirm,
-    onCancel
+    onCancel,
+    children,
+    confirmDisabled
   }: BulkRestoreDialogProps = $props();
 
   const ns = $derived(entities_ns ?? getEntitiesNsContext());
@@ -86,6 +95,11 @@
       </Choicebox.Root>
     </div>
   {/if}
+  {#if children}
+    <div class="pb-4">
+      {@render children()}
+    </div>
+  {/if}
   <Dialog.Footer class="gap-2 sm:space-x-0">
     <Button
       variant="secondary-outline"
@@ -99,7 +113,7 @@
       variant={actionColorButtonVariant(severity)}
       class="hover:scale-105 transition-all"
       onclick={onConfirm}
-      disabled={isRestoring}
+      disabled={isRestoring || confirmDisabled === true}
     >
       {#if isRestoring}
         {$t(busyKey)}

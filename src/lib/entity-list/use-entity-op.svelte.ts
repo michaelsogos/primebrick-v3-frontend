@@ -41,6 +41,8 @@ import { pushNotification } from '$lib/errors/app-errors';
 import { findActionEndpoint, fillActionPath } from './action-endpoints';
 import type { EntityAction, EntityActionEndpoint, EntityMeta } from './types';
 import { toDisplayString } from '@primebrick/ui';
+import { matchReasonGraphRow, resolveReasonVerdict } from '@primebrick/core';
+import type { ReasonGraphRow } from '@primebrick/core';
 
 /** Chrome fields an op may override via `meta.actions[op]` — the shape
  *  the confirm dialogs already consume (ELT's `ActionChrome`). */
@@ -65,6 +67,15 @@ export interface EntityOpConfirmRequest {
   };
   /** Rows matching the current filters — the 'all' scope count. */
   totalCount?: bigint;
+  /** `@ReasonOf` merged capture (D6) — present when the op's watched-field
+   *  transition evaluates to an `ask` verdict: the ONE confirm dialog
+   *  embeds the required vocabulary combobox and the confirm CTA stays
+   *  disabled until a reason is chosen. Options carry the uuid (engine
+   *  identity) and the label_key (the verbatim value the write stores). */
+  reasonCapture?: {
+    field: string;
+    options: { uuid: string; label_key: string }[];
+  };
   resolve: (confirmed: boolean) => void;
 }
 
@@ -74,7 +85,11 @@ export interface EntityOpConfirmRequest {
 export const entityOpState = $state<{
   confirm: EntityOpConfirmRequest | null;
   busy: boolean;
-}>({ confirm: null, busy: false });
+  /** The merged-dialog reason selection — the chosen row's `label_key`
+   *  VERBATIM (D2: the stored value is the label_key, history is
+   *  self-contained). Null until the user picks; reset per confirm. */
+  reasonSelection: string | null;
+}>({ confirm: null, busy: false, reasonSelection: null });
 
 /** The step-up driver is global too — `EntityOpConfirmHost` mounts the
  *  ONE `<MfaStepUpDialog>`; pages stop carrying per-page instances for
@@ -168,6 +183,93 @@ function toResponse(r: Response | boolean): Response {
   return r instanceof Response ? r : new Response(null, { status: r ? 200 : 500 });
 }
 
+// ── @ReasonOf merged-dialog capture (plan Part D6) ─────────────────────
+//
+// The served meta carries the reverse facet `reason_capture` on the
+// watched field (e.g. `deleted_at`). Platform op semantics (ratified):
+// delete-family writes the field non-null, restore-family nulls it. The
+// invoker lazily GETs the companion graph + vocabulary rows (dict-sized),
+// evaluates the pure core engine against the DESTINATION record, and:
+//   `none`  → clean write, no capture;
+//   `fixed` → the reason attaches silently (never asked);
+//   `ask`   → the ONE confirm dialog embeds the required combobox.
+// Bulk is one-reason-per-batch (ratified): per-row verdicts intersect —
+// an empty intersection degrades to none, never a deadlock (the engine's
+// own anti-deadlock doctrine).
+
+interface ReasonVocabRow {
+  uuid: string;
+  label_key: string;
+  deleted_at?: string | null;
+}
+
+interface ReasonCaptureEval {
+  kind: 'none' | 'fixed' | 'ask';
+  /** fixed: the label_key to attach silently. */
+  fixed_label_key?: string;
+  /** ask: the vocabulary rows the combobox offers. */
+  options?: { uuid: string; label_key: string }[];
+}
+
+async function fetchCompanionRows<T>(entity: string, service: string | undefined): Promise<T[]> {
+  const base = entityApiBase(entity, service);
+  const res = await apiFetch(`${toDisplayString(base)}/list?page_size=250`);
+  if (!res.ok) return [];
+  const body = await res.text().then((txt) => (txt ? extJsonParse(txt) : null)).catch(() => null);
+  const rows = (body as { rows?: T[]; items?: T[] } | null)?.rows ?? (body as { items?: T[] } | null)?.items;
+  return Array.isArray(rows) ? rows : [];
+}
+
+/** Evaluate the reason-graph binding for the op's targets — pure core
+ *  engine, destination-state semantics. Returns null when the entity is
+ *  not reason-bound for this transition (the common case: zero cost). */
+async function evaluateReasonCapture(
+  args: RunEntityOpArgs,
+  meta: EntityMeta,
+  field: string,
+  destinationNonNull: boolean,
+): Promise<ReasonCaptureEval | null> {
+  const entity = args.entity;
+  const vocabEntity = `${entity}_${field}_reasons`;
+  const graphEntity = `${entity}_${field}_reason_graph`;
+  const [graphRows, vocabRows] = await Promise.all([
+    fetchCompanionRows<ReasonGraphRow>(graphEntity, args.service),
+    fetchCompanionRows<ReasonVocabRow>(vocabEntity, args.service),
+  ]);
+  const activeVocab = vocabRows.filter((r) => r.deleted_at === null || r.deleted_at === undefined);
+  const activeUuids = activeVocab.map((r) => r.uuid);
+  const labelKeyOf = new Map(activeVocab.map((r) => [r.uuid, r.label_key] as const));
+
+  const targets = args.rows ?? (args.row ? [args.row] : []);
+  if (targets.length === 0) return null;
+  const verdicts = targets.map((row) => {
+    const destination = { ...row, [field]: destinationNonNull ? new Date().toISOString() : null };
+    return resolveReasonVerdict(matchReasonGraphRow(graphRows, destination as Record<string, unknown>), activeUuids);
+  });
+
+  // `fixed` is silent only when EVERY target resolves the same fixed
+  // reason — mixed verdicts never write silently.
+  const fixedUuids = new Set(verdicts.filter((v) => v.kind === 'fixed').map((v) => (v as { reason: string }).reason));
+  if (verdicts.every((v) => v.kind === 'fixed') && fixedUuids.size === 1) {
+    const uuid = [...fixedUuids][0]!;
+    const label_key = labelKeyOf.get(uuid);
+    return label_key ? { kind: 'fixed', fixed_label_key: label_key } : { kind: 'none' };
+  }
+
+  // `ask` — intersect the per-row constraint sets (fixed counts as a
+  // one-option constraint, none does not constrain). Empty intersection
+  // degrades to none: the operation never deadlocks.
+  const constraintSets = verdicts
+    .filter((v) => v.kind !== 'none')
+    .map((v) => (v.kind === 'fixed' ? [(v as { reason: string }).reason] : (v as { options: string[] }).options));
+  if (constraintSets.length === 0) return { kind: 'none' };
+  const intersection = constraintSets.reduce((acc, set) => acc.filter((x) => set.includes(x)));
+  const options = intersection
+    .map((uuid) => ({ uuid, label_key: labelKeyOf.get(uuid) }))
+    .filter((o): o is { uuid: string; label_key: string } => typeof o.label_key === 'string');
+  return options.length > 0 ? { kind: 'ask', options } : { kind: 'none' };
+}
+
 async function askConfirm(req: Omit<EntityOpConfirmRequest, 'resolve'>): Promise<boolean> {
   if (entityOpState.confirm) {
     if (import.meta.env.DEV) console.warn('[entityOp] confirm gate already open — refusing concurrent op');
@@ -202,7 +304,29 @@ export async function runEntityOp(args: RunEntityOpArgs): Promise<boolean> {
   const scope: EntityOpScope = args.rows ? 'bulk' : 'single';
   const gated = family !== 'generic' || action?.confirm_key != null;
 
+  // ── @ReasonOf capture evaluation (D6) — platform op semantics: the
+  // delete family writes `deleted_at` non-null, restore nulls it. Purge
+  // erases the row outright — it is NOT a watched-field transition, the
+  // capture never applies. Custom ops are out of v1 scope (ratified). ──
+  let reasonsParam: Record<string, string> | undefined;
+  let reasonCapture: EntityOpConfirmRequest['reasonCapture'];
+  const WATCHED = 'deleted_at';
+  const isWatchedDelete = family === 'delete' && !/^purge\./.test(op);
+  const isWatchedRestore = family === 'restore';
+  const captureCol = meta?.columns?.find(
+    (c) => c.key === WATCHED && (c as { reason_capture?: { record_reason_field: string } }).reason_capture,
+  );
+  if (meta && captureCol && (isWatchedDelete || isWatchedRestore)) {
+    const evalResult = await evaluateReasonCapture(args, meta, WATCHED, isWatchedDelete);
+    if (evalResult?.kind === 'fixed' && evalResult.fixed_label_key) {
+      reasonsParam = { [WATCHED]: evalResult.fixed_label_key };
+    } else if (evalResult?.kind === 'ask' && evalResult.options) {
+      reasonCapture = { field: WATCHED, options: evalResult.options };
+    }
+  }
+
   if (gated) {
+    entityOpState.reasonSelection = null;
     const confirmed = await askConfirm({
       family,
       scope,
@@ -213,11 +337,19 @@ export async function runEntityOp(args: RunEntityOpArgs): Promise<boolean> {
       chrome: chromeOf(action),
       scopeChoice: args.scopeChoice,
       totalCount: args.totalCount,
+      reasonCapture,
     });
     if (!confirmed) return false;
+    // The merged dialog's selection IS the reason — the verbatim label_key
+    // travels as the write-envelope value (D2: self-contained history).
+    if (reasonCapture) {
+      const chosen = entityOpState.reasonSelection;
+      if (!chosen) return false; // unreachable — the CTA gates it; fail-closed anyway
+      reasonsParam = { [reasonCapture.field]: chosen };
+    }
   }
 
-  const request = args.execute ?? defaultRequest(args, ep, uid);
+  const request = args.execute ?? defaultRequest(args, ep, uid, reasonsParam);
   if (!request) {
     pushNotification({
       type: '/errors/not-implemented',
@@ -271,6 +403,7 @@ function defaultRequest(
   args: RunEntityOpArgs,
   ep: EntityActionEndpoint | null,
   uid: string,
+  reasons?: Record<string, string>,
 ): ((token: string | null) => Promise<Response>) | null {
   const { op, entity, row, rows } = args;
   const base = entityApiBase(entity, args.service);
@@ -283,6 +416,17 @@ function defaultRequest(
     const v = r?.version;
     return v === undefined || v === null || v === '' ? '' : `?version=${toDisplayString(v)}`;
   };
+  // `@ReasonOf` write envelope — bracket-notation query params keyed by
+  // the SOURCE FIELD, value the reason row's label_key verbatim (the
+  // wire contract of the sdk entity-router's parseReasons).
+  const reasonsQs = (existing: string): string => {
+    if (!reasons) return existing;
+    const qs = Object.entries(reasons)
+      .map(([field, labelKey]) => `reasons[${encodeURIComponent(field)}]=${encodeURIComponent(labelKey)}`)
+      .join('&');
+    if (!qs) return existing;
+    return existing ? `${existing}&${qs}` : `?${qs}`;
+  };
   const auth = (token: string | null): Record<string, string> =>
     token ? { 'x-mfa-action-authorization': token } : {};
 
@@ -294,7 +438,7 @@ function defaultRequest(
         ? serviceApiPrefix(entity, args.service) + fillActionPath(ep.path, row, uid)
         : `${toDisplayString(base)}/${encodeURIComponent(toDisplayString(row[uid]))}${toDisplayString(op === 'purge.single' ? '/purge' : '')}`;
       return (token) =>
-        apiFetch(`${url}${versionQs(row)}`, {
+        apiFetch(`${url}${reasonsQs(versionQs(row))}`, {
           method: ep?.method || 'DELETE',
           headers: auth(token),
         });
@@ -305,7 +449,7 @@ function defaultRequest(
         ? serviceApiPrefix(entity, args.service) + fillActionPath(ep.path, row, uid)
         : `${toDisplayString(base)}/${encodeURIComponent(toDisplayString(row[uid]))}/restore`;
       return (token) =>
-        apiFetch(`${url}${versionQs(row)}`, {
+        apiFetch(`${url}${reasonsQs(versionQs(row))}`, {
           method: ep?.method || 'POST',
           headers: auth(token),
         });
@@ -315,7 +459,7 @@ function defaultRequest(
       if (items.length === 0) return null;
       const url = ep ? serviceApiPrefix(entity, args.service) + ep.path : `${base}/bulk-delete`;
       return (token) =>
-        apiFetch(url, {
+        apiFetch(`${url}${reasonsQs('')}`, {
           method: ep?.method || 'POST',
           headers: { 'Content-Type': 'application/json', ...auth(token) },
           body: extJsonStringify({ items }),
@@ -327,7 +471,7 @@ function defaultRequest(
       return async (token) => {
         for (const r of targets) {
           const res = await apiFetch(
-            `${toDisplayString(base)}/${encodeURIComponent(toDisplayString(r[uid]))}/restore${toDisplayString(versionQs(r))}`,
+            `${toDisplayString(base)}/${encodeURIComponent(toDisplayString(r[uid]))}/restore${toDisplayString(reasonsQs(versionQs(r)))}`,
             { method: 'POST', headers: auth(token) },
           );
           if (!res.ok) return res;

@@ -125,6 +125,9 @@ test.describe("crm customers — @ReasonOf delete-reason contract", () => {
     await page.keyboard.press("Escape");
 
     // ── Deleted view: the badge renders translated copy, never the raw key. ──
+    const deletedFilter = page.getByTestId("entity-deletion-filter-deleted");
+    await deletedFilter.waitFor({ state: "visible" });
+    await deletedFilter.click();
     const deletedRow = page.locator("tr").filter({ hasText: displayName }).first();
     await expect(deletedRow).toBeVisible();
     const badgeCell = deletedRow.locator("td").filter({ hasText: /duplicat/i }).first();
@@ -133,6 +136,7 @@ test.describe("crm customers — @ReasonOf delete-reason contract", () => {
       "the deleted row renders the reason as translated badge copy",
     ).toBeVisible();
 
+    await page.getByTestId("entity-deletion-filter-non_deleted").click();
     await cleanup(page, uuid);
   });
 

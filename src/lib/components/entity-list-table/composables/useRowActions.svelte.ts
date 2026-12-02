@@ -91,7 +91,7 @@ export function useRowActions<TRow extends Record<string, unknown>>(
   /** Minimal meta the invoker needs — the table carries the fields as
    *  separate getters, not a meta object. */
   function metaForOp(): EntityMeta {
-    return { actions: getActions?.(), entities_ns: entitiesNsFn?.(), uid: uidFn() } as EntityMeta;
+    return { actions: getActions?.(), entities_ns: entitiesNsFn?.(), uid: uidFn(), columns: columnsFn() } as EntityMeta;
   }
 
   function handleDeleteRow(row: TRow) {
