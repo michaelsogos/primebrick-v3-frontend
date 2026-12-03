@@ -1,7 +1,7 @@
 <script lang="ts">
-  import { Dialog } from '@primebrick/ui';
-  import { BorderedDialog } from '@primebrick/ui';
-  import { Button } from '@primebrick/ui';
+  import * as Dialog from '@primebrick/ui/components/dialog';
+  import BorderedDialog from '@primebrick/ui/components/dialog-bordered';
+  import { Button } from '@primebrick/ui/components/button';
   import { Alert, AlertDescription } from '$lib/components/ui/alert';
   import { t } from '$lib/i18n';
   import { apiFetch } from '$lib/api';

@@ -39,6 +39,26 @@ export default defineConfig(({ mode }) => {
 				{ find: /^@primebrick\/ui\/cache$/, replacement: uiSrc('/cache/etag-store.ts') },
 				{ find: /^@primebrick\/ui\/bridges$/, replacement: uiSrc('/bridges.ts') },
 				{ find: /^@primebrick\/ui\/vendor\/(.+)$/, replacement: `${uiSrc()}/vendor/$1.ts` },
+			// Narrow component subpaths — mirror the package exports one-to-one.
+			// Importing a single component must NOT instantiate the whole library
+			// barrel in dev (176 svelte components for one Badge — measured root
+			// cause of parallel-e2e login timeouts; see src/e2e/login-module-budget.spec.ts).
+			{ find: /^@primebrick\/ui\/components\/badge$/, replacement: uiSrc('/components/badge/index.ts') },
+			{ find: /^@primebrick\/ui\/components\/button$/, replacement: uiSrc('/components/button/index.ts') },
+			{ find: /^@primebrick\/ui\/components\/tooltip$/, replacement: uiSrc('/components/tooltip/index.ts') },
+			{ find: /^@primebrick\/ui\/components\/dialog$/, replacement: uiSrc('/components/dialog/index.ts') },
+			{ find: /^@primebrick\/ui\/components\/forms$/, replacement: uiSrc('/components/forms/index.ts') },
+			{ find: /^@primebrick\/ui\/components\/label$/, replacement: uiSrc('/components/label/index.ts') },
+			{ find: /^@primebrick\/ui\/components\/otp-input$/, replacement: uiSrc('/components/otp-input/index.ts') },
+			{ find: /^@primebrick\/ui\/components\/dialog-bordered$/, replacement: uiSrc('/components/dialog-bordered.svelte') },
+			{ find: /^@primebrick\/ui\/components\/input\/text-input$/, replacement: uiSrc('/components/input/text-input.svelte') },
+			{ find: /^@primebrick\/ui\/composables\/useOtpInput$/, replacement: uiSrc('/composables/useOtpInput.svelte.ts') },
+			{ find: /^@primebrick\/ui\/composables\/overlay-layer$/, replacement: uiSrc('/composables/overlay-layer.svelte.ts') },
+			{ find: /^@primebrick\/ui\/components\/menu-row-chrome$/, replacement: uiSrc('/components/menu-row-chrome.ts') },
+			{ find: /^@primebrick\/ui\/components\/input\/input-chrome$/, replacement: uiSrc('/components/input/input-chrome.ts') },
+			{ find: /^@primebrick\/ui\/components\/input\/input$/, replacement: uiSrc('/components/input/input.svelte') },
+			{ find: /^@primebrick\/ui\/components\/checkbox$/, replacement: uiSrc('/components/checkbox/index.ts') },
+			{ find: /^@primebrick\/ui\/components\/copy-button$/, replacement: uiSrc('/components/copy-button/index.ts') },
 				{ find: /^@primebrick\/core$/, replacement: coreSrc('/index.ts') },
 				{ find: /^@primebrick\/core\/(.+)$/, replacement: `${coreSrc()}/$1.ts` }
 			]
@@ -59,6 +79,15 @@ export default defineConfig(({ mode }) => {
 			// on Windows, which put the dev server on an IPv6-only socket that
 			// curl/127.0.0.1 probes (and some tooling) could not reach.
 			host: '127.0.0.1',
+		warmup: {
+			// Pre-transform the login chain at server start — first-load dev UX only.
+			// Measured NOT to be the fix for parallel-e2e login timeouts (batch
+			// outcome identical with and without it): the residual contention is
+			// vite's single-threaded serving pipeline under concurrent clients,
+			// not cold transform. Kept because first-paint for a human dev opening
+			// /login on a fresh server is genuinely faster.
+			clientFiles: ['./src/routes/login/+page.svelte', './src/routes/+layout.svelte']
+		},
 			fs: {
 				allow: [
 					// Allow Vite to serve files from the workspace root (pnpm hoists

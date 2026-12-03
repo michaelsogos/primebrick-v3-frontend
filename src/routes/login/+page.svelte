@@ -8,7 +8,7 @@
   import { RotateCcwKey } from '@primebrick/ui/vendor/lucide';
   import { backendState, probeHealth } from '$lib/backend-availability';
   import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '$lib/components/ui/card';
-  import { Badge } from '@primebrick/ui';
+  import { Badge } from '@primebrick/ui/components/badge';
   import { cn } from '$lib/utils';
   import { t } from '$lib/i18n';
   import { chipLabel as healthChipLabelFn, chipClass as healthChipClassFn } from '$lib/composables/useHealthChip';

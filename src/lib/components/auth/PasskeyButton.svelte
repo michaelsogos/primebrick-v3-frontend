@@ -2,7 +2,7 @@
   import { apiFetch } from "$lib/api";
   import { pushNotification } from "$lib/errors/app-errors";
   import type { RFC7807Error } from "$lib/errors/rfc7807";
-  import { Button } from '@primebrick/ui';
+  import { Button } from '@primebrick/ui/components/button';
   import { Spinner } from "$lib/components/ui/spinner";
   import { t } from "$lib/i18n";
   import { userProfileStore } from "$lib/user-profile-store.svelte";

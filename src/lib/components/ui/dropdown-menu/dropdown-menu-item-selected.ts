@@ -1,5 +1,5 @@
 import { cn } from '$lib/utils.js';
-import { menuListSelectedSurfaceDropdownClasses } from '@primebrick/ui';
+import { menuListSelectedSurfaceDropdownClasses } from '@primebrick/ui/components/menu-row-chrome';
 
 /**
  * Single-select dropdowns: selected row (language, pagination, …).

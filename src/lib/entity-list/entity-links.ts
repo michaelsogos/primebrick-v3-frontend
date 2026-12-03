@@ -10,7 +10,7 @@
  * value: route drift degrades to a plain cell, never a broken link.
  */
 import type { CensusRoute, ModuleInfo } from '$lib/api';
-import { toDisplayString } from '@primebrick/ui';
+import { toDisplayString } from '@primebrick/ui/utils';
 import type { MetaColumn } from './types';
 
 /** Subject → census declaration (emit or callable) — the `label_key` gives

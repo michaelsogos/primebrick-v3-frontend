@@ -7,9 +7,9 @@
   import type { RFC7807Error } from '$lib/errors/rfc7807';
   import { pushNotification } from '$lib/errors/app-errors';
   import { userProfileStore } from '$lib/user-profile-store.svelte';
-  import { Button } from '@primebrick/ui';
-  import { TextInput } from '@primebrick/ui';
-  import { FormField, FormLabel, FormControl, FormFieldErrors } from '@primebrick/ui';
+  import { Button } from '@primebrick/ui/components/button';
+  import TextInput from '@primebrick/ui/components/input/text-input';
+  import { FormField, FormLabel, FormControl, FormFieldErrors } from '@primebrick/ui/components/forms';
   import { Alert, AlertDescription } from '$lib/components/ui/alert';
   import { Spinner } from '$lib/components/ui/spinner';
   import * as Password from '$lib/components/ui/password';

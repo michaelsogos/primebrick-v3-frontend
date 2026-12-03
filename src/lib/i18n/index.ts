@@ -3,7 +3,7 @@ import { uiLang } from './store.svelte';
 import { DEFAULT_LANG, type UiLang } from './languages';
 
 import enGBFallback from './messages/en-GB-fallback.json';
-import { toDisplayString } from '@primebrick/ui';
+import { toDisplayString } from '@primebrick/ui/utils';
 
 /** Flat dict — keys are full dot-paths, values are translated strings. */
 type Dict = Record<string, string>;
@@ -94,5 +94,5 @@ export { formatUiDate,
   formatUiDateTime,
   formatUiDateTimeInTimeZone,
   formatListCellValue,
-  uiLocaleTag } from '@primebrick/ui';
+  uiLocaleTag } from '@primebrick/ui/utils';
 export { uiLangRegionSuffix, orderLangEntriesByBrowser } from './languages';

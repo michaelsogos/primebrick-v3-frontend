@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { CopyButton } from '@primebrick/ui';
+	import { CopyButton } from '@primebrick/ui/components/copy-button';
 	import type { PasswordCopyButtonProps } from './types.js';
 	import { cn } from '$lib/utils.js';
 	import { usePasswordCopy } from './password-context.svelte.js';

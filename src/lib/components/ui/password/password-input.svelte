@@ -3,7 +3,7 @@
 	import { box, mergeProps } from 'svelte-toolbelt';
 	import { usePasswordInput } from './password-context.svelte.js';
 	import type { PasswordInputProps } from './types.js';
-	import { Input } from '@primebrick/ui';
+	import Input from '@primebrick/ui/components/input/input';
 
 	let {
 		ref = $bindable(null),
