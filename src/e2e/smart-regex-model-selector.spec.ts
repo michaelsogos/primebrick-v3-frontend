@@ -35,7 +35,7 @@ const PAGE_URL = "/system/settings/configurations/create";
 
 const test = base.extend<object, { pwContext: BrowserContext; suitePage: Page }>({
   pwContext: [
-    async (_fixtures, use) => {
+    async ({}, use) => {
       // Shared Edge session (helpers/edge-context): attach to the live CDP
       // session or launch a sanitized one — never a second Edge on the same
       // profile (that was the profile-lock "Target closed" failure). The
