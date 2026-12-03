@@ -13,7 +13,7 @@
     "vendor:build": "vite build --config vendor/vite.vendor.config.ts",
     "version:auto": "node scripts/version-sync.mjs",
     "i18n:fallback": "node scripts/i18n-fallback.mjs",
-    "prebuild": "node scripts/i18n-fallback.mjs && node scripts/version-sync.mjs && pnpm check:standards && pnpm check:stringify && pnpm extract-docs",
+    "prebuild": "node scripts/i18n-fallback.mjs && node scripts/version-sync.mjs && pnpm check:types && pnpm lint && pnpm check:standards && pnpm check:stringify && pnpm extract-docs",
     "build": "pnpm vendor:build && vite build",
     "preview": "vite preview",
     "prepare": "svelte-kit sync || echo .",
