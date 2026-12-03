@@ -106,15 +106,26 @@ function tempRow(page: Page, code: string) {
     .filter({ hasText: code });
 }
 
-async function gotoDict(page: Page) {
+async function gotoDict(page: Page, code?: string) {
   await page.goto(DICT_URL, { waitUntil: "domcontentloaded" });
   await expect(page.getByTestId("entity-dict-page")).toBeVisible({ timeout: WAIT_BUDGET_MS });
+  if (code) {
+    // The list paginates 25/page and temp rows sort to the end — unfiltered
+    // visibility assertions can never see page-2 rows. Filter by the unique
+    // code, then wait for THE FILTERED ROW ITSELF (not any row — the first
+    // paint is the unfiltered list while the server-side search settles).
+    const search = page.locator('[data-testid="dict-search"] input');
+    await search.fill(code);
+    await search.press("Enter");
+    await expect(tempRow(page, code)).toBeVisible({ timeout: WAIT_BUDGET_MS });
+  }
 }
 
 test.describe("entity-op confirm gate — dict surfaces", () => {
   test.describe.configure({ mode: "serial" });
 
   test("row delete — dialog intercepts; cancel = zero DELETE; confirm = one", async ({ page }) => {
+    test.setTimeout(60_000);
     const code = tmpCode();
     await loginAsTestAdmin(page);
     await createTempRow(page, code);
@@ -147,6 +158,7 @@ test.describe("entity-op confirm gate — dict surfaces", () => {
   });
 
   test("bulk delete — BulkDeleteDialog intercepts; cancel = zero; confirm = one POST", async ({ page }) => {
+    test.setTimeout(60_000);
     const code = tmpCode();
     await loginAsTestAdmin(page);
     await createTempRow(page, code);
@@ -182,6 +194,7 @@ test.describe("entity-op confirm gate — dict surfaces", () => {
   });
 
   test("row restore — RestoreDialog (warning twin) intercepts; cancel = zero; confirm = one", async ({ page }) => {
+    test.setTimeout(60_000);
     const code = tmpCode();
     await loginAsTestAdmin(page);
     const row = await createTempRow(page, code);
@@ -219,6 +232,7 @@ test.describe("entity-op confirm gate — dict surfaces", () => {
   });
 
   test("bulk restore — BulkRestoreDialog intercepts; cancel = zero; confirm = per-row restores", async ({ page }) => {
+    test.setTimeout(60_000);
     const code = tmpCode();
     await loginAsTestAdmin(page);
     const row = await createTempRow(page, code);
