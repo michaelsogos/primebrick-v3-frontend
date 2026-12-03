@@ -1,0 +1,34 @@
+name: Release Invariant
+
+on:
+  push:
+    tags:
+      # Numeric version tags: 0.1.0, 0.2.0, 1.10.3, etc.
+      - "[0-9]+.[0-9]+.[0-9]+"
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      # This repo has no publish workflow — the verification stands alone
+      # so a drifted tag still earns its public red X. In repos with a
+      # tag-triggered publish, the same gate runs inside the publish job
+      # itself, before any artifact step.
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          path: primebrick-fe-v3
+
+      - name: Checkout sdk (verify-release-invariant tool)
+        uses: actions/checkout@v4
+        with:
+          repository: michaelsogos/primebrick-v3-sdk
+          ref: develop
+          path: primebrick-v3-sdk
+
+      - name: Verify release invariant (tag == package.json version)
+        working-directory: primebrick-fe-v3
+        run: node ../primebrick-v3-sdk/scripts/verify-release-invariant.mjs
