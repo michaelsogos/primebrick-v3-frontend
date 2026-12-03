@@ -678,7 +678,9 @@ test.describe("job-chain-live — engine semantics end to end", () => {
   });
 
   // ── PHASE 6 — metrics artifact ────────────────────────────────────────
-  test("phase 6 — latency report attached", async (_, testInfo) => {
+  test("phase 6 — latency report attached",
+    // eslint-disable-next-line no-empty-pattern -- playwright mandates destructuring; this DB-only test needs no fixture
+    async ({}, testInfo) => {
     // Late correlation — sender_log carries no request_id, so the exec stamp
     // is the FIRST log at/after each run's creation for our recipient
     // (monotonic: later runs match later logs). Fake-Brevo captures pair by

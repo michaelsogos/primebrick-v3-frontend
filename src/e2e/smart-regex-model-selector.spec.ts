@@ -29,12 +29,14 @@ import {
 } from "@playwright/test";
 import { getSharedContext, focusedPage } from "./helpers/edge-context";
 import { E2E_ADMIN_USERNAME, E2E_ADMIN_PASSWORD } from "./helpers/admin-login";
+import { WAIT_BUDGET_MS } from "./helpers/wait-budget";
 
 const PAGE_URL = "/system/settings/configurations/create";
 
 const test = base.extend<object, { pwContext: BrowserContext; suitePage: Page }>({
   pwContext: [
-    async (_fixtures, use) => {
+    // eslint-disable-next-line no-empty-pattern -- playwright mandates destructuring; CDP attach needs no fixture
+    async ({}, use) => {
       // Shared Edge session (helpers/edge-context): attach to the live CDP
       // session or launch a sanitized one — never a second Edge on the same
       // profile (that was the profile-lock "Target closed" failure). The
@@ -65,7 +67,7 @@ const test = base.extend<object, { pwContext: BrowserContext; suitePage: Page }>
 async function waitEvidence(locator: Locator, what: string): Promise<void> {
   for (let i = 0; i < 12; i++) {
     const ok = await locator
-      .waitFor({ state: "visible", timeout: 5000 })
+      .waitFor({ state: "visible", timeout: WAIT_BUDGET_MS })
       .then(() => true)
       .catch(() => false);
     if (ok) return;
@@ -127,7 +129,7 @@ async function openAiPanel(page: Page): Promise<void> {
     await brain.click();
     const opened = await page
       .locator("[data-ai-phase]")
-      .waitFor({ state: "attached", timeout: 5000 })
+      .waitFor({ state: "attached", timeout: WAIT_BUDGET_MS })
       .then(() => true)
       .catch(() => false);
     if (opened) return;
@@ -171,8 +173,8 @@ async function selectSort(page: Page, key: string): Promise<void> {
   await waitEvidence(option, `sort option ${key}`);
   await option.click();
   // Instant re-order evidence: both menus remain open after selection.
-  await expect(option).toBeVisible({ timeout: 5000 });
-  await expect(page.locator(MODEL_ROWS).first()).toBeVisible({ timeout: 5000 });
+  await expect(option).toBeVisible({ timeout: WAIT_BUDGET_MS });
+  await expect(page.locator(MODEL_ROWS).first()).toBeVisible({ timeout: WAIT_BUDGET_MS });
 }
 
 // ─── Suite ──────────────────────────────────────────────────────────────────

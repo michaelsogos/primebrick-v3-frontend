@@ -19,6 +19,7 @@ import { test, expect, type Page, type BrowserContext } from "@playwright/test";
 import { loginAsTestAdmin } from "./helpers/admin-login";
 
 import { extJsonParse } from '@primebrick/core/ext-json';
+import { WAIT_BUDGET_MS } from "./helpers/wait-budget";
 test.describe.configure({ mode: "serial" });
 test.use({ actionTimeout: 5000 });
 
@@ -34,8 +35,8 @@ async function openTriggersCreate(page: Page, context: BrowserContext): Promise<
       page.getByTestId("entity-create-cta").click(),
     ]);
     popup = p;
-  }).toPass({ timeout: 5000 });
-  await popup.waitForLoadState("domcontentloaded", { timeout: 5000 });
+  }).toPass({ timeout: WAIT_BUDGET_MS });
+  await popup.waitForLoadState("domcontentloaded", { timeout: WAIT_BUDGET_MS });
   await expect(popup.getByTestId("entity-form-surface")).toBeVisible();
   return popup;
 }
@@ -76,7 +77,7 @@ test("detail: stale-base draft becomes a conflict; reset refetches the live row"
 
   try {
     await page.goto(`/system/job/job_triggers/${uuid}`, { waitUntil: "domcontentloaded" });
-    await expect(page.getByTestId("entity-form-surface")).toBeVisible({ timeout: 5_000 });
+    await expect(page.getByTestId("entity-form-surface")).toBeVisible({ timeout: WAIT_BUDGET_MS });
     const nameField = page.getByTestId("entity-form-field-name");
     const nameInput = nameField.locator("input");
     await expect(nameInput).toHaveValue(name);
@@ -85,7 +86,7 @@ test("detail: stale-base draft becomes a conflict; reset refetches the live row"
     const edited = `${name}-v2`;
     await nameInput.fill(edited);
     await expect
-      .poll(async () => (await draftKeys(page)).length, { timeout: 5_000 })
+      .poll(async () => (await draftKeys(page)).length, { timeout: WAIT_BUDGET_MS })
       .toBeGreaterThan(0);
 
     // Foreign write via the API: `schedule_spec` changes, `version`
@@ -101,10 +102,10 @@ test("detail: stale-base draft becomes a conflict; reset refetches the live row"
     // surfaces the stale-base conflict (ring + destructive chip).
     await page.reload({ waitUntil: "domcontentloaded" });
     await expect(page.getByTestId("entity-form-surface")).toBeVisible();
-    await expect(nameInput).toHaveValue(edited, { timeout: 5000 });
-    await expect(nameField).toHaveClass(/ring-destructive/, { timeout: 5000 });
+    await expect(nameInput).toHaveValue(edited, { timeout: WAIT_BUDGET_MS });
+    await expect(nameField).toHaveClass(/ring-destructive/, { timeout: WAIT_BUDGET_MS });
     const chip = page.getByTestId("presence-status-chip");
-    await expect(chip).toHaveClass(/text-destructive/, { timeout: 5000 });
+    await expect(chip).toHaveClass(/text-destructive/, { timeout: WAIT_BUDGET_MS });
     // Untouched field adopted the fresh server value — no stale shadow.
     await expect(
       page.getByTestId("entity-form-field-schedule_spec").locator("input").first(),
@@ -114,14 +115,14 @@ test("detail: stale-base draft becomes a conflict; reset refetches the live row"
     // truth, conflicts gone, draft slot deleted.
     const refetch = page.waitForResponse(
       (r) => r.url().includes(`/entities/job_trigger/${uuid}`) && r.request().method() === "GET",
-      { timeout: 5000 },
+      { timeout: WAIT_BUDGET_MS },
     );
     await page.getByTestId("entity-form-reset").click();
     expect((await refetch).status()).toBe(200);
     await expect(nameInput).toHaveValue(name);
     await expect(nameField).not.toHaveClass(/ring-destructive/);
     await expect(page.getByTestId("entity-form-submit")).toBeDisabled();
-    await expect.poll(async () => (await draftKeys(page)).length, { timeout: 5000 }).toBe(0);
+    await expect.poll(async () => (await draftKeys(page)).length, { timeout: WAIT_BUDGET_MS }).toBe(0);
   } finally {
     const get = await page.request.get(`${JOB_BASE}/job_trigger/${uuid}`);
     if (get.ok()) {
@@ -142,7 +143,7 @@ test("draft survives refresh; reset returns to defaults and clears the slot", as
   // Type → the debounced writer persists {data, tainted} under pb:draft:*.
   await nameInput.fill(draftValue);
   await expect
-    .poll(async () => (await draftKeys(popup)).length, { timeout: 5000 })
+    .poll(async () => (await draftKeys(popup)).length, { timeout: WAIT_BUDGET_MS })
     .toBeGreaterThan(0);
 
   // Refresh → the restore replays the tainted key onto fresh defaults.
@@ -160,7 +161,7 @@ test("draft survives refresh; reset returns to defaults and clears the slot", as
   const toast = popup.locator("li[data-sonner-toast]", {
     hasText: "Restored from your last session",
   });
-  await expect(toast).toBeVisible({ timeout: 5000 });
+  await expect(toast).toBeVisible({ timeout: WAIT_BUDGET_MS });
   await expect(toast).toContainText("Information");
   await expect(toast).toContainText("job_trigger");
   await expect(toast).not.toContainText("Success");
@@ -169,15 +170,15 @@ test("draft survives refresh; reset returns to defaults and clears the slot", as
   await popup.getByTestId("entity-form-reset").click();
   await expect(nameInput).toHaveValue("");
   await expect(popup.getByTestId("entity-form-submit")).toBeDisabled();
-  await expect.poll(async () => (await draftKeys(popup)).length, { timeout: 5000 }).toBe(0);
+  await expect.poll(async () => (await draftKeys(popup)).length, { timeout: WAIT_BUDGET_MS }).toBe(0);
 
   // Type again, then UNDO it — the pristine form deletes its own slot.
   await nameInput.fill("x");
   await expect
-    .poll(async () => (await draftKeys(popup)).length, { timeout: 5000 })
+    .poll(async () => (await draftKeys(popup)).length, { timeout: WAIT_BUDGET_MS })
     .toBeGreaterThan(0);
   await nameInput.fill("");
-  await expect.poll(async () => (await draftKeys(popup)).length, { timeout: 5000 }).toBe(0);
+  await expect.poll(async () => (await draftKeys(popup)).length, { timeout: WAIT_BUDGET_MS }).toBe(0);
 
   await popup.close();
 });

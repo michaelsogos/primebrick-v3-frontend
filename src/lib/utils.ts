@@ -4,7 +4,7 @@
  * `$lib/utils` path so vendored components and remote-proxied code keep a
  * single, uniform import surface.
  */
-export { cn } from '@primebrick/ui';
+export { cn } from '@primebrick/ui/utils';
 export type {
 	WithoutChild,
 	WithoutChildren,

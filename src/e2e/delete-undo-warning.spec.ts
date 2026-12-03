@@ -15,6 +15,7 @@
 import { test, expect, type Page } from "@playwright/test";
 import { loginAsTestAdmin } from "./helpers/admin-login";
 import { extJsonParse } from "@primebrick/core";
+import { WAIT_BUDGET_MS } from "./helpers/wait-budget";
 
 const DICT_URL = "/crm/settings/customer_link_types";
 const API = "/svc/crm/api/v1/entities/customer_link_type";
@@ -65,7 +66,7 @@ function tempRow(page: Page, code: string) {
 
 async function gotoDict(page: Page) {
   await page.goto(DICT_URL, { waitUntil: "domcontentloaded" });
-  await expect(page.getByTestId("entity-dict-page")).toBeVisible({ timeout: 5_000 });
+  await expect(page.getByTestId("entity-dict-page")).toBeVisible({ timeout: WAIT_BUDGET_MS });
 }
 
 test.describe("delete undo-warning — irreversibility-driven banner", () => {
@@ -130,7 +131,7 @@ test.describe("delete undo-warning — irreversibility-driven banner", () => {
     await loginAsTestAdmin(page);
     await page.goto("/system/settings/roles", { waitUntil: "domcontentloaded" });
     const row = page.locator("table tbody tr[data-row-index]").first();
-    await expect(row).toBeVisible({ timeout: 5_000 });
+    await expect(row).toBeVisible({ timeout: WAIT_BUDGET_MS });
     await row.getByLabel(/row actions|azioni riga/i).click();
     await page.getByRole("menuitem", { name: /delete|elimin/i }).last().click();
 

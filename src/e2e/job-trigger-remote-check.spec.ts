@@ -25,6 +25,7 @@
 import { test, expect } from "@playwright/test";
 import { loginAsTestAdmin } from "./helpers/admin-login";
 import { getPool } from "./helpers/db";
+import { WAIT_BUDGET_MS } from "./helpers/wait-budget";
 
 const TS = Date.now();
 const TAKEN_NAME = `e2e-rc-taken-${TS}`;
@@ -69,7 +70,7 @@ test.describe("job_trigger name availability — remote check autowire", () => {
     // 1. Type the taken name — the async probe fires and the trailing
     //    status lands on `taken` (debounce + round-trip inside the 5s budget).
     await nameInput.fill(TAKEN_NAME);
-    await expect(status).toHaveAttribute("data-state", "taken", { timeout: 5000 });
+    await expect(status).toHaveAttribute("data-state", "taken", { timeout: WAIT_BUDGET_MS });
 
     // 2. A standard field error surfaces under the input.
     await expect(nameField.locator("[data-fs-error]").first()).toBeVisible();
@@ -79,7 +80,7 @@ test.describe("job_trigger name availability — remote check autowire", () => {
 
     // 4. Retype a fresh available name — the probe clears the state.
     await nameInput.fill(`e2e-rc-fresh-${TS}`);
-    await expect(status).toHaveAttribute("data-state", "available", { timeout: 5000 });
+    await expect(status).toHaveAttribute("data-state", "available", { timeout: WAIT_BUDGET_MS });
     // The remote-check block lifts: the verdict error leaves the field.
     // (Whole-form submit enablement is owned by entity-form-submit-gating.)
     await expect(nameField.locator("[data-fs-error]")).toHaveCount(0);
@@ -106,17 +107,17 @@ test.describe("job_trigger name availability — remote check autowire", () => {
     await nameInput.press("End");
     await nameInput.type(" ");
     await nameInput.press("Backspace");
-    await expect(status).toHaveAttribute("data-state", "available", { timeout: 5000 });
+    await expect(status).toHaveAttribute("data-state", "available", { timeout: WAIT_BUDGET_MS });
     await expect(nameField.locator("[data-fs-error]")).toHaveCount(0);
 
     // 2. Edit the name INTO the other row's value — a real collision.
     await nameInput.fill(OTHER_NAME);
-    await expect(status).toHaveAttribute("data-state", "taken", { timeout: 5000 });
+    await expect(status).toHaveAttribute("data-state", "taken", { timeout: WAIT_BUDGET_MS });
     await expect(page.getByTestId("entity-form-submit")).toBeDisabled();
 
     // 3. Back to the own value — available again.
     await nameInput.fill(TAKEN_NAME);
-    await expect(status).toHaveAttribute("data-state", "available", { timeout: 5000 });
+    await expect(status).toHaveAttribute("data-state", "available", { timeout: WAIT_BUDGET_MS });
     // The remote-check block lifts: the verdict error leaves the field.
     // (Whole-form submit enablement is owned by entity-form-submit-gating.)
     await expect(nameField.locator("[data-fs-error]")).toHaveCount(0);

@@ -1,19 +1,19 @@
 {
   "name": "frontend",
   "private": true,
-  "version": "3.6.5",
+  "version": "3.6.6",
   "type": "module",
   "engines": {
     "node": "24"
   },
   "scripts": {
-    "predev": "node scripts/i18n-fallback.mjs && pnpm check:standards && pnpm check:stringify && pnpm lint",
+    "predev": "node scripts/i18n-fallback.mjs && pnpm check:types && pnpm check:standards && pnpm check:stringify && pnpm lint",
     "dev": "node vendor/vendor-ensure.mjs && vite dev",
     "vendor:ensure": "node vendor/vendor-ensure.mjs",
     "vendor:build": "vite build --config vendor/vite.vendor.config.ts",
     "version:auto": "node scripts/version-sync.mjs",
     "i18n:fallback": "node scripts/i18n-fallback.mjs",
-    "prebuild": "node scripts/i18n-fallback.mjs && node scripts/version-sync.mjs && pnpm check:standards && pnpm check:stringify && pnpm extract-docs",
+    "prebuild": "node scripts/i18n-fallback.mjs && node scripts/version-sync.mjs && pnpm check:types && pnpm lint && pnpm check:standards && pnpm check:stringify && pnpm extract-docs",
     "build": "pnpm vendor:build && vite build",
     "preview": "vite preview",
     "prepare": "svelte-kit sync || echo .",
@@ -31,7 +31,8 @@
     "test:e2e:ui": "playwright test --ui",
     "test:a11y": "node scripts/axe-audit.mjs",
     "test:a11y:ci": "node scripts/axe-audit.mjs --base-url $PLAYWRIGHT_BASE_URL",
-    "extract-docs": "node scripts/extract-component-docs.mjs"
+    "extract-docs": "node scripts/extract-component-docs.mjs",
+    "check:types": "svelte-kit sync && svelte-check --tsconfig ./tsconfig.json && tsc -p tsconfig.node.json"
   },
   "devDependencies": {
     "@axe-core/playwright": "4.14.0",

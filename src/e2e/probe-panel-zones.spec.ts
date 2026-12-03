@@ -2,14 +2,15 @@ import { test, expect } from "@playwright/test";
 import { loginAsTestAdmin } from "./helpers/admin-login";
 
 import { extJsonStringify } from '@primebrick/core/ext-json';
+import { WAIT_BUDGET_MS } from "./helpers/wait-budget";
 const TRIGGERS = "/system/job/job_triggers";
 
 test("probe — panel zones: toolbar border + footer anatomy", async ({ page }) => {
   await loginAsTestAdmin(page);
   await page.goto(TRIGGERS, { waitUntil: "domcontentloaded" });
-  await expect(page.locator("table tbody tr").first()).toBeVisible({ timeout: 5_000 });
+  await expect(page.locator("table tbody tr").first()).toBeVisible({ timeout: WAIT_BUDGET_MS });
   await page.getByRole("button", { name: "Filters", exact: true }).first().click();
-  await expect(page.getByTestId("filters-apply")).toBeVisible({ timeout: 5_000 });
+  await expect(page.getByTestId("filters-apply")).toBeVisible({ timeout: WAIT_BUDGET_MS });
 
   const zones = await page.evaluate(() => {
     const panel = document.querySelector('[data-testid="filters-apply"]')?.closest(".flex.h-full.flex-col");

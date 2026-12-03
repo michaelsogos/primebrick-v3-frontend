@@ -25,6 +25,7 @@
 import { test, expect, type Locator, type Page, type BrowserContext } from "@playwright/test";
 import { loginAsTestAdmin } from "./helpers/admin-login";
 import { upsertEmailTemplateFixture, deleteEmailTemplateFixture } from "./helpers/db";
+import { WAIT_BUDGET_MS } from "./helpers/wait-budget";
 
 test.describe.configure({ mode: "serial" });
 test.use({ actionTimeout: 5000 });
@@ -45,8 +46,8 @@ async function openTriggersCreate(page: Page, context: BrowserContext): Promise<
       page.getByTestId("entity-create-cta").click(),
     ]);
     popup = p;
-  }).toPass({ timeout: 5000 });
-  await popup.waitForLoadState("domcontentloaded", { timeout: 5000 });
+  }).toPass({ timeout: WAIT_BUDGET_MS });
+  await popup.waitForLoadState("domcontentloaded", { timeout: WAIT_BUDGET_MS });
   await expect(popup.getByTestId("entity-form-surface")).toBeVisible();
   return popup;
 }
@@ -58,7 +59,7 @@ async function clickUntilExpanded(combo: Locator): Promise<void> {
   await expect(async () => {
     await combo.click({ position: { x: 8, y: 18 } });
     await expect(combo).toHaveAttribute("aria-expanded", "true", { timeout: 600 });
-  }).toPass({ timeout: 5000 });
+  }).toPass({ timeout: WAIT_BUDGET_MS });
 }
 
 /** Click a closed-vocabulary option by label — the ambient app command

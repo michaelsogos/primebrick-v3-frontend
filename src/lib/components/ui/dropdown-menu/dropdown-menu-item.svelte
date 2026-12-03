@@ -1,7 +1,7 @@
 <script lang="ts">
 	import { cn } from "$lib/utils.js";
 	import { DropdownMenu as DropdownMenuPrimitive } from '@primebrick/ui/vendor/bits-ui';
-	import { menuSoftRowBorderBase, menuSoftRowHighlightData } from '@primebrick/ui';
+	import { menuSoftRowBorderBase, menuSoftRowHighlightData } from '@primebrick/ui/components/menu-row-chrome';
 
 	let {
 		ref = $bindable(null),

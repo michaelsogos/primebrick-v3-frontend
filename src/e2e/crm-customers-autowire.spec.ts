@@ -1,6 +1,7 @@
 import { extJsonParse } from "@primebrick/core/ext-json";
 import { test, expect } from "@playwright/test";
 import { loginAsTestAdmin } from "./helpers/admin-login";
+import { WAIT_BUDGET_MS } from "./helpers/wait-budget";
 
 test.describe.configure({ mode: "serial" });
 
@@ -32,7 +33,7 @@ test.beforeEach(async ({ page }) => {
 
 test("payload: customers is fully derived — create leaf autowired, cosmetic overrides never suppress", async ({ page }) => {
   await page.goto("/crm/customers", { waitUntil: "domcontentloaded" });
-  await expect(page.locator('a[href="/crm/customers"]').first()).toBeVisible({ timeout: 5_000 });
+  await expect(page.locator('a[href="/crm/customers"]').first()).toBeVisible({ timeout: WAIT_BUDGET_MS });
 
   const payload = await fetchModules(page);
   const crm = (payload.modules ?? []).find((m) => m.id === "crm");
@@ -67,18 +68,18 @@ test("browser: popover shows the customers create leaf before its list — the c
   await page.goto("/crm/customers", { waitUntil: "domcontentloaded" });
   await page.evaluate(() => sessionStorage.setItem("pb.lang", "it-IT"));
   await page.reload({ waitUntil: "domcontentloaded" });
-  await expect(page.locator('a[href="/crm/customers"]').first()).toBeVisible({ timeout: 5_000 });
+  await expect(page.locator('a[href="/crm/customers"]').first()).toBeVisible({ timeout: WAIT_BUDGET_MS });
 
   await page.getByTestId("app-launcher-trigger").click();
   const panel = page.getByTestId("app-launcher-panel");
-  await expect(panel).toBeVisible({ timeout: 5_000 });
+  await expect(panel).toBeVisible({ timeout: WAIT_BUDGET_MS });
   const appRows = panel.locator('[data-launcher-col="0"] [data-launcher-row]');
   await appRows.last().click();
   const moduleRows = panel.locator('[data-launcher-col="1"] [data-launcher-row]');
-  await expect(moduleRows.first()).toBeVisible({ timeout: 5_000 });
+  await expect(moduleRows.first()).toBeVisible({ timeout: WAIT_BUDGET_MS });
   await moduleRows.first().hover();
   const rows = panel.locator('[data-launcher-col="2"] [data-launcher-row]');
-  await expect(rows.first()).toBeVisible({ timeout: 5_000 });
+  await expect(rows.first()).toBeVisible({ timeout: WAIT_BUDGET_MS });
   await page.locator("#app-launcher-show-all-switch").click();
 
   const labels: string[] = [];
@@ -96,7 +97,7 @@ test("browser: /crm/customers/create renders the standard entity form — never 
   await expect(
     page.locator("form input, [data-testid*='field'] input, input[name]").first(),
     "the classic entity form renders input fields",
-  ).toBeVisible({ timeout: 5_000 });
+  ).toBeVisible({ timeout: WAIT_BUDGET_MS });
   const bodyText = (await page.locator("body").textContent()) ?? "";
   expect(bodyText.includes("coming soon") || bodyText.includes("Coming soon"), "no coming-soon stub anymore").toBe(false);
 });
@@ -113,14 +114,14 @@ test("browser: customer create end-to-end — system_generated code visible-disa
   await page.goto("/crm/customers/create", { waitUntil: "domcontentloaded" });
 
   const codeField = page.getByTestId("entity-form-field-code");
-  await expect(codeField, "the code field stays visible on create").toBeVisible({ timeout: 5_000 });
+  await expect(codeField, "the code field stays visible on create").toBeVisible({ timeout: WAIT_BUDGET_MS });
   const codeInput = codeField.locator("input").first();
-  await expect(codeInput, "the system_generated code input is always disabled on create").toBeDisabled({ timeout: 5_000 });
+  await expect(codeInput, "the system_generated code input is always disabled on create").toBeDisabled({ timeout: WAIT_BUDGET_MS });
   await expect(codeField.getByTestId("sequence-input-assist"), "no assist chrome on a system_generated field").toHaveCount(0);
   await expect(codeInput, "the forecast renders as ghost preview inside the field").toHaveAttribute(
     "placeholder",
     /^CUST-\d{5}\s+—\s+\S+/,
-    { timeout: 5_000 },
+    { timeout: WAIT_BUDGET_MS },
   );
   const previewPlaceholder = await codeInput.getAttribute("placeholder");
   const previewCode = previewPlaceholder?.match(/^CUST-\d{5}/)?.[0];
@@ -128,26 +129,26 @@ test("browser: customer create end-to-end — system_generated code visible-disa
 
   // display_name — the human field. Code stays untouched: auto-allocated.
   const nameInput = page.getByTestId("entity-form-field-display_name").locator("input").first();
-  await expect(nameInput, "the display_name field renders").toBeVisible({ timeout: 5_000 });
+  await expect(nameInput, "the display_name field renders").toBeVisible({ timeout: WAIT_BUDGET_MS });
   await nameInput.fill(displayName);
 
   // Status is required — combobox interaction exactly like the end user.
   await page.getByTestId("entity-form-field-status").locator('[role="combobox"]').click();
   const activeOption = page.getByRole("option", { name: "Active", exact: true });
-  await expect(activeOption.first()).toBeVisible({ timeout: 5_000 });
+  await expect(activeOption.first()).toBeVisible({ timeout: WAIT_BUDGET_MS });
   await activeOption.first().click();
 
   const submit = page.getByTestId("entity-form-submit");
-  await expect(submit, "system_generated code is never required — the dirty valid form enables create").toBeEnabled({ timeout: 5_000 });
+  await expect(submit, "system_generated code is never required — the dirty valid form enables create").toBeEnabled({ timeout: WAIT_BUDGET_MS });
   await submit.click();
 
   // Post-create the host navigates to the list — evidence, never a sleep:
   // the URL lands on the bare list path and the row is served in the table.
   await expect
-    .poll(() => page.url(), { timeout: 5_000 })
+    .poll(() => page.url(), { timeout: WAIT_BUDGET_MS })
     .toMatch(/\/crm\/customers$/);
-  await expect(page.locator("table"), "the list table renders").toBeVisible({ timeout: 5_000 });
+  await expect(page.locator("table"), "the list table renders").toBeVisible({ timeout: WAIT_BUDGET_MS });
   const createdRow = page.locator("tr").filter({ hasText: displayName }).first();
-  await expect(createdRow, "the freshly created row is served in the list").toBeVisible({ timeout: 5_000 });
-  await expect(createdRow, "the server allocated the previewed code in the write transaction").toContainText(previewCode ?? "UNREACHABLE", { timeout: 5_000 });
+  await expect(createdRow, "the freshly created row is served in the list").toBeVisible({ timeout: WAIT_BUDGET_MS });
+  await expect(createdRow, "the server allocated the previewed code in the write transaction").toContainText(previewCode ?? "UNREACHABLE", { timeout: WAIT_BUDGET_MS });
 });

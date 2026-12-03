@@ -18,6 +18,7 @@
 import { test, expect } from "@playwright/test";
 import { loginAsTestAdmin } from "./helpers/admin-login";
 import { getPool } from "./helpers/db";
+import { WAIT_BUDGET_MS } from "./helpers/wait-budget";
 
 const DICT_URL = "/crm/settings/customer_types";
 /** link_types carries `inverse_label_key` — the live extras surface. */
@@ -60,7 +61,7 @@ test.describe.serial("dict lifecycle — UI-only on an ad-hoc row", () => {
     test.setTimeout(120_000);
     await loginAsTestAdmin(page);
     await page.goto(DICT_URL, { waitUntil: "domcontentloaded" });
-    await expect(page.getByTestId("entity-dict-page")).toBeVisible({ timeout: 5_000 });
+    await expect(page.getByTestId("entity-dict-page")).toBeVisible({ timeout: WAIT_BUDGET_MS });
     await expect(page.locator('[data-testid^="selectable-row-"]').first()).toBeVisible();
 
     // ── 1. CREATE via the composer→pending lifecycle ─────────────────
@@ -163,10 +164,10 @@ test.describe.serial("dict lifecycle — UI-only on an ad-hoc row", () => {
     await expect(row.getByTestId("dict-row-revert")).toHaveCount(0);
 
     await page.reload({ waitUntil: "domcontentloaded" });
-    await expect(page.getByTestId("entity-dict-page")).toBeVisible({ timeout: 5_000 });
+    await expect(page.getByTestId("entity-dict-page")).toBeVisible({ timeout: WAIT_BUDGET_MS });
     // After a reload the page shell mounts before the row list — waiting on
     // the page alone lets rowOrder read an empty DOM under load.
-    await expect(page.locator('[data-testid^="selectable-row-"]').first()).toBeVisible({ timeout: 5_000 });
+    await expect(page.locator('[data-testid^="selectable-row-"]').first()).toBeVisible({ timeout: WAIT_BUDGET_MS });
     const orderAfterReload = await rowOrder(page);
     expect(orderAfterReload.indexOf(ourTestid)).toBeLessThan(
       orderAfterReload.indexOf(neighbourTestid),
@@ -208,7 +209,7 @@ test.describe.serial("dict lifecycle — UI-only on an ad-hoc row", () => {
     test.setTimeout(90_000);
     await loginAsTestAdmin(page);
     await page.goto(LINK_DICT_URL, { waitUntil: "domcontentloaded" });
-    await expect(page.getByTestId("entity-dict-page")).toBeVisible({ timeout: 5_000 });
+    await expect(page.getByTestId("entity-dict-page")).toBeVisible({ timeout: WAIT_BUDGET_MS });
     await expect(page.locator('[data-testid^="selectable-row-"]').first()).toBeVisible();
 
     const sheet = page.getByTestId("sheet-primary-pane");
@@ -225,7 +226,7 @@ test.describe.serial("dict lifecycle — UI-only on an ad-hoc row", () => {
     const pending = page.locator('[data-testid="selectable-row-d1"]');
     await expect(pending).toBeVisible();
 
-    await pending.getByTestId("dict-row-extras").click({ timeout: 5000 });
+    await pending.getByTestId("dict-row-extras").click({ timeout: WAIT_BUDGET_MS });
     await expect(sheet).toBeVisible();
     // inverse_label_key is a *_key extra → TranslationKeyCell combo.
     await sheet.getByTestId("dict-cell-label-key").click();
@@ -235,7 +236,7 @@ test.describe.serial("dict lifecycle — UI-only on an ad-hoc row", () => {
     await page.keyboard.press("Escape"); // close the sheet — state persists
 
     await page.getByTestId("dict-bulk-save").click();
-    await expect(pending).toHaveCount(0, { timeout: 5_000 });
+    await expect(pending).toHaveCount(0, { timeout: WAIT_BUDGET_MS });
     let { rows } = await getPool().query(
       `SELECT inverse_label_key FROM crm.customer_link_types WHERE code = $1`,
       [exCode],
@@ -244,6 +245,13 @@ test.describe.serial("dict lifecycle — UI-only on an ad-hoc row", () => {
     expect(rows[0].inverse_label_key).toBe(inverseKey);
 
     // ── extras on the SAVED row: edit → taint → PUT persists ──
+    // The list paginates 25/page and freshly saved rows sort to the end —
+    // measured: "1-25 / 26, page 1 of 2" with the saved row invisible on
+    // page 2. Filter by the unique code before any visibility assertion —
+    // same sanctioned pattern as entity-op-confirm-gate.
+    const dictSearch = page.locator('[data-testid="dict-search"] input');
+    await dictSearch.fill(exCode);
+    await dictSearch.press("Enter");
     const saved = page
       .locator('[data-testid^="selectable-row-"]')
       .filter({ has: page.locator(`[title="${exCode}"]`) });
@@ -258,7 +266,7 @@ test.describe.serial("dict lifecycle — UI-only on an ad-hoc row", () => {
 
     await expect(saved.getByTestId("dict-row-revert")).toBeVisible(); // taint marker
     await page.getByTestId("dict-bulk-save").click();
-    await expect(saved.getByTestId("dict-row-revert")).toHaveCount(0, { timeout: 5_000 });
+    await expect(saved.getByTestId("dict-row-revert")).toHaveCount(0, { timeout: WAIT_BUDGET_MS });
     ({ rows } = await getPool().query(
       `SELECT inverse_label_key FROM crm.customer_link_types WHERE code = $1`,
       [exCode],

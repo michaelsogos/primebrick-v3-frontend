@@ -2,6 +2,7 @@ import { test, expect } from "@playwright/test";
 import { loginAsTestAdmin } from "./helpers/admin-login";
 
 import { extJsonParse, extJsonStringify } from '@primebrick/core/ext-json';
+import { WAIT_BUDGET_MS } from "./helpers/wait-budget";
 /**
  * entity-list-table interaction spot-checks — the table pipeline was the
  * largest surface re-typed in the `no-explicit-any` cleanup (prop contracts
@@ -35,7 +36,7 @@ test.describe("entity-list-table interactions", () => {
       if (req.url().includes(LIST_URL)) listUrls.push(req.url());
     });
     await page.goto(SCHEDULES, { waitUntil: "domcontentloaded" });
-    await expect(page.locator("table tbody tr").first()).toBeVisible({ timeout: 5_000 });
+    await expect(page.locator("table tbody tr").first()).toBeVisible({ timeout: WAIT_BUDGET_MS });
     listUrls.length = 0;
 
     // Only sortable columns get the cursor-pointer header class.
@@ -53,7 +54,7 @@ test.describe("entity-list-table interactions", () => {
     // Wait for data-row-index rows specifically — bare `tbody tr` resolves on
     // skeleton rows that render before meta/selection state lands.
     const rows = page.locator("table tbody tr[data-row-index]");
-    await expect(rows.first()).toBeVisible({ timeout: 5_000 });
+    await expect(rows.first()).toBeVisible({ timeout: WAIT_BUDGET_MS });
     const count = await rows.count();
     expect(count).toBeGreaterThan(0);
 
@@ -71,13 +72,13 @@ test.describe("entity-list-table interactions", () => {
     // — job_schedule does not, so this contract is asserted on the triggers list.
     await page.goto("/system/job/job_triggers", { waitUntil: "domcontentloaded" });
     const firstRow = page.locator("table tbody tr[data-row-index]").first();
-    await expect(firstRow).toBeVisible({ timeout: 5_000 });
+    await expect(firstRow).toBeVisible({ timeout: WAIT_BUDGET_MS });
 
-    const popup = context.waitForEvent("page", { timeout: 5000 });
+    const popup = context.waitForEvent("page", { timeout: WAIT_BUDGET_MS });
     await firstRow.dblclick();
     const tab = await popup;
 
-    await expect(tab).toHaveURL(/\/system\/job\/job_triggers\/[0-9a-f-]{36}/, { timeout: 5_000 });
+    await expect(tab).toHaveURL(/\/system\/job\/job_triggers\/[0-9a-f-]{36}/, { timeout: WAIT_BUDGET_MS });
     // The new tab must take focus — the parent stays on the list.
     await expect.poll(() => tab.evaluate(() => document.hasFocus())).toBe(true);
     expect(page.url()).toContain("/system/job/job_triggers");
@@ -133,7 +134,7 @@ test.describe("entity-list-table interactions", () => {
 
     await page.goto(SCHEDULES, { waitUntil: "domcontentloaded" });
     const rows = page.locator("table tbody tr[data-row-index]");
-    await expect(rows.first()).toBeVisible({ timeout: 5_000 });
+    await expect(rows.first()).toBeVisible({ timeout: WAIT_BUDGET_MS });
 
     // ── 1. No focus, no frame on first load.
     await expect(page.locator("tr[data-focused-row-index]")).toHaveCount(0);
@@ -259,7 +260,7 @@ test.describe("entity-list-table interactions", () => {
     // small enough to fit between the left range zone and the pager.
     await page.setViewportSize({ width: 1920, height: 900 });
     await page.goto(SCHEDULES, { waitUntil: "domcontentloaded" });
-    await expect(page.locator("table tbody tr[data-row-index]").first()).toBeVisible({ timeout: 5_000 });
+    await expect(page.locator("table tbody tr[data-row-index]").first()).toBeVisible({ timeout: WAIT_BUDGET_MS });
     const trigger = page.getByTestId("elt-kbd-legend");
     await expect(trigger).toBeVisible();
     // The trigger itself is icon + translated label, no raw key.
@@ -269,7 +270,7 @@ test.describe("entity-list-table interactions", () => {
 
     await trigger.hover();
     const panel = page.getByTestId("elt-kbd-legend-panel");
-    await expect(panel).toBeVisible({ timeout: 5000 });
+    await expect(panel).toBeVisible({ timeout: WAIT_BUDGET_MS });
     const text = await panel.innerText();
     for (const chip of ["↑", "↓", "Enter", "Esc", "Pag.", "Home", "End", "↖", "↘"]) {
       expect(text, `legend shows ${chip}`).toContain(chip);
@@ -299,14 +300,14 @@ test.describe("entity-list-table interactions", () => {
     // collision-hidden, while the Toolbar guard still hides it when even
     // the trigger cannot fit.
     await page.locator("h1").first().hover();
-    await expect(panel).toBeHidden({ timeout: 5000 });
+    await expect(panel).toBeHidden({ timeout: WAIT_BUDGET_MS });
     await page.setViewportSize({ width: 1280, height: 800 });
-    await expect(trigger).toBeVisible({ timeout: 5000 });
+    await expect(trigger).toBeVisible({ timeout: WAIT_BUDGET_MS });
     await trigger.hover();
-    await expect(panel).toBeVisible({ timeout: 5000 });
+    await expect(panel).toBeVisible({ timeout: WAIT_BUDGET_MS });
     await page.locator("h1").first().hover();
     await page.setViewportSize({ width: 1100, height: 800 });
-    await expect(trigger).toBeHidden({ timeout: 5000 });
+    await expect(trigger).toBeHidden({ timeout: WAIT_BUDGET_MS });
   });
 
   /**
@@ -318,7 +319,7 @@ test.describe("entity-list-table interactions", () => {
   test("pager keys navigate pages like the footer buttons", async ({ page }) => {
     // job_runs is the densest ELT list — hundreds of rows, always multi-page.
     await page.goto("/system/job/job_runs", { waitUntil: "domcontentloaded" });
-    await expect(page.locator("table tbody tr[data-row-index]").first()).toBeVisible({ timeout: 5_000 });
+    await expect(page.locator("table tbody tr[data-row-index]").first()).toBeVisible({ timeout: WAIT_BUDGET_MS });
 
     const status = page.getByTestId("elt-pagination-status");
     const readPager = async () => {
@@ -326,7 +327,7 @@ test.describe("entity-list-table interactions", () => {
       return { page: digits[0] ?? 0, total: digits[1] ?? 0 };
     };
     const expectPage = (n: number) =>
-      expect.poll(async () => (await readPager()).page, { timeout: 5000 }).toBe(n);
+      expect.poll(async () => (await readPager()).page, { timeout: WAIT_BUDGET_MS }).toBe(n);
 
     const { total } = await readPager();
     expect(total, "runs list must span multiple pages for pager keys").toBeGreaterThan(1);
@@ -351,20 +352,20 @@ test.describe("entity-list-table interactions", () => {
   test("Insert key fires the toolbar NEW CTA", async ({ page, context }) => {
     await page.setViewportSize({ width: 1920, height: 900 });
     await page.goto("/system/job/job_triggers", { waitUntil: "domcontentloaded" });
-    await expect(page.locator("table tbody tr[data-row-index]").first()).toBeVisible({ timeout: 5_000 });
+    await expect(page.locator("table tbody tr[data-row-index]").first()).toBeVisible({ timeout: WAIT_BUDGET_MS });
 
     const legend = page.getByTestId("elt-kbd-legend");
     await expect(legend).toBeVisible();
     await legend.hover();
     const legendPanel = page.getByTestId("elt-kbd-legend-panel");
-    await expect(legendPanel).toBeVisible({ timeout: 5000 });
+    await expect(legendPanel).toBeVisible({ timeout: WAIT_BUDGET_MS });
     expect(await legendPanel.innerText()).toContain("Ins");
     await page.keyboard.press("Escape");
 
-    const popup = context.waitForEvent("page", { timeout: 5000 });
+    const popup = context.waitForEvent("page", { timeout: WAIT_BUDGET_MS });
     await page.keyboard.press("Insert");
     const tab = await popup;
-    await expect(tab).toHaveURL(/\/system\/job\/job_triggers\/create/, { timeout: 5000 });
+    await expect(tab).toHaveURL(/\/system\/job\/job_triggers\/create/, { timeout: WAIT_BUDGET_MS });
     await tab.close();
   });
 });
@@ -384,7 +385,7 @@ test.describe("card-view toolbar zones (/crm/customers)", () => {
 
   test("cards view mounts select-all | sort | IANA inside L2 — no third bar", async ({ page }) => {
     await page.goto("/crm/customers", { waitUntil: "domcontentloaded" });
-    await expect(page.locator("table tbody tr[data-row-index]").first()).toBeVisible({ timeout: 5_000 });
+    await expect(page.locator("table tbody tr[data-row-index]").first()).toBeVisible({ timeout: WAIT_BUDGET_MS });
 
     const toolbar = page.getByTestId("bulk-actions-toolbar");
     // Table view → no leading zones (chrome identical to before).
@@ -404,12 +405,12 @@ test.describe("card-view toolbar zones (/crm/customers)", () => {
     // entity.datetimeIana sheet with one row per toggleable column.
     await toolbar.getByTestId("entity-list-iana").click();
     const sheet = page.getByTestId("sheet-primary-pane");
-    await expect(sheet.getByTestId("iana-field-onboarding_at")).toBeVisible({ timeout: 5_000 });
+    await expect(sheet.getByTestId("iana-field-onboarding_at")).toBeVisible({ timeout: WAIT_BUDGET_MS });
     await page.keyboard.press("Escape");
 
     // Back to table → the zones leave again.
     await page.getByTestId("elt-view-mode-table").click();
-    await expect(page.locator("table tbody tr[data-row-index]").first()).toBeVisible({ timeout: 5_000 });
+    await expect(page.locator("table tbody tr[data-row-index]").first()).toBeVisible({ timeout: WAIT_BUDGET_MS });
     for (const id of ["entity-list-card-select-all", "entity-list-card-sort", "entity-list-iana"]) {
       await expect(toolbar.getByTestId(id)).toHaveCount(0);
     }
@@ -417,7 +418,7 @@ test.describe("card-view toolbar zones (/crm/customers)", () => {
 
   test("card sort dropdown rows all carry the canonical type/declared icon", async ({ page }) => {
     await page.goto("/crm/customers", { waitUntil: "domcontentloaded" });
-    await expect(page.locator("table tbody tr[data-row-index]").first()).toBeVisible({ timeout: 5_000 });
+    await expect(page.locator("table tbody tr[data-row-index]").first()).toBeVisible({ timeout: WAIT_BUDGET_MS });
 
     await page.getByTestId("elt-view-mode-cards").click();
     const sortCta = page.getByTestId("entity-list-card-sort");
@@ -427,7 +428,7 @@ test.describe("card-view toolbar zones (/crm/customers)", () => {
     // Picker-surface doctrine: every sortable-column row resolves a glyph
     // through metaColumnIcon (declared → options_source → format/type).
     const items = page.locator('[data-slot="dropdown-menu-item"]');
-    await expect(items.first()).toBeVisible({ timeout: 5_000 });
+    await expect(items.first()).toBeVisible({ timeout: WAIT_BUDGET_MS });
     const count = await items.count();
     expect(count).toBeGreaterThan(2);
     for (let i = 0; i < count; i++) {
@@ -447,7 +448,7 @@ test.describe("card-view toolbar zones (/crm/customers)", () => {
    */
   test("roles column renders one badge per role code", async ({ page }) => {
     await page.goto("/system/settings/users", { waitUntil: "domcontentloaded" });
-    await expect(page.locator("table tbody tr[data-row-index]").first()).toBeVisible({ timeout: 5_000 });
+    await expect(page.locator("table tbody tr[data-row-index]").first()).toBeVisible({ timeout: WAIT_BUDGET_MS });
 
     // `roles` is default_visible:false → enable it via the columns sheet.
     await page.getByRole("button", { name: "Columns" }).first().click();
@@ -455,7 +456,7 @@ test.describe("card-view toolbar zones (/crm/customers)", () => {
     await page.keyboard.press("Escape");
 
     const rolesCells = page.getByTestId("roles-cell-roles");
-    await expect(rolesCells.first()).toBeVisible({ timeout: 5_000 });
+    await expect(rolesCells.first()).toBeVisible({ timeout: WAIT_BUDGET_MS });
 
     // At least one row must carry badges — every badge keeps the
     // destination-event anatomy (icon + translated label, secondary variant).
@@ -475,7 +476,7 @@ test.describe("card-view toolbar zones (/crm/customers)", () => {
       (r) =>
         r.url().includes("/entities/role_mapping/list") &&
         r.url().includes("filters%5B0%5D%5Bfield%5D=idp_role"),
-      { timeout: 5_000 },
+      { timeout: WAIT_BUDGET_MS },
     );
     await badges.first().click();
     const lookupResp = await roleLookup;
@@ -484,12 +485,12 @@ test.describe("card-view toolbar zones (/crm/customers)", () => {
     expect(clickedCode).toBeTruthy();
 
     const sheet = page.getByTestId("entity-record-sheet");
-    await expect(sheet).toBeVisible({ timeout: 5_000 });
+    await expect(sheet).toBeVisible({ timeout: WAIT_BUDGET_MS });
     await expect(page.getByTestId("entity-record-sheet-missing-hero")).toHaveCount(0);
     await expect(page.getByTestId("entity-record-sheet-failed-hero")).toHaveCount(0);
     // The resolved record carries the clicked role's own code.
     await expect(sheet.locator("#record-sheet-field-idp_role")).toHaveValue(clickedCode!, {
-      timeout: 5_000,
+      timeout: WAIT_BUDGET_MS,
     });
     // Escape pops the stacked sheet — the table survives underneath.
     await page.keyboard.press("Escape");
@@ -505,7 +506,7 @@ test.describe("card-view toolbar zones (/crm/customers)", () => {
    */
   test("avatar_initials column renders the hex avatar cell", async ({ page }) => {
     await page.goto("/system/settings/users", { waitUntil: "domcontentloaded" });
-    await expect(page.locator("table tbody tr[data-row-index]").first()).toBeVisible({ timeout: 5_000 });
+    await expect(page.locator("table tbody tr[data-row-index]").first()).toBeVisible({ timeout: WAIT_BUDGET_MS });
 
     // `avatar_initials` is default_visible:false → enable it via the columns sheet.
     await page.getByRole("button", { name: "Columns" }).first().click();
@@ -515,7 +516,7 @@ test.describe("card-view toolbar zones (/crm/customers)", () => {
     // At least one row renders the avatar hex with a non-empty seed
     // ('??' is the honest empty-initials fallback — still a rendered avatar).
     const avatarCell = page.locator("table tbody td .avatar-hex").first();
-    await expect(avatarCell).toBeVisible({ timeout: 5_000 });
+    await expect(avatarCell).toBeVisible({ timeout: WAIT_BUDGET_MS });
     await expect(avatarCell).not.toHaveText(/^\s*$/);
   });
 
@@ -539,7 +540,7 @@ test.describe("card-view toolbar zones (/crm/customers)", () => {
     });
     const respPromise = page.waitForResponse(
       (r) => r.url().includes("/api/v1/system/organizations/active") && r.request().method() === "GET",
-      { timeout: 5_000 },
+      { timeout: WAIT_BUDGET_MS },
     );
     await page.goto("/system/settings/users", { waitUntil: "domcontentloaded" });
     const resp = await respPromise;
@@ -556,7 +557,7 @@ test.describe("card-view toolbar zones (/crm/customers)", () => {
     await page.getByRole("button", { name: "Select organization" }).click();
     for (const org of withAvatar.slice(0, 2)) {
       const item = page.getByRole("menuitem", { name: org.display_name });
-      await expect(item).toBeVisible({ timeout: 5_000 });
+      await expect(item).toBeVisible({ timeout: WAIT_BUDGET_MS });
       const img = item.locator("img").first();
       await expect(img).toHaveAttribute("src", org.avatar!);
       await expect.poll(async () => img.evaluate((el: HTMLImageElement) => el.naturalWidth)).toBeGreaterThan(0);

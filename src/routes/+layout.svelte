@@ -3,7 +3,7 @@
 	import '$lib/host-bindings';
 	import type { Snippet } from 'svelte';
 	import { onMount } from 'svelte';
-	import { Tooltip } from '@primebrick/ui';
+	import * as Tooltip from '@primebrick/ui/components/tooltip';
 	import SessionExpiredDialog from '$lib/components/auth/SessionExpiredDialog.svelte';
 	import { loadAuthConfig } from '$lib/auth-config-store.svelte';
 	import { registerRegexAiSw } from '$lib/ai/sw-manager';

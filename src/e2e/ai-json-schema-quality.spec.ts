@@ -45,6 +45,7 @@ import { mergeTestScoreTurns, type E2ETurn } from "./helpers/test-scores";
 import { getSharedContext, focusedPage } from "./helpers/edge-context";
 
 import { extJsonParse } from '@primebrick/core/ext-json';
+import { WAIT_BUDGET_MS } from "./helpers/wait-budget";
 const BASE_URL = process.env.PLAYWRIGHT_BASE_URL ?? "http://localhost:5173";
 const PAGE_URL = `${BASE_URL}/system/settings/configurations/create`;
 const PREFIX = "smart-json-ai";
@@ -172,7 +173,7 @@ async function waitVisible(
 ): Promise<void> {
   for (let i = 0; i < maxRetries; i++) {
     try {
-      await locator.waitFor({ state: "visible", timeout: 5000 });
+      await locator.waitFor({ state: "visible", timeout: WAIT_BUDGET_MS });
       return;
     } catch {
       if (i === maxRetries - 1)
@@ -434,13 +435,13 @@ test.describe("AI quality — json_editor_with_schema", () => {
         "auth-method-enforcer-dismiss-button",
       );
       try {
-        await enforcerDismiss.waitFor({ state: "visible", timeout: 5000 });
-        await enforcerDismiss.click({ timeout: 5000 });
-        await enforcerDismiss.waitFor({ state: "hidden", timeout: 5000 });
+        await enforcerDismiss.waitFor({ state: "visible", timeout: WAIT_BUDGET_MS });
+        await enforcerDismiss.click({ timeout: WAIT_BUDGET_MS });
+        await enforcerDismiss.waitFor({ state: "hidden", timeout: WAIT_BUDGET_MS });
         log("MFA enforcer dismissed");
       } catch {
         await enforcerDismiss
-          .waitFor({ state: "hidden", timeout: 5000 })
+          .waitFor({ state: "hidden", timeout: WAIT_BUDGET_MS })
           .catch(() => undefined);
       }
 
@@ -451,7 +452,7 @@ test.describe("AI quality — json_editor_with_schema", () => {
       // immediately, no ComboSelect interaction needed.
       await expect(
         page.locator('[data-testid="tcb-ai-assistant-cta"]'),
-      ).toBeVisible({ timeout: 5000 });
+      ).toBeVisible({ timeout: WAIT_BUDGET_MS });
       log("AI CTA visible");
 
       // 2. Open the assistant sheet and PROVE the panel mounted (≤30s)
@@ -465,7 +466,7 @@ test.describe("AI quality — json_editor_with_schema", () => {
           .click()
           .catch(() => {});
         try {
-          await panel.waitFor({ state: "visible", timeout: 5000 });
+          await panel.waitFor({ state: "visible", timeout: WAIT_BUDGET_MS });
           break;
         } catch {
           if (i === 5)

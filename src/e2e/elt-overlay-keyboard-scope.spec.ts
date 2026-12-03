@@ -23,6 +23,7 @@
 import { test, expect } from "@playwright/test";
 import { loginAsTestAdmin } from "./helpers/admin-login";
 import { getPool } from "./helpers/db";
+import { WAIT_BUDGET_MS } from "./helpers/wait-budget";
 
 const TS = Date.now();
 const NAME = `E2E KbdScope ${TS}`;
@@ -43,16 +44,16 @@ test.describe("elt overlay keyboard scope — the sheet owns its keys", () => {
     await expect(page.getByTestId("entity-form-surface")).toBeVisible();
     const typeField = page.getByTestId("entity-form-field-customer_type_uuid");
     await typeField.locator('[role="combobox"]').first().click();
-    await page.locator('[data-slot="command-item"]:visible').first().waitFor({ timeout: 5000 });
+    await page.locator('[data-slot="command-item"]:visible').first().waitFor({ timeout: WAIT_BUDGET_MS });
     await page.locator('[data-slot="command-item"]:visible').filter({ hasText: /privat/i }).first().click();
     const qualField = page.getByTestId("entity-form-field-qualification_uuid");
     await qualField.locator('[role="combobox"]').first().click();
-    await page.locator('[data-slot="command-item"]:visible').first().waitFor({ timeout: 5000 });
+    await page.locator('[data-slot="command-item"]:visible').first().waitFor({ timeout: WAIT_BUDGET_MS });
     await page.locator('[data-slot="command-item"]:visible').first().click();
     await page.getByTestId("entity-form-field-display_name").locator("input").first().fill(NAME);
     await page.getByTestId("entity-form-field-status").locator('[role="combobox"]').click();
     const activeOption = page.getByRole("option", { name: "Active", exact: true });
-    await expect(activeOption.first()).toBeVisible({ timeout: 5000 });
+    await expect(activeOption.first()).toBeVisible({ timeout: WAIT_BUDGET_MS });
     await activeOption.first().click();
     await page.getByTestId("entity-form-submit").click();
 
@@ -68,10 +69,10 @@ test.describe("elt overlay keyboard scope — the sheet owns its keys", () => {
     await page.goto("/crm/customers", { waitUntil: "domcontentloaded" });
     await page.getByTestId("entity-search").locator("input").first().fill(NAME);
     const row = page.locator("tr", { hasText: NAME });
-    await expect(row.first()).toBeVisible({ timeout: 5000 });
+    await expect(row.first()).toBeVisible({ timeout: WAIT_BUDGET_MS });
     await row.first().dblclick();
     const sheet = page.getByTestId("entity-record-sheet");
-    await expect(sheet).toBeVisible({ timeout: 5000 });
+    await expect(sheet).toBeVisible({ timeout: WAIT_BUDGET_MS });
 
     // The record sheet opens READONLY by contract — the user toggles edit
     // mode with the pencil before working the fields (the manual journey).
@@ -79,13 +80,13 @@ test.describe("elt overlay keyboard scope — the sheet owns its keys", () => {
 
     // ── Open the date picker popover inside the sheet. ──
     const onboardingField = sheet.getByTestId("entity-form-field-onboarding_at");
-    await expect(onboardingField, "the onboarding picker is editable — the pair was never set").toBeVisible({ timeout: 5000 });
+    await expect(onboardingField, "the onboarding picker is editable — the pair was never set").toBeVisible({ timeout: WAIT_BUDGET_MS });
     await onboardingField.locator('[data-slot="popover-trigger"], button').first().click();
     const popover = page.locator('[data-slot="popover-content"]:visible');
     await expect(
       popover,
       "the picker popover renders above the sheet — in-sheet overlays keep working",
-    ).toBeVisible({ timeout: 5000 });
+    ).toBeVisible({ timeout: WAIT_BUDGET_MS });
 
     // ── The leak contract: arrows then Enter inside the popover. Before
     //    the fix the first arrow focuses a list row and Enter opens the
@@ -100,7 +101,7 @@ test.describe("elt overlay keyboard scope — the sheet owns its keys", () => {
     await expect(
       popover,
       "Enter confirms the pick — the popover closes, as when the user works it by hand",
-    ).toBeHidden({ timeout: 5000 });
+    ).toBeHidden({ timeout: WAIT_BUDGET_MS });
     await expect(
       page.locator('[data-slot="dropdown-menu-content"]:visible'),
       "the row action menu NEVER appears over the sheet — the list owns no keys here",

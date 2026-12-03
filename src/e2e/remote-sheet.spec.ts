@@ -14,6 +14,7 @@ import { test, expect } from '@playwright/test';
 import { loginAsTestAdmin } from './helpers/admin-login';
 
 import { extJsonParse } from '@primebrick/core/ext-json';
+import { WAIT_BUDGET_MS } from "./helpers/wait-budget";
 /** Import the sheet-manager instance the app itself is using. */
 async function sheetManager(page: import('@playwright/test').Page) {
   const url = await page.evaluate(() => {
@@ -78,7 +79,7 @@ test('remote sheet job.runDetail mounts and loads its run', async ({ page }) => 
 
   // ctx.sheet.close() — the content drives the host-owned frame.
   await mount.locator('button', { hasText: '✕' }).click();
-  await expect(mount).toBeHidden({ timeout: 5_000 });
+  await expect(mount).toBeHidden({ timeout: WAIT_BUDGET_MS });
 });
 
 test('unknown sheet key is rejected — no empty surface', async ({ page }) => {

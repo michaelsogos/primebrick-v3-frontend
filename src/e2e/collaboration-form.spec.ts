@@ -36,6 +36,7 @@ import { test, expect } from "@playwright/test";
 import { loginAsTestAdmin, loginAsCollabAdmin } from "./helpers/admin-login";
 
 import { extJsonParse } from '@primebrick/core/ext-json';
+import { WAIT_BUDGET_MS } from "./helpers/wait-budget";
 const TS = Date.now();
 const RULE_NAME = `e2e-collab-${TS}`;
 const JOB_BASE = "/svc/job/api/v1/entities";
@@ -120,7 +121,7 @@ test.describe("collaborative update surface (job_trigger detail)", () => {
       // --- A opens the record, B opens the same record -------------------
       await loginAsTestAdmin(pageA);
       await pageA.goto(DETAIL_PATH(ruleUuid), { waitUntil: "domcontentloaded" });
-      await expect(pageA.getByTestId("entity-form-surface")).toBeVisible({ timeout: 5_000 });
+      await expect(pageA.getByTestId("entity-form-surface")).toBeVisible({ timeout: WAIT_BUDGET_MS });
       const presenceZone = pageA.getByTestId("page-header-presence");
       // Design: "0 others → no avatars" — the stack renders nothing while
       // A is alone on the record (no self chip — the viewer's own
@@ -129,12 +130,12 @@ test.describe("collaborative update surface (job_trigger detail)", () => {
 
       await loginAsCollabAdmin(pageB);
       await pageB.goto(DETAIL_PATH(ruleUuid), { waitUntil: "domcontentloaded" });
-      await expect(pageB.getByTestId("entity-form-surface")).toBeVisible({ timeout: 5_000 });
+      await expect(pageB.getByTestId("entity-form-surface")).toBeVisible({ timeout: WAIT_BUDGET_MS });
 
       // B's READING signal lands on A's snapshot → stack appears: one
       // other-avatar (B). No self chip exists anymore.
       await expect(presenceZone.getByTestId("presence-avatar")).toHaveCount(1, {
-        timeout: 5000,
+        timeout: WAIT_BUDGET_MS,
       });
       await expect(presenceZone.getByTestId("presence-self")).toHaveCount(0);
 
@@ -153,7 +154,7 @@ test.describe("collaborative update surface (job_trigger detail)", () => {
         .fill("@every 6h");
       const putCapture = pageB.waitForResponse(
         (r) => r.url().includes("/entities/job_trigger/") && r.request().method() === "PUT",
-        { timeout: 5000 },
+        { timeout: WAIT_BUDGET_MS },
       );
       await pageB.getByTestId("entity-form-submit").click();
       expect((await putCapture).status()).toBe(200);
@@ -163,12 +164,12 @@ test.describe("collaborative update surface (job_trigger detail)", () => {
       // assert the field eventually holds B's value.
       await expect(
         pageA.getByTestId("entity-form-field-name").locator("input"),
-      ).toHaveValue(bName, { timeout: 5000 });
+      ).toHaveValue(bName, { timeout: WAIT_BUDGET_MS });
 
       // --- A: the tainted schedule_spec became a CONFLICT ----------------
       // It keeps A's draft, goes readonly + destructive ring, and the chip
       // escalates to the conflict variant with count 1.
-      await expect(aSpec).toHaveClass(/ring-destructive/, { timeout: 5000 });
+      await expect(aSpec).toHaveClass(/ring-destructive/, { timeout: WAIT_BUDGET_MS });
       await expect(aSpec.locator("input").first()).toHaveAttribute("readonly", "");
       await expect(aSpec.locator("input").first()).toHaveValue("@every 9h");
       const chip = pageA.getByTestId("presence-status-chip");
@@ -210,7 +211,7 @@ test.describe("collaborative update surface (job_trigger detail)", () => {
     try {
       await loginAsTestAdmin(pageA);
       await pageA.goto(DETAIL_PATH(uuid2), { waitUntil: "domcontentloaded" });
-      await expect(pageA.getByTestId("entity-form-surface")).toBeVisible({ timeout: 5_000 });
+      await expect(pageA.getByTestId("entity-form-surface")).toBeVisible({ timeout: WAIT_BUDGET_MS });
       const presenceZone = pageA.getByTestId("page-header-presence");
       // Fresh record — A is alone, the stack stays empty.
       await expect(presenceZone.getByTestId("presence-avatar")).toHaveCount(0);
@@ -218,10 +219,10 @@ test.describe("collaborative update surface (job_trigger detail)", () => {
       // Same user, second context → A must SEE the duplicate session.
       await loginAsTestAdmin(pageB);
       await pageB.goto(DETAIL_PATH(uuid2), { waitUntil: "domcontentloaded" });
-      await expect(pageB.getByTestId("entity-form-surface")).toBeVisible({ timeout: 5_000 });
+      await expect(pageB.getByTestId("entity-form-surface")).toBeVisible({ timeout: WAIT_BUDGET_MS });
 
       const otherTabAvatar = presenceZone.getByTestId("presence-avatar");
-      await expect(otherTabAvatar).toHaveCount(1, { timeout: 5000 });
+      await expect(otherTabAvatar).toHaveCount(1, { timeout: WAIT_BUDGET_MS });
       await expect(presenceZone.getByTestId("presence-self")).toHaveCount(0);
       // Same user proof: the "other" avatar carries MY user uuid (from
       // /auth/me) and its tooltip labels it as my other tab
@@ -238,14 +239,14 @@ test.describe("collaborative update surface (job_trigger detail)", () => {
       await pageB.getByTestId("entity-form-field-name").locator("input").fill(bName);
       const putCapture = pageB.waitForResponse(
         (r) => r.url().includes("/entities/job_trigger/") && r.request().method() === "PUT",
-        { timeout: 5000 },
+        { timeout: WAIT_BUDGET_MS },
       );
       await pageB.getByTestId("entity-form-submit").click();
       expect((await putCapture).status()).toBe(200);
 
       await expect(
         pageA.getByTestId("entity-form-field-name").locator("input"),
-      ).toHaveValue(bName, { timeout: 5000 });
+      ).toHaveValue(bName, { timeout: WAIT_BUDGET_MS });
       const chip = pageA.getByTestId("presence-status-chip");
       await expect(chip).toBeVisible();
       // Soft merge variant — not the destructive conflict chip.
@@ -261,7 +262,7 @@ test.describe("collaborative update surface (job_trigger detail)", () => {
   }) => {
     await loginAsTestAdmin(page);
     await page.goto("/system/job/job_triggers/create", { waitUntil: "domcontentloaded" });
-    await expect(page.getByTestId("entity-form-surface")).toBeVisible({ timeout: 5000 });
+    await expect(page.getByTestId("entity-form-surface")).toBeVisible({ timeout: WAIT_BUDGET_MS });
     // The presence zone renders in the header but stays EMPTY on create —
     // no record uuid, no channel, no avatars, no chip.
     await expect(page.getByTestId("presence-avatars")).toHaveCount(0);

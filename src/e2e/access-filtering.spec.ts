@@ -2,6 +2,7 @@ import { test, expect, type Page } from "@playwright/test";
 import { loginAsTestAdmin, loginAsTestUser } from "./helpers/admin-login";
 
 import { extJsonParse } from '@primebrick/core/ext-json';
+import { WAIT_BUDGET_MS } from "./helpers/wait-budget";
 /**
  * Access-axis E2E — `access.{app}.{module}.{leaf}`.
  *
@@ -48,7 +49,7 @@ async function fetchModules(page: Page): Promise<ModuleInfo[]> {
 
 async function openLauncher(page: Page) {
   await page.locator(LAUNCHER_TRIGGER).first().click();
-  await page.locator(LAUNCHER_APPS).first().waitFor({ state: "visible", timeout: 5_000 });
+  await page.locator(LAUNCHER_APPS).first().waitFor({ state: "visible", timeout: WAIT_BUDGET_MS });
 }
 
 async function launcherSelectApp(page: Page, root: string) {
@@ -96,7 +97,7 @@ test.describe("access axis — server-side discovery filtering", () => {
     await page
       .locator("[data-sidebar='content'] a[href='/system/job/job_schedules']")
       .first()
-      .waitFor({ state: "visible", timeout: 5_000 });
+      .waitFor({ state: "visible", timeout: WAIT_BUDGET_MS });
     await openLauncher(page);
     await launcherSelectApp(page, "system");
 
@@ -104,7 +105,7 @@ test.describe("access axis — server-side discovery filtering", () => {
     await expect(
       page.locator(`${LAUNCHER_MODULES} ${LAUNCHER_OPTION}[data-module-id="job"]`).first(),
       "job must appear under the System app",
-    ).toBeVisible({ timeout: 5_000 });
+    ).toBeVisible({ timeout: WAIT_BUDGET_MS });
     await expect(
       page.locator(`${LAUNCHER_MODULES} ${LAUNCHER_OPTION}[data-module-id="settings"]`),
       "settings must be hidden while the reveal switch is off",
@@ -130,7 +131,7 @@ test.describe("access axis — server-side discovery filtering", () => {
     await page
       .locator("[data-sidebar='content'] a[href]")
       .first()
-      .waitFor({ state: "visible", timeout: 5_000 });
+      .waitFor({ state: "visible", timeout: WAIT_BUDGET_MS });
 
     const hrefs = await page
       .locator("[data-sidebar='content'] a[href]")
@@ -151,17 +152,17 @@ test.describe("access axis — server-side discovery filtering", () => {
     await page
       .locator("[data-sidebar='content'] a[href='/system/job/job_schedules']")
       .first()
-      .waitFor({ state: "visible", timeout: 5_000 });
+      .waitFor({ state: "visible", timeout: WAIT_BUDGET_MS });
 
     await page.goto("/system/settings/profile", { waitUntil: "domcontentloaded" });
 
     // The URL guard denies: RFC7807 notification + redirect to the safe
     // page — the System root's only accessible module default leaf.
-    await page.waitForURL("**/system/job/job_schedules", { timeout: 5_000 });
+    await page.waitForURL("**/system/job/job_schedules", { timeout: WAIT_BUDGET_MS });
     await expect(
       page.locator("[data-sonner-toast]").filter({ hasText: "ACCESS_DENIED" }).first(),
       "an ACCESS_DENIED notification must surface the denied page",
-    ).toBeVisible({ timeout: 5_000 });
+    ).toBeVisible({ timeout: WAIT_BUDGET_MS });
 
     // And the settled page is the job default, not settings.
     const hrefs = await page
@@ -187,7 +188,7 @@ test.describe("access axis — server-side discovery filtering", () => {
     await page.goto("/system/settings/profile", { waitUntil: "domcontentloaded" });
     const bc = page.locator('nav[aria-label="breadcrumb"]');
     const items = bc.locator("li[data-slot='breadcrumb-item']");
-    await expect(items).toHaveCount(3, { timeout: 5_000 });
+    await expect(items).toHaveCount(3, { timeout: WAIT_BUDGET_MS });
     const texts = (await bc.locator("li").allTextContents())
       .map((x) => x.trim())
       .filter((x) => x && x !== "/");

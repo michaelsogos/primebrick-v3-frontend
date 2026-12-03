@@ -36,6 +36,7 @@ import { mergeTestScoreTurns, type E2ETurn } from "./helpers/test-scores";
 import { getSharedContext, focusedPage } from "./helpers/edge-context";
 
 import { extJsonStringify } from '@primebrick/core/ext-json';
+import { WAIT_BUDGET_MS } from "./helpers/wait-budget";
 const BASE_URL = process.env.PLAYWRIGHT_BASE_URL ?? "http://localhost:5173";
 const DICT_URL = `${BASE_URL}/crm/settings/customer_types`;
 // MUST match POWERED_MODEL_ID in
@@ -113,7 +114,7 @@ async function timedSuggest(
   const cta = page.getByTestId(`i18n-editor-ai-suggest-${lang}`);
   const box = page.getByTestId(`i18n-editor-suggestion-${lang}`);
   const t0 = Date.now();
-  await cta.click({ timeout: 5000 });
+  await cta.click({ timeout: WAIT_BUDGET_MS });
   const rendered = await poll(
     async () => ((await box.count()) > 0 ? true : null),
     120_000,
@@ -169,9 +170,9 @@ test.describe("AI evidence — translation_test_score (powered)", () => {
       for (let i = 0; i < 6 && page.url().includes("/login"); i++) {
         const input = page.getByTestId("login-username-input");
         if (!submitted && (await input.isVisible().catch(() => false))) {
-          await input.fill(E2E_ADMIN_USERNAME, { timeout: 5000 });
-          await page.getByTestId("login-password-input").fill(E2E_ADMIN_PASSWORD, { timeout: 5000 });
-          await page.getByTestId("login-submit-button").click({ timeout: 5000 });
+          await input.fill(E2E_ADMIN_USERNAME, { timeout: WAIT_BUDGET_MS });
+          await page.getByTestId("login-password-input").fill(E2E_ADMIN_PASSWORD, { timeout: WAIT_BUDGET_MS });
+          await page.getByTestId("login-submit-button").click({ timeout: WAIT_BUDGET_MS });
           submitted = true;
         }
         await page.waitForTimeout(5000);
@@ -186,16 +187,16 @@ test.describe("AI evidence — translation_test_score (powered)", () => {
     // pattern from ai-regex-quality.spec.ts).
     const enforcerDismiss = page.getByTestId("auth-method-enforcer-dismiss-button");
     try {
-      await enforcerDismiss.waitFor({ state: "visible", timeout: 5000 });
-      await enforcerDismiss.click({ timeout: 5000 });
-      await enforcerDismiss.waitFor({ state: "hidden", timeout: 5000 });
+      await enforcerDismiss.waitFor({ state: "visible", timeout: WAIT_BUDGET_MS });
+      await enforcerDismiss.click({ timeout: WAIT_BUDGET_MS });
+      await enforcerDismiss.waitFor({ state: "hidden", timeout: WAIT_BUDGET_MS });
       log("MFA enforcer dismissed");
     } catch {
-      await enforcerDismiss.waitFor({ state: "hidden", timeout: 5000 }).catch(() => undefined);
+      await enforcerDismiss.waitFor({ state: "hidden", timeout: WAIT_BUDGET_MS }).catch(() => undefined);
     }
 
     // 1. Draft row → stable custom.* key → languages CTA → sheet mounts.
-    await expect(page.getByTestId("entity-dict-page")).toBeVisible({ timeout: 5000 });
+    await expect(page.getByTestId("entity-dict-page")).toBeVisible({ timeout: WAIT_BUDGET_MS });
 
     // WebGPU gate — the powered path is meaningless without it (worker
     // would fall back to a different runtime than the user's real one).
@@ -219,35 +220,35 @@ test.describe("AI evidence — translation_test_score (powered)", () => {
     // bounded wait — generous, never unbounded.
     const addBtn = page.getByTestId("dict-toolbar-add");
     await poll(async () => ((await addBtn.count()) > 0 ? true : null), 45_000, "dict-toolbar-add mount");
-    await addBtn.click({ timeout: 5000 });
+    await addBtn.click({ timeout: WAIT_BUDGET_MS });
     const keyCell = page.getByTestId("dict-cell-label-key").first();
     const languagesCta = keyCell.getByTestId("dict-cell-translations");
-    await page.locator('[data-dict-cell="code"] input').first().fill("e2e_ai", { timeout: 5000 });
-    await keyCell.click({ timeout: 5000 });
+    await page.locator('[data-dict-cell="code"] input').first().fill("e2e_ai", { timeout: WAIT_BUDGET_MS });
+    await keyCell.click({ timeout: WAIT_BUDGET_MS });
     const searchBox = page.getByPlaceholder(/entities\.customer_type\.rows\./);
-    await searchBox.fill("custom.entities.customer_type.rows.e2e_ai", { timeout: 5000 });
-    await searchBox.press("Enter", { timeout: 5000 });
-    await expect(languagesCta).toBeEnabled({ timeout: 5000 });
-    await languagesCta.click({ timeout: 5000 });
+    await searchBox.fill("custom.entities.customer_type.rows.e2e_ai", { timeout: WAIT_BUDGET_MS });
+    await searchBox.press("Enter", { timeout: WAIT_BUDGET_MS });
+    await expect(languagesCta).toBeEnabled({ timeout: WAIT_BUDGET_MS });
+    await languagesCta.click({ timeout: WAIT_BUDGET_MS });
     const sheet = page.getByRole("dialog");
-    await expect(sheet.getByTestId("i18n-editor-key")).toBeVisible({ timeout: 5000 });
+    await expect(sheet.getByTestId("i18n-editor-key")).toBeVisible({ timeout: WAIT_BUDGET_MS });
 
     // 2. Type the EN source label — previewValue resolves from the draft.
     const tSheet = Date.now();
-    await sheet.getByTestId("i18n-editor-value-en-GB").fill(SOURCE_LABEL, { timeout: 5000 });
+    await sheet.getByTestId("i18n-editor-value-en-GB").fill(SOURCE_LABEL, { timeout: WAIT_BUDGET_MS });
     await expect(sheet.getByTestId("i18n-editor-base")).toHaveValue(SOURCE_LABEL, {
-      timeout: 5000,
+      timeout: WAIT_BUDGET_MS,
     });
 
     // 3. Arm the missing-language rows (it/fr/de) via the coverage chips.
     for (const { lang } of TURNS) {
-      await sheet.getByTestId(`i18n-editor-missing-${lang}`).click({ timeout: 5000 });
-      await expect(sheet.getByTestId(`i18n-editor-row-${lang}`)).toBeVisible({ timeout: 5000 });
+      await sheet.getByTestId(`i18n-editor-missing-${lang}`).click({ timeout: WAIT_BUDGET_MS });
+      await expect(sheet.getByTestId(`i18n-editor-row-${lang}`)).toBeVisible({ timeout: WAIT_BUDGET_MS });
     }
 
     // 4. Toggle powered — the prefetch started at sheet mount; the dot
     //    flips to ready when the ONNX session is actually up.
-    await sheet.getByTestId("i18n-editor-engine-powered").click({ timeout: 5000 });
+    await sheet.getByTestId("i18n-editor-engine-powered").click({ timeout: WAIT_BUDGET_MS });
     let lastTitle = "";
     const ready = await poll(async () => {
       const dot = sheet.getByTestId("i18n-editor-powered-status");
@@ -308,11 +309,11 @@ test.describe("AI evidence — translation_test_score (powered)", () => {
     //    timedSuggest would read its stale text instead of waiting for
     //    the regeneration. "Private" + "physical person" meaning must
     //    steer the suggestion AWAY from the literal translation.
-    await sheet.getByTestId("i18n-editor-missing-es-ES").click({ timeout: 5000 });
-    await expect(sheet.getByTestId("i18n-editor-row-es-ES")).toBeVisible({ timeout: 5000 });
+    await sheet.getByTestId("i18n-editor-missing-es-ES").click({ timeout: WAIT_BUDGET_MS });
+    await expect(sheet.getByTestId("i18n-editor-row-es-ES")).toBeVisible({ timeout: WAIT_BUDGET_MS });
     await sheet
       .getByTestId("i18n-editor-meaning")
-      .fill("a physical person, not a company", { timeout: 5000 });
+      .fill("a physical person, not a company", { timeout: WAIT_BUDGET_MS });
     const meaningTurn = await timedSuggest(sheet, "es-ES");
     log(
       `  es-ES+meaning: ${meaningTurn.response_s.toFixed(1)}s — "${meaningTurn.text}"`,

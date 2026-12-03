@@ -2,7 +2,7 @@
 	import { DropdownMenu as DropdownMenuPrimitive } from '@primebrick/ui/vendor/bits-ui';
 	import { Circle as CircleIcon } from '@primebrick/ui/vendor/lucide';
 	import { cn, type WithoutChild } from "$lib/utils.js";
-	import { menuSoftRowBorderBase, menuSoftFocusKeyboard, menuSoftRowHighlightData } from '@primebrick/ui';
+	import { menuSoftRowBorderBase, menuSoftFocusKeyboard, menuSoftRowHighlightData } from '@primebrick/ui/components/menu-row-chrome';
 
 	let {
 		ref = $bindable(null),

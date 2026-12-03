@@ -1,8 +1,8 @@
 <script lang="ts">
 	import { DropdownMenu as DropdownMenuPrimitive } from '@primebrick/ui/vendor/bits-ui';
-	import { Checkbox, checkboxBaseClass } from '@primebrick/ui';
+	import { Checkbox, checkboxBaseClass } from '@primebrick/ui/components/checkbox';
 	import { cn, type WithoutChildrenOrChild } from "$lib/utils.js";
-	import { menuSoftRowBorderBase, menuSoftFocusKeyboard, menuSoftRowHighlightData } from '@primebrick/ui';
+	import { menuSoftRowBorderBase, menuSoftFocusKeyboard, menuSoftRowHighlightData } from '@primebrick/ui/components/menu-row-chrome';
 	import type { Snippet } from "svelte";
 
 	let {

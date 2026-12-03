@@ -15,7 +15,7 @@ import type { ModuleCallablesDecl, ModuleEventsDecl, ModuleSheetDecl, PageRouteD
  * this file.
  */
 export type { AiCerebellum, AiModel, ExecutionConfig, TestCaseScore } from '@primebrick/ui';
-export { modelVariantKey } from '@primebrick/ui';
+export { modelVariantKey } from '@primebrick/ui/ai';
 
 export type EntityWritePayload<E> = {
   entity: E;

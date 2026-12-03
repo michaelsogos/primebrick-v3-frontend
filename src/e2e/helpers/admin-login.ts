@@ -15,6 +15,7 @@
  * actor if a suite ever needs one.)
  */
 import type { Page } from "@playwright/test";
+import { WAIT_BUDGET_MS } from "./wait-budget";
 
 const RESERVED_DEV_USERNAMES = new Set(["admin"]);
 
@@ -83,14 +84,14 @@ async function loginAs(page: Page, username: string, password: string): Promise<
 
   // Wait for the LoginForm to hydrate — the username input is always visible
   // (form auth is an invariant, not gated by any config flag).
-  await page.getByTestId("login-username-input").waitFor({ state: "visible", timeout: 5_000 });
+  await page.getByTestId("login-username-input").waitFor({ state: "visible", timeout: WAIT_BUDGET_MS });
 
   await page.getByTestId("login-username-input").fill(username);
   await page.getByTestId("login-password-input").fill(password);
   await page.getByTestId("login-submit-button").click();
 
   // Wait for redirect away from /login (success → / or the redirect URL).
-  await page.waitForURL((url) => !url.pathname.startsWith("/login"), { timeout: 5_000 });
+  await page.waitForURL((url) => !url.pathname.startsWith("/login"), { timeout: WAIT_BUDGET_MS });
 
   // The auth-method enforcer dialog may overlay the app ("Secure your
   // account"). Dismiss it so it never intercepts pointer events in tests.
@@ -107,13 +108,13 @@ async function loginAs(page: Page, username: string, password: string): Promise<
 async function dismissAuthMethodEnforcer(page: Page): Promise<void> {
   const dismissButton = page.getByTestId("auth-method-enforcer-dismiss-button");
   try {
-    await dismissButton.waitFor({ state: "visible", timeout: 5000 });
+    await dismissButton.waitFor({ state: "visible", timeout: WAIT_BUDGET_MS });
     const checkbox = page.getByRole("dialog").getByRole("checkbox");
     if (await checkbox.isVisible().catch(() => false)) {
       await checkbox.check({ force: true });
     }
     await dismissButton.click();
-    await dismissButton.waitFor({ state: "hidden", timeout: 5000 });
+    await dismissButton.waitFor({ state: "hidden", timeout: WAIT_BUDGET_MS });
   } catch {
     // Dialog not shown (already dismissed / a method already enrolled).
   }

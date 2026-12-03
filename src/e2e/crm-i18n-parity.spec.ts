@@ -1,6 +1,7 @@
 import { extJsonStringify, extJsonParse } from "@primebrick/core/ext-json";
 import { test, expect } from "@playwright/test";
 import { loginAsTestAdmin } from "./helpers/admin-login";
+import { WAIT_BUDGET_MS } from "./helpers/wait-budget";
 
 test.describe.configure({ mode: "serial" });
 
@@ -194,7 +195,7 @@ test.beforeEach(async ({ page }) => {
 
 test("the crm dict keyset is complete in every offered language â€” zero missing rows", async ({ page }) => {
   await page.goto("/crm/customer_accounts", { waitUntil: "domcontentloaded" });
-  await expect(page.locator('a[href="/crm/customer_accounts"]').first()).toBeVisible({ timeout: 5_000 });
+  await expect(page.locator('a[href="/crm/customer_accounts"]').first()).toBeVisible({ timeout: WAIT_BUDGET_MS });
 
   const enDict = await fetchCrmDict(page, "en-GB");
   expect(Object.keys(enDict).length, "the en-GB reference dict is non-empty").toBeGreaterThan(100);
@@ -210,7 +211,7 @@ test("the crm dict keyset is complete in every offered language â€” zero missing
 
 test("entity naming + create compositions + residue keys carry the authored translations â€” never english", async ({ page }) => {
   await page.goto("/crm/customer_accounts", { waitUntil: "domcontentloaded" });
-  await expect(page.locator('a[href="/crm/customer_accounts"]').first()).toBeVisible({ timeout: 5_000 });
+  await expect(page.locator('a[href="/crm/customer_accounts"]').first()).toBeVisible({ timeout: WAIT_BUDGET_MS });
 
   for (const lang of LANGS) {
     const dict = await fetchCrmDict(page, lang);
@@ -249,7 +250,7 @@ test("browser: popover creates + sidebar leaves render translated per language â
     await page.goto("/crm/customer_accounts", { waitUntil: "domcontentloaded" });
     await page.evaluate((l) => sessionStorage.setItem("pb.lang", l), lang);
     await page.reload({ waitUntil: "domcontentloaded" });
-    await expect(page.locator('a[href="/crm/customer_accounts"]').first()).toBeVisible({ timeout: 5_000 });
+    await expect(page.locator('a[href="/crm/customer_accounts"]').first()).toBeVisible({ timeout: WAIT_BUDGET_MS });
 
     // Sidebar truth: the derived leaves carry the translated nav labels.
     const accountsLabel = ((await page.locator('a[href="/crm/customer_accounts"]').first().textContent()) ?? "").trim();
@@ -260,15 +261,15 @@ test("browser: popover creates + sidebar leaves render translated per language â
     // Popover truth: walk the launcher columns like the user does.
     await page.getByTestId("app-launcher-trigger").click();
     const panel = page.getByTestId("app-launcher-panel");
-    await expect(panel, "the launcher panel opens").toBeVisible({ timeout: 5_000 });
+    await expect(panel, "the launcher panel opens").toBeVisible({ timeout: WAIT_BUDGET_MS });
     const appRows = panel.locator('[data-launcher-col="0"] [data-launcher-row]');
-    await expect(appRows.first()).toBeVisible({ timeout: 5_000 });
+    await expect(appRows.first()).toBeVisible({ timeout: WAIT_BUDGET_MS });
     await appRows.last().click();
     const moduleRows = panel.locator('[data-launcher-col="1"] [data-launcher-row]');
-    await expect(moduleRows.first()).toBeVisible({ timeout: 5_000 });
+    await expect(moduleRows.first()).toBeVisible({ timeout: WAIT_BUDGET_MS });
     await moduleRows.first().hover();
     const rows = panel.locator('[data-launcher-col="2"] [data-launcher-row]');
-    await expect(rows.first(), "the preview lists the crm leaves").toBeVisible({ timeout: 5_000 });
+    await expect(rows.first(), "the preview lists the crm leaves").toBeVisible({ timeout: WAIT_BUDGET_MS });
     await page.locator("#app-launcher-show-all-switch").click();
 
     const labels: string[] = [];

@@ -1,6 +1,7 @@
 import { test, expect } from "@playwright/test";
 import { extJsonParse } from "@primebrick/core/ext-json";
 import { loginAsTestAdmin } from "./helpers/admin-login";
+import { WAIT_BUDGET_MS } from "./helpers/wait-budget";
 
 /* ELT export chrome — the CTA↔dialog semantic contract:
  *
@@ -25,14 +26,14 @@ test.describe("ELT export chrome — CTA & dialog wired to meta", () => {
 	}) => {
 		await loginAsTestAdmin(page);
 		// Capture the app's OWN meta response — the same wire the table reads.
-		const metaWait = page.waitForResponse(/\/entities\/sequence\/meta/, { timeout: 5_000 });
+		const metaWait = page.waitForResponse(/\/entities\/sequence\/meta/, { timeout: WAIT_BUDGET_MS });
 		await page.goto("/crm/settings/sequences", { waitUntil: "domcontentloaded" });
 		// Hydration gate (e2e-browser-session.md): a sidebar nav link mounts
 		// only after onMount + module-nav fetch — table rows alone lie.
 		await expect(page.locator("[data-sidebar='content'] a[href]").first()).toBeVisible({
-			timeout: 5_000,
+			timeout: WAIT_BUDGET_MS,
 		});
-		await expect(page.locator("table tbody tr").first()).toBeVisible({ timeout: 5_000 });
+		await expect(page.locator("table tbody tr").first()).toBeVisible({ timeout: WAIT_BUDGET_MS });
 
 		// Completeness assertion — served meta.actions['export'] must carry
 		// the primary+outline default chrome.
@@ -52,10 +53,10 @@ test.describe("ELT export chrome — CTA & dialog wired to meta", () => {
 		await expect(async () => {
 			if ((await exportCta.count()) === 0) await toggle.click();
 			await expect(exportCta).toBeVisible({ timeout: 1_000 });
-		}).toPass({ timeout: 5_000 });
+		}).toPass({ timeout: WAIT_BUDGET_MS });
 		const exportHtmlCta = page.getByTestId("entity-bulk-export-html");
-		await expect(exportCta).toBeVisible({ timeout: 5_000 });
-		await expect(exportHtmlCta).toBeVisible({ timeout: 5_000 });
+		await expect(exportCta).toBeVisible({ timeout: WAIT_BUDGET_MS });
+		await expect(exportHtmlCta).toBeVisible({ timeout: WAIT_BUDGET_MS });
 
 		// CTA chrome: outline + primary → border-primary-gradient on BOTH.
 		for (const cta of [exportCta, exportHtmlCta]) {
@@ -65,7 +66,7 @@ test.describe("ELT export chrome — CTA & dialog wired to meta", () => {
 		// Open the export confirmation dialog.
 		await exportCta.click();
 		const dialog = page.locator('[data-slot="dialog-content"]');
-		await expect(dialog).toBeVisible({ timeout: 5_000 });
+		await expect(dialog).toBeVisible({ timeout: WAIT_BUDGET_MS });
 
 		// Top-strip family (tone=""): the h-2 strip carries the PRIMARY
 		// animated gradient — sky→indigo with gradient-pan. Warning would be

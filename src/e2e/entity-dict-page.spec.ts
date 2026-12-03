@@ -9,6 +9,7 @@
  */
 import { test, expect } from "@playwright/test";
 import { loginAsTestAdmin } from "./helpers/admin-login";
+import { WAIT_BUDGET_MS } from "./helpers/wait-budget";
 
 const DICT_URL = "/crm/settings/customer_types";
 
@@ -36,7 +37,7 @@ test.describe("entity dict page (/crm/settings/customer_types)", () => {
     await page.goto(DICT_URL, { waitUntil: "domcontentloaded" });
 
     const dictPage = page.getByTestId("entity-dict-page");
-    await expect(dictPage).toBeVisible({ timeout: 5_000 });
+    await expect(dictPage).toBeVisible({ timeout: WAIT_BUDGET_MS });
     await expect(dictPage).toHaveAttribute("data-entity", "customer_type");
 
     // The toolbar contract — the two-level ELT anatomy: level 1 hosts the
@@ -96,7 +97,7 @@ test.describe("entity dict page (/crm/settings/customer_types)", () => {
     await stubTranslator(page, 350);
     await loginAsTestAdmin(page);
     await page.goto(DICT_URL, { waitUntil: "domcontentloaded" });
-    await expect(page.getByTestId("entity-dict-page")).toBeVisible({ timeout: 5_000 });
+    await expect(page.getByTestId("entity-dict-page")).toBeVisible({ timeout: WAIT_BUDGET_MS });
 
     // Add a draft row — its label_key cell is the TranslationKeyCell.
     await page.getByTestId("dict-toolbar-add").click();
@@ -129,7 +130,7 @@ test.describe("entity dict page (/crm/settings/customer_types)", () => {
     // LINE 1 — the FULL key renders as a colored dot-notation badge
     // (full path is the badge text AND the title), before the lang combo.
     const keyBadge = sheet.getByTestId("i18n-editor-key");
-    await expect(keyBadge).toBeVisible({ timeout: 5000 });
+    await expect(keyBadge).toBeVisible({ timeout: WAIT_BUDGET_MS });
     await expect(keyBadge).toHaveText(FULL_KEY);
     await expect(keyBadge).toHaveAttribute("title", FULL_KEY);
     const badgeLeadsPicker = await sheet.evaluate((el) => {
@@ -278,7 +279,7 @@ test.describe("entity dict page (/crm/settings/customer_types)", () => {
     // every draft; coverage reaches 7/7.
     await sheet.getByTestId("i18n-editor-generate-all").click();
     const results = sheet.getByTestId("i18n-editor-results");
-    await expect(results).toBeVisible({ timeout: 5000 });
+    await expect(results).toBeVisible({ timeout: WAIT_BUDGET_MS });
     await expect(results.getByTestId("i18n-editor-result-fr-FR")).toContainText("[MT] E2E proof");
     // Accept-all stays disabled while the generation loop is busy —
     // Playwright waits for it to arm once every result is in.
@@ -319,18 +320,18 @@ test.describe("entity dict page (/crm/settings/customer_types)", () => {
     });
     await loginAsTestAdmin(page);
     await page.goto(DICT_URL, { waitUntil: "domcontentloaded" });
-    await expect(page.getByTestId("entity-dict-page")).toBeVisible({ timeout: 5_000 });
+    await expect(page.getByTestId("entity-dict-page")).toBeVisible({ timeout: WAIT_BUDGET_MS });
 
     // ── CREATE (composer): a non-snake `code` violates the dict key
     //    convention — per-cell chrome + ✓ stays dead ──
     await page.getByTestId("dict-toolbar-add").click();
     const draft = page.getByTestId("dict-draft-row");
-    await expect(draft).toBeVisible({ timeout: 5_000 });
+    await expect(draft).toBeVisible({ timeout: WAIT_BUDGET_MS });
     await draft.locator('[data-dict-cell="code"] input').fill("UPPER CASE!");
     const codeError = draft.locator(
       '[data-dict-cell="code"] [data-testid="dict-cell-error"]',
     );
-    await expect(codeError).toBeVisible({ timeout: 5_000 });
+    await expect(codeError).toBeVisible({ timeout: WAIT_BUDGET_MS });
     await expect(codeError).not.toHaveText(/^\s*$/);
     await expect(draft.getByTestId("dict-draft-confirm")).toBeDisabled();
     await draft.getByTestId("dict-draft-discard").click();
@@ -343,7 +344,7 @@ test.describe("entity dict page (/crm/settings/customer_types)", () => {
     const cellError = page
       .locator('[data-dict-cell="label_key"] [data-testid="dict-cell-error"]')
       .first();
-    await expect(cellError).toBeVisible({ timeout: 5_000 });
+    await expect(cellError).toBeVisible({ timeout: WAIT_BUDGET_MS });
     await expect(cellError).not.toHaveText(/^\s*$/);
     await expect(page.getByTestId("dict-bulk-save")).toBeDisabled();
     expect(wire).toEqual([]);
@@ -360,20 +361,20 @@ test.describe("entity dict page (/crm/settings/customer_types)", () => {
   }) => {
     await loginAsTestAdmin(page);
     await page.goto(DICT_URL, { waitUntil: "domcontentloaded" });
-    await expect(page.getByTestId("entity-dict-page")).toBeVisible({ timeout: 5_000 });
+    await expect(page.getByTestId("entity-dict-page")).toBeVisible({ timeout: WAIT_BUDGET_MS });
 
     // First saved row — its label_key is a crm.* key with rows in every
     // language, so the sheet opens on the Saved state.
     const cta = page.getByTestId("dict-cell-translations").first();
-    await expect(cta).toBeEnabled({ timeout: 5000 });
+    await expect(cta).toBeEnabled({ timeout: WAIT_BUDGET_MS });
     await cta.click();
 
     const sheet = page.getByRole("dialog");
-    await expect(sheet.getByTestId("i18n-editor-key")).toBeVisible({ timeout: 5000 });
+    await expect(sheet.getByTestId("i18n-editor-key")).toBeVisible({ timeout: WAIT_BUDGET_MS });
     // Coverage reflects real seeded rows (this key isn't necessarily
     // translated in every language) — any non-zero count means a Saved row.
     await expect(sheet.getByTestId("i18n-editor-coverage")).toHaveText(/[1-7]\/7/, {
-      timeout: 5000,
+      timeout: WAIT_BUDGET_MS,
     });
     // Land on en-GB explicitly — seeded rows always carry English. The
     // update multi-select may already hold it (app-language default), so
@@ -389,7 +390,7 @@ test.describe("entity dict page (/crm/settings/customer_types)", () => {
     // Saved status = emerald semantic; the textarea accepts input
     // (the test admin holds translation.update.single).
     await expect(sheet.getByTestId("i18n-editor-status-en-GB")).toHaveClass(/emerald-500/, {
-      timeout: 5000,
+      timeout: WAIT_BUDGET_MS,
     });
     const valueArea = sheet.getByTestId("i18n-editor-value-en-GB");
     await expect(valueArea).toBeEditable();
@@ -422,7 +423,7 @@ test.describe("it-IT seeded values (locale-driven uiLang)", () => {
   }) => {
     await loginAsTestAdmin(page);
     await page.goto(DICT_URL, { waitUntil: "domcontentloaded" });
-    await expect(page.getByTestId("entity-dict-page")).toBeVisible({ timeout: 5_000 });
+    await expect(page.getByTestId("entity-dict-page")).toBeVisible({ timeout: WAIT_BUDGET_MS });
 
     // Same draft-key flow → open the translation editor sheet.
     await page.getByTestId("dict-toolbar-add").click();
@@ -436,7 +437,7 @@ test.describe("it-IT seeded values (locale-driven uiLang)", () => {
     await languagesCta.click();
 
     const sheet = page.getByRole("dialog");
-    await expect(sheet.getByTestId("i18n-editor-key")).toBeVisible({ timeout: 5000 });
+    await expect(sheet.getByTestId("i18n-editor-key")).toBeVisible({ timeout: WAIT_BUDGET_MS });
 
     // Fresh key → no EN text → loadAll() forces updateLangs=['en-GB']
     // (the mount default overrides the uiLang pick). Adding it-IT through

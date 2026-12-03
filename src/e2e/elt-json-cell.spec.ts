@@ -11,6 +11,7 @@
  */
 import { test, expect } from "@playwright/test";
 import { loginAsTestAdmin } from "./helpers/admin-login";
+import { WAIT_BUDGET_MS } from "./helpers/wait-budget";
 
 test.use({ actionTimeout: 5000 });
 
@@ -20,7 +21,7 @@ test("generic json cell renders link-only 'View' CTA opening the sheet", async (
   // Same default-filter caveat as the numeric spec — widen to "All".
   await page.getByRole("button", { name: "All", exact: true }).click();
   const rows = page.locator("table tbody tr");
-  await expect(rows.first()).toBeVisible({ timeout: 5_000 });
+  await expect(rows.first()).toBeVisible({ timeout: WAIT_BUDGET_MS });
 
   // Reports live on the older maintenance runs — the default created-desc
   // sort shows only recent executor rows (report null). Sort "Fire #"

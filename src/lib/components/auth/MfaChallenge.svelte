@@ -5,10 +5,10 @@
   import type { RFC7807Error } from '$lib/errors/rfc7807';
   import { pushNotification } from '$lib/errors/app-errors';
   import { userProfileStore } from '$lib/user-profile-store.svelte';
-  import { Button } from '@primebrick/ui';
-  import { OtpInput } from '@primebrick/ui';
-  import { useOtpInput } from '@primebrick/ui';
-  import { Label } from '@primebrick/ui';
+  import { Button } from '@primebrick/ui/components/button';
+  import { OtpInput } from '@primebrick/ui/components/otp-input';
+  import { useOtpInput } from '@primebrick/ui/composables/useOtpInput';
+  import { Label } from '@primebrick/ui/components/label';
   import { Alert, AlertDescription } from '$lib/components/ui/alert';
   import { Spinner } from '$lib/components/ui/spinner';
   import { t } from '$lib/i18n';
