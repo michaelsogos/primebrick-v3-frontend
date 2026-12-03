@@ -206,8 +206,11 @@ test.describe("entity-op confirm gate — dict surfaces", () => {
     expect(del.ok()).toBeTruthy();
 
     const counts = watchEntity(page);
-    await gotoDict(page, code);
+    await gotoDict(page);
     await page.getByTestId("dict-deletion-filter-deleted").click();
+    const deletedSearch = page.locator('[data-testid="dict-search"] input');
+    await deletedSearch.fill(code);
+    await deletedSearch.press("Enter");
 
     const target = tempRow(page, code);
     await expect(target).toBeVisible();
@@ -242,8 +245,11 @@ test.describe("entity-op confirm gate — dict surfaces", () => {
     expect(del.ok()).toBeTruthy();
 
     const counts = watchEntity(page);
-    await gotoDict(page, code);
+    await gotoDict(page);
     await page.getByTestId("dict-deletion-filter-deleted").click();
+    const deletedSearch = page.locator('[data-testid="dict-search"] input');
+    await deletedSearch.fill(code);
+    await deletedSearch.press("Enter");
 
     const target = tempRow(page, code);
     await expect(target).toBeVisible();
