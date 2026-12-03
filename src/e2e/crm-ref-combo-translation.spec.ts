@@ -26,6 +26,7 @@
 import { test, expect } from "@playwright/test";
 import { loginAsTestAdmin } from "./helpers/admin-login";
 import { getPool } from "./helpers/db";
+import { WAIT_BUDGET_MS } from "./helpers/wait-budget";
 
 const TS = Date.now();
 const DISPLAY_NAME = `E2E RefCombo ${TS}`;
@@ -43,10 +44,10 @@ test.describe("crm ref combos — dict labels render translated, never raw keys"
 
     // ── CREATE: the customer-type combo never shows raw key text. ──
     const typeField = page.getByTestId("entity-form-field-customer_type_uuid");
-    await expect(typeField).toBeVisible({ timeout: 5000 });
+    await expect(typeField).toBeVisible({ timeout: WAIT_BUDGET_MS });
     await typeField.locator('[role="combobox"]').first().click();
     const typeOptions = page.getByRole("option");
-    await expect(typeOptions.first()).toBeVisible({ timeout: 5000 });
+    await expect(typeOptions.first()).toBeVisible({ timeout: WAIT_BUDGET_MS });
     await expect(
       typeOptions.filter({ hasText: "crm.entities." }),
       "no combo option renders raw i18n key text — the renderer translates",
@@ -55,7 +56,7 @@ test.describe("crm ref combos — dict labels render translated, never raw keys"
     await expect(
       privateOption,
       "the private type row renders its TRANSLATED label (Private/Privato/…)",
-    ).toBeVisible({ timeout: 5000 });
+    ).toBeVisible({ timeout: WAIT_BUDGET_MS });
 
     // ── Popover search — union semantics over BOTH the raw stored key AND
     //    the visible translation (user-ratified regression contract). ──
@@ -66,11 +67,11 @@ test.describe("crm ref combos — dict labels render translated, never raw keys"
     await expect(
       typeOptions.filter({ hasText: /privat/i }).first(),
       "typing raw-key text keeps the matching options — the search covers the stored label",
-    ).toBeVisible({ timeout: 5000 });
+    ).toBeVisible({ timeout: WAIT_BUDGET_MS });
     await expect(
       typeOptions.filter({ hasText: /pubblica|public/i }).first(),
       "key-text search never narrows away sibling rows sharing the key namespace",
-    ).toBeVisible({ timeout: 5000 });
+    ).toBeVisible({ timeout: WAIT_BUDGET_MS });
     // Direction 2 — translation-only text: `pub` is in both PA translations
     // (Pubblica/Public) and in NO key — the server cannot match it, the
     // complete client-side vocabulary must filter exactly instead.
@@ -78,7 +79,7 @@ test.describe("crm ref combos — dict labels render translated, never raw keys"
     await expect(
       typeOptions.filter({ hasText: /pubblica|public/i }).first(),
       "typing translation text keeps the PA option — the search covers what the user SEES",
-    ).toBeVisible({ timeout: 5000 });
+    ).toBeVisible({ timeout: WAIT_BUDGET_MS });
     await popoverInput.fill("");
 
     await privateOption.click();
@@ -87,7 +88,7 @@ test.describe("crm ref combos — dict labels render translated, never raw keys"
     const qualField = page.getByTestId("entity-form-field-qualification_uuid");
     await qualField.locator('[role="combobox"]').first().click();
     const qualOptions = page.getByRole("option");
-    await expect(qualOptions.first()).toBeVisible({ timeout: 5000 });
+    await expect(qualOptions.first()).toBeVisible({ timeout: WAIT_BUDGET_MS });
     await expect(
       qualOptions.filter({ hasText: "crm.entities." }),
       "the qualification combo never renders raw i18n key text either",
@@ -101,21 +102,21 @@ test.describe("crm ref combos — dict labels render translated, never raw keys"
     await page.getByRole("option", { name: "Active", exact: true }).first().click();
 
     const submit = page.getByTestId("entity-form-submit");
-    await expect(submit).toBeEnabled({ timeout: 5000 });
+    await expect(submit).toBeEnabled({ timeout: WAIT_BUDGET_MS });
     await submit.click();
-    await expect.poll(() => page.url(), { timeout: 5000 }).toMatch(/\/crm\/customers$/);
+    await expect.poll(() => page.url(), { timeout: WAIT_BUDGET_MS }).toMatch(/\/crm\/customers$/);
 
     // ── DETAIL: the prefilled type combo shows the TRANSLATED label. ──
     // CRM customers have NO `kind:"detail"` route — the end-user record
     // surface is the `entity.record` sheet via row double-click (the
     // governed fallback in EntityTablePage).
     const createdRow = page.locator("tr").filter({ hasText: DISPLAY_NAME }).first();
-    await expect(createdRow, "the freshly created row is served in the list").toBeVisible({ timeout: 5000 });
+    await expect(createdRow, "the freshly created row is served in the list").toBeVisible({ timeout: WAIT_BUDGET_MS });
     await createdRow.dblclick();
     const sheet = page.getByTestId("entity-record-sheet");
-    await expect(sheet, "the record sheet opens as the detail surface").toBeVisible({ timeout: 5000 });
+    await expect(sheet, "the record sheet opens as the detail surface").toBeVisible({ timeout: WAIT_BUDGET_MS });
     const detailTypeField = sheet.getByTestId("entity-form-field-customer_type_uuid");
-    await expect(detailTypeField, "the type field renders inside the sheet form").toBeVisible({ timeout: 5000 });
+    await expect(detailTypeField, "the type field renders inside the sheet form").toBeVisible({ timeout: WAIT_BUDGET_MS });
     await expect(
       detailTypeField.filter({ hasText: "crm.entities." }),
       "the detail prefill never shows the raw key",
@@ -123,6 +124,6 @@ test.describe("crm ref combos — dict labels render translated, never raw keys"
     await expect(
       detailTypeField,
       "the detail prefill shows the TRANSLATED type label",
-    ).toContainText(/privat/i, { timeout: 5000 });
+    ).toContainText(/privat/i, { timeout: WAIT_BUDGET_MS });
   });
 });

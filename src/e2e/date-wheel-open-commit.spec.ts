@@ -1,5 +1,6 @@
 import { test, expect } from "@playwright/test";
 import { loginAsTestAdmin } from "./helpers/admin-login";
+import { WAIT_BUDGET_MS } from "./helpers/wait-budget";
 
 /**
  * date-wheel-picker open-commit — the end-user keyboard contract of the
@@ -27,25 +28,25 @@ test.describe("date-wheel-picker — open-commit keyboard contract", () => {
     await expect(page.getByTestId("entity-form-surface")).toBeVisible();
 
     const onboardingField = page.getByTestId("entity-form-field-onboarding_at");
-    await expect(onboardingField).toBeVisible({ timeout: 5000 });
+    await expect(onboardingField).toBeVisible({ timeout: WAIT_BUDGET_MS });
 
     // ── Contract 1 — open-commit: Enter as the VERY FIRST key, no arrows. ──
     await onboardingField.locator('[data-slot="popover-trigger"], button').first().click();
     const popover = page.locator('[data-slot="popover-content"]:visible');
-    await expect(popover, "the picker popover opens").toBeVisible({ timeout: 5000 });
+    await expect(popover, "the picker popover opens").toBeVisible({ timeout: WAIT_BUDGET_MS });
     await page.keyboard.press("Enter");
     await expect(
       popover,
       "Enter on open confirms the preselected instant — the popover closes",
-    ).toBeHidden({ timeout: 5000 });
+    ).toBeHidden({ timeout: WAIT_BUDGET_MS });
     await expect(
       onboardingField.locator("button", { hasText: /\d/ }).first(),
       "the field shows the committed instant — the pick was real, not a no-op",
-    ).toBeVisible({ timeout: 5000 });
+    ).toBeVisible({ timeout: WAIT_BUDGET_MS });
 
     // ── Contract 2 — focus-on-wheel: reopen, the first arrow steps the day wheel. ──
     await onboardingField.locator('[data-slot="popover-trigger"], button').first().click();
-    await expect(popover, "the popover reopens").toBeVisible({ timeout: 5000 });
+    await expect(popover, "the popover reopens").toBeVisible({ timeout: WAIT_BUDGET_MS });
     await page.keyboard.press("ArrowDown");
     // End-user visible proof the wheel stepped: the popover is still open
     // (the arrow was NOT eaten by chrome) and Enter now confirms a pick
@@ -54,6 +55,6 @@ test.describe("date-wheel-picker — open-commit keyboard contract", () => {
     await expect(
       popover,
       "arrow-then-Enter confirms — deterministic in every context",
-    ).toBeHidden({ timeout: 5000 });
+    ).toBeHidden({ timeout: WAIT_BUDGET_MS });
   });
 });

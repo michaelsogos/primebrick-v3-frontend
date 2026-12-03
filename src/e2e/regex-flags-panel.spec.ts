@@ -21,6 +21,7 @@
  */
 import { test, expect, type Page } from "@playwright/test";
 import { loginAsTestAdmin } from "./helpers/admin-login";
+import { WAIT_BUDGET_MS } from "./helpers/wait-budget";
 
 const CREATE_URL = "/system/settings/configurations/create";
 
@@ -28,7 +29,7 @@ const CREATE_URL = "/system/settings/configurations/create";
  *  the pre-hydration no-op click). Same contract as config-create-validation. */
 async function selectType(page: Page, typeLabel: string): Promise<void> {
   const trigger = page.getByTestId("config-create-type");
-  await trigger.waitFor({ state: "visible", timeout: 5000 });
+  await trigger.waitFor({ state: "visible", timeout: WAIT_BUDGET_MS });
   const option = page
     .locator("[data-state='open']")
     .getByRole("option", { name: typeLabel, exact: true });
@@ -49,7 +50,7 @@ async function openFlagsPanel(page: Page): Promise<void> {
   await page.getByTestId("smart-regex-flags-cta").click();
   await page
     .getByTestId("smart-regex-flag-g-switch")
-    .waitFor({ state: "visible", timeout: 5000 });
+    .waitFor({ state: "visible", timeout: WAIT_BUDGET_MS });
 }
 
 async function closeFlagsPanel(page: Page): Promise<void> {
@@ -71,13 +72,13 @@ async function closeFlagsPanel(page: Page): Promise<void> {
 test.beforeEach(async ({ page }) => {
   await loginAsTestAdmin(page);
   await page.goto(CREATE_URL, { waitUntil: "domcontentloaded" });
-  await page.getByTestId("config-create-key").waitFor({ state: "visible", timeout: 5000 });
+  await page.getByTestId("config-create-key").waitFor({ state: "visible", timeout: WAIT_BUDGET_MS });
 });
 
 test("flags draft snapshots current_flags on every mount", async ({ page }) => {
   await selectType(page, "String");
   const flagsText = page.getByTestId("smart-regex-flags-text");
-  await expect(flagsText).toHaveText("/", { timeout: 5000 });
+  await expect(flagsText).toHaveText("/", { timeout: WAIT_BUDGET_MS });
 
   // 1. First mount: no flags → both switches unchecked; no multiline on string.
   await openFlagsPanel(page);
@@ -90,7 +91,7 @@ test("flags draft snapshots current_flags on every mount", async ({ page }) => {
   // 2. Toggle g + i — live commit to the parent's flags.
   await flagG.click();
   await flagI.click();
-  await expect(flagsText).toHaveText("/gi", { timeout: 5000 });
+  await expect(flagsText).toHaveText("/gi", { timeout: WAIT_BUDGET_MS });
   await closeFlagsPanel(page);
 
   // 3. Remount: the draft MUST re-snapshot 'gi' — not stale, not reset.
@@ -100,7 +101,7 @@ test("flags draft snapshots current_flags on every mount", async ({ page }) => {
 
   // 4. Untoggle g → parent drops to 'i'; remount reflects it.
   await flagG.click();
-  await expect(flagsText).toHaveText("/i", { timeout: 5000 });
+  await expect(flagsText).toHaveText("/i", { timeout: WAIT_BUDGET_MS });
   await closeFlagsPanel(page);
   await openFlagsPanel(page);
   await expect(flagG).toHaveAttribute("data-state", "unchecked");
@@ -115,7 +116,7 @@ test("text config type exposes the multiline flag", async ({ page }) => {
   await expect(flagM).toHaveAttribute("data-state", "unchecked");
   await flagM.click();
   await expect(page.getByTestId("smart-regex-flags-text")).toHaveText("/m", {
-    timeout: 5000,
+    timeout: WAIT_BUDGET_MS,
   });
   await closeFlagsPanel(page);
 });
@@ -127,24 +128,24 @@ test("badge value panel drafts re-snapshot on every open", async ({ page }) => {
 
   // Add mode: fresh empty draft on first open.
   await openAdd.click();
-  await codeInput.waitFor({ state: "visible", timeout: 5000 });
+  await codeInput.waitFor({ state: "visible", timeout: WAIT_BUDGET_MS });
   await expect(codeInput).toHaveValue("");
   await codeInput.fill("active");
   await page.getByTestId("tcb-badge-add").click();
-  await codeInput.waitFor({ state: "hidden", timeout: 5000 });
+  await codeInput.waitFor({ state: "hidden", timeout: WAIT_BUDGET_MS });
   await expect(page.getByTestId("tcb-badge-edit")).toHaveCount(1);
 
   // Re-open in add mode — the draft MUST re-snapshot to empty, not retain
   // the previous session's "active" (remount = fresh untrack read).
   await openAdd.click();
-  await codeInput.waitFor({ state: "visible", timeout: 5000 });
+  await codeInput.waitFor({ state: "visible", timeout: WAIT_BUDGET_MS });
   await expect(codeInput).toHaveValue("");
   await page.keyboard.press("Escape");
-  await codeInput.waitFor({ state: "hidden", timeout: 5000 });
+  await codeInput.waitFor({ state: "hidden", timeout: WAIT_BUDGET_MS });
 
   // Edit mode: the draft seeds from the target row's value_key.
   await page.getByTestId("tcb-badge-edit").click();
-  await codeInput.waitFor({ state: "visible", timeout: 5000 });
+  await codeInput.waitFor({ state: "visible", timeout: WAIT_BUDGET_MS });
   await expect(codeInput).toHaveValue("active");
   await page.keyboard.press("Escape");
 });

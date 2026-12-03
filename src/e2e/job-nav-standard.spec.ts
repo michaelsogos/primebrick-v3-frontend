@@ -1,6 +1,7 @@
 import { extJsonParse } from "@primebrick/core/ext-json";
 import { test, expect } from "@playwright/test";
 import { loginAsTestAdmin } from "./helpers/admin-login";
+import { WAIT_BUDGET_MS } from "./helpers/wait-budget";
 
 test.describe.configure({ mode: "serial" });
 
@@ -39,7 +40,7 @@ test.beforeEach(async ({ page }) => {
 
 test("payload: exactly one canonical leaf set — authored labels/icons survive, zero duplicates, zero old paths", async ({ page }) => {
   await page.goto("/system/job", { waitUntil: "domcontentloaded" });
-  await expect(page.locator('[data-sidebar="sidebar"] a[href^="/system/"]').first()).toBeVisible({ timeout: 5_000 });
+  await expect(page.locator('[data-sidebar="sidebar"] a[href^="/system/"]').first()).toBeVisible({ timeout: WAIT_BUDGET_MS });
   const payload = await fetchModules(page);
   const job = (payload.modules ?? []).find((m) => m.id === "job");
   expect(job, "job module in payload").toBeTruthy();
@@ -92,7 +93,7 @@ test("browser: sidebar shows exactly the translated trio — zero raw keys, zero
   await page.goto(CANON.triggers, { waitUntil: "domcontentloaded" });
   await page.evaluate(() => sessionStorage.setItem("pb.lang", "it-IT"));
   await page.reload({ waitUntil: "domcontentloaded" });
-  await expect(page.locator("table").first()).toBeVisible({ timeout: 5_000 });
+  await expect(page.locator("table").first()).toBeVisible({ timeout: WAIT_BUDGET_MS });
 
   const expected: Array<[string, string]> = [
     ["/system/job/job_triggers", "Attivatori"],
@@ -101,7 +102,7 @@ test("browser: sidebar shows exactly the translated trio — zero raw keys, zero
   ];
   for (const [href, label] of expected) {
     const link = page.locator(`a[href="${href}"]`);
-    await expect(link.first(), `sidebar carries exactly the canonical ${label} link`).toBeVisible({ timeout: 5_000 });
+    await expect(link.first(), `sidebar carries exactly the canonical ${label} link`).toBeVisible({ timeout: WAIT_BUDGET_MS });
     expect(await link.count(), `exactly one sidebar link at ${href} — never duplicated`).toBe(1);
     expect(((await link.first().textContent()) ?? "").trim(), `${href} renders the translated label`).toContain(label);
   }
@@ -124,18 +125,18 @@ test("browser: popover lists the trigger create before its list — translated, 
   await page.goto(CANON.triggers, { waitUntil: "domcontentloaded" });
   await page.evaluate(() => sessionStorage.setItem("pb.lang", "it-IT"));
   await page.reload({ waitUntil: "domcontentloaded" });
-  await expect(page.locator("table").first()).toBeVisible({ timeout: 5_000 });
+  await expect(page.locator("table").first()).toBeVisible({ timeout: WAIT_BUDGET_MS });
 
   await page.getByTestId("app-launcher-trigger").click();
   const panel = page.getByTestId("app-launcher-panel");
-  await expect(panel).toBeVisible({ timeout: 5_000 });
+  await expect(panel).toBeVisible({ timeout: WAIT_BUDGET_MS });
   const appRows = panel.locator('[data-launcher-col="0"] [data-launcher-row]');
   await appRows.filter({ hasText: "Sistema" }).first().click();
   const moduleRows = panel.locator('[data-launcher-col="1"] [data-launcher-row]');
-  await expect(moduleRows.first()).toBeVisible({ timeout: 5_000 });
+  await expect(moduleRows.first()).toBeVisible({ timeout: WAIT_BUDGET_MS });
   await moduleRows.filter({ hasText: "Gestione Processi" }).first().hover();
   const rows = panel.locator('[data-launcher-col="2"] [data-launcher-row]');
-  await expect(rows.first()).toBeVisible({ timeout: 5_000 });
+  await expect(rows.first()).toBeVisible({ timeout: WAIT_BUDGET_MS });
   await page.locator("#app-launcher-show-all-switch").click();
 
   const labels: string[] = [];
@@ -153,7 +154,7 @@ test("browser: popover lists the trigger create before its list — translated, 
 
 test("browser: create at the canonical path renders the entity form with the authored layout", async ({ page }) => {
   await page.goto(`${CANON.triggers}/create`, { waitUntil: "domcontentloaded" });
-  await expect(page.getByTestId("entity-form-surface"), "the host entity_form archetype renders").toBeVisible({ timeout: 5_000 });
+  await expect(page.getByTestId("entity-form-surface"), "the host entity_form archetype renders").toBeVisible({ timeout: WAIT_BUDGET_MS });
   const bodyText = (await page.locator("body").textContent()) ?? "";
   expect(bodyText.length, "the form page is not empty").toBeGreaterThan(200);
 });
@@ -167,10 +168,10 @@ test("browser: legacy short paths are dead — ONE surface per entity, never two
     await page.goto(legacy, { waitUntil: "domcontentloaded" });
     // Hydration gate — the shell is up, so resolution has finished one way
     // or the other; a table appearing after this point would be a live duplicate.
-    await expect(page.locator('[data-sidebar="sidebar"] a[href^="/system/"]').first()).toBeVisible({ timeout: 5_000 });
+    await expect(page.locator('[data-sidebar="sidebar"] a[href^="/system/"]').first()).toBeVisible({ timeout: WAIT_BUDGET_MS });
     await expect(page.locator("table"), `legacy ${legacy} must not serve a list table`).toHaveCount(0);
   }
   // The canonical surfaces are untouched by the death of the legacy ones.
   await page.goto(CANON.triggers, { waitUntil: "domcontentloaded" });
-  await expect(page.locator("table")).toBeVisible({ timeout: 5_000 });
+  await expect(page.locator("table")).toBeVisible({ timeout: WAIT_BUDGET_MS });
 });

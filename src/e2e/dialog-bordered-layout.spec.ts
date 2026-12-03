@@ -1,5 +1,6 @@
 import { test, expect } from "@playwright/test";
 import { loginAsTestAdmin } from "./helpers/admin-login";
+import { WAIT_BUDGET_MS } from "./helpers/wait-budget";
 
 /**
  * Dialog bordered layout — the end-user VISUAL contract. The default-tone
@@ -22,7 +23,7 @@ test.describe("bordered dialog — strip flush to content, no white gap", () => 
     await row.getByLabel(/row actions|azioni riga/i).click();
     await page.getByRole("menuitem", { name: /delete|elimin/i }).last().click();
     const dialog = page.getByRole("dialog");
-    await expect(dialog).toBeVisible({ timeout: 5_000 });
+    await expect(dialog).toBeVisible({ timeout: WAIT_BUDGET_MS });
 
     // The strip is the first child of the dialog content (h-2 colored bar);
     // the body wrapper is its sibling. Geometry is the contract.

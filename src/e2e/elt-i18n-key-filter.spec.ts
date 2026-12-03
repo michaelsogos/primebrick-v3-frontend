@@ -1,6 +1,7 @@
 import { test, expect } from "@playwright/test";
 import { loginAsTestAdmin } from "./helpers/admin-login";
 import { getPool } from "./helpers/db";
+import { WAIT_BUDGET_MS } from "./helpers/wait-budget";
 
 /* i18n_key filter vocabulary + combobox search eraser — the user-ratified
  * investigations (2026-11-26, TIC):
@@ -77,10 +78,10 @@ test.describe("i18n_key filter vocabulary + combobox eraser", () => {
     // The custom dict is boot-loaded — a key written mid-session needs a full
     // reload to enter $dict (dict-lifecycle evidence, TIC 2026-11-26).
     await page.reload({ waitUntil: "domcontentloaded" });
-    await expect(page.locator("table tbody tr").first()).toBeVisible({ timeout: 5_000 });
+    await expect(page.locator("table tbody tr").first()).toBeVisible({ timeout: WAIT_BUDGET_MS });
     await page.getByRole("button", { name: /filtri|filters/i }).first().click();
     const popover = await openAdvancedValueCombo(page, /description.?translation/i);
-    await expect(popover).toBeVisible({ timeout: 5_000 });
+    await expect(popover).toBeVisible({ timeout: WAIT_BUDGET_MS });
 
     // The key MUST be offered — the contains rule over custom+app+module
     // namespaces is the ratified composition (not keys-in-use distinct).
@@ -89,13 +90,13 @@ test.describe("i18n_key filter vocabulary + combobox eraser", () => {
     await expect(
       popover.locator("[cmdk-item], [role='option']").filter({ hasText: PROBE_KEY }).first(),
       "the catalog-written custom row-key is offered by the filter vocabulary",
-    ).toBeVisible({ timeout: 5_000 });
+    ).toBeVisible({ timeout: WAIT_BUDGET_MS });
     await page.keyboard.press("Escape");
   });
 
   test("combobox search eraser clears the typed query and restores the list", async ({ page }) => {
     await page.goto(SEQUENCES, { waitUntil: "domcontentloaded" });
-    await expect(page.locator("table tbody tr").first()).toBeVisible({ timeout: 5_000 });
+    await expect(page.locator("table tbody tr").first()).toBeVisible({ timeout: WAIT_BUDGET_MS });
     await page.getByRole("button", { name: /filtri|filters/i }).first().click();
 
     // The IANA timezone combobox — a large deterministic vocabulary.
@@ -104,13 +105,13 @@ test.describe("i18n_key filter vocabulary + combobox eraser", () => {
     await page.locator(`[id="${tzId}"]`).click();
     const popover = page.locator("[data-popover-content]").last();
     const rows = popover.locator("[cmdk-item], [role='option']");
-    await expect(rows.first()).toBeVisible({ timeout: 5_000 });
+    await expect(rows.first()).toBeVisible({ timeout: WAIT_BUDGET_MS });
     const fullCount = await rows.count();
 
     // Type a narrowing query — the list must shrink.
     const input = popover.locator('[data-slot="command-input"] input, input').first();
     await input.fill("rome");
-    await expect.poll(async () => rows.count(), { timeout: 5_000 }).toBeLessThan(fullCount);
+    await expect.poll(async () => rows.count(), { timeout: WAIT_BUDGET_MS }).toBeLessThan(fullCount);
     const narrowedCount = await rows.count();
     expect(narrowedCount).toBeGreaterThan(0);
 
@@ -121,16 +122,16 @@ test.describe("i18n_key filter vocabulary + combobox eraser", () => {
     await expect(eraser, "eraser enabled while a query is typed").toBeEnabled();
     await eraser.click();
     await expect(input, "eraser empties the input").toHaveValue("");
-    await expect.poll(async () => rows.count(), { timeout: 5_000 }).toBe(fullCount);
+    await expect.poll(async () => rows.count(), { timeout: WAIT_BUDGET_MS }).toBe(fullCount);
     await page.keyboard.press("Escape");
   });
 
   test("search-in scope excludes machine-syntax varchar formats (revive_interval/revive_offset)", async ({ page }) => {
     await page.goto(SEQUENCES, { waitUntil: "domcontentloaded" });
-    await expect(page.locator("table tbody tr").first()).toBeVisible({ timeout: 5_000 });
+    await expect(page.locator("table tbody tr").first()).toBeVisible({ timeout: WAIT_BUDGET_MS });
 
     await page.getByTestId("entity-search-scope").click();
-    await expect(page.getByTestId("search-in-all")).toBeVisible({ timeout: 5_000 });
+    await expect(page.getByTestId("search-in-all")).toBeVisible({ timeout: WAIT_BUDGET_MS });
 
     // revive_every / revive_grace store machine-canonical varchar (`every 1 year`
     // wire) — not prose: an ILIKE scope on them is noise, so they belong to the

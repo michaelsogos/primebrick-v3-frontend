@@ -13,6 +13,7 @@
  */
 import { test, expect } from "@playwright/test";
 import { loginAsTestAdmin } from "./helpers/admin-login";
+import { WAIT_BUDGET_MS } from "./helpers/wait-budget";
 
 test.use({ actionTimeout: 5000 });
 
@@ -57,7 +58,7 @@ test("uiLang switch mid-census aborts the stale request and refetches for the ne
   // fires within the same task, ahead of any later listener.
   const itCensus = page.waitForRequest(
     (req) => req.url().includes("/api/v1/modules") && req.url().includes("lang=it-IT"),
-    { timeout: 5_000 },
+    { timeout: WAIT_BUDGET_MS },
   );
 
   // Switch the UI language mid-flight through the real i18n store
@@ -76,7 +77,7 @@ test("uiLang switch mid-census aborts the stale request and refetches for the ne
   // Release the held R1 — its continue must fail: the client aborted it.
   releaseFirst();
   await expect
-    .poll(() => firstAborted, { timeout: 5_000 })
+    .poll(() => firstAborted, { timeout: WAIT_BUDGET_MS })
     .toBe(true);
 
   await login;

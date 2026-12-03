@@ -1,5 +1,6 @@
 import { test, expect } from "@playwright/test";
 import { loginAsTestAdmin } from "./helpers/admin-login";
+import { WAIT_BUDGET_MS } from "./helpers/wait-budget";
 
 /**
  * status_reason DROP — the end-user contract (parent-plan task 7):
@@ -25,10 +26,10 @@ test.describe("crm customers — status_reason is gone from every surface", () =
     // ── Record sheet: open any customer row — no status_reason field. ──
     await page.goto("/crm/customers", { waitUntil: "domcontentloaded" });
     const row = page.locator("tr[data-row-uuid], tbody tr").first();
-    await expect(row).toBeVisible({ timeout: 5000 });
+    await expect(row).toBeVisible({ timeout: WAIT_BUDGET_MS });
     await row.dblclick();
     const sheet = page.getByTestId("entity-record-sheet");
-    await expect(sheet).toBeVisible({ timeout: 5000 });
+    await expect(sheet).toBeVisible({ timeout: WAIT_BUDGET_MS });
     await expect(
       sheet.getByTestId("entity-form-field-status_reason"),
       "the record sheet never renders the dropped column",

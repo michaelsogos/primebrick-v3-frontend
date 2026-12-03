@@ -27,6 +27,7 @@ import { loginAsTestAdmin } from "./helpers/admin-login";
 import { getPool } from "./helpers/db";
 
 import { extJsonParse } from "@primebrick/core/ext-json";
+import { WAIT_BUDGET_MS } from "./helpers/wait-budget";
 
 const TS = Date.now();
 const NAME_A = `e2e-bulkedit-a-${TS}`;
@@ -104,22 +105,22 @@ test.describe("bulk editor — update.bulk end to end", () => {
 
     // ── ELT → bulk mode → select the two seeded rows ───────────────
     await page.goto("/system/job/job_triggers", { waitUntil: "domcontentloaded" });
-    await expect(page.locator("table")).toBeVisible({ timeout: 5_000 });
+    await expect(page.locator("table")).toBeVisible({ timeout: WAIT_BUDGET_MS });
     await page.getByTestId("bulk-actions-toggle").click();
 
     for (const name of [NAME_A, NAME_B]) {
       const row = page.locator("tr", { hasText: name });
-      await expect(row).toBeVisible({ timeout: 5000 });
+      await expect(row).toBeVisible({ timeout: WAIT_BUDGET_MS });
       await row.getByRole("checkbox", { name: "select row" }).click();
     }
 
     // ── CTA visible (primary, pencil) → opens the sheet ────────
     const editCta = page.getByTestId("entity-bulk-edit");
-    await expect(editCta).toBeVisible({ timeout: 5000 });
+    await expect(editCta).toBeVisible({ timeout: WAIT_BUDGET_MS });
     await expect(editCta).toBeEnabled();
     await editCta.click();
     const summary = page.getByTestId("bulk-editor-summary");
-    await expect(summary).toBeVisible({ timeout: 5000 });
+    await expect(summary).toBeVisible({ timeout: WAIT_BUDGET_MS });
     await expect(summary).toContainText("2");
 
     // ── Builder: pick `schedule_spec` — the testid sits on the combo
@@ -128,7 +129,7 @@ test.describe("bulk editor — update.bulk end to end", () => {
     const addField = page.getByTestId("bulk-editor-add-field");
     await addField.click();
     const searchInput = page.locator("[data-slot='popover-content'] input").first();
-    await expect(searchInput).toBeVisible({ timeout: 5000 });
+    await expect(searchInput).toBeVisible({ timeout: WAIT_BUDGET_MS });
     // Type icons — column wire shape through the shared `schemaTypeIcon` vocabulary
     // guarantees EVERY picker option carries a glyph.
     await expect
@@ -145,12 +146,12 @@ test.describe("bulk editor — update.bulk end to end", () => {
           }
           return missing;
         },
-        { timeout: 5000 },
+        { timeout: WAIT_BUDGET_MS },
       )
       .toBe(0);
     await searchInput.fill("schedule_spec");
     const option = page.getByRole("option").first();
-    await expect(option).toBeVisible({ timeout: 5000 });
+    await expect(option).toBeVisible({ timeout: WAIT_BUDGET_MS });
     await option.click();
 
     const fieldRow = page.getByTestId("bulk-editor-field-schedule_spec");
@@ -163,13 +164,13 @@ test.describe("bulk editor — update.bulk end to end", () => {
     await fieldRow.getByRole("textbox").first().fill(NEW_SCHEDULE);
     await expect(page.getByTestId("bulk-editor-impact-schedule_spec")).toContainText(
       "2",
-      { timeout: 5000 },
+      { timeout: WAIT_BUDGET_MS },
     );
 
     // ── Submit → governed confirm (no window.confirm) → refresh ────
     await page.getByTestId("bulk-editor-apply").click();
     const confirmBtn = page.getByTestId("entity-op-confirm");
-    await expect(confirmBtn).toBeVisible({ timeout: 5000 });
+    await expect(confirmBtn).toBeVisible({ timeout: WAIT_BUDGET_MS });
     await confirmBtn.click();
 
     // ── Server truth: both rows now carry the new schedule ─────────
@@ -183,7 +184,7 @@ test.describe("bulk editor — update.bulk end to end", () => {
           );
           return rows[0]?.n;
         },
-        { timeout: 5_000, intervals: [500, 1000, 2000] },
+        { timeout: WAIT_BUDGET_MS, intervals: [500, 1000, 2000] },
       )
       .toBe(2);
   });

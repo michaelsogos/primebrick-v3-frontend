@@ -1,5 +1,6 @@
 import { test, expect } from "@playwright/test";
 import { loginAsTestAdmin } from "./helpers/admin-login";
+import { WAIT_BUDGET_MS } from "./helpers/wait-budget";
 
 /**
  * Deep-link filter sync — the END-USER contract (bugfix-deeplink-filter-sync.md).
@@ -34,7 +35,7 @@ test.describe("deep-link filter sync", () => {
 
     // exactly ONE advanced chip — the second link's — never merged duplicates
     await expect
-      .poll(async () => page.locator("text=/onboarded/i").count(), { timeout: 5_000 })
+      .poll(async () => page.locator("text=/onboarded/i").count(), { timeout: WAIT_BUDGET_MS })
       .toBeGreaterThan(0);
 
     // the rows are the second link's truth: IS NOT NULL → 8 rows exactly (DB-probed)
@@ -63,7 +64,7 @@ test.describe("deep-link filter sync", () => {
 
     // the deep-link MUST apply even without a remount — today it is dead
     await expect
-      .poll(async () => page.locator("tbody tr").count(), { timeout: 5_000 })
+      .poll(async () => page.locator("tbody tr").count(), { timeout: WAIT_BUDGET_MS })
       .toBe(8);
   });
 
@@ -82,7 +83,7 @@ test.describe("deep-link filter sync", () => {
     // now the deep-link — the manual quick filter must be REPLACED
     await page.goto(NOT_NULL_LINK, { waitUntil: "domcontentloaded" });
     await expect
-      .poll(async () => page.locator("tbody tr").count(), { timeout: 5_000 })
+      .poll(async () => page.locator("tbody tr").count(), { timeout: WAIT_BUDGET_MS })
       .toBe(8);
   });
 });

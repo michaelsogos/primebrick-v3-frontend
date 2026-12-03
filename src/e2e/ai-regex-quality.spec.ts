@@ -47,6 +47,7 @@ import {
 import { E2E_ADMIN_USERNAME, E2E_ADMIN_PASSWORD } from "./helpers/admin-login";
 import { mergeTestScoreTurns, type E2ETurn } from "./helpers/test-scores";
 import { getSharedContext, focusedPage } from "./helpers/edge-context";
+import { WAIT_BUDGET_MS } from "./helpers/wait-budget";
 
 const BASE_URL = process.env.PLAYWRIGHT_BASE_URL ?? "http://localhost:5173";
 const PAGE_URL = `${BASE_URL}/system/settings/configurations/create`;
@@ -144,7 +145,7 @@ async function waitVisible(
 ): Promise<void> {
   for (let i = 0; i < maxRetries; i++) {
     try {
-      await locator.waitFor({ state: "visible", timeout: 5000 });
+      await locator.waitFor({ state: "visible", timeout: WAIT_BUDGET_MS });
       return;
     } catch {
       if (i === maxRetries - 1)
@@ -299,7 +300,7 @@ async function resolvePending(page: Page, accept: boolean): Promise<void> {
   }
   const choice0 = page.locator(`[data-testid="${PREFIX}-choice-0"]`);
   if (await choice0.isVisible().catch(() => false))
-    await choice0.click({ timeout: 5000 });
+    await choice0.click({ timeout: WAIT_BUDGET_MS });
 }
 
 /**
@@ -435,13 +436,13 @@ test.describe("AI quality — regex_test_score", () => {
         "auth-method-enforcer-dismiss-button",
       );
       try {
-        await enforcerDismiss.waitFor({ state: "visible", timeout: 5000 });
-        await enforcerDismiss.click({ timeout: 5000 });
-        await enforcerDismiss.waitFor({ state: "hidden", timeout: 5000 });
+        await enforcerDismiss.waitFor({ state: "visible", timeout: WAIT_BUDGET_MS });
+        await enforcerDismiss.click({ timeout: WAIT_BUDGET_MS });
+        await enforcerDismiss.waitFor({ state: "hidden", timeout: WAIT_BUDGET_MS });
         log("MFA enforcer dismissed");
       } catch {
         await enforcerDismiss
-          .waitFor({ state: "hidden", timeout: 5000 })
+          .waitFor({ state: "hidden", timeout: WAIT_BUDGET_MS })
           .catch(() => undefined);
       }
 
@@ -453,7 +454,7 @@ test.describe("AI quality — regex_test_score", () => {
           .click()
           .catch(() => {});
         try {
-          await panel.waitFor({ state: "visible", timeout: 5000 });
+          await panel.waitFor({ state: "visible", timeout: WAIT_BUDGET_MS });
           break;
         } catch {
           if (i === 5)

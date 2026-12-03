@@ -1,6 +1,7 @@
 import { test, expect, type Page, type Locator } from "@playwright/test";
 import { loginAsTestAdmin } from "./helpers/admin-login";
 import { getPool } from "./helpers/db";
+import { WAIT_BUDGET_MS } from "./helpers/wait-budget";
 
 /* Combobox popover filter badges — the user-ratified contract (2026-11-26,
  * plan Part G): filters applied inside a combobox popover must be VISIBLE
@@ -52,9 +53,9 @@ async function openDescKeyValueCombo(page: Page) {
   // Custom-dict keys written mid-session enter $dict only on a full reload
   // (boot-load lifecycle — same evidence as elt-i18n-key-filter.spec.ts).
   await page.reload({ waitUntil: "domcontentloaded" });
-  await expect(page.locator("table tbody tr").first()).toBeVisible({ timeout: 5_000 });
+  await expect(page.locator("table tbody tr").first()).toBeVisible({ timeout: WAIT_BUDGET_MS });
   await page.getByRole("button", { name: /filtri|filters/i }).first().click();
-  await expect(page.getByTestId("filters-apply")).toBeVisible({ timeout: 5_000 });
+  await expect(page.getByTestId("filters-apply")).toBeVisible({ timeout: WAIT_BUDGET_MS });
   await page.getByTestId("filters-mode-advanced").click();
   const fieldLabel = page.locator("label", { hasText: /\bfield\b/i }).first();
   const fieldId = await fieldLabel.getAttribute("for");
@@ -65,7 +66,7 @@ async function openDescKeyValueCombo(page: Page) {
   const valueId = await valueLabel.getAttribute("for");
   await page.locator(`[id="${valueId}"]`).click();
   const popover = page.locator("[data-popover-content]").last();
-  await expect(popover).toBeVisible({ timeout: 5_000 });
+  await expect(popover).toBeVisible({ timeout: WAIT_BUDGET_MS });
   return popover;
 }
 
@@ -104,7 +105,7 @@ test.describe("combobox popover filter badges (i18n_key filter vocabulary)", () 
     await expect(
       popover.locator(`[data-testid="combo-filter-badge"][data-term="${SCOPE_TERM}"]`),
       "the entities.sequence.rows. scope is a visible preset badge",
-    ).toBeVisible({ timeout: 5_000 });
+    ).toBeVisible({ timeout: WAIT_BUDGET_MS });
     await expect(
       popover.locator(`[data-testid="combo-filter-badge"][data-term="${SCOPE_TERM}"]`),
     ).toHaveAttribute("data-kind", "preset");
@@ -122,7 +123,7 @@ test.describe("combobox popover filter badges (i18n_key filter vocabulary)", () 
 
     // With the scope active the untyped list offers only in-family keys.
     const items = popover.locator("[cmdk-item], [role='option']");
-    await expect(items.first()).toBeVisible({ timeout: 5_000 });
+    await expect(items.first()).toBeVisible({ timeout: WAIT_BUDGET_MS });
     const beforeTexts = await items.allInnerTexts();
     expect(beforeTexts.length).toBeGreaterThan(0);
     for (const text of beforeTexts) {
@@ -144,7 +145,7 @@ test.describe("combobox popover filter badges (i18n_key filter vocabulary)", () 
           const texts = await popover.locator("[cmdk-item], [role='option']").allInnerTexts();
           return texts.some((t) => !t.includes(SCOPE_TERM));
         },
-        { timeout: 5_000 },
+        { timeout: WAIT_BUDGET_MS },
       )
       .toBe(true);
 
@@ -181,13 +182,13 @@ test.describe("combobox popover filter badges (i18n_key filter vocabulary)", () 
     await expect(
       popover.locator(`[data-testid="combo-filter-badge"][data-term="${alphaLeaf}"]`),
       "committed alpha badge visible",
-    ).toBeVisible({ timeout: 5_000 });
+    ).toBeVisible({ timeout: WAIT_BUDGET_MS });
     await expect(
       popover.locator(`[data-testid="combo-filter-badge"][data-term="${alphaLeaf}"]`),
     ).toHaveAttribute("data-kind", "user");
 
     // Only alpha matches now — beta does not contain the alpha term.
-    await expect(items.filter({ hasText: ALPHA_KEY }).first()).toBeVisible({ timeout: 5_000 });
+    await expect(items.filter({ hasText: ALPHA_KEY }).first()).toBeVisible({ timeout: WAIT_BUDGET_MS });
     await expect(items.filter({ hasText: BETA_KEY })).toHaveCount(0);
 
     // Commit beta — OR semantics: BOTH probes are now offered even though no
@@ -196,11 +197,11 @@ test.describe("combobox popover filter badges (i18n_key filter vocabulary)", () 
     await expect(
       items.filter({ hasText: ALPHA_KEY }).first(),
       "alpha probe survives beta's commit — OR, not replacement",
-    ).toBeVisible({ timeout: 5_000 });
+    ).toBeVisible({ timeout: WAIT_BUDGET_MS });
     await expect(
       items.filter({ hasText: BETA_KEY }).first(),
       "beta probe listed by its own badge",
-    ).toBeVisible({ timeout: 5_000 });
+    ).toBeVisible({ timeout: WAIT_BUDGET_MS });
     await page.keyboard.press("Escape");
   });
 
@@ -223,11 +224,11 @@ test.describe("combobox popover filter badges (i18n_key filter vocabulary)", () 
     await expect(
       items.filter({ hasText: BETA_KEY }).first(),
       "draft term matches join the OR group live",
-    ).toBeVisible({ timeout: 5_000 });
+    ).toBeVisible({ timeout: WAIT_BUDGET_MS });
     await expect(
       items.filter({ hasText: ALPHA_KEY }).first(),
       "the committed badge's matches survive the draft — OR never narrows away",
-    ).toBeVisible({ timeout: 5_000 });
+    ).toBeVisible({ timeout: WAIT_BUDGET_MS });
     await page.keyboard.press("Escape");
   });
 
@@ -242,7 +243,7 @@ test.describe("combobox popover filter badges (i18n_key filter vocabulary)", () 
 
     // Eraser is enabled with badges + draft even though they are not the input text.
     const eraser = popover.getByTestId("command-input-clear");
-    await expect(eraser, "eraser enabled with removable state present").toBeEnabled({ timeout: 5_000 });
+    await expect(eraser, "eraser enabled with removable state present").toBeEnabled({ timeout: WAIT_BUDGET_MS });
     await eraser.click();
 
     await expect(input, "draft cleared").toHaveValue("");

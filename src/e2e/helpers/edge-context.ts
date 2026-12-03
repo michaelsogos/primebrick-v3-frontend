@@ -2,6 +2,7 @@ import { execSync } from "node:child_process";
 import { existsSync, rmSync, readdirSync, mkdirSync, writeFileSync, statSync } from "node:fs";
 import { join } from "node:path";
 import { chromium, type BrowserContext, type Page } from "@playwright/test";
+import { WAIT_BUDGET_MS } from "./wait-budget";
 
 /**
  * Shared harness for specs that need the real Edge browser (WebGPU /
@@ -58,7 +59,7 @@ async function waitForCdp(timeoutMs: number): Promise<BrowserContext | null> {
   const deadline = Date.now() + timeoutMs;
   while (Date.now() < deadline) {
     try {
-      const browser = await chromium.connectOverCDP(CDP_URL, { timeout: 5000 });
+      const browser = await chromium.connectOverCDP(CDP_URL, { timeout: WAIT_BUDGET_MS });
       const ctx = browser.contexts()[0];
       if (ctx) {
         log("attached to running Edge session (CDP :9333)");
@@ -77,7 +78,7 @@ export function killEdgeZombies(): void {
   try {
     execSync(
       `powershell -NoProfile -Command "Get-CimInstance Win32_Process -Filter \\"Name='msedge.exe'\\" | Where-Object { \\$_.CommandLine -like '*pw-edge-profile*' } | ForEach-Object { Stop-Process -Id \\$_.ProcessId -Force }"`,
-      { timeout: 5_000, stdio: "ignore" },
+      { timeout: WAIT_BUDGET_MS, stdio: "ignore" },
     );
     log("killed zombie pw-edge-profile Edge processes");
   } catch {
@@ -161,7 +162,7 @@ async function probeFreshContext(context: BrowserContext): Promise<boolean> {
       new Promise<false>((r) => setTimeout(() => r(false), 15_000)),
     ]);
     if (!alive) return false;
-    await page.goto(BASE_URL, { waitUntil: "domcontentloaded", timeout: 5_000 });
+    await page.goto(BASE_URL, { waitUntil: "domcontentloaded", timeout: WAIT_BUDGET_MS });
     return await page.evaluate(() =>
       fetch("/api/v1/health", { signal: AbortSignal.timeout(5000) })
         .then((r) => r.ok)

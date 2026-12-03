@@ -15,6 +15,7 @@ import { test, expect } from '@playwright/test';
 import { loginAsTestAdmin } from './helpers/admin-login';
 
 import { extJsonParse } from '@primebrick/core/ext-json';
+import { WAIT_BUDGET_MS } from "./helpers/wait-budget";
 // Serial — each test cold-loads the vendored chunks (~1.7MB) through the
 // dev server; parallel workers multiply that fetch cost into timeouts.
 test.describe.configure({ mode: 'serial' });
@@ -74,7 +75,7 @@ async function closeSheet(page: import('@playwright/test').Page) {
     const mod = await import(/* @vite-ignore */ u as string);
     mod.closeSheet();
   }, url);
-  await expect(page.getByTestId('remote-sheet-mount')).toBeHidden({ timeout: 5_000 });
+  await expect(page.getByTestId('remote-sheet-mount')).toBeHidden({ timeout: WAIT_BUDGET_MS });
 }
 
 async function aiEntityRows(page: import('@playwright/test').Page, entity: string) {

@@ -1,6 +1,7 @@
 import { extJsonParse } from "@primebrick/core/ext-json";
 import { test, expect } from "@playwright/test";
 import { loginAsTestAdmin } from "./helpers/admin-login";
+import { WAIT_BUDGET_MS } from "./helpers/wait-budget";
 
 // Shared Edge session + one ephemeral actor: parallel workers race the same
 // login surface. The nav contract is sequential user evidence, never a
@@ -41,7 +42,7 @@ test.describe("crm nav auto-derivation", () => {
       await expect(
         page.locator(`a[href="${href}"]`).first(),
         `sidebar carries the derived leaf ${href}`,
-      ).toBeVisible({ timeout: 5_000 });
+      ).toBeVisible({ timeout: WAIT_BUDGET_MS });
     }
     expect(
       await page.locator('a[href="/crm/customer_links"]').count(),
@@ -57,7 +58,7 @@ test.describe("crm nav auto-derivation", () => {
     await expect(
       page.locator("table").first(),
       "customer_accounts renders the entity_list archetype table",
-    ).toBeVisible({ timeout: 5_000 });
+    ).toBeVisible({ timeout: WAIT_BUDGET_MS });
   });
 
   test("a derived dict vocabulary renders under the settings sibling", async ({ page }) => {
@@ -67,7 +68,7 @@ test.describe("crm nav auto-derivation", () => {
     await expect(
       page.locator("main li").first(),
       "customer_types renders the dict archetype inline rows",
-    ).toBeVisible({ timeout: 5_000 });
+    ).toBeVisible({ timeout: WAIT_BUDGET_MS });
   });
 
   test("read/audit-only customer_consents exposes no create surface", async ({ page }) => {
@@ -75,7 +76,7 @@ test.describe("crm nav auto-derivation", () => {
     await expect(
       page.locator("table").first(),
       "customer_consents renders its list",
-    ).toBeVisible({ timeout: 5_000 });
+    ).toBeVisible({ timeout: WAIT_BUDGET_MS });
     // the create route is never derived — navigating there must not yield a form
     await page.goto("/crm/customer_consents/create", { waitUntil: "domcontentloaded" });
     await page.waitForTimeout(1_000);
@@ -121,7 +122,7 @@ test.describe("pipeline fake deletion — the end-user truth", () => {
 
   test("the sidebar carries no pipeline leaf anywhere", async ({ page }) => {
     await page.goto("/crm/customers", { waitUntil: "domcontentloaded" });
-    await expect(page.locator('a[href="/crm/customers"]').first()).toBeVisible({ timeout: 5_000 });
+    await expect(page.locator('a[href="/crm/customers"]').first()).toBeVisible({ timeout: WAIT_BUDGET_MS });
     expect(
       await page.locator('a[href$="/pipeline"]').count(),
       "no sidebar leaf points at any pipeline path",
@@ -196,7 +197,7 @@ test.describe("icon defaults — the kind materialization end-user truth", () =>
   test("the sidebar renders the table-dictionary glyph on a dict leaf", async ({ page }) => {
     await page.goto("/crm/settings/customer_types", { waitUntil: "domcontentloaded" });
     const dictLeaf = page.locator('a[href="/crm/settings/customer_types"]').first();
-    await expect(dictLeaf).toBeVisible({ timeout: 5_000 });
+    await expect(dictLeaf).toBeVisible({ timeout: WAIT_BUDGET_MS });
     // end-user truth, not payload shape: the rendered SVG is the authored
     // table-dictionary glyph. Its x=10.5 column split is unique in
     // CUSTOM_ICONS — a bare "not table-2" assertion would pass even when
@@ -213,7 +214,7 @@ test.describe("icon defaults — the kind materialization end-user truth", () =>
   test("the breadcrumb carries the same table-dictionary glyph on a dict page", async ({ page }) => {
     await page.goto("/crm/settings/account_kinds", { waitUntil: "domcontentloaded" });
     const breadcrumb = page.locator('nav[data-slot="breadcrumb"]').first();
-    await expect(breadcrumb, "breadcrumb mounted on the dict page").toBeVisible({ timeout: 5_000 });
+    await expect(breadcrumb, "breadcrumb mounted on the dict page").toBeVisible({ timeout: WAIT_BUDGET_MS });
     expect(
       await breadcrumb.locator('path[d="M10.5 3v18"]').count(),
       "breadcrumb resolves the moved leaf through the same nav payload and carries its dict icon",
@@ -233,7 +234,7 @@ test.describe("icon defaults — the kind materialization end-user truth", () =>
       "qualifications",
     ]) {
       const leaf = page.locator(`a[href="/crm/settings/${table}"]`).first();
-      await expect(leaf, `${table} is a settings dict leaf`).toBeVisible({ timeout: 5_000 });
+      await expect(leaf, `${table} is a settings dict leaf`).toBeVisible({ timeout: WAIT_BUDGET_MS });
       await expect(leaf.locator("svg").first(), `${table} renders an icon`).toBeVisible();
       const text = ((await leaf.textContent()) ?? "").trim();
       expect(text.length, `${table} renders a label`).toBeGreaterThan(0);
@@ -281,7 +282,7 @@ test.describe("create leaf auto-wire — the leaf follows the route's fate (2026
     await expect(
       page.locator('[data-sidebar="sidebar"] a[href="/crm/customer_consents"]').first(),
       "the list leaf exists",
-    ).toBeVisible({ timeout: 5_000 });
+    ).toBeVisible({ timeout: WAIT_BUDGET_MS });
     expect(
       await page.locator('[data-sidebar="sidebar"] a[href="/crm/customer_consents/create"]').count(),
       "no create route → no create leaf — the leaf never outlives its surface",

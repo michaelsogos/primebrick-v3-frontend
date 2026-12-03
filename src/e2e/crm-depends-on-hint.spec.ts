@@ -1,5 +1,6 @@
 import { test, expect } from "@playwright/test";
 import { loginAsTestAdmin } from "./helpers/admin-login";
+import { WAIT_BUDGET_MS } from "./helpers/wait-budget";
 
 /**
  * depends_on cascade hint — the end-user contract (task 3):
@@ -19,7 +20,7 @@ test.describe("crm depends_on hint — cascade-disabled fields explain themselve
     await expect(page.getByTestId("entity-form-surface")).toBeVisible();
 
     const dimField = page.getByTestId("entity-form-field-company_dimension_uuid");
-    await expect(dimField).toBeVisible({ timeout: 5000 });
+    await expect(dimField).toBeVisible({ timeout: WAIT_BUDGET_MS });
     const hint = dimField.getByTestId("dep-hint");
 
     // The pivot field's label AS RENDERED — the hint must interpolate the
@@ -38,17 +39,17 @@ test.describe("crm depends_on hint — cascade-disabled fields explain themselve
     // The inline wheel picker renders role=option items in the same form —
     // dropdown interactions target the ComboSelect command-item anatomy only.
     const typeOptions = page.locator('[data-slot="command-item"]:visible');
-    await expect(typeOptions.first()).toBeVisible({ timeout: 5000 });
+    await expect(typeOptions.first()).toBeVisible({ timeout: WAIT_BUDGET_MS });
     await typeOptions.filter({ hasText: /privat/i }).first().click();
 
     await expect(
       dimField.locator('[role="combobox"]').first(),
       "a private person has no company dimension — the cascade disables the control",
-    ).toBeDisabled({ timeout: 5000 });
+    ).toBeDisabled({ timeout: WAIT_BUDGET_MS });
     await expect(
       hint,
       "the inline hint renders under the disabled control — the user never wonders WHY",
-    ).toBeVisible({ timeout: 5000 });
+    ).toBeVisible({ timeout: WAIT_BUDGET_MS });
     const hintText = (await hint.innerText()).trim();
     expect(
       hintText.includes(pivotLabelText),
@@ -62,13 +63,13 @@ test.describe("crm depends_on hint — cascade-disabled fields explain themselve
     // ── Phase 2 — switch to a company type: the gate opens, the hint
     //    disappears with it. ──
     await typeField.locator('[role="combobox"]').first().click();
-    await expect(typeOptions.first()).toBeVisible({ timeout: 5000 });
+    await expect(typeOptions.first()).toBeVisible({ timeout: WAIT_BUDGET_MS });
     await typeOptions.filter({ hasText: /pubblica|public|company/i }).first().click();
 
     await expect(
       dimField.locator('[role="combobox"]').first(),
       "a company type reopens the dimension control",
-    ).toBeEnabled({ timeout: 5000 });
+    ).toBeEnabled({ timeout: WAIT_BUDGET_MS });
     await expect(hint, "the hint disappears with the gate — no stale explanation chrome").toHaveCount(0);
   });
 });

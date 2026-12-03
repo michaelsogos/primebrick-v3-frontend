@@ -24,6 +24,7 @@ import { E2E_ADMIN_USERNAME, E2E_ADMIN_PASSWORD } from "./helpers/admin-login";
 import { getSharedContext, focusedPage } from "./helpers/edge-context";
 
 import { extJsonStringify, extJsonParse } from '@primebrick/core/ext-json';
+import { WAIT_BUDGET_MS } from "./helpers/wait-budget";
 const BASE_URL = process.env.PLAYWRIGHT_BASE_URL ?? "http://localhost:5173";
 const PREFIX = "smart-guide-ai";
 
@@ -120,9 +121,9 @@ test.describe("Guide agentic loop — WebGPU parity vs CPU baseline", () => {
       for (let i = 0; i < 6 && page.url().includes("/login"); i++) {
         const input = page.getByTestId("login-username-input");
         if (!submitted && (await input.isVisible().catch(() => false))) {
-          await input.fill(E2E_ADMIN_USERNAME, { timeout: 5000 });
-          await page.getByTestId("login-password-input").fill(E2E_ADMIN_PASSWORD, { timeout: 5000 });
-          await page.getByTestId("login-submit-button").click({ timeout: 5000 });
+          await input.fill(E2E_ADMIN_USERNAME, { timeout: WAIT_BUDGET_MS });
+          await page.getByTestId("login-password-input").fill(E2E_ADMIN_PASSWORD, { timeout: WAIT_BUDGET_MS });
+          await page.getByTestId("login-submit-button").click({ timeout: WAIT_BUDGET_MS });
           submitted = true;
         }
         await page.waitForTimeout(5000);
@@ -132,11 +133,11 @@ test.describe("Guide agentic loop — WebGPU parity vs CPU baseline", () => {
     }
     const enforcerDismiss = page.getByTestId("auth-method-enforcer-dismiss-button");
     try {
-      await enforcerDismiss.waitFor({ state: "visible", timeout: 5000 });
-      await enforcerDismiss.click({ timeout: 5000 });
-      await enforcerDismiss.waitFor({ state: "hidden", timeout: 5000 });
+      await enforcerDismiss.waitFor({ state: "visible", timeout: WAIT_BUDGET_MS });
+      await enforcerDismiss.click({ timeout: WAIT_BUDGET_MS });
+      await enforcerDismiss.waitFor({ state: "hidden", timeout: WAIT_BUDGET_MS });
     } catch {
-      await enforcerDismiss.waitFor({ state: "hidden", timeout: 5000 }).catch(() => undefined);
+      await enforcerDismiss.waitFor({ state: "hidden", timeout: WAIT_BUDGET_MS }).catch(() => undefined);
     }
     test.skip(
       !(await page.evaluate(async () => "gpu" in navigator && (await navigator.gpu.requestAdapter()) !== null)),
@@ -205,8 +206,8 @@ test.describe("Guide agentic loop — WebGPU parity vs CPU baseline", () => {
     // ── Open guide panel, wait ready ──────────────────────────────────
     const panel = page.locator(`[data-testid="${PREFIX}-panel"]`);
     for (let i = 0; i < 6; i++) {
-      await page.getByTestId("app-topbar-guide-ai-cta").click({ timeout: 5000 }).catch(() => {});
-      if (await panel.waitFor({ state: "visible", timeout: 5000 }).then(() => true).catch(() => false)) break;
+      await page.getByTestId("app-topbar-guide-ai-cta").click({ timeout: WAIT_BUDGET_MS }).catch(() => {});
+      if (await panel.waitFor({ state: "visible", timeout: WAIT_BUDGET_MS }).then(() => true).catch(() => false)) break;
       if (i === 5) throw new Error("guide panel did not mount (30s)");
     }
     await waitPanelPhase(page, "ready");

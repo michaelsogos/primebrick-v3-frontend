@@ -21,6 +21,7 @@
  */
 import { test, expect, type Page } from "@playwright/test";
 import { loginAsTestAdmin } from "./helpers/admin-login";
+import { WAIT_BUDGET_MS } from "./helpers/wait-budget";
 
 const CREATE_URL = "/system/settings/configurations/create";
 
@@ -32,7 +33,7 @@ const CREATE_URL = "/system/settings/configurations/create";
  */
 async function selectType(page: Page, typeLabel: string): Promise<void> {
   const trigger = page.getByTestId("config-create-type");
-  await trigger.waitFor({ state: "visible", timeout: 5_000 });
+  await trigger.waitFor({ state: "visible", timeout: WAIT_BUDGET_MS });
   const option = page
     .locator("[data-state='open']")
     .getByRole("option", { name: typeLabel, exact: true });
@@ -61,13 +62,13 @@ async function selectType(page: Page, typeLabel: string): Promise<void> {
  */
 async function pickComboOption(page: Page, testid: string, optionName?: string): Promise<void> {
   const trigger = page.getByTestId(testid);
-  await trigger.waitFor({ state: "visible", timeout: 5_000 });
+  await trigger.waitFor({ state: "visible", timeout: WAIT_BUDGET_MS });
   await trigger.click();
   const popover = page.locator("[data-state='open']").last();
   const option = optionName
     ? popover.getByRole("option", { name: optionName, exact: true })
     : popover.locator("[role='option']").first();
-  await option.waitFor({ state: "visible", timeout: 5000 });
+  await option.waitFor({ state: "visible", timeout: WAIT_BUDGET_MS });
   await option.click();
   // Single-select popovers self-close on pick; multi-select ones stay open.
   // Key on the OPTION going hidden — unambiguous (the sheet itself also
@@ -146,7 +147,7 @@ async function expectHidden(page: Page, testid: string): Promise<void> {
  * Wait for the create form to render after navigation.
  */
 async function waitForForm(page: Page): Promise<void> {
-  await page.getByTestId("config-create-key").waitFor({ state: "visible", timeout: 5_000 });
+  await page.getByTestId("config-create-key").waitFor({ state: "visible", timeout: WAIT_BUDGET_MS });
   // Wait for hydration: a click landing before Svelte listeners attach is a
   // no-op (lost input/click events → stale validation). Probe by toggling
   // the type ComboSelect popover — bits-ui only opens it once hydrated.
@@ -220,7 +221,7 @@ test.describe("Left column — top-level field validation", () => {
     // oidc_issuer_url is a reserved config key that always exists on the configurations page.
     await fillKey(page, "oidc_issuer_url");
     // The keyExists check has a 500ms debounce + API call.
-    await expect(page.getByTestId("key-exists-error")).toBeVisible({ timeout: 5_000 });
+    await expect(page.getByTestId("key-exists-error")).toBeVisible({ timeout: WAIT_BUDGET_MS });
   });
 
   test("type required — selecting then the form validates", async ({ page }) => {
@@ -297,7 +298,7 @@ test.describe("Left column — top-level field validation", () => {
     await valueInput.press("Tab");
     await expect(keyInput).toHaveValue(/^e2e_key_/);
     // Wait for key uniqueness check to settle (no keyExists error for a new key).
-    await expect(page.getByTestId("config-create-submit")).toBeEnabled({ timeout: 5_000 });
+    await expect(page.getByTestId("config-create-submit")).toBeEnabled({ timeout: WAIT_BUDGET_MS });
   });
 });
 
@@ -792,21 +793,21 @@ test.describe("Value field validation per type × rule", () => {
     // TranslatedFormFieldErrors renders inside the value FormField.
     // We assert at least one .text-destructive appears in the form after
     // toggling required (the required error on the empty value).
-    await expect(form.locator(".text-destructive").first()).toBeVisible({ timeout: 5000 });
+    await expect(form.locator(".text-destructive").first()).toBeVisible({ timeout: WAIT_BUDGET_MS });
   });
 
   test("datetime: required + empty shows required error", async ({ page }) => {
     await selectType(page, "DateTime");
     await page.getByTestId("tcb-required-switch").click();
     const form = page.locator("#config-create-form");
-    await expect(form.locator(".text-destructive").first()).toBeVisible({ timeout: 5000 });
+    await expect(form.locator(".text-destructive").first()).toBeVisible({ timeout: WAIT_BUDGET_MS });
   });
 
   test("time: required + empty shows required error", async ({ page }) => {
     await selectType(page, "Time");
     await page.getByTestId("tcb-required-switch").click();
     const form = page.locator("#config-create-form");
-    await expect(form.locator(".text-destructive").first()).toBeVisible({ timeout: 5000 });
+    await expect(form.locator(".text-destructive").first()).toBeVisible({ timeout: WAIT_BUDGET_MS });
   });
 });
 
@@ -820,7 +821,7 @@ test.describe("Widget config section per type", () => {
     const currencyTrigger = page.getByTestId("tcb-currency");
     await currencyTrigger.click();
     const option = page.locator("[data-state='open'] [role='option']").first();
-    await option.waitFor({ state: "visible", timeout: 5_000 });
+    await option.waitFor({ state: "visible", timeout: WAIT_BUDGET_MS });
     await option.click();
   });
 
