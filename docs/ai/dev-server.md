@@ -127,9 +127,54 @@ ever misfires (bundle stale while inputs look equal), that is a bug in
 the input list — report it, and extend the hash inputs in
 `vendor-ensure.mjs` rather than deleting the gate.
 
+## Library watch-chain (dev feedback loop)
+
+`@primebrick/ui` and `@primebrick/core` are consumed prebundled
+(`optimizeDeps.include` in `vite.config.ts`) — the dev server does NOT
+serve their sources. The `primebrick-lib-watch` vite plugin closes the
+feedback loop:
+
+1. On dev-server start it spawns the lib watchers (guarded against
+   duplicates): `pnpm run watch` in `primebrick-v3-ui` (supervised
+   `svelte-package --watch` — see that repo's dev-server doc) and in
+   `primebrick-v3-core` (`tsc --watch`).
+2. It watches the libs' `dist/` output; when a rebuild burst settles it
+   wipes the deps cache and re-runs the optimizer, then the browser
+   reloads — measured: source edit in ui to updated DOM in ~8 seconds.
+
+This is intentionally NOT instant HMR: it is the automatic
+rebuild/reload chain. Never hand-edit `dist/` — the watchers regenerate
+it and the ui wrapper re-applies `fix-vendor-depth.mjs` after each burst
+(plain `svelte-package --watch` never runs the postbuild chain; without
+the fix the vendor files keep broken relative import depth and every
+consumer typecheck fails).
+
+## Preview host (massive E2E) — test-stack
+
+The production-like host for massive E2E validation is governed by
+`primebrick-workspace/scripts/test-stack.mjs` — same guarantees as
+dev-stack (state file, process-tree kill, no duplicates, headed window,
+UTF-8 logs in `temp/logs/fe-preview.log`):
+
+```bash
+node primebrick-workspace/scripts/test-stack.mjs start --build   # build + serve dist on 4173
+PLAYWRIGHT_BASE_URL=http://localhost:4173 npx playwright test --workers=4
+node primebrick-workspace/scripts/test-stack.mjs stop
+```
+
+`preview.proxy` in `vite.config.ts` shares the dev `apiProxy` block, so
+`/api`/`/svc` reach the backend exactly like in dev — dev (5173) and
+preview (4173) coexist with zero interference (measured 200/200). WHEN
+each environment applies — the binding doctrine — lives in
+[`e2e-environments.md`](./e2e-environments.md). Note `prebuild` chains
+`check:types` + `lint` + standards + stringify + extract-docs: the
+preview/prod build proves everything dev proves, never less.
+
 ## E2E note
 
 Playwright specs (`src/e2e/`) connect to an already-running stack —
 `globalSetup` asserts reachability and aborts; the config deliberately has
 no `webServer` block. Start the stack (this procedure), then run
-`pnpm run test:e2e`.
+`pnpm run test:e2e`. For the two-lane doctrine (dev-HMR for the TOC loop
+only, preview for massive runs) see
+[`e2e-environments.md`](./e2e-environments.md).
