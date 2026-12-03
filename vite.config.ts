@@ -64,6 +64,17 @@ function primebrickLibWatch() {
 export default defineConfig(({ mode }) => {
 	const env = loadEnv(mode, process.cwd(), '');
 	const apiOrigin = (env.API_ORIGIN || 'http://localhost:3001').replace(/\/+$/, '');
+	// Shared by server (dev) and preview: `server.proxy` does NOT apply to
+	// `vite preview` — without this block a previewed build cannot reach the BE.
+	// SSE endpoints need long-lived connections without proxy timeout — the
+	// http-proxy default (0 = no timeout) is correct; pinned explicitly.
+	const apiProxy = {
+		'/api': { target: apiOrigin, changeOrigin: true, timeout: 0, proxyTimeout: 0 },
+		// Microservice proxy: BE mounts /svc/:serviceCode/* and forwards to the
+		// registered microservices. Without this rule vite renders /svc/... as a
+		// SvelteKit route and returns the 404 HTML page instead of proxying.
+		'/svc': { target: apiOrigin, changeOrigin: true }
+	} as const;
 
 	return {
 		plugins: [
@@ -158,26 +169,10 @@ export default defineConfig(({ mode }) => {
 					'**/test-results/**'
 				]
 			},
-			proxy: {
-				'/api': {
-					target: apiOrigin,
-					changeOrigin: true,
-					// SSE endpoints need long-lived connections without proxy timeout.
-					// The http-proxy `proxyTimeout` defaults to 0 (no timeout) which is
-					// correct for SSE. We set `timeout: 0` explicitly to prevent the
-					// proxy from closing idle SSE connections.
-					timeout: 0,
-					proxyTimeout: 0
-				},
-				// Microservice proxy: BE mounts /svc/:serviceCode/* and forwards
-				// to the registered microservices. Without this rule, Vite
-				// tries to render /svc/... as a SvelteKit route and returns the
-				// 404 HTML page instead of proxying to the BE.
-				'/svc': {
-					target: apiOrigin,
-					changeOrigin: true
-				}
-			}
+			proxy: apiProxy
+		},
+		preview: {
+			proxy: apiProxy
 		}
 	};
 });
