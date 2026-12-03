@@ -245,6 +245,13 @@ test.describe.serial("dict lifecycle — UI-only on an ad-hoc row", () => {
     expect(rows[0].inverse_label_key).toBe(inverseKey);
 
     // ── extras on the SAVED row: edit → taint → PUT persists ──
+    // The list paginates 25/page and freshly saved rows sort to the end —
+    // measured: "1-25 / 26, page 1 of 2" with the saved row invisible on
+    // page 2. Filter by the unique code before any visibility assertion —
+    // same sanctioned pattern as entity-op-confirm-gate.
+    const dictSearch = page.locator('[data-testid="dict-search"] input');
+    await dictSearch.fill(exCode);
+    await dictSearch.press("Enter");
     const saved = page
       .locator('[data-testid^="selectable-row-"]')
       .filter({ has: page.locator(`[title="${exCode}"]`) });

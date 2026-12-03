@@ -42,8 +42,8 @@ function resolveImport(spec: string, fromFile: string): string | null {
 }
 
 /** Extract static import statements: [specifier, isTypeOnly]. Multiline-safe. */
-function importsOf(content) {
-	const out = [];
+function importsOf(content: string): Array<{ spec: string; typeOnly: boolean }> {
+	const out: Array<{ spec: string; typeOnly: boolean }> = [];
 	// statement-anchored at line start, never spans across a semicolon — handles multiline braces
 	const re = /^[ \t]*(?:import|export)\s+(type\s+)?[^;]*?\sfrom\s+['"]([^'"]+)['"]/gm;
 	for (const m of content.matchAll(re)) out.push({ spec: m[2], typeOnly: Boolean(m[1]) });
