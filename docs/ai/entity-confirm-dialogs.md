@@ -20,7 +20,9 @@
    `runEntityOp` returns `Promise<boolean>` — `true` iff the request ran
    and succeeded; cancel/fail/no-endpoint resolve `false` after their
    notifications.
-1. **ALWAYS use the standard dialogs** from `$lib/components/entity-list-table/dialogs`:
+1. **ALWAYS use the standard dialogs** — `DeleteDialog` ships from
+   `@primebrick/ui`; `RestoreDialog`/the bulk twins live in
+   `$lib/components/entity-list-table/dialogs`:
    - `DeleteDialog` (severity `destructive`)
    - `RestoreDialog` (severity `warning`)
    - `BulkDeleteDialog` / `BulkRestoreDialog`
@@ -37,8 +39,18 @@
    new entity, add them via a BE translation patch (`system.translations`, all
    7 languages).
 4. **`recordName`** — pass the record display name when available; it is
-   interpolated as `"{name}"` in the question. `EntityListTable` derives it
-   automatically via `EntityListTableDialogs`.
+   interpolated as `"{name}"` in the question. The automatic derivation
+   resolves the SERVED `meta.display_name` template through
+   `interpolateTemplate` (never a hardcoded field list) — fallback
+   `meta.display_field`, then uid.
+   - **The irreversibility banner renders ONLY for purge-class ops**
+     (`irreversible: /^purge./` at the invocation point) — soft delete is
+     reversible via restore, the "cannot be undone" copy is false there.
+   - **@ReasonOf merged capture**: when the op's watched-field transition
+     evaluates to `ask`, the ONE dialog embeds the vocabulary combobox
+     (`op-confirm-reason`) and the CTA waits for the choice — the
+     selection rides the write as `reasons[deleted_at]=<label_key>`.
+     Restore carries no capture: a reason on restore is refused.
 5. **Non-entity destructive dialogs are exempt** — model cache files, MFA reset,
    sessions etc. may use `DialogBordered` directly with custom titles. They are
    not entity records.
