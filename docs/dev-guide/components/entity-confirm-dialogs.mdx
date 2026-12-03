@@ -24,7 +24,7 @@ consistent across every list page and detail page.
 
 | Component | Severity | Title key | Body key |
 |---|---|---|---|
-| `DeleteDialog` | `destructive` | `app.common.deleteEntityTitle` → `Delete {entity}` | `app.common.deleteEntityConfirm` → `…delete {entity}{name}?` + `app.common.deleteConfirm` (undo warning, second line) |
+| `DeleteDialog` (from `@primebrick/ui`) | `destructive` | `app.common.deleteEntityTitle` → `Delete {entity}` | `app.common.deleteEntityConfirm` → `…delete {entity}{name}?` — the undo-warning banner renders ONLY when the op is truly irreversible (see below) |
 | `BulkDeleteDialog` | `destructive` | `app.common.deleteEntitiesTitle` | `app.common.deleteEntitiesConfirm` (`{count}` + `{entity}` plural) |
 | `RestoreDialog` | `warning` | `app.common.restoreEntityTitle` | `app.common.restoreEntityConfirm` (`{entity}{name}`) |
 | `BulkRestoreDialog` | `warning` | `app.common.restoreEntitiesTitle` | `app.common.restoreEntitiesConfirm` (`{count}` + `{entity}` plural) |
@@ -99,8 +99,10 @@ rendered ***bold italic***.
 
 `EntityListTable` wires all four dialogs automatically through
 `EntityListTableDialogs` — no per-page setup. The `entity` prop of the table
-drives the translation keys, and `recordName` is derived from the row (first
-non-empty of `name`, `username`, `email`, `code`, `key`, `model_id`).
+drives the translation keys, and `recordName` is derived from the row through
+the SERVED `meta.display_name` template (`interpolateTemplate` — the same
+machinery titles and ref cells use). The fallback chain, only when the template
+cannot resolve (partial row / no meta): `meta.display_field`, then the uid.
 
 ### Bulk
 
@@ -115,13 +117,33 @@ non-empty of `name`, `username`, `email`, `code`, `key`, `model_id`).
 />
 ```
 
+## The @ReasonOf merged capture
+
+When the entity binds `@ReasonOf` on the watched field (e.g. customer
+`deleted_at`) and the transition evaluates to an `ask` verdict, the ONE
+confirm dialog embeds the vocabulary combobox itself — no second dialog,
+no second click. The invoker carries `reasonCapture` in the confirm
+request; the host renders a required `ComboSelect` (`data-testid="op-confirm-reason"`)
+inside the dialog body and keeps the confirm CTA disabled until a reason
+is chosen. The selection IS the reason: its verbatim `label_key` rides
+the write as `reasons[deleted_at]=<label_key>`. The capture question is
+the dev-authored `capture_label_key` when served AND translated, else
+the platform default `app.common.op_confirm_reason_label`. Restore is
+the mirror: the graph matches only the delete transition, so restore
+carries no capture and the write must carry NO reason — a provided one
+is refused by symmetric enforcement.
+
 ## Props
 
 ### `DeleteDialog` / `RestoreDialog`
 
 | Prop | Type | Description |
 |---|---|---|
-| `entity` | `string` **required** | Entity key used to resolve `system.entities.{entity}.singular` — never pass a custom title |
+| `entity` | `string` **required** | Entity key used to resolve `{ns}.entities.{entity}.singular` — never pass a custom title |
+| `entities_ns` | `string?` | Translation namespace override (remote modules) — defaults to `system` |
+| `chrome` | `op chrome?` | The one `meta.actions[op]` source — color drives severity, label/confirm keys fill copy |
+| `irreversible` | `boolean?` | Renders the undo-warning banner — true only for purge-class ops |
+| `confirmDisabled` | `boolean?` | CTA gate — the host drives it while a required reason is unchosen |
 | `recordName` | `string?` | Record display name, interpolated as `"{name}"` inside the confirm question |
 | `open` | `boolean` (bindable) | Visibility |
 | `onOpenChange` | `(open: boolean) => void` | Close handler |
@@ -148,8 +170,12 @@ system.entities.{entity}.singular_definite  → e.g. "il Modello AI" (confirm
 ```
 
 The `app.common.*` templates already exist for all supported languages.
-`app.common.deleteConfirm` ("This action cannot be undone.") is rendered as
-the second line of `DeleteDialog` — keep it alive.
+`app.common.deleteConfirm` ("This action cannot be undone.") is the
+irreversibility banner — rendered ONLY when the operation is truly
+irreversible. The invoker derives the flag at the invocation point:
+`irreversible: /^purge./.test(op)` — a soft delete is reversible via
+restore, so the banner is false copy there and must not render
+(`delete-undo-warning.spec.ts` enforces this end to end).
 
 ## Rules
 

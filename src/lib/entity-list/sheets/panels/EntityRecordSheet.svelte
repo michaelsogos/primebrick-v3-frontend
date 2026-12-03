@@ -31,12 +31,13 @@
   import { apiFetch, entityApiBase, routesCensusFromModules, ApiUnreachableError } from '$lib/api';
   import { serviceCodeOf } from '$lib/composables/use-service-availability.svelte';
   import { shellNav } from '$lib/shell/modules-shell.svelte';
+  import { resolveEntityIcon } from '$lib/shell/entity-icon';
   import { fetchEntityMeta, orderedColumns } from '$lib/entity-list';
   import { filteredEntityListHref } from '$lib/entity-list/entity-links';
   import { Accordion, Badge, Button, DynamicIcon, SheetPanelFooter, SheetPanelLayout, toDisplayString } from '@primebrick/ui';
   import EntityFormSurface from '$lib/entity-form/EntityFormSurface.svelte';
   import EntityRecordUid from '../EntityRecordUid.svelte';
-  import { openSheet, setSheetCloseGuard } from '$lib/shell/sheets/sheet-manager.svelte';
+  import { closeSheet, openSheet, setSheetCloseGuard } from '$lib/shell/sheets/sheet-manager.svelte';
   import { isEntityOpAllowed } from '$lib/permissions.svelte';
   import { useAuditBox } from '$lib/composables/useAuditBox';
   import type { AuditData } from '$lib/utils/audit-data';
@@ -175,22 +176,8 @@
    *  leaf carries one. `null` for uncensused entities → no icon renders
    *  (absent data → absent element, never an invented default). */
   const entityIcon = $derived.by(() => {
-    const listRoute = routeCensus.find(
-      (r) => r.entity === entity && (r.kind === 'list' || r.kind === 'dict'),
-    );
-    if (!listRoute) return null;
-    let icon: string | null = null;
-    for (const m of shellNav.modules) {
-      const stack = [...(m.nav ?? [])];
-      while (stack.length) {
-        const leaf = stack.pop()!;
-        if (leaf.href === listRoute.route && leaf.icon) { icon = leaf.icon; break; }
-        if (leaf.children) stack.push(...leaf.children);
-      }
-      if (icon) break;
-    }
-    icon ??= listRoute.icon ?? null;
-    return icon ? (RECORD_ICON_VARIANTS[icon] ?? icon) : null;
+    const raw = resolveEntityIcon(entity);
+    return raw ? (RECORD_ICON_VARIANTS[raw] ?? raw) : null;
   });
 
   const titleText = $derived.by(() => {
@@ -240,23 +227,14 @@
   );
 
   /** Post-commit — the surface already rebaselined, notified the parent
-   *  list and cleared the draft slot; the panel owns the morph. */
-  function onsaved(row: Record<string, unknown> | null, op: 'create' | 'update') {
+   *  list and cleared the draft slot. The save CLOSES the sheet universally
+   *  (user-ratified contract 2026-11-30, create and update alike): the user
+   *  lands back on the list, which the already-fired BroadcastChannel refresh
+   *  repaints with the committed truth — the list IS the post-save surface. */
+  function onsaved(row: Record<string, unknown> | null, _op: 'create' | 'update') {
     if (!row) return;
-    if (op === 'update') {
-      record = row;
-      editing = false;
-      return;
-    }
-    // create → morph into update on the created row: the served record
-    // is the source of truth, never the echoed payload — canonical re-GET.
-    const uid = meta?.uid ?? 'uuid';
-    resolvedValue = row[uid];
-    heroUid = resolvedValue;
-    mode = 'update';
     editing = false;
-    record = row;
-    void load();
+    closeSheet();
   }
 
   /** Pencil toggle — OFF is the silent-discard path by contract: pending

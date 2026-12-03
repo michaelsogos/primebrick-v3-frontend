@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { untrack } from 'svelte';
 	/**
 	 * FormFieldDispatcher — the entity-form twin of `ConfigValueInput`:
 	 * selects the CONTROL for one declared field from the served column
@@ -15,8 +16,12 @@
 	 * sheet — one control contract, two surface maps: multi-select variants
 	 * where the filter feeds IN semantics (badge/subject/entity-ref), a
 	 * boolean tri-state (any/true/false), and editor-only widgets
-	 * (payload_map/json editors, schedule builder) degrade to plain text
-	 * (a filter needs a value to match, not an authoring surface).
+	 * (payload_map/json editors, schedule builder, sequence authoring)
+	 * degrade to plain text (a filter needs a value to match, not an
+	 * authoring surface). VALUE controls never degrade: the revive
+	 * composites emit exactly the canonical varchar the criterion matches,
+	 * the i18n-key pick filters through the same governed vocabulary
+	 * (single-pick, no create — user-ratified 2026-11-26).
 	 */
 	import type {
 		CallableDecl,
@@ -26,7 +31,7 @@
 		PayloadOptionsSource,
 		SequenceDirective,
 	} from '@primebrick/ui';
-	import { flagCodeForBcp47, toDisplayString, numericKindOf, uomUnitSymbol, UNIT_CATEGORIES, type MetaColumnUomKind } from '@primebrick/ui';
+	import { toDisplayString, numericKindOf, uomUnitSymbol, UNIT_CATEGORIES, languageOptions, type MetaColumnUomKind } from '@primebrick/ui';
 	import type { NumericUomSpec } from '@primebrick/ui';
 	import type { Decimal } from '@primebrick/ui';
 	import { currencySymbol } from '$lib/currency';
@@ -55,6 +60,8 @@
 	import { i18nKeySuggestionFor, slugifyKey } from '$lib/i18n/dict-suggestion';
 	import { UI_LANGS } from '$lib/i18n/languages';
 	import { uiLang } from '$lib/i18n/store.svelte';
+	import { shellNav } from '$lib/shell/modules-shell.svelte';
+	import { resolveEntityPluralKey } from '$lib/shell/entity-icon';
 	import { apiFetch } from '$lib/api';
 	import { openSheet } from '$lib/shell/sheets/sheet-manager.svelte';
 	import { Badge } from '@primebrick/ui';
@@ -164,6 +171,9 @@
 		 *  path) — the languages CTA + pending-badge of `i18n_key`
 		 *  controls read it; absent → badge hidden, CTA still opens. */
 		pending_owner?: string;
+		/** Async availability-probe state (unique-group `check-exists`) —
+		 *  drilled to the text control's trailing status icon. */
+		remoteCheck?: import('@primebrick/ui').RemoteCheckState;
 	}
 
 	let {
@@ -188,6 +198,7 @@
 		service,
 		translation_key,
 		pending_owner,
+		remoteCheck,
 	}: Props = $props();
 
 	const control = $derived(
@@ -250,6 +261,7 @@
 		'sequence_pattern',
 		'iana_tz',
 		'i18n_key',
+		'lang',
 	]);
 
 	/** Filter-surface map — the DIFFERENCES from form (everything else is
@@ -271,6 +283,10 @@
 		'phone',
 		'text',
 		'iana_tz_multi',
+		'lang_multi',
+		'revive_interval',
+		'revive_offset',
+		'i18n_key_filter',
 	]);
 
 	function resolveFormControl(): string {
@@ -323,8 +339,22 @@
 		// Avatar columns filter as contains-text on the stored initials —
 		// the preview renderer is a form/list surface, never a filter control.
 		if (column.type === 'avatar') return 'text';
+		// The revive composites are VALUE controls, not editors: the canonical
+		// `'N unit'`/`'at|until <ISO>'` varchar they emit IS the stored wire
+		// format the criterion matches — the same control serves both surfaces
+		// (user-ratified 2026-11-26; the earlier degrade was drift, never a
+		// sanctioned decision).
+		if (column.format === 'revive_interval') return 'revive_interval';
+		if (column.format === 'revive_offset') return 'revive_offset';
+		// `i18n_key` — the filter variant is the same governed vocabulary
+		// pick, minus the form-only machinery: no create (a criterion
+		// references EXISTING keys), no `custom.*` suggestion seeding (no
+		// record context), no languages CTA.
+		if (column.format === 'i18n_key') return 'i18n_key_filter';
+		// `lang` — the same closed language vocabulary, IN semantics.
+		if (column.format === 'lang') return 'lang_multi';
 		const resolved = deriveControl();
-		if (resolved === 'subject_combo' || resolved === 'json' || resolved === 'rule_filter' || resolved === 'payload_map' || resolved === 'schedule_spec' || resolved === 'revive_interval' || resolved === 'revive_offset' || resolved === 'sequence' || resolved === 'sequence_pattern' || resolved === 'i18n_key')
+		if (resolved === 'subject_combo' || resolved === 'json' || resolved === 'rule_filter' || resolved === 'payload_map' || resolved === 'schedule_spec' || resolved === 'sequence' || resolved === 'sequence_pattern')
 			return 'text';
 		if (FILTER_CONTROLS.has(resolved)) return resolved;
 		throw new Error(
@@ -353,6 +383,7 @@
 		if (format === 'sequence') return 'sequence';
 		if (format === 'sequence_pattern') return 'sequence_pattern';
 		if (format === 'i18n_key') return 'i18n_key';
+		if (format === 'lang') return 'lang';
 		// `rule_filter` wins over the jsonb fallback — a RuleFilter[]
 		// column renders the guided composer, never raw JSON first.
 		if (format === 'rule_filter') return 'rule_filter';
@@ -542,9 +573,84 @@
 		const recTz = recField ? (record?.[recField] as string | undefined) : undefined;
 		return recTz ?? timezone ?? getResolvedIanaTimeZone() ?? 'UTC';
 	});
+	// ── @IanaOf pair mode — the wall-clock pick is the source of truth.
+	//    Reactivity is strictly ONE-DIRECTIONAL (form → local display state);
+	//    EVERY form write lives in an event channel (the pick setter, the
+	//    zone proxy) — never in a reactive effect. A reactive writer
+	//    re-enters itself through the bindable channel: `record`/`value`
+	//    ARE the one superforms store the effect reads, so an unguarded
+	//    write loops the cascade synchronously (effect_update_depth_exceeded
+	//    — pilot trace 2026-11-29: `set record` surface←field←$effect).
+	//    A zone change re-interprets the SAME wall-clock — the pick never
+	//    shifts under the user's hands. Non-pair datetimes keep the legacy
+	//    getter/setter conversion through `dateWireTz`. ──
+	const ianaZoneField = $derived(
+		surface === 'form' ? column.datetime_iana_toggle?.record_iana_field : undefined,
+	);
+	let pairWallClock = $state<CalendarDateTime | null>(null);
+
+	// Script-time init — intentional one-time read, untracked by contract:
+	// the persisted instant renders in the RECORD's own zone and the picker
+	// adopts it. Must precede the picker's instantiation — the component
+	// snapshots `timezone` at mount and never re-reads it.
+	untrack(() => {
+		if (!ianaZoneField) return;
+		const persistedZone =
+			(record?.[ianaZoneField] as string | undefined) ??
+			(served_record?.[ianaZoneField] as string | undefined);
+		if (persistedZone && timezone === undefined) timezone = persistedZone;
+		pairWallClock = isoToCalendarDate(
+			typeof value === 'string' ? value : null,
+			'datetime',
+			persistedZone ?? timezone ?? getResolvedIanaTimeZone() ?? 'UTC',
+		) as CalendarDateTime | null;
+	});
+
+	/** The atomic pair commit — EVENT channels only, never a reactive
+	 *  effect. BOTH columns derive from the one wall-clock pick: the UTC
+	 *  instant into the instant column, the zone id into the IANA partner.
+	 *  They never travel separately. Nothing picked → nothing to commit:
+	 *  the picker's mount-time zone initialization must not write the form. */
+	function commitPair() {
+		if (!ianaZoneField || !record || !pairWallClock) return;
+		const tz = timezone ?? getResolvedIanaTimeZone() ?? 'UTC';
+		value = calendarDateToUtcIso(pairWallClock, tz, 'datetime') ?? undefined;
+		record[ianaZoneField] = tz;
+	}
+
+	// External-write resync — strictly one-directional (form → display):
+	// a rebaseline / draft restore / collab merge re-renders the wall-clock.
+	// The pick commit round-trips to the SAME wall-clock, so the comparison
+	// leaves the user's pick untouched. Writes ONLY local state — never the
+	// form — no cycle by construction.
+	$effect(() => {
+		if (!ianaZoneField) return;
+		const recTz = record?.[ianaZoneField] as string | undefined;
+		const tz = recTz ?? timezone ?? getResolvedIanaTimeZone() ?? 'UTC';
+		const wire = typeof value === 'string' && value !== '' ? value : null;
+		const current = pairWallClock ? calendarDateToUtcIso(pairWallClock, tz, 'datetime') : null;
+		if (wire !== current) {
+			pairWallClock = isoToCalendarDate(wire, 'datetime', tz) as CalendarDateTime | null;
+		}
+	});
+
+	/** Zone interception — a zone pick re-interprets the SAME wall-clock:
+	 *  the pick never shifts under the user's hands, the wire instant is
+	 *  re-committed for the new zone. Event channel, never reactive. */
+	const pairTimezone = {
+		get value(): string | undefined {
+			return timezone;
+		},
+		set value(tz: string | undefined) {
+			const changed = tz !== timezone;
+			timezone = tz;
+			if (changed && ianaZoneField) commitPair();
+		},
+	};
 	const dateValue = {
 		get value(): CalendarDate | CalendarDateTime | null {
 			if (surface === 'form') {
+				if (ianaZoneField) return pairWallClock;
 				return isoToCalendarDate(
 					typeof value === 'string' ? value : null,
 					dateWireType,
@@ -555,6 +661,11 @@
 		},
 		set value(v: CalendarDate | CalendarDateTime | null) {
 			if (surface === 'form') {
+				if (ianaZoneField) {
+					pairWallClock = v as CalendarDateTime | null;
+					commitPair();
+					return;
+				}
 				value = v === null ? undefined : calendarDateToUtcIso(v, dateWireTz, dateWireType);
 				return;
 			}
@@ -584,6 +695,13 @@
 	 *  `disabled_when` — fail-closed while a prop comparison can't
 	 *  evaluate yet. */
 	const depOff = $derived(dep ? depDisabled(dep, depRecord, pivotRow.state.row) : false);
+	/** Cascade-hint pivot label — the pivot column's TRANSLATED label resolved
+	 *  through the sibling column map. Unresolvable (broken authoring) →
+	 *  undefined: the hint never falls back to raw key text — a missing pivot
+	 *  column is a metadata mistake, never user-facing copy. */
+	const depPivotLabel = $derived(
+		dep && columns?.get(dep.field)?.label_key ? $t(columns!.get(dep.field)!.label_key) : undefined,
+	);
 	/** Two distinct states, two distinct chromes: `readonly` (collab
 	 *  conflict lock — grey border + white bg) vs `disabled` (surface /
 	 *  dependency gating — grey border + muted bg). `effectiveLocked`
@@ -622,6 +740,7 @@
 	const entityRef = useEntityRefOptions(
 		() => column,
 		() => depFilters,
+		() => service,
 	);
 
 	/** `options_source:"audit.actors"` options — the filtered entity's own
@@ -645,6 +764,11 @@
 	 *  no fetch, no state. Picker order: browser zone → UTC → primary
 	 *  zones of the supported UI locales → the sorted rest. */
 	const ianaPinnedCount = getPinnedIanaTimeZones({ locales: UI_LANGS }).length;
+	// `format:'lang'` — THE canonical language vocabulary, lifted into ui
+	// (single source shared with the payload-map `locales` resolution).
+	// Static: the supported set changes only through the governed
+	// release-scoped process, never at runtime.
+	const langOptions = languageOptions();
 	const ianaTzOptions = getPrioritizedIanaTimeZones({ locales: UI_LANGS }).map(
 		// `_icon`/`_icon_color` — the option-row anatomy, same contract as
 		// the census vocabularies (globe tinted like `send`/sky-500);
@@ -682,17 +806,45 @@
 	const i18nKeySuggestion = $derived(
 		i18nKeySuggestionFor(translation_key, record?.code ?? record?.name),
 	);
-	const i18nKeyFieldOptions = $derived(
+	/**
+	 * Translation-combobox vocabulary — the user-ratified badge contract
+	 * (2026-11-26, plan Part G): NOTHING pre-filters the options invisibly.
+	 * The vocabulary is the full loaded dict (plus the bound value so a
+	 * stored key stays selectable); the imposed namespace composition and
+	 * the `entities.<tk>.rows.` family scope ride as VISIBLE badges inside
+	 * the popover — the first muted/sealed, the second preset-removable.
+	 */
+	const i18nKeyFilterOptions = $derived(
 		i18nKeyOptions(
 			$dict as Record<string, string>,
-			{ contains: i18nKeyScope },
-			typeof stringValue.value === 'string' &&
-			stringValue.value &&
-			stringValue.value !== i18nKeySuggestion
-				? [stringValue.value]
-				: [],
+			{},
+			typeof stringValue.value === 'string' && stringValue.value ? [stringValue.value] : [],
 		),
 	);
+	const i18nKeyPresetFilters = $derived([{ label: i18nKeyScope, terms: [i18nKeyScope] }]);
+	/**
+	 * IMPOSED namespace composition — MANDATORY for every translation
+	 * combobox, filters AND forms (user-ratified 2026-11-26, twice): the
+	 * catalog is ALWAYS narrowed to `app.*` + `custom.*` + the current
+	 * module's namespace — OR-ed within ONE badge (prefix semantics on the
+	 * key), AND-ed against the removable OR-group. The badge is muted and
+	 * sealed (no X): removing every removable filter NEVER reveals the raw
+	 * catalog — `ai.*` and foreign-module keys are unreachable by contract.
+	 * Module resolution: the owning-entity `service` prop wins; the shell's
+	 * selected module is the page-context fallback. Unresolvable (truly
+	 * neutral surfaces) degrades to the app/custom floor — never wider.
+	 */
+	const i18nKeyModuleNs = $derived.by(() => {
+		const mod = service ?? shellNav.selectedModuleId;
+		return mod && mod !== 'app' && mod !== 'custom' ? `${mod}.` : null;
+	});
+	const i18nKeyImposedFilters = $derived.by(() => {
+		const terms = i18nKeyModuleNs
+			? ['app.', 'custom.', i18nKeyModuleNs]
+			: ['app.', 'custom.'];
+		const label = terms.map((t) => t.replace(/\.$/, '')).join('/');
+		return [{ label, terms, match: 'prefix' as const }];
+	});
 	// The suggestion is the ASSIGNED value — a previous suggestion is
 	// replaced when its source moves; an explicit user pick or clear is
 	// respected until the source changes (TranslationKeyCell semantics).
@@ -736,6 +888,15 @@
 					: []
 				: arrayValue.value;
 		if (selected.length > 0) entityRef.ensureSelectedLabels(selected);
+	});
+
+	// Same contract for audit actors: a restored selection can sit beyond
+	// the loaded census pages — resolve its label or the trigger chip
+	// degrades to the raw uuid.
+	$effect(() => {
+		if (control !== 'actor_multi') return;
+		const selected = arrayValue.value;
+		if (selected.length > 0) auditActors.ensureSelectedLabels(selected);
 	});
 
 	/** Boolean tri-state filter vocabulary — `any` clears the constraint. */
@@ -829,11 +990,9 @@
 			}));
 		}
 		if (src.values_source === 'locales') {
-			return UI_LANGS.map((tag) => ({
-				value: tag,
-				label: new Intl.DisplayNames([tag], { type: 'language' }).of(tag) ?? tag,
-				_flag: flagCodeForBcp47(tag) ?? undefined,
-			}));
+			// The lifted canonical vocabulary — the SAME options the
+			// `format:'lang'` control renders (one source, both contexts).
+			return languageOptions();
 		}
 		return [];
 	};
@@ -860,6 +1019,7 @@
 		bind:value={seqValue.value}
 		existing={(served_record?.[column.key] ?? undefined) as string | undefined}
 		seq={column.seq}
+		system_generated={column.system_generated === true}
 		{service}
 		readonly={effectiveReadonly}
 		disabled={effectiveDisabled}
@@ -1062,6 +1222,23 @@
 		disabled={effectiveLocked}
 		{...controlProps}
 	/>
+{:else if control === 'lang'}
+	<!-- `format:"lang"` — the canonical language picker: the lifted ui
+	     vocabulary (SUPPORTED_LANGUAGES autonyms + flags) — the SAME options
+	     the payload-map `locales` source resolves (one source, both
+	     contexts). Single pick — the value IS the BCP-47 wire tag. -->
+	<ComboSelect
+		mode="single"
+		bind:value={stringValue.value}
+		options={langOptions}
+		valueField="value"
+		labelField="label"
+		flagField="_flag"
+		display="detailed"
+		{placeholder}
+		disabled={effectiveLocked}
+		{...controlProps}
+	/>
 {:else if control === 'i18n_key'}
 	<!-- `format:"i18n_key"` — translation-key pick/create; the shared
 	     `i18nKeyOptions` vocabulary + `custom.*` suggestion, same ComboSelect
@@ -1073,13 +1250,15 @@
 			const raw = Array.isArray(v) ? (v[0] ?? '') : v;
 			stringValue.value = coerceI18nKeyChange(raw, i18nKeyScope, slugifyKey);
 		}}
-		options={i18nKeyFieldOptions}
+		options={i18nKeyFilterOptions}
 		valueField="key"
 		labelField="key"
 		isLabelTranslated={true}
 		iconField="_icon"
 		iconColorField="_icon_color"
 		allowCreate={true}
+		imposed_filters={i18nKeyImposedFilters}
+		preset_filters={i18nKeyPresetFilters}
 		createdIcon={I18N_KEY_OPTION_ICON}
 		createdIconColor={I18N_KEY_OPTION_COLOR}
 		defaultSearch={i18nKeyDefaultSearch}
@@ -1103,6 +1282,39 @@
 			{/if}
 		{/snippet}
 	</ComboSelect>
+{:else if control === 'i18n_key_filter'}
+	<!-- `format:"i18n_key"` FILTER variant — the same governed `i18nKeyOptions`
+	     vocabulary pick, minus the form machinery: `allowCreate` off (a
+	     criterion references EXISTING keys — a created orphan key matches no
+	     row), no `custom.*` suggestion seeding (filters have no record
+	     context; the auto-assign effect keys on `control === 'i18n_key'` and
+	     never fires here), no languages CTA/pending badge. Scope falls back
+	     to the broad `.entities.` vocabulary — the served meta contract for
+	     metas without a `translation_key`, accepted degradation. Single-pick:
+	     the standard serializer keeps ILIKE substring semantics. -->
+	<ComboSelect
+		mode="single"
+		value={stringValue.value}
+		onChange={(v) => {
+			const raw = Array.isArray(v) ? (v[0] ?? '') : v;
+			stringValue.value = raw;
+		}}
+		options={i18nKeyFilterOptions}
+		valueField="key"
+		labelField="key"
+		isLabelTranslated={true}
+		iconField="_icon"
+		iconColorField="_icon_color"
+		allowCreate={false}
+		imposed_filters={i18nKeyImposedFilters}
+		preset_filters={i18nKeyPresetFilters}
+		{placeholder}
+		searchPlaceholder={placeholder}
+		truncateFrom="start"
+		display="detailed"
+		disabled={effectiveLocked}
+		{...controlProps}
+	/>
 {:else if control === 'role_multi'}
 	<ComboSelect
 		mode="multi"
@@ -1111,6 +1323,7 @@
 		valueField="idp_role"
 		labelField="label_key"
 		isLabelTranslated={true}
+		loading={systemRoles.state.loading}
 		{placeholder}
 		disabled={effectiveLocked}
 		{...controlProps}
@@ -1174,9 +1387,12 @@
 {:else if control === 'phone'}
 	<PhoneInput bind:value={stringValue.value} {placeholder} readonly={effectiveReadonly} disabled={effectiveDisabled} {...controlProps} />
 {:else if control === 'date'}
+	<!-- `@IanaOf` pair columns render the SAME popover wheel anatomy —
+	     ONE widget owns the pair (the zone column never gets a standalone
+	     input); the zone rides the picker's own timezone channel. -->
 	<DateWheelPicker
 		bind:value={dateValue.value}
-		bind:timezone
+		bind:timezone={pairTimezone.value}
 		{placeholder}
 		includeTime={column.type === 'datetime' || column.format === 'datetime'}
 		timeOnly={column.format === 'time'}
@@ -1227,12 +1443,28 @@
 		disabled={effectiveLocked}
 		{...controlProps}
 	/>
+{:else if control === 'lang_multi'}
+	<!-- `format:"lang"` on the filter surface — IN semantics, multi pick,
+	     same canonical vocabulary. -->
+	<ComboSelect
+		mode="multi"
+		bind:value={arrayValue.value}
+		options={langOptions}
+		valueField="value"
+		labelField="label"
+		flagField="_flag"
+		{placeholder}
+		disabled={effectiveLocked}
+		{...controlProps}
+	/>
 {:else if control === 'entity_ref'}
 	<!-- Same control contract, two surface bindings: the filter feeds IN
 	     semantics (multi), the form stores the single picked uid. The
 	     paged/search delegate is shared — `depends_on.filter_field`
 	     scopes the options `/list` on the form surface. -->
 	{@const refBind = surface === 'form' ? stringValue : arrayValue}
+	{@const refPluralKey = resolveEntityPluralKey(column.ref?.entity)}
+	{@const refNoun = refPluralKey ? $t(refPluralKey) : ''}
 	<ComboSelect
 		mode={surface === 'form' ? 'single' : 'multi'}
 		bind:value={refBind.value}
@@ -1240,11 +1472,15 @@
 		valueField="value"
 		labelField="label"
 		secondaryField="_sub"
+		iconField="_icon"
 		display="detailed"
+		getSearchKeywords={(o) => ((o as { _keywords?: string[] })._keywords ?? [])}
 		onSearchInput={entityRef.onSearchInput}
 		onLoadMore={entityRef.onLoadMore}
 		loadingMore={entityRef.state.loadingMore}
 		loading={entityRef.state.loading}
+		totalCount={entityRef.state.total}
+		paginationNoun={refNoun !== refPluralKey ? refNoun : ''}
 		{placeholder}
 		disabled={effectiveLocked}
 		{...controlProps}
@@ -1256,7 +1492,14 @@
 		options={auditActors.state.options as { value: string; label: string }[]}
 		valueField="value"
 		labelField="label"
+		iconField="_icon"
+		iconColorField="_icon_color"
 		loading={auditActors.state.loading}
+		onSearchInput={auditActors.onSearchInput}
+		onLoadMore={auditActors.onLoadMore}
+		loadingMore={auditActors.state.loadingMore}
+		totalCount={auditActors.state.total}
+		paginationNoun={$t('app.common.actors')}
 		{placeholder}
 		disabled={effectiveLocked}
 		{...controlProps}
@@ -1295,5 +1538,14 @@
 		{/each}
 	</ButtonGroup>
 {:else}
-	<TextInput bind:value={stringValue.value} {placeholder} readonly={effectiveReadonly} disabled={effectiveDisabled} {...controlProps} />
+	<TextInput bind:value={stringValue.value} {placeholder} readonly={effectiveReadonly} disabled={effectiveDisabled} {remoteCheck} {...controlProps} />
+{/if}
+{#if depOff && depPivotLabel}
+	<!-- depends_on cascade hint — autowired, autogenerated: a cascade-disabled
+	     field explains WHY inline (user-ratified chrome: text under the control,
+	     never a hover-gated tooltip). Keyed on `depOff` alone — whatever drives
+	     the gate, the hint appears exactly while the cascade holds. -->
+	<p data-testid="dep-hint" class="mt-1 text-xs text-muted-foreground">
+		{$t('app.entity_form.depends_on_hint', { field: depPivotLabel })}
+	</p>
 {/if}

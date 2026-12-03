@@ -108,7 +108,23 @@ test.describe("row selection persistence", () => {
 test.describe("pagination + search persistence", () => {
   test("ELT: page and page size survive reload", async ({ page }) => {
     await loginAsTestAdmin(page);
+    // Self-neutralizing: page/page-size persist across runs (localStorage-backed
+    // prefs) — the initial state is ESTABLISHED, never assumed from whatever a
+    // previous run left behind.
+    // Cleared post-login (same origin) — never via init script: that would
+    // re-run after the measured reload and destroy the very state under test.
+    await page.evaluate(() => {
+      for (const store of [window.localStorage, window.sessionStorage]) {
+        for (const k of Object.keys(store)) {
+          if (k.startsWith("pb:customers:list:page")) store.removeItem(k);
+        }
+      }
+    });
     await page.goto("/crm/customers");
+    // Hydration evidence local to this surface: the first data row renders
+    // only after meta+list load — far past hydration. (The /system/ nav-link
+    // gate from the doctrine does not apply to module pages like /crm/*.)
+    await page.locator("table tbody tr").first().waitFor({ state: "visible", timeout: 5_000 });
 
     const next = page.getByTestId("elt-page-next");
     const status = page.getByTestId("elt-pagination-status");

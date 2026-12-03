@@ -2,6 +2,7 @@
 	import { cn, type WithoutChildrenOrChild } from "$lib/utils.js";
 	import DropdownMenuPortal from "./dropdown-menu-portal.svelte";
 	import { DropdownMenu as DropdownMenuPrimitive } from '@primebrick/ui/vendor/bits-ui';
+	import { overlayLayerHost } from '@primebrick/ui';
 	import type { ComponentProps } from "svelte";
 
 	let {
@@ -14,9 +15,13 @@
 	}: DropdownMenuPrimitive.ContentProps & {
 		portalProps?: WithoutChildrenOrChild<ComponentProps<typeof DropdownMenuPortal>>;
 	} = $props();
+
+	/** Layer-relative portaling — same contract as the ui popover: inside a
+	 *  layer owner the menu inherits the owner's stacking context. */
+	const layer = overlayLayerHost();
 </script>
 
-<DropdownMenuPortal {...portalProps}>
+<DropdownMenuPortal {...portalProps} to={portalProps?.to ?? layer?.host}>
 	<DropdownMenuPrimitive.Content
 		bind:ref
 		data-slot="dropdown-menu-content"

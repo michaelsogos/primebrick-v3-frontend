@@ -60,6 +60,16 @@ Key props:
 | `isOptionDisabled` | `(option) => boolean` | Disable individual options |
 | `getSearchKeywords` | `(option) => string[]` | Extra search terms passed to bits-ui `Command.Item` keywords |
 
+**Popover search — the union contract (invariant, enforced in-component):**
+specialized comboboxes match the UNION of the raw stored value and the
+visible translation. `optMatchesTerm` tests the normalized label, the
+option value, the raw untranslated `labelField` text when
+`isLabelTranslated` displaces it, and `getSearchKeywords` terms — so no
+consumer wiring can ever lose the raw direction. Composables translating
+upstream (the label IS the translation before it reaches the component)
+must carry the raw text as `_keywords` on the option instead — the single
+governed point per specialization, never per-page wiring.
+
 ## DynamicIcon
 
 `src/lib/components/ui/dynamic-icon/DynamicIcon.svelte` — renders any

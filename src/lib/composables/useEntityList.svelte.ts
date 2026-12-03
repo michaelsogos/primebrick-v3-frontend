@@ -36,6 +36,7 @@
  */
 import { browser } from '$app/environment';
 import { onDestroy } from 'svelte';
+import { afterNavigate } from '$app/navigation';
 import { SvelteURLSearchParams } from 'svelte/reactivity';
 import { apiFetchWithTimeout } from '$lib/api';
 import { extJsonParse, extJsonStringify } from '$lib/api-ext';
@@ -44,6 +45,7 @@ import type { AppErrorTag } from '$lib/errors/app-errors';
 import {
   defaultVisibleColumnKeys,
   deriveVisibleKeyPrefs,
+  migrateVisibleKeyPrefs,
   orderedColumns,
   resolveVisibleKeyPrefs,
   sanitizeVisibleKeys,
@@ -61,8 +63,8 @@ import {
   nextSearchScopeKeys,
   resolvePresetSelection,
   resolvePresetConditions,
-  serviceApiBase
-} from '$lib/entity-list';
+  serviceApiBase,
+  normalizePagingEnvelope,} from '$lib/entity-list';
 import type { EntityMeta, AdvancedFilter, DeletionFilterMode, ListResponse, FilterCondition, VisibleKeyPrefs } from '$lib/entity-list/types';
 import { appendListFilterParams } from '$lib/entity-list/list-filter-params';
 import { sanitizeListState } from '$lib/entity-list/sanitize-list-state';
@@ -236,7 +238,7 @@ export function useEntityList<TRow extends Record<string, unknown>>(opts: UseEnt
   let pageSizeRestored = false;
   /** v2 visibility prefs awaiting column resolution — set on restore,
    *  consumed by `ensureVisibleKeys` once meta lands. */
-  let pendingVisiblePrefs: Pick<VisibleKeyPrefs, 'shown' | 'hidden'> | null = null;
+  let pendingVisiblePrefs: VisibleKeyPrefs | null = null;
 
   /** Storage-shape guard: v2 writes `{v:2, shown:[], hidden:[]}` — a
    *  legacy v1 payload is a bare `string[]`. */
@@ -249,6 +251,29 @@ export function useEntityList<TRow extends Record<string, unknown>>(opts: UseEnt
       p.shown.every((x) => typeof x === 'string') &&
       p.hidden.every((x) => typeof x === 'string')
     );
+  }
+
+  /** Last location.search the URL-apply ran for — the afterNavigate re-parse
+   *  skips identical applications (init already covers the first one). */
+  let urlSearchApplied: string | null = null;
+
+  /** URL filters WIN — replace semantics, never merge. When the location
+   *  carries filters the view must be EXACTLY the link's specification:
+   *  persisted/manual criteria are replaced wholesale, so a deep link can
+   *  never be polluted by stale state and positional url-filter-N ids of
+   *  two independent parse events can never coexist (each_key_duplicate).
+   *  Search/search_in apply only when present in the URL — absence does
+   *  not clear them. */
+  function applyUrlFiltersReplace(search: string) {
+    const url = parseUrlFilters(new SvelteURLSearchParams(search));
+    if (!url.hasUrlFilters) return;
+    _state.filterValues = { ...url.filterValues };
+    _state.advancedFilters = [...url.advancedFilters];
+    if (url.search) {
+      _state.search = url.search;
+      _state.appliedSearch = url.search;
+    }
+    if (url.searchIn.length) _state.searchInKeys = url.searchIn;
   }
 
   function restorePersistentState() {
@@ -275,12 +300,17 @@ export function useEntityList<TRow extends Record<string, unknown>>(opts: UseEnt
       if (vk) {
         const parsed = extJsonParse(vk) as unknown;
         if (isVisibleKeyPrefs(parsed)) {
-          // v2 {shown,hidden} — intent stored, set resolved once columns land.
-          pendingVisiblePrefs = parsed;
+          // v2/v3 {shown,hidden} — migrated once at restore: v2 `hidden` arrays
+          // are bootstrap-polluted fake intent (see core migrateVisibleKeyPrefs)
+          // and drop; genuine `shown` survives. Resolved once columns land.
+          pendingVisiblePrefs = migrateVisibleKeyPrefs(parsed);
         } else if (Array.isArray(parsed) && parsed.every((x) => typeof x === 'string')) {
-          // Legacy v1 resolved array — applied verbatim (identical render),
-          // migrated to v2 shape on the next persist.
-          _state.visibleKeys = parsed;
+          // Legacy v1 resolved array — a key in it WAS visible, everything
+          // else is unknowable intent (default-hidden vs user-hidden are
+          // indistinguishable, the v2 migration contract): carry the array
+          // as `shown`, drop the invisible rest so meta evolution reaches
+          // the profile again.
+          pendingVisiblePrefs = { v: 3, shown: parsed, hidden: [] };
         }
       }
       const sik = storageGet(skSearchInKeys);
@@ -345,19 +375,8 @@ export function useEntityList<TRow extends Record<string, unknown>>(opts: UseEnt
         _state.search = srch;
         _state.appliedSearch = srch;
       }
-      // URL filters WIN over persisted state — `filteredListHref` deep
-      // links (ref_count / reverse_ref navigation) must land applied,
-      // before the first loadRows ships them.
-      const url = parseUrlFilters(new SvelteURLSearchParams(window.location.search));
-      if (url.hasUrlFilters) {
-        _state.filterValues = { ..._state.filterValues, ...url.filterValues };
-        if (url.advancedFilters.length) _state.advancedFilters = [..._state.advancedFilters, ...url.advancedFilters];
-        if (url.search) {
-          _state.search = url.search;
-          _state.appliedSearch = url.search;
-        }
-        if (url.searchIn.length) _state.searchInKeys = url.searchIn;
-      }
+      applyUrlFiltersReplace(window.location.search);
+      urlSearchApplied = window.location.search;
     } catch {
       // ignore bad storage payloads
     }
@@ -409,6 +428,19 @@ export function useEntityList<TRow extends Record<string, unknown>>(opts: UseEnt
    *  stale data). Also aborts the in-flight list fetch and clears the
    *  search debounce so no work at all continues for a dead instance. */
   let destroyed = false;
+  afterNavigate(({ to, type }) => {
+    if (!to) return;
+    if (type === 'enter' || destroyed) return;
+    const search = to.url.search;
+    if (!search || search === urlSearchApplied) return;
+    // Same-page deep-link navigation: replace state wholesale, then reload —
+    // without this the assistant's filtered navigation is a silent no-op
+    // whenever the user is already on the list.
+    applyUrlFiltersReplace(search);
+    urlSearchApplied = search;
+    if (_state.bootstrapped) void refreshRows();
+  });
+
   onDestroy(() => {
     destroyed = true;
     activeListController?.abort();
@@ -569,7 +601,7 @@ export function useEntityList<TRow extends Record<string, unknown>>(opts: UseEnt
       }
       throw new ApiListError(apiDetails.code ?? 'LIST_FAILED', res.status, apiDetails);
     }
-    const data = extJsonParse<ListResponse<TRow>>(await res.text());
+    const data = normalizePagingEnvelope(extJsonParse<ListResponse<TRow>>(await res.text()));
     if (destroyed) return;
     _state.rows = data.rows;
     _state.total = data.total;
@@ -919,7 +951,7 @@ export function useEntityList<TRow extends Record<string, unknown>>(opts: UseEnt
       void refreshRows();
     },
     onPageSizeChange(ps: number) {
-      _state.pageSize = Math.min(ps, PAGE_SIZE_MAX);
+      _state.pageSize = Math.min(Number(ps), PAGE_SIZE_MAX);
       _state.page = 1;
       void refreshRows({ clampPage: true });
     },

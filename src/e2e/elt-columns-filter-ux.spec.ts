@@ -22,7 +22,7 @@ const SK = "pb:jobs:schedules:";
 test.describe("ELT columns/filter UX — job_schedule", () => {
   test("columns panel select-all → all rendered; deselect → declared defaults", async ({ page }) => {
     await loginAsTestAdmin(page);
-    await page.goto("/system/job/job-schedules", { waitUntil: "domcontentloaded" });
+    await page.goto("/system/job/job_schedules", { waitUntil: "domcontentloaded" });
     await expect(page.locator("table tbody tr").first()).toBeVisible({ timeout: 5_000 });
 
     await page.getByRole("button", { name: "Columns" }).first().click();
@@ -52,6 +52,48 @@ test.describe("ELT columns/filter UX — job_schedule", () => {
     await page.keyboard.press("Escape");
   });
 
+  test("columns panel rows all carry the canonical type/declared icon", async ({ page }) => {
+    await loginAsTestAdmin(page);
+    await page.goto("/system/job/job_schedules", { waitUntil: "domcontentloaded" });
+    await expect(page.locator("table tbody tr").first()).toBeVisible({ timeout: 5_000 });
+
+    await page.getByRole("button", { name: "Columns" }).first().click();
+    await expect(page.getByTestId("columns-select-all")).toBeVisible({ timeout: 5_000 });
+
+    // Picker-surface doctrine: EVERY row resolves a glyph — the declared
+    // icon when authored, otherwise the options_source/format/type-derived
+    // one (metaColumnIcon). A row without svg is a wiring regression.
+    const toggles = page.locator('[data-testid^="columns-toggle-"]');
+    const rowCount = await toggles.count();
+    expect(rowCount).toBeGreaterThan(3);
+    for (let i = 0; i < rowCount; i++) {
+      const key = (await toggles.nth(i).getAttribute("data-testid"))!.replace("columns-toggle-", "");
+      await expect(toggles.nth(i).locator("svg").first(), `column row "${key}" carries no icon`).toHaveCount(1);
+    }
+    await page.keyboard.press("Escape");
+  });
+
+  test("search-in panel rows all carry the canonical type/declared icon", async ({ page }) => {
+    await loginAsTestAdmin(page);
+    await page.goto("/system/job/job_schedules", { waitUntil: "domcontentloaded" });
+    await expect(page.locator("table tbody tr").first()).toBeVisible({ timeout: 5_000 });
+
+    await page.getByTestId("entity-search-scope").click();
+    await expect(page.getByTestId("search-in-all")).toBeVisible({ timeout: 5_000 });
+
+    // Same picker-surface doctrine as the columns panel — every row resolves
+    // a glyph through metaColumnIcon. The `search-in-all` pseudo-row is the
+    // deliberate exception (it is not a column).
+    const rows = page.locator('[data-testid^="search-in-"]:not([data-testid="search-in-all"])');
+    const rowCount = await rows.count();
+    expect(rowCount).toBeGreaterThan(2);
+    for (let i = 0; i < rowCount; i++) {
+      const key = (await rows.nth(i).getAttribute("data-testid"))!.replace("search-in-", "");
+      await expect(rows.nth(i).locator("svg").first(), `search-in row "${key}" carries no icon`).toHaveCount(1);
+    }
+    await page.keyboard.press("Escape");
+  });
+
   test("reload strip shows the indeterminate bar during a populated-table reload", async ({ page }) => {
     await loginAsTestAdmin(page);
     // Slow the list endpoint so the loading window is observable.
@@ -59,7 +101,7 @@ test.describe("ELT columns/filter UX — job_schedule", () => {
       await new Promise((r) => setTimeout(r, 900));
       await route.continue();
     });
-    await page.goto("/system/job/job-schedules", { waitUntil: "domcontentloaded" });
+    await page.goto("/system/job/job_schedules", { waitUntil: "domcontentloaded" });
     await expect(page.locator("table tbody tr").first()).toBeVisible({ timeout: 5_000 });
 
     const strip = page.getByTestId("elt-reload-strip");
@@ -76,7 +118,7 @@ test.describe("ELT columns/filter UX — job_schedule", () => {
     await loginAsTestAdmin(page);
     // NO route delay — localhost responses finish well under one paint.
     // Without the min-duration hold the strip never becomes visible.
-    await page.goto("/system/job/job-schedules", { waitUntil: "domcontentloaded" });
+    await page.goto("/system/job/job_schedules", { waitUntil: "domcontentloaded" });
     await expect(page.locator("table tbody tr").first()).toBeVisible({ timeout: 5_000 });
 
     const bar = page.getByTestId("elt-reload-strip").locator('[data-slot="loading-bar"]');
@@ -116,7 +158,7 @@ test.describe("ELT columns/filter UX — job_schedule", () => {
       }
     });
 
-    await page.goto("/system/job/job-schedules", { waitUntil: "domcontentloaded" });
+    await page.goto("/system/job/job_schedules", { waitUntil: "domcontentloaded" });
     await expect(page.locator("table tbody tr").first()).toBeVisible({ timeout: 5_000 });
 
     // search_in only reaches the wire when a search is typed — without
@@ -151,7 +193,7 @@ test.describe("ELT columns/filter UX — job_schedule", () => {
         });
       } catch { /* non-json */ }
     });
-    await page.goto("/system/job/job-schedules", { waitUntil: "domcontentloaded" });
+    await page.goto("/system/job/job_schedules", { waitUntil: "domcontentloaded" });
     // Wait for a REAL data row — the loading/empty state is a single
     // colspan row; data rows carry a 2nd+ cell. Counting too early gives 1.
     await expect(page.locator("table tbody tr").first().locator("td").nth(1)).toBeVisible({ timeout: 5_000 });
@@ -179,7 +221,7 @@ test.describe("ELT columns/filter UX — job_schedule", () => {
 
   test("filters panel excludes the preset-owned schedule_type field", async ({ page }) => {
     await loginAsTestAdmin(page);
-    await page.goto("/system/job/job-schedules", { waitUntil: "domcontentloaded" });
+    await page.goto("/system/job/job_schedules", { waitUntil: "domcontentloaded" });
     await expect(page.locator("table tbody tr").first()).toBeVisible({ timeout: 5_000 });
 
     await page.getByRole("button", { name: /filters/i }).first().click();

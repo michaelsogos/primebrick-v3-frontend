@@ -85,6 +85,10 @@ export type EntityListTableProps<TRow extends Record<string, unknown>> = {
    * stays `system`. Defaults to `system` when absent.
    */
   entities_ns?: string;
+  /** `meta.display_field`/`display_name` — threaded to the op invoker so
+   *  confirm dialogs expand the record-identity template (auto-wired). */
+  display_field?: string;
+  display_name?: string;
   /**
    * Columns to render/select in the UI — the full root-level `columns` array
    * from the entity meta (ordered via `orderedColumns`). Sticky/audited

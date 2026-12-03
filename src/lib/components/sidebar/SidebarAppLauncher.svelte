@@ -8,6 +8,7 @@
   import { uiLang } from '$lib/i18n/store.svelte';
   import { loadModuleTranslations } from '$lib/i18n/use-module-translations.svelte';
   import { defaultLeafHref, flattenNavLeaves, shellNav } from '$lib/shell/modules-shell.svelte';
+  import { sortNavLeaves, pairCreatesBeforeLists } from '$lib/shell/nav-ordering';
   import { resolveModuleLabel } from '$lib/shell/module-label';
   import { routesCensusFromModules } from '$lib/api';
   import { routePatternMatches } from '$lib/navigation/access-guard';
@@ -205,12 +206,27 @@
     const mod = shellNav.modules.find((m) => m.id === activeModuleId);
     const inRoot = (i: ModuleNavLink) =>
       i.href.split('/').filter(Boolean)[0] === activeApp;
-    const nav = (mod?.nav ?? []).filter(inRoot);
-    if (!showAll) return nav;
+    // The SAME leaf ordering as the sidebar — one rule, every surface
+    // (pinned positions win, unpinned alphabetical by translated label).
+    // Surfaced by the user 2026-11-27: reading the raw payload here made
+    // the launcher disagree with the sidebar.
+    // Children (the auto-wired create leaves) flatten immediately after
+    // their parent — the popover column is flat, but a leaf is a leaf on
+    // every surface; hiding children here dropped the creates (same user
+    // catch, same day).
+    const sorted = sortNavLeaves((mod?.nav ?? []).filter(inRoot), (key) => $t(key));
+    const flat: (ModuleNavLink & { hidden?: boolean })[] = [];
+    const pushWithChildren = (l: ModuleNavLink) => {
+      flat.push(l);
+      for (const c of sortNavLeaves(l.children ?? [], (key) => $t(key))) pushWithChildren(c);
+    };
+    for (const l of sorted) pushWithChildren(l);
+    const paired = pairCreatesBeforeLists(flat);
+    if (!showAll) return paired;
     const hidden = (mod?.nav_hidden ?? [])
       .filter(inRoot)
       .map((i) => ({ ...i, hidden: true as const }));
-    return [...nav, ...hidden];
+    return [...paired, ...hidden];
   });
 
   /* Selection (gradient) = ONLY what the user previewed or the route
@@ -532,7 +548,7 @@
             <div
               class="flex size-8 shrink-0 items-center justify-center rounded-md border border-sidebar-border bg-sidebar text-sidebar-foreground"
             >
-              <DynamicIcon name={APP_ROOT_ICON} size={16} />
+              <DynamicIcon name={APP_ROOT_ICON} size={18} />
             </div>
             {#if !collapsed}
               <div class="grid min-w-0 flex-1 text-left leading-tight">
@@ -611,7 +627,7 @@
                   {#if root === FAVORITES_ROOT}
                     <GradientIcon size={14} paths={starPaths} stops={amberStops} filled stroke_width={1.5} />
                   {:else}
-                    <DynamicIcon name={APP_ROOT_ICON} size={14} />
+                    <DynamicIcon name={APP_ROOT_ICON} size={16} />
                   {/if}
                 </div>
                 <span class="min-w-0 flex-1 truncate">
@@ -684,7 +700,7 @@
                 >
                   <div class="flex size-5 shrink-0 items-center justify-center">
                     {#if g.m.icon}
-                      <DynamicIcon name={g.m.icon} size={14} />
+                      <DynamicIcon name={g.m.icon} size={16} />
                     {/if}
                   </div>
                   <span class="min-w-0 flex-1 truncate">{resolveModuleLabel(g.m, $t)}</span>
@@ -727,7 +743,7 @@
               >
                 <div class="flex size-5 shrink-0 items-center justify-center">
                   {#if m.icon}
-                    <DynamicIcon name={m.icon} size={14} />
+                    <DynamicIcon name={m.icon} size={16} />
                   {/if}
                 </div>
                 <span class="min-w-0 flex-1 truncate">{resolveModuleLabel(m, $t)}</span>
@@ -791,7 +807,7 @@
                 >
                   <div class="flex size-5 shrink-0 items-center justify-center">
                     {#if item.icon}
-                      <DynamicIcon name={item.icon} size={14} />
+                      <DynamicIcon name={item.icon} size={16} />
                     {:else}
                       <GradientIcon size={14} paths={starPaths} stops={amberStops} filled stroke_width={1.5} />
                     {/if}
@@ -813,7 +829,7 @@
                       removeFavorite(item.href);
                     }}
                   >
-                    <StarOff size={14} />
+                    <StarOff size={16} />
                   </button>
                 </div>
               {:else}
@@ -844,7 +860,7 @@
               >
                 <div class="flex size-5 shrink-0 items-center justify-center">
                   {#if item.icon}
-                    <DynamicIcon name={item.icon} size={14} />
+                    <DynamicIcon name={item.icon} size={16} />
                   {/if}
                 </div>
                 <span class="min-w-0 flex-1 truncate">{$t(item.label_key)}</span>

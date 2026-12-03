@@ -71,6 +71,29 @@ test.describe("builtin sequence registry — mounted by construction", () => {
     // The audit group owns the allocation attribution columns.
     expect(byKey.get("last_alloc_at")?.audited).toBe(true);
     expect(byKey.get("last_alloc_by")?.audited).toBe(true);
+    // List anatomy: `name` is the only sticky primary column; row-owned
+    // sez slots are first-class visible data before increment/start; the
+    // cadence stays visible while downstream revive lifecycle columns are
+    // toggleable but absent by default.
+    for (const k of ["name", "sez", "sez2", "sez3", "step", "start"]) {
+      expect(keys, `primary column ${k}`).toContain(k);
+    }
+    expect(keys.indexOf("sez")).toBeGreaterThan(keys.indexOf("name"));
+    expect(keys.indexOf("sez")).toBeLessThan(keys.indexOf("step"));
+    expect(keys.indexOf("sez3")).toBeLessThan(keys.indexOf("step"));
+    expect(keys.indexOf("tz")).toBeLessThan(keys.indexOf("revive_every"));
+    expect(byKey.get("name")?.sticky).toBe(true);
+    for (const k of ["sez", "sez2", "sez3"]) {
+      expect(byKey.get(k)?.sticky).toBe(false);
+      expect(byKey.get(k)?.default_visible).not.toBe(false);
+    }
+    // tz + revive_every are hidden by default but toggleable — user-ratified
+    // 2026-11-26 (the default view ends at emitted_next; the column sheet
+    // re-enables them). Same contract the default-view test pins below.
+    for (const k of ["tz", "revive_every", "default_from", "revive_slot", "revive_grace", "expire_at"]) {
+      expect(byKey.get(k)?.default_visible).toBe(false);
+      expect(byKey.get(k)?.hidden).not.toBe(true);
+    }
     // `name` is NOT unique — no constraint may be declared on the meta.
     expect(byKey.get("name")?.unique).not.toBe(true);
     // Counter projection — virtual machine-state columns attached
@@ -388,8 +411,11 @@ test.describe("builtin sequence registry — mounted by construction", () => {
     const headTexts = (await page.locator("table thead th").allTextContents())
       .map((t) => t.replace(/\s+/g, " ").trim())
       .filter(Boolean);
-    expect(headTexts.slice(0, 9)).toEqual([
+    expect(headTexts.slice(0, 11)).toEqual([
       "Name",
+      "Sezionale",
+      "Sezionale 2",
+      "Sezionale 3",
       "Increment",
       "Start",
       "Current",
@@ -397,8 +423,12 @@ test.describe("builtin sequence registry — mounted by construction", () => {
       "Pattern",
       "Current Sequence",
       "Next Sequence",
-      "Time zone",
     ]);
+    // tz / revive_every and everything after are default_visible:false but
+    // toggleable — the user-ratified contract (2026-11-26: "poi TZ, revive
+    // every, e quello dopo NON visibile di default ma togglabile").
+    expect(headTexts).not.toContain("Time zone");
+    expect(headTexts).not.toContain("Renew Every");
     expect(headTexts).not.toContain("Description key");
     // `last_alloc_*` carry the standard audit anatomy — `default_visible:false`,
     // toggleable: absent from the head like every audit stamp, surfaced by
@@ -416,6 +446,9 @@ test.describe("builtin sequence registry — mounted by construction", () => {
     expect(headAfter.indexOf("Last allocated at")).toBeGreaterThan(
       headAfter.indexOf("Time zone"),
     );
+    expect(headTexts).not.toContain("Default from");
+    expect(headTexts).not.toContain("Revive slot");
+    expect(headTexts).not.toContain("Expires at");
     // Restore the default view for the steps below — the toggle persists
     // per session otherwise.
     await page.getByTestId("elt-column-selector").click();
@@ -431,6 +464,11 @@ test.describe("builtin sequence registry — mounted by construction", () => {
     await expect(menu).toBeVisible();
     const cta = menu.getByText("Set counter");
     await expect(cta).toBeVisible();
+    // The forced-revive row action resolves its module translation and the
+    // Lucide glyph — never the raw key/custom sequence icon fallback.
+    const reviveItem = menu.getByRole("menuitem").filter({ hasText: /Revive now|Rinnova ora/i });
+    await expect(reviveItem).toBeVisible();
+    await expect(reviveItem.locator("svg.lucide-rotate-cw-square").first()).toBeVisible();
 
     // `sequence_set` is parametric — the authored dialog collects `next`,
     // informed by `sequence-analyze` (the strip mounts live stats).
@@ -457,6 +495,316 @@ test.describe("builtin sequence registry — mounted by construction", () => {
     await dialog.getByRole("button", { name: "Cancel" }).click();
     await expect(page.getByRole("dialog")).toHaveCount(0, { timeout: 5_000 });
     expect(apiFetches).toBe(0);
+  });
+
+  test("standard filters apply on pattern — draft binds, wire carries ILIKE, rows narrow", async ({ page }) => {
+    const suffix = Date.now().toString(36);
+    const matchName = `e2e_filter_match_${suffix}`;
+    const missName = `e2e_filter_miss_${suffix}`;
+    const created: string[] = [];
+    const createSeq = async (name: string, pattern: string) => {
+      const r = await page.request.post(`${CRM_BASE}/sequence`, {
+        data: { entity: { name, pattern, step: "1", start: "1" } },
+      });
+      expect([200, 201], `create ${name}: ${await r.text()}`).toContain(r.status());
+      const row = extJsonParse<{ entity?: { uuid?: string } }>(await r.text());
+      if (row.entity?.uuid) created.push(row.entity.uuid);
+    };
+    await createSeq(matchName, `FLT${suffix.slice(-4)}-{seq:4}`);
+    await createSeq(missName, `FLT${suffix.slice(-4)}-{seq:3}`);
+    try {
+      const listReq = page.waitForResponse(
+        (r) => r.url().includes("/entities/sequence/list") && r.status() === 200,
+        { timeout: 5_000 },
+      );
+      await page.goto("/crm/settings/sequences");
+      await listReq;
+      await expect(page.locator("table tbody tr").first()).toBeVisible({ timeout: 5_000 });
+
+      await page.getByRole("button", { name: "Filters", exact: true }).first().click();
+      await expect(page.getByTestId("filters-apply")).toBeVisible({ timeout: 5_000 });
+      const control = page.getByRole("textbox", { name: "Pattern", exact: true });
+      await expect(control).toBeVisible({ timeout: 5_000 });
+      await control.fill("4}");
+
+      const urls: string[] = [];
+      page.on("request", (req) => {
+        if (req.url().includes("/entities/sequence/list")) urls.push(req.url());
+      });
+      // Enter is the keyboard commit gesture for scalar filter drafts — the
+      // user must never be forced to hunt for the footer Apply button.
+      await control.press("Enter");
+
+      await expect.poll(() => urls.length, { timeout: 5_000 }).toBeGreaterThan(0);
+      const filtered = urls
+        .map((u) => new URL(u))
+        .find((u) =>
+          Array.from({ length: 8 }, (_, i) => i).some(
+            (i) => u.searchParams.get(`filters[${i}][field]`) === "pattern",
+          ),
+        );
+      expect(filtered, `no pattern filter in list urls: ${urls.join("\n")}`).toBeTruthy();
+      const idx = Array.from({ length: 8 }, (_, i) => i).find(
+        (i) => filtered!.searchParams.get(`filters[${i}][field]`) === "pattern",
+      )!;
+      expect(filtered!.searchParams.get(`filters[${idx}][op]`)).toBe("ILIKE");
+      expect(filtered!.searchParams.get(`filters[${idx}][value]`)).toBe("4}");
+
+      await expect(page.locator("table tbody tr", { hasText: matchName }).first()).toBeVisible({ timeout: 5_000 });
+      await expect(page.locator("table tbody tr", { hasText: missName })).toHaveCount(0);
+    } finally {
+      for (const uuid of created.splice(0)) {
+        const got = await page.request.get(`${CRM_BASE}/sequence/${uuid}`).catch(() => null);
+        if (!got?.ok()) continue;
+        const row = extJsonParse<{ version?: unknown }>(await got.text());
+        await page.request.delete(`${CRM_BASE}/sequence/${uuid}?version=${String(row.version ?? 0)}`).catch(() => {});
+      }
+    }
+  });
+
+  /**
+   * Filter-surface widget parity — user-ratified 2026-11-26: VALUE controls
+   * never degrade to plain text. `revive_every`/`revive_grace` mount the
+   * dual-mode revive composite (the canonical varchar it emits IS the
+   * matched wire format), `description_key` the governed i18n vocabulary
+   * pick, `revived_from` the paged entity-ref combo (self-ref, service-
+   * threaded), `revived_by` the audit-actor combo. Audit actors resolve
+   * display names server-side and the combo searches labels client-side.
+   */
+  test("standard filters mount governed widgets — revive composite, i18n/ref/actor combos, wire + label search", async ({ page }) => {
+    const suffix = Date.now().toString(36);
+    const matchName = `e2e_wgt_match_${suffix}`;
+    const missName = `e2e_wgt_miss_${suffix}`;
+    const created: string[] = [];
+    const createSeq = async (name: string, extra: Record<string, unknown>) => {
+      const r = await page.request.post(`${CRM_BASE}/sequence`, {
+        data: { entity: { name, step: "1", start: "1", ...extra } },
+      });
+      expect([200, 201], `create ${name}: ${await r.text()}`).toContain(r.status());
+      const row = extJsonParse<{ entity?: { uuid?: string } }>(await r.text());
+      if (row.entity?.uuid) created.push(row.entity.uuid);
+    };
+    await createSeq(matchName, {
+      pattern: `W${suffix.slice(-4)}{seq:3}-{sez}`,
+      sez: "2026-01-15",
+      revive_every: "1 year",
+      revive_slot: "sez",
+    });
+    await createSeq(missName, { pattern: `W${suffix.slice(-4)}{seq:4}` });
+    try {
+      const listReq = page.waitForResponse(
+        (r) => r.url().includes("/entities/sequence/list") && r.status() === 200,
+        { timeout: 5_000 },
+      );
+      await page.goto("/crm/settings/sequences");
+      await listReq;
+      await page.getByRole("button", { name: "Filters", exact: true }).first().click();
+      await expect(page.getByTestId("filters-apply")).toBeVisible({ timeout: 5_000 });
+
+      // ── anatomy: the governed control per column contract, never a bare textbox ──
+      // The revive editor's canonical input carries the labelled field id —
+      // resolving the label proves the composite IS the mounted control.
+      for (const label of ["Renew Every", "Activation"]) {
+        const input = page.getByLabel(label, { exact: true }).first();
+        await expect(input, `${label} must mount the revive composite`).toHaveAttribute(
+          "data-testid",
+          "revive-interval-input-field",
+          { timeout: 5_000 },
+        );
+      }
+      // the assist machinery mounts on the filter surface too — same composite,
+      // same composer (the popover portals out of the filter sheet).
+      await page.locator("[data-testid='revive-interval-input-assist']").first().click();
+      await expect(
+        page.locator("[data-testid='revive-interval-input-mode-interval']"),
+        "interval card in the filter-mounted popover",
+      ).toBeVisible({ timeout: 5_000 });
+      await expect(
+        page.locator("[data-testid='revive-interval-input-mode-pin']"),
+        "fixed-date card in the filter-mounted popover",
+      ).toBeVisible({ timeout: 5_000 });
+      await page.keyboard.press("Escape");
+      // i18n key + self-ref + actor columns mount comboboxes, never textboxes.
+      // ComboSelect triggers are div[role=combobox] — non-labelable elements,
+      // so the accessible-name chain does not apply; the structural chain
+      // `label[for] → control[id]` is the wired contract under test.
+      const controlFor = async (label: string) => {
+        const labelEl = page.locator(`label:has-text("${label}")`).first();
+        await expect(labelEl, `${label} label`).toBeVisible({ timeout: 5_000 });
+        const forId = await labelEl.getAttribute("for");
+        expect(forId, `${label} label must wire for=`).toBeTruthy();
+        return page.locator(`[id="${forId}"]`);
+      };
+      for (const label of ["Description translation", "Cloned From", "Revived by", "Created by"]) {
+        const control = await controlFor(label);
+        await expect(control, `${label} must mount a combobox`).toHaveAttribute("role", "combobox", {
+          timeout: 5_000,
+        });
+      }
+
+      // ── wire: free text travels verbatim and ILIKE-matches as a substring ──
+      // (user-ratified 2026-11-26: standard text-filter semantics — typing "1"
+      // wires value=1, and %1% still hits the seeded "1 year" canonical row;
+      // the assist composer remains the exact-canonical path).
+      const urls: string[] = [];
+      page.on("request", (req) => {
+        if (req.url().includes("/entities/sequence/list")) urls.push(req.url());
+      });
+      const renewInput = page.getByLabel("Renew Every", { exact: true }).first();
+      await renewInput.fill("1");
+      await page.getByTestId("filters-apply").click();
+
+      await expect
+        .poll(
+          () =>
+            urls.some((u) => {
+              const url = new URL(u);
+              return Array.from({ length: 8 }, (_, i) => i).some(
+                (i) =>
+                  url.searchParams.get(`filters[${i}][field]`) === "revive_every" &&
+                  url.searchParams.get(`filters[${i}][value]`) === "1",
+              );
+            }),
+          { timeout: 5_000, message: `no revive_every=1 filter in: ${urls.join("\n")}` },
+        )
+        .toBe(true);
+      const filtered = urls
+        .map((u) => new URL(u))
+        .find((u) =>
+          Array.from({ length: 8 }, (_, i) => i).some(
+            (i) => u.searchParams.get(`filters[${i}][field]`) === "revive_every",
+          ),
+        )!;
+      const idx = Array.from({ length: 8 }, (_, i) => i).find(
+        (i) => filtered.searchParams.get(`filters[${i}][field]`) === "revive_every",
+      )!;
+      expect(filtered.searchParams.get(`filters[${idx}][op]`)).toBe("ILIKE");
+      await expect(page.locator("table tbody tr", { hasText: matchName }).first()).toBeVisible({ timeout: 5_000 });
+      await expect(page.locator("table tbody tr", { hasText: missName })).toHaveCount(0);
+
+      // ── actor labels: display names resolve server-side, label search hits them ──
+      // This test's own rows are written by the ephemeral admin — the actor
+      // vocabulary MUST carry its display name, not the raw uuid.
+      const actorCombo = await controlFor("Created by");
+      await actorCombo.click();
+      const adminOption = page.getByRole("option", { name: /E2E Test Admin/ }).first();
+      await expect(adminOption, "actor vocabulary must label-resolve the live profile").toBeVisible({ timeout: 5_000 });
+      // ComboSelect client-search covers labels — typing the display name
+      // prefix must keep the option visible (the raw-uuid search failure the
+      // user reported cannot reproduce with resolved labels).
+      const search = page.getByPlaceholder(/search/i).first();
+      await expect(search).toBeVisible({ timeout: 5_000 });
+      await search.fill("E2E Test");
+      await expect(adminOption).toBeVisible({ timeout: 5_000 });
+      await page.keyboard.press("Escape");
+    } finally {
+      for (const uuid of created.splice(0)) {
+        const got = await page.request.get(`${CRM_BASE}/sequence/${uuid}`).catch(() => null);
+        if (!got?.ok()) continue;
+        const row = extJsonParse<{ version?: unknown }>(await got.text());
+        await page.request.delete(`${CRM_BASE}/sequence/${uuid}?version=${String(row.version ?? 0)}`).catch(() => {});
+      }
+    }
+  });
+
+  /**
+   * Column-visibility v2 pollution self-heals — the migration contract:
+   * a stored v2 blob whose `hidden` array pins default-hidden columns as
+   * fake intent (written by the bootstrap effect under the pre-reorder
+   * decl) must NOT defeat the governed default visibility. `hidden` drops
+   * wholesale at restore; the governed head renders and the store
+   * rewrites as v3.
+   */
+  test("polluted v2 column prefs migrate — governed default order renders, store rewrites v3", async ({ page }) => {
+    // The exact pollution shape: every default-hidden column of the
+    // pre-reorder decl recorded as fake user intent — including the
+    // sez block the reorder wave flipped to default-visible. Serialized
+    // node-side (ext-json wire contract) and injected verbatim.
+    const pollutedBlob = extJsonStringify({
+      v: 2,
+      shown: [],
+      hidden: ["sez", "sez2", "sez3", "step", "start", "tz", "revive_every", "description_key"],
+    });
+    await page.addInitScript(
+      ([key, val]) => window.localStorage.setItem(key, val),
+      ["pb:crm-sequence:list:visibleKeys", pollutedBlob] as const,
+    );
+    const listReq = page.waitForResponse(
+      (r) => r.url().includes("/entities/sequence/list") && r.status() === 200,
+      { timeout: 5_000 },
+    );
+    await page.goto("/crm/settings/sequences");
+    await listReq;
+    await expect(page.locator("table")).toBeVisible({ timeout: 5_000 });
+    const headTexts = (await page.locator("table thead th").allTextContents())
+      .map((t) => t.replace(/\s+/g, " ").trim())
+      .filter(Boolean);
+    // The polluted hide MUST NOT win — the governed head is the decl's.
+    expect(headTexts.slice(0, 5)).toEqual(["Name", "Sezionale", "Sezionale 2", "Sezionale 3", "Increment"]);
+    expect(headTexts).toContain("Next Sequence");
+    expect(headTexts).not.toContain("Time zone");
+    // The canonical store (sessionStorage — localStorage is the legacy
+    // read-only fallback, orphaned by design) rewrites as v3 with the
+    // pollution dropped.
+    await expect
+      .poll(
+        async () => {
+          const raw = await page.evaluate(() =>
+            window.sessionStorage.getItem("pb:crm-sequence:list:visibleKeys"),
+          );
+          if (!raw) return null;
+          const parsed = extJsonParse<{ v?: number; hidden?: string[] }>(raw);
+          return `${parsed.v}:${(parsed.hidden ?? []).length}`;
+        },
+        { timeout: 5_000 },
+      )
+      .toBe("3:0");
+  });
+
+  test("columns sheet reset restores the governed ORDER — dragged columnOrder state wiped", async ({ page }) => {
+    // Seed a dragged order: `step` pulled to the front of the data group.
+    // The sheet factory is the only wiring that survives the sync effect —
+    // its reset MUST be the composed one (visibility + order + sort), not
+    // the visibility-only one (user report 2026-11-26).
+    const draggedBlob = extJsonStringify({ data: ["step"] });
+    await page.addInitScript(
+      ([key, val]) => window.sessionStorage.setItem(key, val),
+      ["pb:crm-sequence:list:columnOrder", draggedBlob] as const,
+    );
+    const listReq = page.waitForResponse(
+      (r) => r.url().includes("/entities/sequence/list") && r.status() === 200,
+      { timeout: 5_000 },
+    );
+    await page.goto("/crm/settings/sequences");
+    await listReq;
+    await expect(page.locator("table")).toBeVisible({ timeout: 5_000 });
+    const headOrder = async () =>
+      (await page.locator("table thead th").allTextContents())
+        .map((t) => t.replace(/\s+/g, " ").trim())
+        .filter(Boolean);
+    // The dragged order wins on render — Increment jumps ahead of Sezionale.
+    const dragged = await headOrder();
+    expect(dragged.indexOf("Increment")).toBeLessThan(dragged.indexOf("Sezionale"));
+
+    // Open the columns sheet and hit the eraser — the sheet-header reset.
+    // Scoped to the sheet dialog: the filter bar carries its own disabled
+    // Reset button earlier in DOM order.
+    await page.getByTestId("elt-column-selector").click();
+    await page.getByRole("dialog").getByRole("button", { name: "Reset" }).click();
+
+    // The governed authored order is restored verbatim.
+    await expect
+      .poll(async () => (await headOrder()).slice(0, 6).join("|"), { timeout: 5_000 })
+      .toBe("Name|Sezionale|Sezionale 2|Sezionale 3|Increment|Start");
+    // The persisted order state is wiped — no group arrays survive.
+    const wiped = await page.evaluate(() =>
+      window.sessionStorage.getItem("pb:crm-sequence:list:columnOrder"),
+    );
+    const parsed = extJsonParse<{ data?: string[]; sticky?: string[]; auditing?: string[] }>(wiped ?? "{}");
+    expect(parsed.data).toBeUndefined();
+    expect(parsed.sticky).toBeUndefined();
+    expect(parsed.auditing).toBeUndefined();
+    await page.keyboard.press("Escape");
   });
 
   /**
@@ -1446,6 +1794,14 @@ test.describe("builtin sequence registry — mounted by construction", () => {
       return extJsonParse<SeqRow>(await r.text());
     })();
 
+    // Unbound operator rows have no physical scan target — the dialog must
+    // explain the unavailable analysis WITHOUT calling `sequence-analyze`
+    // (the governed 400 used to be the visible symptom).
+    let analyzeFetches = 0;
+    await page.route("**/actions/sequence-analyze", (r) => {
+      analyzeFetches++;
+      return r.continue();
+    });
     await page.goto("/crm/settings/sequences");
     await page.getByTestId("entity-search").locator("input").fill(seq.name!);
     const row = page.locator("table tbody tr", { hasText: seq.name! }).first();
@@ -1463,6 +1819,12 @@ test.describe("builtin sequence registry — mounted by construction", () => {
     const dialog = page.getByRole("dialog");
     await expect(dialog).toBeVisible({ timeout: 5_000 });
     await expect(dialog.getByTestId("sequence-set-analysis")).toBeVisible();
+    await expect(dialog.getByTestId("sequence-set-analysis")).toContainText(
+      /bound to a field|associat/i,
+      { timeout: 5_000 },
+    );
+    await page.waitForTimeout(500); // analyze debounce window — zero calls must remain zero
+    expect(analyzeFetches).toBe(0);
 
     // Canonical control anatomy — the point under test:
     //   `next`      → NumericInput (real input, bigint kind)

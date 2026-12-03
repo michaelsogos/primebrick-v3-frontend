@@ -51,6 +51,7 @@ type ColumnRecord = Record<string, unknown> & {
 	type?: string;
 	pg_type?: string;
 	nullable?: boolean;
+	system_generated?: boolean;
 };
 
 /**
@@ -182,7 +183,8 @@ export function buildEntityFormSchema(
 		// the uid) are never client-writable — the same exemption
 		// `checkEntityFields` applies server-side. An explicit
 		// `placement.required` still wins (author override).
-		const managed = col.audited === true || col.key === meta.uid || col.managed === true;
+		const managed =
+			col.audited === true || col.key === meta.uid || col.managed === true || col.system_generated === true;
 		const required = placement.required ?? (col.nullable === false && !managed);
 		let s: z.ZodTypeAny = fieldSpecToZod(col as MetaColumn, { required });
 		fields.push({ key: placement.key, required });

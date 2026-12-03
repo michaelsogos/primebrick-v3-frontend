@@ -29,9 +29,11 @@
  * ignores them so a stale selection still resolves its display label.
  * A change in the serialized signature refetches from page 1.
  */
+import { resolveEntityIcon } from '$lib/shell/entity-icon';
 import { apiFetchWithTimeout, entityApiBase } from '$lib/api';
 import { extJsonParse, extJsonStringify } from '$lib/api-ext';
 import { fetchEntityMeta } from '$lib/entity-list/meta-cache';
+import { normalizePagingEnvelope } from '$lib/entity-list/page-envelope';
 import { defaultSearchGate } from '$lib/entity-list/search-gate';
 import { scalarKeyString } from './depends-on';
 import type {
@@ -40,9 +42,12 @@ import type {
 	ListResponse,
 	MetaColumn,
 } from '$lib/entity-list/types';
+import { dict } from '$lib/i18n';
+import { translateMaybeKey } from '$lib/i18n/translate-maybe-key';
 import type { DeepReadonly } from '@primebrick/ui';
 import { SvelteURLSearchParams } from 'svelte/reactivity';
 import { toDisplayString } from '@primebrick/ui';
+import { fromStore } from 'svelte/store';
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -52,6 +57,13 @@ export type EntityRefOption = {
 	/** Raw uid — ComboSelect `display="detailed"` renders it as the
 	 *  secondary line (the value IS the uid; kept for explicitness). */
 	_sub: string;
+	/** Extra popover-search terms (ComboSelect `getSearchKeywords`) — the
+	 *  RAW stored label when the visible label is its translation, so the
+	 *  search matches both what the user sees and what the wire stores. */
+	_keywords?: string[];
+	/** Entity glyph — same icon for every row of the target entity, resolved
+	 *  from the authored nav/census; absent when the entity declares none. */
+	_icon?: string;
 };
 
 const PAGE_SIZE = 50;
@@ -72,6 +84,10 @@ export interface EntityRefOptionsApi {
 export function useEntityRefOptions(
 	column: () => MetaColumn | undefined,
 	filters?: () => readonly FilterCondition[] | undefined,
+	/** Owning service — REQUIRED for builtin entities (`sequence` mounts in
+	 *  every module service: the census map is ambiguous without it and
+	 *  `entityApiBase` throws). Mirrors `useAuditActorOptions` threading. */
+	service: () => string | undefined = () => undefined,
 ): EntityRefOptionsApi {
 	const _state = $state({
 		options: [] as EntityRefOption[],
@@ -80,12 +96,31 @@ export function useEntityRefOptions(
 		total: 0,
 	});
 
+	/** The ref-option label resolution contract (the target meta authors
+	 *  `display_field` — dict rows store an i18n KEY there): the renderer
+	 *  translates it, non-key values render verbatim. Presence-checked
+	 *  through the ONE canonical boundary. `fromStore` keeps the read
+	 *  reactive — a language switch re-translates already-loaded labels,
+	 *  no refetch (the useCensusSubjectOptions pattern). */
+	const mergedDict = fromStore(dict);
+	const translatedOptions = $derived(
+		_state.options.map((o) => {
+			const translated = translateMaybeKey(mergedDict.current, o.label);
+			// The popover search matches label+value+keywords (optMatchesTerm):
+			// a translated label alone would hide the RAW stored text — the
+			// user may type either. The raw label rides as a keyword so both
+			// directions match (user-ratified union semantics).
+			if (translated === o.label) return o;
+			return { ...o, label: translated, _keywords: [o.label] };
+		}),
+	);
+
 	const entity = $derived(column()?.type === 'ref' ? column()?.ref?.entity : undefined);
 	/** Stored-value column on the target — `ref.value_field` overrides
 	 *  `meta.uid` (bigint `"id"` for true-FK pickers). */
 	const valueField = $derived(column()?.ref?.value_field);
 	let meta = $state<EntityMeta | null>(null);
-	const metaBasePath = $derived(entity ? entityApiBase(entity) : undefined);
+	const metaBasePath = $derived(entity ? entityApiBase(entity, service()) : undefined);
 
 	// Paging state — `search` mirrors the last committed server query so
 	// onLoadMore continues the same result set.
@@ -93,10 +128,18 @@ export function useEntityRefOptions(
 	let search = $state('');
 	let debounceTimer: ReturnType<typeof setTimeout> | undefined;
 	let seq = 0;
+	/** TRUE when the complete unfiltered vocabulary is client-side (always
+	 *  the case for dict-sized entities). A server search then can only
+	 *  DESTROY matches: `/list` is blind to translations, so typing what the
+	 *  user SEES would replace the exact complete set with an empty or
+	 *  key-matched subset. The combo's own filter over the complete set is
+	 *  exact — the refetch is skipped entirely. */
+	let vocabularyComplete = $state(false);
 
 	function mapRows(rows: Record<string, unknown>[]): EntityRefOption[] {
 		if (!meta) return [];
 		const uidKey = valueField ?? meta.uid;
+		const entityIcon = resolveEntityIcon(entity);
 		const labelKey = meta.display_field;
 		return rows.map((row) => {
 			const raw = row[uidKey];
@@ -111,6 +154,7 @@ export function useEntityRefOptions(
 						? value
 						: scalarKeyString(label, `ref option label '${labelKey}'`),
 				_sub: value,
+				...(entityIcon ? { _icon: entityIcon } : {}),
 			};
 		});
 	}
@@ -145,10 +189,11 @@ export function useEntityRefOptions(
 				15_000,
 			);
 			if (!res.ok || mySeq !== seq) return;
-			const data = extJsonParse<ListResponse<Record<string, unknown>>>(await res.text());
+			const data = normalizePagingEnvelope(extJsonParse<ListResponse<Record<string, unknown>>>(await res.text()));
 			const mapped = mapRows(data.rows ?? []);
 			_state.options = append ? [..._state.options, ...mapped] : mapped;
 			_state.total = Number(data.total ?? 0);
+			if (!q) vocabularyComplete = _state.options.length >= _state.total && _state.total > 0;
 			page = nextPage;
 		} catch {
 			// silent degradation — the combobox keeps what it has
@@ -174,6 +219,7 @@ export function useEntityRefOptions(
 			.then((m) => {
 				if (cancelled) return;
 				meta = m;
+				vocabularyComplete = false; // a new entity is a new vocabulary
 				void fetchPage(1, search, false).then(() => {
 					const pending = pendingSelected;
 					pendingSelected = [];
@@ -197,11 +243,16 @@ export function useEntityRefOptions(
 			return;
 		}
 		lastFilterSig = sig;
+		vocabularyComplete = false; // a scoped vocabulary is a different set
 		void fetchPage(1, search, false);
 	});
 
 	function onSearchInput(q: string) {
 		if (!entity || !meta) return;
+		// Complete vocabulary client-side — the combo filter is exact over
+		// the full set (label + raw-key keywords); a server round-trip is
+		// translation-blind and would only displace correct matches.
+		if (vocabularyComplete) return;
 		const committed = defaultSearchGate(q) ? q : '';
 		if (committed === search && page === 1) return;
 		clearTimeout(debounceTimer);
@@ -251,7 +302,7 @@ export function useEntityRefOptions(
 		void apiFetchWithTimeout(`${metaBasePath}/list?${qs.toString()}`, undefined, 15_000)
 			.then(async (res) => {
 				if (!res.ok || mySeq !== seq) return;
-				const data = extJsonParse<ListResponse<Record<string, unknown>>>(await res.text());
+				const data = normalizePagingEnvelope(extJsonParse<ListResponse<Record<string, unknown>>>(await res.text()));
 				const found = mapRows(data.rows ?? []);
 				if (found.length === 0) return;
 				// Prepend resolved selections — order-independent (ComboSelect
@@ -266,7 +317,12 @@ export function useEntityRefOptions(
 
 	return {
 		get state() {
-			return _state as DeepReadonly<typeof _state>;
+			return {
+				options: translatedOptions,
+				loading: _state.loading,
+				loadingMore: _state.loadingMore,
+				total: _state.total,
+			} as DeepReadonly<typeof _state>;
 		},
 		onSearchInput,
 		onLoadMore,

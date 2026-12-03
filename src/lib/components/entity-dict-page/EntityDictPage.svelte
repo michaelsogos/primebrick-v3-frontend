@@ -43,6 +43,7 @@
   import { apiFetch, entityApiBase } from '$lib/api';
   import { useSyncChannel } from '$lib/composables/useSyncChannel.svelte';
   import { useEntityList } from '$lib/composables/useEntityList.svelte';
+  import { normalizePageSizeOptions } from '$lib/entity-list/page-envelope';
   import { useSelection, Button, Badge, Toolbar, RefreshButton, DynamicIcon, toDisplayString } from '@primebrick/ui';
   import { SelectableFieldset, DeletionFilterToggle } from '@primebrick/ui';
   import { LoadingBar } from '$lib/components/ui/loading-bar';
@@ -1093,7 +1094,7 @@
 
   // ─── Pagination — bounded: meta.table.page_size_options ───────────────
   const totalPages = $derived(Math.max(1, Math.ceil(Number(list.total) / list.pageSize)));
-  const pageSizeOptions = $derived(meta?.table?.page_size_options ?? [10, 25, 50]);
+  const pageSizeOptions = $derived(normalizePageSizeOptions(meta?.table?.page_size_options) ?? [10, 25, 50]);
 
   /** Filtered-view pager values — ELT's footerUsesClientPaging contract:
    *  while an eye filter is on, range/pages/total describe the local

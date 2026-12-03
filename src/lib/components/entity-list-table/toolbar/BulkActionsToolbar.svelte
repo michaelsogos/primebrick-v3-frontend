@@ -252,7 +252,8 @@
           {...actionChromeButtonProps(bulkDuplicateChrome, 'violet')}
           size="xs"
           onclick={onBulkDuplicate}
-          disabled={selectedKeys.length < 2}
+          data-testid="entity-bulk-duplicate"
+          disabled={selectedKeys.length < 1}
         >
           {#if bulkDuplicateChrome?.icon}
             <DynamicIcon name={bulkDuplicateChrome.icon} size={14} />
