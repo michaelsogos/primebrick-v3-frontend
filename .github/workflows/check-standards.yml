@@ -34,3 +34,77 @@ jobs:
       - name: check-standards
         working-directory: primebrick-fe-v3
         run: bun ../primebrick-v3-sdk/tools/check-standards.ts src --profile=fe
+
+  check-types:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          path: primebrick-fe-v3
+
+      - name: Checkout primebrick-v3-ui (workspace dep)
+        uses: actions/checkout@v4
+        with:
+          repository: michaelsogos/primebrick-v3-ui
+          ref: main
+          path: primebrick-v3-ui
+
+      - name: Checkout primebrick-v3-core (workspace dep)
+        uses: actions/checkout@v4
+        with:
+          repository: michaelsogos/primebrick-v3-core
+          ref: main
+          path: primebrick-v3-core
+
+      - name: Checkout primebrick-decimal (workspace dep)
+        uses: actions/checkout@v4
+        with:
+          repository: michaelsogos/primebrick-decimal
+          ref: main
+          path: primebrick-decimal
+
+      - name: Checkout sdk (check-types tool)
+        uses: actions/checkout@v4
+        with:
+          repository: michaelsogos/primebrick-v3-sdk
+          ref: develop
+          path: primebrick-v3-sdk
+
+      - name: Setup bun
+        uses: oven-sh/setup-bun@v2
+
+      # Same reconstruction as the release ci.yml: workspace:* deps
+      # only resolve inside a pnpm workspace — synthesize it around the
+      # checked-out siblings.
+      - name: Reconstruct pnpm workspace
+        run: |
+          cat > package.json <<'EOF'
+          { "name": "ci-workspace", "private": true }
+          EOF
+          cat > pnpm-workspace.yaml <<'EOF'
+          packages:
+            - "primebrick-decimal"
+            - "primebrick-v3-core"
+            - "primebrick-v3-ui"
+            - "primebrick-fe-v3"
+          EOF
+
+      - name: Setup pnpm
+        uses: pnpm/action-setup@v4
+        with:
+          version: 9.15.9
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v6
+        with:
+          node-version: 24
+
+      # No --frozen-lockfile: the workspace root is synthetic (exact-pinned
+      # versions carry the determinism) — same rationale as the release ci.yml.
+      - name: Install dependencies
+        run: pnpm install
+
+      - name: Typecheck (the develop-push net — drift never enters invisibly)
+        working-directory: primebrick-fe-v3
+        run: bun ../primebrick-v3-sdk/tools/check-types.ts
