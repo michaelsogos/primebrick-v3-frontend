@@ -26,6 +26,7 @@ import { E2E_MFA_USERNAME, E2E_MFA_PASSWORD } from "./helpers/admin-login";
 import { deleteMfaFactorsByUsername, setAuthMethodEnforcerDismissed } from "./helpers/db";
 
 import { extJsonParse } from '@primebrick/core/ext-json';
+import { WAIT_BUDGET_MS } from "./helpers/wait-budget";
 // ─── Suite ──────────────────────────────────────────────────────────────────
 
 test.describe.serial("Suite C — MFA enrollment + login MFA challenge", () => {
@@ -47,11 +48,11 @@ test.describe.serial("Suite C — MFA enrollment + login MFA challenge", () => {
     // Login directly (not using loginAsAdmin helper — it uses domcontentloaded
     // which can race with the FE's hydration on IPv6).
     await adminPage.goto("/login", { waitUntil: "networkidle" });
-    await adminPage.getByTestId("login-username-input").waitFor({ state: "visible", timeout: 5_000 });
+    await adminPage.getByTestId("login-username-input").waitFor({ state: "visible", timeout: WAIT_BUDGET_MS });
     await adminPage.getByTestId("login-username-input").fill(E2E_MFA_USERNAME);
     await adminPage.getByTestId("login-password-input").fill(E2E_MFA_PASSWORD);
     await adminPage.getByTestId("login-submit-button").click();
-    await adminPage.waitForURL((url) => !url.pathname.startsWith("/login"), { timeout: 5_000 });
+    await adminPage.waitForURL((url) => !url.pathname.startsWith("/login"), { timeout: WAIT_BUDGET_MS });
   });
 
   test.afterAll(async () => {
@@ -76,7 +77,7 @@ test.describe.serial("Suite C — MFA enrollment + login MFA challenge", () => {
     const mfaSection = adminPage.getByTestId("mfa-management-empty").or(
       adminPage.getByTestId("mfa-management-list"),
     );
-    await mfaSection.waitFor({ state: "visible", timeout: 5_000 });
+    await mfaSection.waitFor({ state: "visible", timeout: WAIT_BUDGET_MS });
   });
 
   test("Step 2: enroll a new MFA factor", async () => {
@@ -84,13 +85,13 @@ test.describe.serial("Suite C — MFA enrollment + login MFA challenge", () => {
     // Scroll to the MFA section and click the "enroll" button.
     const enrollButton = adminPage.getByTestId("mfa-enroll-button");
     await enrollButton.scrollIntoViewIfNeeded();
-    await enrollButton.waitFor({ state: "visible", timeout: 5_000 });
+    await enrollButton.waitFor({ state: "visible", timeout: WAIT_BUDGET_MS });
     await enrollButton.click();
 
     // Wait for the enrollment dialog to open and the QR step to appear.
     // The secret is displayed in a <code> element with data-testid="mfa-enroll-secret".
     const secretEl = adminPage.getByTestId("mfa-enroll-secret");
-    await secretEl.waitFor({ state: "visible", timeout: 5_000 });
+    await secretEl.waitFor({ state: "visible", timeout: WAIT_BUDGET_MS });
     totpSecret = await secretEl.textContent() ?? "";
     expect(totpSecret).toMatch(/^[A-Z2-7]+$/); // base32
 
@@ -99,7 +100,7 @@ test.describe.serial("Suite C — MFA enrollment + login MFA challenge", () => {
 
     // Wait for the code input to appear.
     const codeInput = adminPage.getByTestId("mfa-enroll-code-input");
-    await codeInput.waitFor({ state: "visible", timeout: 5_000 });
+    await codeInput.waitFor({ state: "visible", timeout: WAIT_BUDGET_MS });
 
     // Optionally fill a label.
     const labelInput = adminPage.getByTestId("mfa-enroll-label-input");
@@ -115,13 +116,13 @@ test.describe.serial("Suite C — MFA enrollment + login MFA challenge", () => {
     try {
       await adminPage
         .getByTestId("mfa-management-list")
-        .waitFor({ state: "visible", timeout: 5_000 });
+        .waitFor({ state: "visible", timeout: WAIT_BUDGET_MS });
     } catch {
       await adminPage.getByTestId("mfa-enroll-finish-button").click();
     }
 
     // Wait for the dialog to close and the factor to appear in the list.
-    await adminPage.getByTestId("mfa-management-list").waitFor({ state: "visible", timeout: 5_000 });
+    await adminPage.getByTestId("mfa-management-list").waitFor({ state: "visible", timeout: WAIT_BUDGET_MS });
     expect(await adminPage.getByTestId("mfa-management-item").count()).toBeGreaterThanOrEqual(1);
   });
 
@@ -137,7 +138,7 @@ test.describe.serial("Suite C — MFA enrollment + login MFA challenge", () => {
     await adminPage.request.post("/api/v1/auth/logout");
     // Navigate to login page to confirm we're logged out
     await adminPage.goto("/login", { waitUntil: "domcontentloaded" });
-    await adminPage.getByTestId("login-username-input").waitFor({ state: "visible", timeout: 5_000 });
+    await adminPage.getByTestId("login-username-input").waitFor({ state: "visible", timeout: WAIT_BUDGET_MS });
   });
 
   test("Step 5: login triggers MFA challenge", async ({ browser }) => {
@@ -146,7 +147,7 @@ test.describe.serial("Suite C — MFA enrollment + login MFA challenge", () => {
     const loginPage = await loginContext.newPage();
 
     await loginPage.goto("/login", { waitUntil: "networkidle" });
-    await loginPage.getByTestId("login-username-input").waitFor({ state: "visible", timeout: 5_000 });
+    await loginPage.getByTestId("login-username-input").waitFor({ state: "visible", timeout: WAIT_BUDGET_MS });
 
     await loginPage.getByTestId("login-username-input").fill(E2E_MFA_USERNAME);
     await loginPage.getByTestId("login-password-input").fill(E2E_MFA_PASSWORD);
@@ -154,7 +155,7 @@ test.describe.serial("Suite C — MFA enrollment + login MFA challenge", () => {
 
     // The MFA challenge should appear (instead of redirecting to the app).
     const mfaCodeInput = loginPage.getByTestId("mfa-code-input");
-    await mfaCodeInput.waitFor({ state: "visible", timeout: 5_000 });
+    await mfaCodeInput.waitFor({ state: "visible", timeout: WAIT_BUDGET_MS });
 
     // Generate a TOTP code and enter it.
     const code = generateTotp(totpSecret);
@@ -163,13 +164,13 @@ test.describe.serial("Suite C — MFA enrollment + login MFA challenge", () => {
     // fallback when auto-submit doesn't fire (button stays disabled while the
     // request runs and detaches when the page navigates away).
     try {
-      await loginPage.waitForURL((url) => !url.pathname.startsWith("/login"), { timeout: 5_000 });
+      await loginPage.waitForURL((url) => !url.pathname.startsWith("/login"), { timeout: WAIT_BUDGET_MS });
     } catch {
       await loginPage.getByTestId("mfa-verify-button").click();
     }
 
     // Assert: redirect away from /login (success → app home).
-    await loginPage.waitForURL((url) => !url.pathname.startsWith("/login"), { timeout: 5_000 });
+    await loginPage.waitForURL((url) => !url.pathname.startsWith("/login"), { timeout: WAIT_BUDGET_MS });
 
     // Assert: session is established.
     const meResponse = await loginPage.request.get("/api/v1/auth/me");
@@ -183,7 +184,7 @@ test.describe.serial("Suite C — MFA enrollment + login MFA challenge", () => {
     const loginPage = await loginContext.newPage();
 
     await loginPage.goto("/login", { waitUntil: "networkidle" });
-    await loginPage.getByTestId("login-username-input").waitFor({ state: "visible", timeout: 5_000 });
+    await loginPage.getByTestId("login-username-input").waitFor({ state: "visible", timeout: WAIT_BUDGET_MS });
 
     await loginPage.getByTestId("login-username-input").fill(E2E_MFA_USERNAME);
     await loginPage.getByTestId("login-password-input").fill(E2E_MFA_PASSWORD);
@@ -191,7 +192,7 @@ test.describe.serial("Suite C — MFA enrollment + login MFA challenge", () => {
 
     // Wait for MFA challenge.
     const mfaCodeInput = loginPage.getByTestId("mfa-code-input");
-    await mfaCodeInput.waitFor({ state: "visible", timeout: 5_000 });
+    await mfaCodeInput.waitFor({ state: "visible", timeout: WAIT_BUDGET_MS });
 
     // Enter a wrong code (all zeros — unlikely to match).
     // The OtpInput auto-submits on the 6th digit — no verify click needed.
@@ -201,8 +202,8 @@ test.describe.serial("Suite C — MFA enrollment + login MFA challenge", () => {
     // code either surfaces a destructive alert inside the MFA challenge or, if
     // the challenge token was consumed, opens the global session-expired dialog.
     await Promise.race([
-      loginPage.locator('[data-slot="alert"][class*="destructive"]').waitFor({ state: "visible", timeout: 5_000 }),
-      loginPage.getByRole("dialog").waitFor({ state: "visible", timeout: 5_000 }),
+      loginPage.locator('[data-slot="alert"][class*="destructive"]').waitFor({ state: "visible", timeout: WAIT_BUDGET_MS }),
+      loginPage.getByRole("dialog").waitFor({ state: "visible", timeout: WAIT_BUDGET_MS }),
     ]);
     expect(loginPage.url()).toContain("/login");
 

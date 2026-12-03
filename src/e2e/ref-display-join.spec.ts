@@ -2,6 +2,7 @@ import { test, expect } from "@playwright/test";
 import { loginAsTestAdmin } from "./helpers/admin-login";
 
 import { extJsonParse } from '@primebrick/core/ext-json';
+import { WAIT_BUDGET_MS } from "./helpers/wait-budget";
 /* ref display join — `@Ref` emits an automatic `{key}_name` projection
  * off the target entity's display template (`${display_field}` here:
  * job_trigger.name → trigger_uuid_name).
@@ -29,15 +30,15 @@ test.describe("ref display join — job_schedule.trigger_uuid", () => {
 
     // The cell shows the display name (ref-cell-*-text testid contract).
     await page.goto("/system/job/job_schedules", { waitUntil: "domcontentloaded" });
-    await expect(page.locator("table tbody tr").first()).toBeVisible({ timeout: 5_000 });
+    await expect(page.locator("table tbody tr").first()).toBeVisible({ timeout: WAIT_BUDGET_MS });
     await page.getByRole("button", { name: "Columns" }).first().click();
     const toggle = page.getByTestId("columns-toggle-trigger_uuid");
-    await expect(toggle).toBeVisible({ timeout: 5_000 });
+    await expect(toggle).toBeVisible({ timeout: WAIT_BUDGET_MS });
     await toggle.click();
     await page.keyboard.press("Escape");
 
     const cell = page.getByTestId("ref-cell-trigger_uuid-text").first();
-    await expect(cell).toBeVisible({ timeout: 5_000 });
+    await expect(cell).toBeVisible({ timeout: WAIT_BUDGET_MS });
     const text = (await cell.textContent())?.trim() ?? "";
     expect(text.length).toBeGreaterThan(0);
     expect(text).not.toMatch(/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i);

@@ -2,6 +2,7 @@ import { test, expect } from "@playwright/test";
 import { loginAsTestAdmin } from "./helpers/admin-login";
 import { getPool } from "./helpers/db";
 import { extJsonParse } from "@primebrick/core";
+import { WAIT_BUDGET_MS } from "./helpers/wait-budget";
 
 /**
  * `@ReasonOf("deleted_at")` — the end-user contract (arch-reason-field-binding
@@ -106,7 +107,7 @@ test.describe("crm customers — @ReasonOf delete-reason contract", () => {
     // ── The vocabulary is the translated seed — never raw dotted keys. ──
     await reasonCombo.click();
     const options = page.getByRole("option");
-    await expect(options.first()).toBeVisible({ timeout: 5_000 });
+    await expect(options.first()).toBeVisible({ timeout: WAIT_BUDGET_MS });
     const count = await options.count();
     expect(count, "the seeded reasons vocabulary renders in the combobox").toBeGreaterThanOrEqual(5);
     for (let i = 0; i < count; i++) {
@@ -176,10 +177,10 @@ test.describe("crm customers — @ReasonOf delete-reason contract", () => {
 
     await page.goto("/crm/customers", { waitUntil: "domcontentloaded" });
     const row = page.locator("tr[data-row-uuid], tbody tr").first();
-    await expect(row).toBeVisible({ timeout: 5_000 });
+    await expect(row).toBeVisible({ timeout: WAIT_BUDGET_MS });
     await row.dblclick();
     const sheet = page.getByTestId("entity-record-sheet");
-    await expect(sheet).toBeVisible({ timeout: 5_000 });
+    await expect(sheet).toBeVisible({ timeout: WAIT_BUDGET_MS });
     await expect(
       sheet.getByTestId("entity-form-field-deleted_at_reason"),
       "the record sheet never renders the reason column as an editable field",

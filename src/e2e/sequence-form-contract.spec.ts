@@ -1,6 +1,7 @@
 import { test, expect } from "@playwright/test";
 import { loginAsTestAdmin } from "./helpers/admin-login";
 import { extJsonParse } from "@primebrick/core/ext-json";
+import { WAIT_BUDGET_MS } from "./helpers/wait-budget";
 
 /* `sequence` create-sheet field contract (bugfix-sequence-create-form-contract):
  *
@@ -70,18 +71,18 @@ test.describe("sequence create sheet — field contract", () => {
 		await page.goto("/crm/settings/sequences", { waitUntil: "domcontentloaded" });
 		await expect(
 			page.locator("[data-sidebar='content'] a[href]").first(),
-		).toBeVisible({ timeout: 5_000 });
+		).toBeVisible({ timeout: WAIT_BUDGET_MS });
 
 		// create.surface:"sheet" — the list CTA opens entity.record in
 		// create mode (no route, no popup tab).
 		await page.getByTestId("entity-create-cta").click();
 		const sheet = page.getByTestId("entity-record-sheet");
-		await expect(sheet).toBeVisible({ timeout: 5_000 });
+		await expect(sheet).toBeVisible({ timeout: WAIT_BUDGET_MS });
 		const field = (k: string) => sheet.getByTestId(`entity-form-field-${k}`);
 
 		// ── census: exactly the writable set, nothing computed ─────────
 		for (const k of PRESENT) {
-			await expect(field(k), `expected field ${k}`).toBeVisible({ timeout: 5_000 });
+			await expect(field(k), `expected field ${k}`).toBeVisible({ timeout: WAIT_BUDGET_MS });
 		}
 		for (const k of ABSENT) {
 			await expect(field(k), `leaked field ${k}`).toHaveCount(0);
@@ -100,7 +101,7 @@ test.describe("sequence create sheet — field contract", () => {
 			await expect(
 				ctl(k),
 				`${k} must be gated-disabled while revive_every is empty`,
-			).toBeDisabled({ timeout: 5_000 });
+			).toBeDisabled({ timeout: WAIT_BUDGET_MS });
 		}
 
 		// ── fill the identity fields ───────────────────────────────────
@@ -120,7 +121,7 @@ test.describe("sequence create sheet — field contract", () => {
 		// the popover portals out of the field container — page-level selectors;
 		// one popover open at a time keeps them unambiguous.
 		const everyN = page.locator("[data-testid='revive-interval-input-every-n']");
-		await expect(everyN, "interval numeric inside the assist popover").toBeVisible({ timeout: 5_000 });
+		await expect(everyN, "interval numeric inside the assist popover").toBeVisible({ timeout: WAIT_BUDGET_MS });
 		await everyN.fill("1");
 		await page.locator("[data-testid='revive-interval-input-every-n-uom-cta']").click();
 		await page.locator("[data-testid='revive-interval-input-every-n-uom-option-year']").click();
@@ -130,7 +131,7 @@ test.describe("sequence create sheet — field contract", () => {
 		await expect(
 			revive.locator("input").first(),
 			"canonical input carries the composed spec",
-		).toHaveValue("1 year", { timeout: 5_000 });
+		).toHaveValue("1 year", { timeout: WAIT_BUDGET_MS });
 		// interpreter strip — plural-aware prose through the BE-seeded keys:
 		// the value explains itself on the surface. The shared browser profile
 		// locale is not pinned by this spec, so the assertion covers the
@@ -139,14 +140,14 @@ test.describe("sequence create sheet — field contract", () => {
 		await expect(
 			revive.getByTestId("revive-interval-input-interpreter"),
 			"interpreter strip renders the renewal prose",
-		).toContainText(/1\s(anno|year|an|año|jahr|ano)\b/i, { timeout: 5_000 });
+		).toContainText(/1\s(anno|year|an|año|jahr|ano)\b/i, { timeout: WAIT_BUDGET_MS });
 
 		// gates release once the cadence holds a value
 		for (const k of ["default_from", "revive_slot", "revive_grace"]) {
 			await expect(
 				ctl(k),
 				`${k} must unlock after revive_every is set`,
-			).toBeEnabled({ timeout: 5_000 });
+			).toBeEnabled({ timeout: WAIT_BUDGET_MS });
 		}
 
 		// revive_slot — closed badge enum; pick the sez slot the pattern uses
@@ -163,14 +164,14 @@ test.describe("sequence create sheet — field contract", () => {
 				r.url().includes("/entities/sequence") &&
 				r.request().method() === "POST" &&
 				r.status() === 201,
-			{ timeout: 5_000 },
+			{ timeout: WAIT_BUDGET_MS },
 		);
 		await page.getByTestId("entity-form-submit").click();
 		await posted;
 		// view-mode: revive_every round-trips into the canonical input verbatim
 		await expect(
 			field("revive_every").locator("input").first(),
-		).toHaveValue("1 year", { timeout: 5_000 });
+		).toHaveValue("1 year", { timeout: WAIT_BUDGET_MS });
 
 		// ── wire truth: the stored row carries the varchar canonical and
 		//    server-derived anchors (expire_at from the default_from
@@ -226,12 +227,12 @@ test.describe("sequence create sheet — field contract", () => {
 		await page.goto("/crm/settings/sequences", { waitUntil: "domcontentloaded" });
 		const listReq = page.waitForResponse(
 			(r) => r.url().includes("/entities/sequence/list") && r.status() === 200,
-			{ timeout: 5_000 },
+			{ timeout: WAIT_BUDGET_MS },
 		);
 		await page.getByTestId("entity-search").locator("input").fill(name);
 		await listReq;
 		const rowEl = page.locator("table tbody tr", { hasText: name }).first();
-		await expect(rowEl).toBeVisible({ timeout: 5_000 });
+		await expect(rowEl).toBeVisible({ timeout: WAIT_BUDGET_MS });
 		await rowEl.locator("td").last().getByRole("button").first().click();
 		await page
 			.getByRole("menuitem")
@@ -239,7 +240,7 @@ test.describe("sequence create sheet — field contract", () => {
 			.first()
 			.click();
 		const sheet = page.getByTestId("entity-record-sheet");
-		await expect(sheet).toBeVisible({ timeout: 5_000 });
+		await expect(sheet).toBeVisible({ timeout: WAIT_BUDGET_MS });
 		const field = (k: string) => sheet.getByTestId(`entity-form-field-${k}`);
 		const ctl = (k: string) =>
 			field(k).locator("input,button:not([data-tooltip-trigger]),[role='combobox']").first();
@@ -251,17 +252,17 @@ test.describe("sequence create sheet — field contract", () => {
 			await expect(
 				ctl(k),
 				`${k} must be immutable-disabled on update`,
-			).toBeDisabled({ timeout: 5_000 });
+			).toBeDisabled({ timeout: WAIT_BUDGET_MS });
 		}
 		// both axes editable — the guarded update owns the tempo check
 		for (const k of ["revive_every", "revive_grace"]) {
 			await expect(
 				field(k).locator("input").first(),
 				`${k} must be editable while in tempo`,
-			).toBeEnabled({ timeout: 5_000 });
+			).toBeEnabled({ timeout: WAIT_BUDGET_MS });
 		}
 		// editable columns still editable
-		await expect(field("name").locator("input").first()).toBeEnabled({ timeout: 5_000 });
+		await expect(field("name").locator("input").first()).toBeEnabled({ timeout: WAIT_BUDGET_MS });
 
 		// in-tempo edit: 1 year → 2 years — the stored row re-anchors
 		// `expire_at` at the next boundary (verified on the wire). The assist
@@ -270,14 +271,14 @@ test.describe("sequence create sheet — field contract", () => {
 		await field("revive_every").locator("[data-testid$='-assist']").click();
 		const editN = page.locator("[data-testid='revive-interval-input-every-n']");
 		await expect(editN, "popover numeric seeded from the stored canonical").toHaveValue("1", {
-			timeout: 5_000,
+			timeout: WAIT_BUDGET_MS,
 		});
 		await editN.fill("2");
 		await page.locator("[data-testid='revive-interval-input-apply']").click();
 		await expect(
 			field("revive_every").locator("input").first(),
 			"canonical input carries the recomposed spec",
-		).toHaveValue("2 years", { timeout: 5_000 });
+		).toHaveValue("2 years", { timeout: WAIT_BUDGET_MS });
 		// the form may submit via the governed `update.single` action
 		// endpoint (path != /entities/sequence/{uuid}) — match any
 		// sequence write, not the fallback URL shape.
@@ -286,7 +287,7 @@ test.describe("sequence create sheet — field contract", () => {
 				r.url().includes("sequence") &&
 				(r.request().method() === "PUT" || r.request().method() === "PATCH") &&
 				r.status() === 200,
-			{ timeout: 5_000 },
+			{ timeout: WAIT_BUDGET_MS },
 		);
 		await page.getByTestId("entity-form-submit").click();
 		const patchRes = await patched;
@@ -302,7 +303,7 @@ test.describe("sequence create sheet — field contract", () => {
 		// The accordion mounts collapsed; expand it via the Audit trigger.
 		await sheet.getByRole("button", { name: /^audit$/i }).click();
 		const audit = sheet.getByTestId("entity-record-sheet-audit-section");
-		await expect(audit).toBeVisible({ timeout: 5_000 });
+		await expect(audit).toBeVisible({ timeout: WAIT_BUDGET_MS });
 		// wave-2 labels: expire_at "Renews On"/"Rinnovo Il", switch_at
 		// "Activated On"/"Attivato Il" — the moment/mode pair.
 		for (const label of [/renews|rinnovo il/i, /activated|attivato/i, /cloned|clone/i, /revived|rinnovat/i]) {
@@ -326,7 +327,7 @@ test.describe("sequence create sheet — field contract", () => {
 		await page.goto("/crm/settings/sequences", { waitUntil: "domcontentloaded" });
 		await page.getByTestId("entity-create-cta").click();
 		const sheet = page.getByTestId("entity-record-sheet");
-		await expect(sheet).toBeVisible({ timeout: 5_000 });
+		await expect(sheet).toBeVisible({ timeout: WAIT_BUDGET_MS });
 		const field = (k: string) => sheet.getByTestId(`entity-form-field-${k}`);
 
 		const name = `e2e_at_${TS}`;
@@ -344,7 +345,7 @@ test.describe("sequence create sheet — field contract", () => {
 		await revive.locator("[data-testid$='-assist']").click();
 		await page.locator("[data-testid='revive-interval-input-mode-pin']").click();
 		const pinPicker = page.locator("[data-testid='revive-interval-input-pin']");
-		await expect(pinPicker).toBeVisible({ timeout: 5_000 });
+		await expect(pinPicker).toBeVisible({ timeout: WAIT_BUDGET_MS });
 		await pinPicker.click();
 		// wheel pick: a year clearly in the future, day/month stay today.
 		// The wheel commits when the snap settles — wait for the trigger
@@ -352,20 +353,20 @@ test.describe("sequence create sheet — field contract", () => {
 		// the uncommitted pick).
 		const year = String(new Date().getFullYear() + 2);
 		await page.getByRole("option", { name: year, exact: true }).click();
-		await expect(pinPicker).toContainText(year, { timeout: 5_000 });
+		await expect(pinPicker).toContainText(year, { timeout: WAIT_BUDGET_MS });
 		await page.keyboard.press("Escape");
 		await page.locator("[data-testid='revive-interval-input-apply']").click();
 		await expect(
 			revive.locator("input").first(),
 			"canonical input carries the pinned spec",
-		).toHaveValue(/^@at \d{4}-\d{2}-\d{2}T/, { timeout: 5_000 });
+		).toHaveValue(/^@at \d{4}-\d{2}-\d{2}T/, { timeout: WAIT_BUDGET_MS });
 
 		// the gate must have released once the spec holds a value — assert
 		// enabled so a lost pick fails fast instead of hanging on a
 		// disabled combobox
 		const ctl = (k: string) =>
 			field(k).locator("input,button:not([data-tooltip-trigger]),[role='combobox']").first();
-		await expect(ctl("revive_slot")).toBeEnabled({ timeout: 5_000 });
+		await expect(ctl("revive_slot")).toBeEnabled({ timeout: WAIT_BUDGET_MS });
 		await ctl("revive_slot").click();
 		await page.getByRole("option", { name: /sezionale 1/i }).first().click();
 
@@ -374,7 +375,7 @@ test.describe("sequence create sheet — field contract", () => {
 				r.url().includes("/entities/sequence") &&
 				r.request().method() === "POST" &&
 				r.status() === 201,
-			{ timeout: 5_000 },
+			{ timeout: WAIT_BUDGET_MS },
 		);
 		await page.getByTestId("entity-form-submit").click();
 		await posted;

@@ -9,6 +9,7 @@ import { E2E_ADMIN_USERNAME, E2E_ADMIN_PASSWORD } from "./helpers/admin-login";
 import { getSharedContext, focusedPage } from "./helpers/edge-context";
 
 import { extJsonStringify, extJsonParse } from '@primebrick/core/ext-json';
+import { WAIT_BUDGET_MS } from "./helpers/wait-budget";
 const PREFIX = "smart-guide-ai";
 const BASE_URL = process.env.E2E_BASE_URL ?? "http://localhost:5173";
 const log = (m: string) => console.log(`[spec] ${new Date().toISOString().slice(11, 19)} ${m}`);
@@ -72,9 +73,9 @@ test.describe("bubble chrome — empirical DOM verification", () => {
       for (let i = 0; i < 6 && page.url().includes("/login"); i++) {
         const input = page.getByTestId("login-username-input");
         if (!submitted && (await input.isVisible().catch(() => false))) {
-          await input.fill(E2E_ADMIN_USERNAME, { timeout: 5000 });
-          await page.getByTestId("login-password-input").fill(E2E_ADMIN_PASSWORD, { timeout: 5000 });
-          await page.getByTestId("login-submit-button").click({ timeout: 5000 });
+          await input.fill(E2E_ADMIN_USERNAME, { timeout: WAIT_BUDGET_MS });
+          await page.getByTestId("login-password-input").fill(E2E_ADMIN_PASSWORD, { timeout: WAIT_BUDGET_MS });
+          await page.getByTestId("login-submit-button").click({ timeout: WAIT_BUDGET_MS });
           submitted = true;
         }
         await page.waitForTimeout(5000);
@@ -92,18 +93,18 @@ test.describe("bubble chrome — empirical DOM verification", () => {
 
     const enforcerDismiss = page.getByTestId("auth-method-enforcer-dismiss-button");
     try {
-      await enforcerDismiss.waitFor({ state: "visible", timeout: 5000 });
-      await enforcerDismiss.click({ timeout: 5000 });
-      await enforcerDismiss.waitFor({ state: "hidden", timeout: 5000 });
+      await enforcerDismiss.waitFor({ state: "visible", timeout: WAIT_BUDGET_MS });
+      await enforcerDismiss.click({ timeout: WAIT_BUDGET_MS });
+      await enforcerDismiss.waitFor({ state: "hidden", timeout: WAIT_BUDGET_MS });
     } catch {
-      await enforcerDismiss.waitFor({ state: "hidden", timeout: 5000 }).catch(() => undefined);
+      await enforcerDismiss.waitFor({ state: "hidden", timeout: WAIT_BUDGET_MS }).catch(() => undefined);
     }
 
     await page.locator('a[href^="/system/"]').first().waitFor({ state: "visible", timeout: 30_000 });
     const panel = page.locator(`[data-testid="${PREFIX}-panel"]`);
     for (let i = 0; i < 6; i++) {
-      await page.getByTestId("app-topbar-guide-ai-cta").click({ timeout: 5000 }).catch(() => {});
-      try { await panel.waitFor({ state: "visible", timeout: 5000 }); break; }
+      await page.getByTestId("app-topbar-guide-ai-cta").click({ timeout: WAIT_BUDGET_MS }).catch(() => {});
+      try { await panel.waitFor({ state: "visible", timeout: WAIT_BUDGET_MS }); break; }
       catch { if (i === 5) throw new Error("sheet never mounted"); }
     }
     log("guide sheet mounted");

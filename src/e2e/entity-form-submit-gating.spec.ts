@@ -16,6 +16,7 @@ import { test, expect } from "@playwright/test";
 import { loginAsTestAdmin } from "./helpers/admin-login";
 
 import { extJsonParse } from '@primebrick/core/ext-json';
+import { WAIT_BUDGET_MS } from "./helpers/wait-budget";
 const TS = Date.now();
 const RULE_NAME = `e2e-gate-${TS}`;
 const JOB_BASE = "/svc/job/api/v1/entities";
@@ -32,13 +33,13 @@ test.describe("entity-form submit gating", () => {
     test.setTimeout(120_000);
     await loginAsTestAdmin(page);
     await page.goto("/system/job/job_triggers", { waitUntil: "domcontentloaded" });
-    await expect(page.locator("table")).toBeVisible({ timeout: 5_000 });
+    await expect(page.locator("table")).toBeVisible({ timeout: WAIT_BUDGET_MS });
     const [popup] = await Promise.all([
-      context.waitForEvent("page", { timeout: 5_000 }),
+      context.waitForEvent("page", { timeout: WAIT_BUDGET_MS }),
       page.getByTestId("entity-create-cta").click(),
     ]);
     await popup.waitForLoadState("domcontentloaded");
-    await expect(popup.getByTestId("entity-form-surface")).toBeVisible({ timeout: 5_000 });
+    await expect(popup.getByTestId("entity-form-surface")).toBeVisible({ timeout: WAIT_BUDGET_MS });
     const submit = popup.getByTestId("entity-form-submit");
 
     // 1. Untouched → disabled (no taint yet, regardless of validity).
@@ -97,7 +98,7 @@ test.describe("entity-form submit gating", () => {
 
     const postCapture = popup.waitForResponse(
       (r) => r.url().includes("/entities/job_trigger") && r.request().method() === "POST",
-      { timeout: 5_000 },
+      { timeout: WAIT_BUDGET_MS },
     );
     await submit.click();
     const postRes = await postCapture;
@@ -106,7 +107,7 @@ test.describe("entity-form submit gating", () => {
       console.log("POST RES:", (await postRes.text()).slice(0, 2000));
     }
     expect(postRes.status()).toBe(201);
-    await popup.waitForEvent("close", { timeout: 5_000 });
+    await popup.waitForEvent("close", { timeout: WAIT_BUDGET_MS });
     expect(popup.isClosed()).toBeTruthy();
 
     const api = page.request;

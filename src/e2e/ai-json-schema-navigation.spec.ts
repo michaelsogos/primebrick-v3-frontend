@@ -27,6 +27,7 @@ import { mergeTestScoreTurns, type E2ETurn } from "./helpers/test-scores";
 import { getSharedContext, focusedPage } from "./helpers/edge-context";
 
 import { extJsonParse } from '@primebrick/core/ext-json';
+import { WAIT_BUDGET_MS } from "./helpers/wait-budget";
 const BASE_URL = process.env.PLAYWRIGHT_BASE_URL ?? "http://localhost:5173";
 const PAGE_URL = `${BASE_URL}/system/settings/configurations/create`;
 const PREFIX = "smart-json-ai";
@@ -46,7 +47,7 @@ async function poll<T>(fn: () => Promise<T | null>, what: string, maxRetries = 6
 async function waitVisible(locator: ReturnType<Page["locator"]>, what: string, maxRetries = 6): Promise<void> {
   for (let i = 0; i < maxRetries; i++) {
     try {
-      await locator.waitFor({ state: "visible", timeout: 5000 });
+      await locator.waitFor({ state: "visible", timeout: WAIT_BUDGET_MS });
       return;
     } catch {
       if (i === maxRetries - 1) throw new Error(`Timeout waiting for ${what} (${maxRetries * 5}s)`);
@@ -280,7 +281,7 @@ test.describe("JSON-schema assistant — topic navigation sweep", () => {
       for (let i = 0; i < 6; i++) {
         await page.locator('[data-testid="tcb-ai-assistant-cta"]').click().catch(() => {});
         try {
-          await panel.waitFor({ state: "visible", timeout: 5000 });
+          await panel.waitFor({ state: "visible", timeout: WAIT_BUDGET_MS });
           break;
         } catch {
           if (i === 5) throw new Error("Timeout waiting for smart-json-ai-panel (30s)");
@@ -381,7 +382,7 @@ test.describe("JSON-schema assistant — topic navigation sweep", () => {
         const want = expectedKind(node);
         const before = await outcomeCounts(page);
         const t0 = Date.now();
-        await cards.nth(i).click({ timeout: 5000 });
+        await cards.nth(i).click({ timeout: WAIT_BUDGET_MS });
         // Outcome evidence: a new outcome element appears (cascade/picker/
         // values/config-card). Model-bound leaves share the 30s cap.
         let outcome = await poll(async () => {

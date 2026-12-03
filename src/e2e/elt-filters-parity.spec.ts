@@ -1,6 +1,7 @@
 import { test, expect, type Page } from "@playwright/test";
 import { extJsonParse } from "@primebrick/core/ext-json";
 import { loginAsTestAdmin } from "./helpers/admin-login";
+import { WAIT_BUDGET_MS } from "./helpers/wait-budget";
 
 /**
  * elt-filters-widget-parity — the filters sheet mounts the SAME controls
@@ -42,7 +43,7 @@ async function openFiltersSheet(page: Page) {
   // Some pages carry a second "Filters" affordance (e.g. filter-bar chips)
   // — the toolbar toggle is the first.
   await page.getByRole("button", { name: "Filters", exact: true }).first().click();
-  await expect(page.getByTestId("filters-apply")).toBeVisible({ timeout: 5_000 });
+  await expect(page.getByTestId("filters-apply")).toBeVisible({ timeout: WAIT_BUDGET_MS });
 }
 
 /** The PrimeField control wired to a label's `for` — the structural id pair. */
@@ -50,7 +51,7 @@ async function labeledControl(page: Page, labelText: RegExp) {
   // The sheet content renders once entity meta resolves — under a loaded
   // suite the label can lag the footer apply button by a beat.
   const label = page.locator("label", { hasText: labelText }).first();
-  await expect(label).toBeVisible({ timeout: 5_000 });
+  await expect(label).toBeVisible({ timeout: WAIT_BUDGET_MS });
   const id = await label.getAttribute("for");
   expect(id).toBeTruthy();
   return { label, control: page.locator(`[id="${id}"]`) };
@@ -63,7 +64,7 @@ test.describe("elt filters widget parity", () => {
 
   test("standard tab — census subject column renders the governed combo", async ({ page }) => {
     await page.goto(TRIGGERS, { waitUntil: "domcontentloaded" });
-    await expect(page.locator("table tbody tr").first()).toBeVisible({ timeout: 5_000 });
+    await expect(page.locator("table tbody tr").first()).toBeVisible({ timeout: WAIT_BUDGET_MS });
     await openFiltersSheet(page);
 
     // event_subject ("Listening Event") — options_source:"census.emits".
@@ -77,7 +78,7 @@ test.describe("elt filters widget parity", () => {
     // Census emits carry the detailed anatomy — the raw subject is the
     // option's secondary line (dotted NATS shape).
     const popover = page.locator("[data-popover-content], [cmdk-list]").last();
-    await expect(popover).toBeVisible({ timeout: 5_000 });
+    await expect(popover).toBeVisible({ timeout: WAIT_BUDGET_MS });
     await expect(popover.getByText(/\w+\.\w+/).first()).toBeVisible();
     await page.keyboard.press("Escape");
   });
@@ -85,7 +86,7 @@ test.describe("elt filters widget parity", () => {
   test("standard tab — badge multi applies as op=IN with repeated value[]", async ({ page }) => {
     const urls = watchList(page, "job_trigger");
     await page.goto(TRIGGERS, { waitUntil: "domcontentloaded" });
-    await expect(page.locator("table tbody tr").first()).toBeVisible({ timeout: 5_000 });
+    await expect(page.locator("table tbody tr").first()).toBeVisible({ timeout: WAIT_BUDGET_MS });
     await openFiltersSheet(page);
 
     // run_as ("Run As") — badge multi ComboSelect.
@@ -93,7 +94,7 @@ test.describe("elt filters widget parity", () => {
     await expect(control).toHaveAttribute("role", "combobox");
     await control.click();
     const popover = page.locator("[data-popover-content], [cmdk-list]").last();
-    await expect(popover).toBeVisible({ timeout: 5_000 });
+    await expect(popover).toBeVisible({ timeout: WAIT_BUDGET_MS });
     // run_as badge vocab: system / originator / author — labels resolve to
     // System / User Event / Trigger Owner; pick two.
     await popover.getByText(/^System$/i).first().click();
@@ -116,7 +117,7 @@ test.describe("elt filters widget parity", () => {
   test("standard tab — boolean column renders tri-state and applies =true", async ({ page }) => {
     const urls = watchList(page, "user_profile");
     await page.goto(USERS, { waitUntil: "domcontentloaded" });
-    await expect(page.locator("table tbody tr").first()).toBeVisible({ timeout: 5_000 });
+    await expect(page.locator("table tbody tr").first()).toBeVisible({ timeout: WAIT_BUDGET_MS });
     await openFiltersSheet(page);
 
     // suspended — the boolean tri-state group.
@@ -139,7 +140,7 @@ test.describe("elt filters widget parity", () => {
       if (req.url().includes("/entities/user_profile/audit-actors")) actorUrls.push(req.url());
     });
     await page.goto(USERS, { waitUntil: "domcontentloaded" });
-    await expect(page.locator("table tbody tr").first()).toBeVisible({ timeout: 5_000 });
+    await expect(page.locator("table tbody tr").first()).toBeVisible({ timeout: WAIT_BUDGET_MS });
     await openFiltersSheet(page);
 
     // created_by — options_source:"audit.actors": the table's own writers,
@@ -147,12 +148,12 @@ test.describe("elt filters widget parity", () => {
     const { control } = await labeledControl(page, /created.?by/i);
     await expect(control).toHaveAttribute("role", "combobox");
     // Mounting the control fetches the governed vocabulary endpoint.
-    await expect.poll(() => actorUrls.length, { timeout: 5_000 }).toBeGreaterThan(0);
+    await expect.poll(() => actorUrls.length, { timeout: WAIT_BUDGET_MS }).toBeGreaterThan(0);
   });
 
   test("datetime columns are advanced-only — ranges live in criteria, not quick-filters", async ({ page }) => {
     await page.goto(TRIGGERS, { waitUntil: "domcontentloaded" });
-    await expect(page.locator("table tbody tr").first()).toBeVisible({ timeout: 5_000 });
+    await expect(page.locator("table tbody tr").first()).toBeVisible({ timeout: WAIT_BUDGET_MS });
     await openFiltersSheet(page);
 
     // last_run/next_run (datetime) — a same-instant equality quick-filter
@@ -165,13 +166,13 @@ test.describe("elt filters widget parity", () => {
     const fieldId = await fieldLabel.getAttribute("for");
     await page.locator(`[id="${fieldId}"]`).click();
     const popover = page.locator("[data-popover-content], [cmdk-list]").last();
-    await expect(popover.getByText(/last.?run/i).first()).toBeVisible({ timeout: 5_000 });
+    await expect(popover.getByText(/last.?run/i).first()).toBeVisible({ timeout: WAIT_BUDGET_MS });
     await page.keyboard.press("Escape");
   });
 
   test("numeric columns are advanced-only — `>`/`BETWEEN` live in criteria, not quick-filters", async ({ page }) => {
     await page.goto(TRIGGERS, { waitUntil: "domcontentloaded" });
-    await expect(page.locator("table tbody tr").first()).toBeVisible({ timeout: 5_000 });
+    await expect(page.locator("table tbody tr").first()).toBeVisible({ timeout: WAIT_BUDGET_MS });
     await openFiltersSheet(page);
 
     // runs (ref_count) — a bare `=` quick-filter is rarely the question;
@@ -186,9 +187,9 @@ test.describe("elt filters widget parity", () => {
     const fieldId = await fieldLabel.getAttribute("for");
     await page.locator(`[id="${fieldId}"]`).click();
     const popover = page.locator("[data-popover-content], [cmdk-list]").last();
-    await expect(popover.getByText(/^runs$/i).first()).toBeVisible({ timeout: 5_000 });
+    await expect(popover.getByText(/^runs$/i).first()).toBeVisible({ timeout: WAIT_BUDGET_MS });
     await popover.getByText(/^runs$/i).first().click();
-    await expect(page.locator('[role="spinbutton"]').first()).toBeVisible({ timeout: 5_000 });
+    await expect(page.locator('[role="spinbutton"]').first()).toBeVisible({ timeout: WAIT_BUDGET_MS });
     await page.keyboard.press("Escape");
   });
 
@@ -212,7 +213,7 @@ test.describe("elt filters widget parity", () => {
       }
     });
     await page.goto(TRIGGERS, { waitUntil: "domcontentloaded" });
-    await expect(page.locator("table tbody tr").first()).toBeVisible({ timeout: 5_000 });
+    await expect(page.locator("table tbody tr").first()).toBeVisible({ timeout: WAIT_BUDGET_MS });
     await openFiltersSheet(page);
 
     const { control } = await labeledControl(page, /created.?by/i);
@@ -224,7 +225,7 @@ test.describe("elt filters widget parity", () => {
     // live one in the DOM.
     await expect.poll(() => census.length).toBeGreaterThan(0);
     await expect
-      .poll(async () => page.evaluate((el) => el!.isConnected, handle), { timeout: 5_000 })
+      .poll(async () => page.evaluate((el) => el!.isConnected, handle), { timeout: WAIT_BUDGET_MS })
       .toBe(true);
     const nodeAlive = await page.evaluate((el) => el!.isConnected, handle);
     expect(
@@ -234,7 +235,7 @@ test.describe("elt filters widget parity", () => {
 
     await control.click();
     const popover = page.locator("[data-popover-content], [cmdk-list]").last();
-    await expect(popover).toBeVisible({ timeout: 5_000 });
+    await expect(popover).toBeVisible({ timeout: WAIT_BUDGET_MS });
     const list = popover.locator('[data-slot="command-list"]');
     const rows = () => list.locator('[data-slot="command-item"]');
 
@@ -248,9 +249,9 @@ test.describe("elt filters widget parity", () => {
     const fragment = resolved!.label.slice(0, Math.max(4, Math.ceil(resolved!.label.length / 2)));
     await popover.locator("input").first().fill(fragment);
     await expect
-      .poll(() => census.some((c) => decodeURIComponent(c.url).includes("search=")), { timeout: 5_000 })
+      .poll(() => census.some((c) => decodeURIComponent(c.url).includes("search=")), { timeout: WAIT_BUDGET_MS })
       .toBe(true);
-    await expect(rows().getByText(resolved!.label, { exact: true }).first()).toBeVisible({ timeout: 5_000 });
+    await expect(rows().getByText(resolved!.label, { exact: true }).first()).toBeVisible({ timeout: WAIT_BUDGET_MS });
 
     // — uuid contract over ALL rendered rows ————————————————————————
     const wireByValue = new Map(page1.map((i) => [i.value, i.label]));
@@ -269,7 +270,7 @@ test.describe("elt filters widget parity", () => {
 
     // — scroll-to-find —————————————————————————————————————————
     await popover.locator("input").first().fill("");
-    await expect.poll(async () => rows().count(), { timeout: 5_000 }).toBeGreaterThan(10);
+    await expect.poll(async () => rows().count(), { timeout: WAIT_BUDGET_MS }).toBeGreaterThan(10);
     // an item deep in page 1 — beyond the initial render window — is the
     // reach target; scroll the REAL user way (wheel over the list).
     const deep = page1[Math.min(30, page1.length - 1)];
@@ -293,7 +294,7 @@ test.describe("elt filters widget parity", () => {
 
   test("standard tab — help icon exists only where the meta declares it", async ({ page }) => {
     await page.goto(USERS, { waitUntil: "domcontentloaded" });
-    await expect(page.locator("table tbody tr").first()).toBeVisible({ timeout: 5_000 });
+    await expect(page.locator("table tbody tr").first()).toBeVisible({ timeout: WAIT_BUDGET_MS });
     await openFiltersSheet(page);
 
     // suspended: no tooltip metadata → NO help control
@@ -308,7 +309,7 @@ test.describe("elt filters widget parity", () => {
   test("standard tab — entity ref column opens a paged combo fed by /list", async ({ page }) => {
     const urls = watchList(page, "job_schedule");
     await page.goto(RUNS, { waitUntil: "domcontentloaded" });
-    await expect(page.locator("table tbody tr").first()).toBeVisible({ timeout: 5_000 });
+    await expect(page.locator("table tbody tr").first()).toBeVisible({ timeout: WAIT_BUDGET_MS });
     await openFiltersSheet(page);
 
     // job_run.schedule (ref → job_schedule) — labeled "Scheduler"; the
@@ -323,14 +324,14 @@ test.describe("elt filters widget parity", () => {
       .toBe(true);
     await control.click();
     const popover = page.locator("[data-popover-content], [cmdk-list]").last();
-    await expect(popover).toBeVisible({ timeout: 5_000 });
+    await expect(popover).toBeVisible({ timeout: WAIT_BUDGET_MS });
     await page.keyboard.press("Escape");
   });
 
   test("advanced tab — options_source criterion applies as op= (not ILIKE)", async ({ page }) => {
     const urls = watchList(page, "job_trigger");
     await page.goto(TRIGGERS, { waitUntil: "domcontentloaded" });
-    await expect(page.locator("table tbody tr").first()).toBeVisible({ timeout: 5_000 });
+    await expect(page.locator("table tbody tr").first()).toBeVisible({ timeout: WAIT_BUDGET_MS });
     await openFiltersSheet(page);
 
     await page.getByTestId("filters-mode-advanced").click();
@@ -351,9 +352,9 @@ test.describe("elt filters widget parity", () => {
     const opId = await opLabel.getAttribute("for");
     await page.locator(`[id="${opId}"]`).click();
     const opPopover = page.locator("[data-popover-content], [cmdk-list]").last();
-    await expect(opPopover).toBeVisible({ timeout: 5_000 });
+    await expect(opPopover).toBeVisible({ timeout: WAIT_BUDGET_MS });
     const opRows = opPopover.locator("[cmdk-item], [role='option']");
-    await expect(opRows).toHaveCount(4, { timeout: 5_000 });
+    await expect(opRows).toHaveCount(4, { timeout: WAIT_BUDGET_MS });
     await page.keyboard.press("Escape");
 
     // Value → first census emit offered (multi combo on the filter surface).
@@ -383,7 +384,7 @@ test.describe("elt filters widget parity", () => {
 
   test("advanced tab — field picker options carry the type icon (metaColumnIcon wiring)", async ({ page }) => {
     await page.goto(TRIGGERS, { waitUntil: "domcontentloaded" });
-    await expect(page.locator("table tbody tr").first()).toBeVisible({ timeout: 5_000 });
+    await expect(page.locator("table tbody tr").first()).toBeVisible({ timeout: WAIT_BUDGET_MS });
     await openFiltersSheet(page);
     await page.getByTestId("filters-mode-advanced").click();
 
@@ -391,13 +392,13 @@ test.describe("elt filters widget parity", () => {
     const fieldId = await fieldLabel.getAttribute("for");
     await page.locator(`[id="${fieldId}"]`).click();
     const popover = page.locator("[data-popover-content], [cmdk-list]").last();
-    await expect(popover).toBeVisible({ timeout: 5_000 });
+    await expect(popover).toBeVisible({ timeout: WAIT_BUDGET_MS });
 
     // EVERY option row carries a leading svg glyph — the declared metadata
     // icon or the type-derived fallback; a bare text row is the regression
     // this wiring closes (user-reported: no icons in the field dropdown).
     const rows = popover.locator("[cmdk-item], [role='option']");
-    await expect(rows.first()).toBeVisible({ timeout: 5_000 });
+    await expect(rows.first()).toBeVisible({ timeout: WAIT_BUDGET_MS });
     const count = await rows.count();
     expect(count).toBeGreaterThan(3);
     for (let i = 0; i < count; i++) {
@@ -412,7 +413,7 @@ test.describe("elt filters widget parity", () => {
     // to appear (thousands of `.entities.` rows mounted synchronously —
     // zero network involved); the render window makes open instant.
     await page.goto("/crm/settings/sequences", { waitUntil: "domcontentloaded" });
-    await expect(page.locator("table tbody tr").first()).toBeVisible({ timeout: 5_000 });
+    await expect(page.locator("table tbody tr").first()).toBeVisible({ timeout: WAIT_BUDGET_MS });
     await openFiltersSheet(page);
     await page.getByTestId("filters-mode-advanced").click();
 
@@ -437,17 +438,17 @@ test.describe("elt filters widget parity", () => {
     // large-vocabulary surface: the cap must hold, the hint must tell the
     // user the list did not end, and scrolling must disclose more rows.
     await page.goto("/crm/settings/sequences", { waitUntil: "domcontentloaded" });
-    await expect(page.locator("table tbody tr").first()).toBeVisible({ timeout: 5_000 });
+    await expect(page.locator("table tbody tr").first()).toBeVisible({ timeout: WAIT_BUDGET_MS });
     await openFiltersSheet(page);
 
     const { control } = await labeledControl(page, /time.?zone|fuso/i);
     await expect(control).toHaveAttribute("role", "combobox");
     await control.click();
     const popover = page.locator("[data-popover-content], [cmdk-list]").last();
-    await expect(popover).toBeVisible({ timeout: 5_000 });
+    await expect(popover).toBeVisible({ timeout: WAIT_BUDGET_MS });
 
     const rows = popover.locator("[cmdk-item], [role='option']");
-    await expect(rows.first()).toBeVisible({ timeout: 5_000 });
+    await expect(rows.first()).toBeVisible({ timeout: WAIT_BUDGET_MS });
     const initialCount = await rows.count();
     // The cap (50) bounds the initial mount — hundreds of rows here would
     // be the synchronous-mount regression back.

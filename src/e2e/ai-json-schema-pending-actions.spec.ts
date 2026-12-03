@@ -27,6 +27,7 @@ import { mergeTestScoreTurns, type E2ETurn } from "./helpers/test-scores";
 import { getSharedContext, focusedPage } from "./helpers/edge-context";
 
 import { extJsonStringify, extJsonParse } from '@primebrick/core/ext-json';
+import { WAIT_BUDGET_MS } from "./helpers/wait-budget";
 const BASE_URL = process.env.PLAYWRIGHT_BASE_URL ?? "http://localhost:5173";
 const PAGE_URL = `${BASE_URL}/system/settings/configurations/create`;
 const PREFIX = "smart-json-ai";
@@ -221,7 +222,7 @@ test.describe("JSON-schema assistant — pending-action false pick", () => {
       for (let i = 0; i < 6; i++) {
         await page.locator('[data-testid="tcb-ai-assistant-cta"]').click().catch(() => {});
         try {
-          await panel.waitFor({ state: "visible", timeout: 5000 });
+          await panel.waitFor({ state: "visible", timeout: WAIT_BUDGET_MS });
           break;
         } catch {
           if (i === 5) throw new Error("Timeout waiting for smart-json-ai-panel (30s)");
@@ -311,7 +312,7 @@ test.describe("JSON-schema assistant — pending-action false pick", () => {
 
       const container = choices(page).last();
       const before = await choices(page).count();
-      await container.locator(`[data-testid="${PREFIX}-topic"]`).nth(cardIdx).click({ timeout: 5000 });
+      await container.locator(`[data-testid="${PREFIX}-topic"]`).nth(cardIdx).click({ timeout: WAIT_BUDGET_MS });
       log(`  clicked topic "${node.title}" (depth ${depth})`);
 
       if (depth < segs.length - 1) {
@@ -327,7 +328,7 @@ test.describe("JSON-schema assistant — pending-action false pick", () => {
         );
         // value_options = [false, true] — True is the affirmative pick.
         const trueIdx = (target.value_options as unknown[]).indexOf(true);
-        await values.locator(`[data-testid="${PREFIX}-value"]`).nth(trueIdx).click({ timeout: 5000 });
+        await values.locator(`[data-testid="${PREFIX}-value"]`).nth(trueIdx).click({ timeout: WAIT_BUDGET_MS });
         log(`  clicked value "True" (index ${trueIdx})`);
       }
     }
@@ -449,7 +450,7 @@ test.describe("JSON-schema assistant — pending-action false pick", () => {
       expect(ci, `ancestor ${np} not among rendered siblings`).toBeGreaterThanOrEqual(0);
       const container = choices(page).last();
       const before = await choices(page).count();
-      await container.locator(`[data-testid="${PREFIX}-topic"]`).nth(ci).click({ timeout: 5000 });
+      await container.locator(`[data-testid="${PREFIX}-topic"]`).nth(ci).click({ timeout: WAIT_BUDGET_MS });
       if (d < kSegs.length - 1) {
         await poll(async () => ((await choices(page).count()) > before ? true : null), `cascade for ${np}`);
         kSiblings = nd.children;

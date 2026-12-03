@@ -14,6 +14,7 @@
 
 import { test, expect } from "@playwright/test";
 import { loginAsTestAdmin } from "./helpers/admin-login";
+import { WAIT_BUDGET_MS } from "./helpers/wait-budget";
 
 test.describe("deletion filter persistence", () => {
   test("ELT: deleted-mode selection survives reload", async ({ page }) => {
@@ -124,7 +125,7 @@ test.describe("pagination + search persistence", () => {
     // Hydration evidence local to this surface: the first data row renders
     // only after meta+list load — far past hydration. (The /system/ nav-link
     // gate from the doctrine does not apply to module pages like /crm/*.)
-    await page.locator("table tbody tr").first().waitFor({ state: "visible", timeout: 5_000 });
+    await page.locator("table tbody tr").first().waitFor({ state: "visible", timeout: WAIT_BUDGET_MS });
 
     const next = page.getByTestId("elt-page-next");
     const status = page.getByTestId("elt-pagination-status");
@@ -164,11 +165,11 @@ test.describe("pagination + search persistence", () => {
           el.dispatchEvent(new Event("input", { bubbles: true }));
         });
         return page.evaluate(() => sessionStorage.getItem("pb:customers:list:search"));
-      }, { timeout: 5_000 })
+      }, { timeout: WAIT_BUDGET_MS })
       .toBe("admin-seed");
     // appliedSearch is debounced — wait until the store write lands
     await expect
-      .poll(async () => page.evaluate(() => sessionStorage.getItem("pb:customers:list:search")), { timeout: 5000 })
+      .poll(async () => page.evaluate(() => sessionStorage.getItem("pb:customers:list:search")), { timeout: WAIT_BUDGET_MS })
       .toBe("admin-seed");
 
     await page.reload();

@@ -1,6 +1,7 @@
 import { extJsonStringify, extJsonParse } from "@primebrick/core/ext-json";
 import { test, expect, type Page, type Route } from "@playwright/test";
 import { loginAsTestAdmin } from "./helpers/admin-login";
+import { WAIT_BUDGET_MS } from "./helpers/wait-budget";
 
 // Shared Edge session + one ephemeral actor: parallel workers race the same
 // login surface. Vendor drift is sequential user evidence, never concurrency.
@@ -72,7 +73,7 @@ test.describe("vendor drift proportionality — runtime never brutal", () => {
     await expect(
       page.locator(REMOTE_CONTENT),
       "the page mounts despite @primebrick minor drift — runtime never blocks our libs",
-    ).toBeVisible({ timeout: 5_000 });
+    ).toBeVisible({ timeout: WAIT_BUDGET_MS });
     expect(await page.locator(REMOTE_ERROR).count(), "no vendor error panel for @primebrick drift").toBe(0);
   });
 
@@ -82,7 +83,7 @@ test.describe("vendor drift proportionality — runtime never brutal", () => {
     await expect(
       page.locator(REMOTE_CONTENT),
       "the page mounts despite a svelte patch drift",
-    ).toBeVisible({ timeout: 5_000 });
+    ).toBeVisible({ timeout: WAIT_BUDGET_MS });
     expect(await page.locator(REMOTE_ERROR).count(), "no vendor error panel for patch drift").toBe(0);
   });
 
@@ -93,7 +94,7 @@ test.describe("vendor drift proportionality — runtime never brutal", () => {
     await expect(
       errorPanel,
       "svelte minor drift keeps the runtime block — internal API shapes genuinely change",
-    ).toBeVisible({ timeout: 5_000 });
+    ).toBeVisible({ timeout: WAIT_BUDGET_MS });
     await expect(errorPanel).toHaveAttribute("data-error-kind", "vendor");
     // The content container is always in the DOM (binds before import resolves)
     // — the truthful assertion is that it stays hidden and empty behind the block.

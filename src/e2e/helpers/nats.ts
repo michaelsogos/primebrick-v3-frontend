@@ -23,6 +23,7 @@
 import { connect, headers as natsHeaders, type NatsConnection, type MsgHdrs } from "@nats-io/transport-node";
 import { jetstream, jetstreamManager, JetStreamApiError, AckPolicy, type JetStreamClient, type JetStreamManager } from "@nats-io/jetstream";
 import { extJsonParse, extJsonStringify } from "@primebrick/core/ext-json";
+import { WAIT_BUDGET_MS } from "./wait-budget";
 
 // Re-exported for spec files that assert on nats payloads — one codec,
 // no local re-implementation.
@@ -46,7 +47,7 @@ let jsm: JetStreamManager | null = null;
 export async function getNats(): Promise<NatsConnection> {
   if (nc) return nc;
   const url = process.env.E2E_NATS_URL ?? "nats://127.0.0.1:4222";
-  nc = await connect({ servers: url, timeout: 5_000 });
+  nc = await connect({ servers: url, timeout: WAIT_BUDGET_MS });
   js = jetstream(nc);
   jsm = await jetstreamManager(nc);
   return nc;

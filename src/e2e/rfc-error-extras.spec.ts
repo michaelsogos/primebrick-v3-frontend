@@ -12,6 +12,7 @@ import { test, expect } from "@playwright/test";
 import { loginAsTestAdmin } from "./helpers/admin-login";
 
 import { extJsonStringify } from '@primebrick/core/ext-json';
+import { WAIT_BUDGET_MS } from "./helpers/wait-budget";
 test.describe("rfc error extras (entity list)", () => {
   test("list 400 surfaces extra.issues in the error detail dialog", async ({ page }) => {
     await loginAsTestAdmin(page);
@@ -53,10 +54,10 @@ test.describe("rfc error extras (entity list)", () => {
     // wait for the reactive "1" badge first (proves the error landed AND
     // the topbar is hydrated enough to handle the open click).
     const errorsToggle = page.getByRole("button", { name: "Errors", exact: true });
-    await expect(errorsToggle).toContainText("1", { timeout: 5_000 });
+    await expect(errorsToggle).toContainText("1", { timeout: WAIT_BUDGET_MS });
     await errorsToggle.click();
     const card = page.locator("text=VALIDATION_ERROR").first();
-    await expect(card).toBeVisible({ timeout: 5000 });
+    await expect(card).toBeVisible({ timeout: WAIT_BUDGET_MS });
 
     // `extra` present → the card offers the detail viewer CTA.
     await page.getByRole("button", { name: "View Details" }).first().click();

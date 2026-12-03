@@ -21,6 +21,7 @@
  */
 import { test, expect } from "@playwright/test";
 import { loginAsTestAdmin } from "./helpers/admin-login";
+import { WAIT_BUDGET_MS } from "./helpers/wait-budget";
 
 test.describe("Typed configuration values", () => {
   test.beforeEach(async ({ page }) => {
@@ -33,7 +34,7 @@ test.describe("Typed configuration values", () => {
     // Wait for the config list to hydrate — at least one config row should appear.
     // The security page always has reserved rows (oidc_issuer_url, etc.).
     await expect(page.locator("[data-testid^='config-row-']").first()).toBeVisible({
-      timeout: 5_000,
+      timeout: WAIT_BUDGET_MS,
     });
   });
 
@@ -42,7 +43,7 @@ test.describe("Typed configuration values", () => {
 
     // Wait for hydration
     await expect(page.locator("[data-testid^='config-row-']").first()).toBeVisible({
-      timeout: 5_000,
+      timeout: WAIT_BUDGET_MS,
     });
 
     // At least one numeric input should be present for bigint-typed entries
@@ -59,7 +60,7 @@ test.describe("Typed configuration values", () => {
     await page.goto("/system/settings/configurations", { waitUntil: "domcontentloaded" });
 
     await expect(page.locator("[data-testid^='config-row-']").first()).toBeVisible({
-      timeout: 5_000,
+      timeout: WAIT_BUDGET_MS,
     });
 
     // Boolean-typed entries render as switches
@@ -74,7 +75,7 @@ test.describe("Typed configuration values", () => {
     await page.goto("/system/settings/configurations", { waitUntil: "domcontentloaded" });
 
     await expect(page.locator("[data-testid^='config-row-']").first()).toBeVisible({
-      timeout: 5_000,
+      timeout: WAIT_BUDGET_MS,
     });
 
     // Secret-typed entries (oidc_client_secret, service_client_shield_secret) render as password inputs
@@ -89,7 +90,7 @@ test.describe("Typed configuration values", () => {
     await page.goto("/system/settings/configurations", { waitUntil: "domcontentloaded" });
 
     await expect(page.locator("[data-testid^='config-row-']").first()).toBeVisible({
-      timeout: 5_000,
+      timeout: WAIT_BUDGET_MS,
     });
 
     // Reserved rows should not have a delete button (reserved = not deletable)

@@ -2,6 +2,7 @@ import { test, expect } from "@playwright/test";
 import { loginAsTestAdmin } from "./helpers/admin-login";
 import { getPool } from "./helpers/db";
 import { extJsonStringify } from "@primebrick/core";
+import { WAIT_BUDGET_MS } from "./helpers/wait-budget";
 
 /**
  * `@IanaOf` — the coordinated datetime-iana pair, the end-user contract
@@ -42,7 +43,7 @@ test.describe("crm onboarding pair — one widget, atomic write, write-once free
     await expect(
       onboardingField,
       "the onboarding pair renders as ONE coordinated field in the form",
-    ).toBeVisible({ timeout: 5000 });
+    ).toBeVisible({ timeout: WAIT_BUDGET_MS });
     await expect(
       page.getByTestId("entity-form-field-onboarding_time_zone"),
       "the IANA column never renders as its own form input — the widget owns it",
@@ -58,18 +59,18 @@ test.describe("crm onboarding pair — one widget, atomic write, write-once free
     // ComboSelect dropdown options are command-items — the wheel picker's
     // items share role="option", so dropdown interactions always scope to
     // the ComboSelect anatomy.
-    await page.locator('[data-slot="command-item"]:visible').first().waitFor({ timeout: 5000 });
+    await page.locator('[data-slot="command-item"]:visible').first().waitFor({ timeout: WAIT_BUDGET_MS });
     await page.locator('[data-slot="command-item"]:visible').filter({ hasText: /privat/i }).first().click();
     const qualField = page.getByTestId("entity-form-field-qualification_uuid");
     await qualField.locator('[role="combobox"]').first().click();
-    await page.locator('[data-slot="command-item"]:visible').first().waitFor({ timeout: 5000 });
+    await page.locator('[data-slot="command-item"]:visible').first().waitFor({ timeout: WAIT_BUDGET_MS });
     await page.locator('[data-slot="command-item"]:visible').first().click();
     await page.getByTestId("entity-form-field-display_name").locator("input").first().fill(NAME);
     // Status is required — combobox interaction exactly like the end user
     // (same proven pattern as crm-customers-autowire).
     await page.getByTestId("entity-form-field-status").locator('[role="combobox"]').click();
     const activeOption = page.getByRole("option", { name: "Active", exact: true });
-    await expect(activeOption.first()).toBeVisible({ timeout: 5000 });
+    await expect(activeOption.first()).toBeVisible({ timeout: WAIT_BUDGET_MS });
     await activeOption.first().click();
 
     // ── Phase 2 — the pick through the widget's real anatomy: the user
@@ -82,7 +83,7 @@ test.describe("crm onboarding pair — one widget, atomic write, write-once free
     const popover = page
       .locator('[data-slot="popover-content"]')
       .filter({ has: page.locator('[data-slot="wheel-picker"]') });
-    await expect(popover, "the date picker popover opens").toBeVisible({ timeout: 5000 });
+    await expect(popover, "the date picker popover opens").toBeVisible({ timeout: WAIT_BUDGET_MS });
     // The timezone combo inside the popover is addressable by its kebab
     // testid — the contract the revert accidentally rolled back (the fix
     // existed as 0488b2f and was lost restoring the pre-inline state).
@@ -92,7 +93,7 @@ test.describe("crm onboarding pair — one widget, atomic write, write-once free
     await expect(
       popover.getByTestId("date-wheel-picker-timezone"),
       "the timezone combo exposes its data-testid in the DOM — kebab-case contract",
-    ).toBeVisible({ timeout: 5000 });
+    ).toBeVisible({ timeout: WAIT_BUDGET_MS });
     await popover.locator("button[aria-pressed]").first().click();
     // The component's documented keyboard contract: ↑/↓ step the focused
     // wheel column, Enter confirms the dropdown (same as the Done CTA).
@@ -102,7 +103,7 @@ test.describe("crm onboarding pair — one widget, atomic write, write-once free
     // arrow (proven GREEN in elt-overlay-keyboard-scope).
     await page.keyboard.press("ArrowDown");
     await page.keyboard.press("Enter");
-    await expect(popover, "Enter confirms the pick and closes the popover").toBeHidden({ timeout: 5000 });
+    await expect(popover, "Enter confirms the pick and closes the popover").toBeHidden({ timeout: WAIT_BUDGET_MS });
 
     // Playwright actionability waits for the submit to enable — the evidence
     // that the composed pick committed into the record.
@@ -132,10 +133,10 @@ test.describe("crm onboarding pair — one widget, atomic write, write-once free
     await page.goto("/crm/customers", { waitUntil: "domcontentloaded" });
     await page.getByTestId("entity-search").locator("input").first().fill(NAME);
     const row = page.locator("tr", { hasText: NAME });
-    await expect(row.first()).toBeVisible({ timeout: 5000 });
+    await expect(row.first()).toBeVisible({ timeout: WAIT_BUDGET_MS });
     await row.first().dblclick();
     const sheet = page.getByTestId("entity-record-sheet");
-    await expect(sheet).toBeVisible({ timeout: 5000 });
+    await expect(sheet).toBeVisible({ timeout: WAIT_BUDGET_MS });
     // The record sheet opens READONLY by contract — edit mode is the pencil
     // toggle. Write-once freeze must hold INSIDE edit mode: the pair frozen,
     // every other field editable.
@@ -145,7 +146,7 @@ test.describe("crm onboarding pair — one widget, atomic write, write-once free
     await expect(
       frozenField.locator("[aria-disabled='true'], [disabled]").first(),
       "write-once: the pair is frozen forever once set — lifecycle, not security",
-    ).toBeVisible({ timeout: 5000 });
+    ).toBeVisible({ timeout: WAIT_BUDGET_MS });
     await expect(
       sheet.getByTestId("entity-form-field-display_name").locator("input").first(),
       "the freeze is per-pair, never per-form — every other field stays editable",
@@ -163,7 +164,7 @@ test("the iana-toggle CTA carries the design-system tooltip, never the native ti
     await expect(
       cta,
       "the iana-toggle CTA renders on the derived toggle column",
-    ).toBeVisible({ timeout: 5000 });
+    ).toBeVisible({ timeout: WAIT_BUDGET_MS });
 
     // The native surface is gone — no title attribute on the trigger.
     expect(
@@ -177,7 +178,7 @@ test("the iana-toggle CTA carries the design-system tooltip, never the native ti
     await expect(
       browserHint.first(),
       "hovering the CTA shows the seeded browser-mode copy in the rendered tooltip surface",
-    ).toBeVisible({ timeout: 5000 });
+    ).toBeVisible({ timeout: WAIT_BUDGET_MS });
 
     // Flip the mode — the copy follows the state, the contract survives the migration.
     await cta.click();
@@ -187,7 +188,7 @@ test("the iana-toggle CTA carries the design-system tooltip, never the native ti
     await expect(
       recordHint.first(),
       "after the mode flip the copy switches to the record-mode hint — mode-aware contract intact",
-    ).toBeVisible({ timeout: 5000 });
+    ).toBeVisible({ timeout: WAIT_BUDGET_MS });
   });
 
   test("pillar 4 — the list renders the zone-aware toggle column, the zone column hidden-by-default", async ({ page }) => {
@@ -211,7 +212,7 @@ test("the iana-toggle CTA carries the design-system tooltip, never the native ti
 
     await page.getByTestId("entity-search").locator("input").first().fill(NAME4);
     const row = page.locator("tr", { hasText: NAME4 });
-    await expect(row.first()).toBeVisible({ timeout: 5000 });
+    await expect(row.first()).toBeVisible({ timeout: WAIT_BUDGET_MS });
 
     // Browser mode (the default): the zone id is NOWHERE in the rendered
     // table — no zone column (hidden-by-default), no badge.
@@ -229,7 +230,7 @@ test("the iana-toggle CTA carries the design-system tooltip, never the native ti
     await expect(
       page.locator("table").first().getByText(zone, { exact: false }).first(),
       "record mode: the zone id badge renders with the stored IANA of the row",
-    ).toBeVisible({ timeout: 5000 });
+    ).toBeVisible({ timeout: WAIT_BUDGET_MS });
     const recordModeText = await row.first().innerText();
     expect(
       recordModeText,
@@ -274,7 +275,7 @@ test("the iana-toggle CTA carries the design-system tooltip, never the native ti
     await expect(
       page.getByTestId("columns-toggle-onboarding_time_zone"),
       "the zone column exists in the column selector — hidden-by-default, user-toggleable",
-    ).toBeVisible({ timeout: 5000 });
+    ).toBeVisible({ timeout: WAIT_BUDGET_MS });
   });
 
   test("tasks 12+13 — the pair widget trigger renders the SHORT shared-helper format and the selected IANA badge", async ({ page }) => {
@@ -301,15 +302,15 @@ test("the iana-toggle CTA carries the design-system tooltip, never the native ti
 
     await page.getByTestId("entity-search").locator("input").first().fill(`E2E IanaOf Trigger ${TS}`);
     const row = page.locator("tr", { hasText: `E2E IanaOf Trigger ${TS}` });
-    await expect(row.first()).toBeVisible({ timeout: 5000 });
+    await expect(row.first()).toBeVisible({ timeout: WAIT_BUDGET_MS });
     await row.first().dblclick();
     const sheet = page.getByTestId("entity-record-sheet");
-    await expect(sheet).toBeVisible({ timeout: 5000 });
+    await expect(sheet).toBeVisible({ timeout: WAIT_BUDGET_MS });
 
     const field = sheet.getByTestId("entity-form-field-onboarding_at");
-    await expect(field, "the pair widget renders in the sheet").toBeVisible({ timeout: 5000 });
+    await expect(field, "the pair widget renders in the sheet").toBeVisible({ timeout: WAIT_BUDGET_MS });
     const trigger = field.locator("button").first();
-    await expect(trigger, "the widget trigger renders").toBeVisible({ timeout: 5000 });
+    await expect(trigger, "the widget trigger renders").toBeVisible({ timeout: WAIT_BUDGET_MS });
     const triggerText = (await trigger.innerText()).replace(/s+/g, " ");
 
     // The month names as the user's own locale renders them — computed live,
@@ -335,7 +336,7 @@ test("the iana-toggle CTA carries the design-system tooltip, never the native ti
     await expect(
       trigger.getByText(zone, { exact: false }),
       "the selected IANA zone renders as a badge inside the trigger — visible without opening the popover",
-    ).toBeVisible({ timeout: 5000 });
+    ).toBeVisible({ timeout: WAIT_BUDGET_MS });
   });
 });
 

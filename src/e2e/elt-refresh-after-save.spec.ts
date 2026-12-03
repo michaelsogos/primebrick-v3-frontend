@@ -1,6 +1,7 @@
 import { test, expect } from "@playwright/test";
 import { loginAsTestAdmin } from "./helpers/admin-login";
 import { getPool } from "./helpers/db";
+import { WAIT_BUDGET_MS } from "./helpers/wait-budget";
 
 /**
  * ELT refresh after save — the end-user contract (arch-ianaof task 11):
@@ -37,34 +38,34 @@ test.describe("elt refresh after save — save closes the sheet and the list ref
 
     await page.getByTestId("entity-search").locator("input").first().fill(NAME);
     const row = page.locator("tr", { hasText: NAME });
-    await expect(row.first(), "the seeded row renders in the list").toBeVisible({ timeout: 5000 });
+    await expect(row.first(), "the seeded row renders in the list").toBeVisible({ timeout: WAIT_BUDGET_MS });
 
     // Open the record sheet, flip to edit, change the name.
     await row.first().dblclick();
     const sheet = page.getByTestId("entity-record-sheet");
-    await expect(sheet, "the record sheet opens").toBeVisible({ timeout: 5000 });
+    await expect(sheet, "the record sheet opens").toBeVisible({ timeout: WAIT_BUDGET_MS });
     const editToggle = page.getByTestId("entity-record-sheet-edit-toggle");
-    await expect(editToggle, "the pencil toggle is present before clicking").toBeVisible({ timeout: 5000 });
+    await expect(editToggle, "the pencil toggle is present before clicking").toBeVisible({ timeout: WAIT_BUDGET_MS });
     await editToggle.click();
     const nameInput = sheet.getByTestId("entity-form-field-display_name").locator("input").first();
-    await expect(nameInput, "the name input is editable before filling").toBeEditable({ timeout: 5000 });
+    await expect(nameInput, "the name input is editable before filling").toBeEditable({ timeout: WAIT_BUDGET_MS });
     const renamed = `${NAME} RENAMED`;
     await nameInput.fill(renamed);
 
     // Save — asserted visible AND enabled before the click, never blind.
     const submit = page.getByTestId("entity-form-submit");
-    await expect(submit, "the save CTA is visible").toBeVisible({ timeout: 5000 });
-    await expect(submit, "the save CTA is enabled — the form is dirty").toBeEnabled({ timeout: 5000 });
+    await expect(submit, "the save CTA is visible").toBeVisible({ timeout: WAIT_BUDGET_MS });
+    await expect(submit, "the save CTA is enabled — the form is dirty").toBeEnabled({ timeout: WAIT_BUDGET_MS });
     await submit.click();
 
     // The save CLOSES the sheet — the user lands back on the list.
-    await expect(sheet, "the save closes the sheet").toBeHidden({ timeout: 5000 });
+    await expect(sheet, "the save closes the sheet").toBeHidden({ timeout: WAIT_BUDGET_MS });
 
     // The end-user contract: the row in the list already shows the new value —
     // the designed refresh, never a manual reload.
     await expect(
       page.locator("tr", { hasText: renamed }).first(),
       "the list reflects the saved write immediately",
-    ).toBeVisible({ timeout: 5000 });
+    ).toBeVisible({ timeout: WAIT_BUDGET_MS });
   });
 });

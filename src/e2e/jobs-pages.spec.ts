@@ -2,6 +2,7 @@ import { test, expect } from "@playwright/test";
 import { loginAsTestAdmin } from "./helpers/admin-login";
 
 import { extJsonStringify, extJsonParse } from '@primebrick/core/ext-json';
+import { WAIT_BUDGET_MS } from "./helpers/wait-budget";
 /**
  * /system/job — the job module's pages E2E.
  *
@@ -612,7 +613,7 @@ test.describe("/system/job/* pages (module-owned)", () => {
       const nextBtn = page.getByTestId("elt-page-next");
       if (await nextBtn.isDisabled().catch(() => true)) break;
       await nextBtn.click();
-      await expect(page.locator("table tbody tr").first()).toBeVisible({ timeout: 5000 });
+      await expect(page.locator("table tbody tr").first()).toBeVisible({ timeout: WAIT_BUDGET_MS });
     }
     await expect(errBtn).toBeVisible({ timeout: 15000 });
     await errBtn.click();
@@ -728,8 +729,8 @@ test.describe("/system/job/* pages (module-owned)", () => {
     // Hydration gate — a sidebar link renders only post-onMount.
     await expect(
       page.locator("[data-sidebar='content'] a[href^='/system/']").first(),
-    ).toBeVisible({ timeout: 5000 });
-    await expect(page.locator("table")).toBeVisible({ timeout: 5000 });
+    ).toBeVisible({ timeout: WAIT_BUDGET_MS });
+    await expect(page.locator("table")).toBeVisible({ timeout: WAIT_BUDGET_MS });
 
     // The default outcome preset is `sent` (dispatched) — a possibly-empty
     // scope on this dataset. Switch to `all` so a run row exists to open.
@@ -744,14 +745,14 @@ test.describe("/system/job/* pages (module-owned)", () => {
       await allBtn.click();
       await expect(allBtn).toHaveAttribute("aria-pressed", "true", { timeout: 2000 });
     }).toPass({ timeout: 10000 });
-    await expect(page.locator("table tbody tr").first()).toBeVisible({ timeout: 5000 });
+    await expect(page.locator("table tbody tr").first()).toBeVisible({ timeout: WAIT_BUDGET_MS });
 
     // `version` is a hidden-but-toggleable audit column — surface it,
     // then click the v{n} badge cell: same entity.versionHistory payload
     // the record-sheet footer badge and row action build.
     await page.getByRole("button", { name: "Columns" }).first().click();
     const toggle = page.getByTestId("columns-toggle-version");
-    await expect(toggle).toBeVisible({ timeout: 5000 });
+    await expect(toggle).toBeVisible({ timeout: WAIT_BUDGET_MS });
     await toggle.click();
     await page.keyboard.press("Escape");
 
@@ -760,11 +761,11 @@ test.describe("/system/job/* pages (module-owned)", () => {
       .first()
       .locator("td button", { hasText: /^v\d+$/ })
       .first();
-    await expect(versionCell).toBeVisible({ timeout: 5000 });
+    await expect(versionCell).toBeVisible({ timeout: WAIT_BUDGET_MS });
     await versionCell.click();
 
     const disabled = page.getByTestId("version-history-disabled");
-    await expect(disabled).toBeVisible({ timeout: 5000 });
+    await expect(disabled).toBeVisible({ timeout: WAIT_BUDGET_MS });
     expect(auditRequests, "no /audit request may be issued").toEqual([]);
   });
 
@@ -1232,7 +1233,7 @@ test.describe("/system/job/* pages (module-owned)", () => {
       const nextBtn = page.getByTestId("elt-page-next");
       if (await nextBtn.isDisabled().catch(() => true)) break;
       await nextBtn.click();
-      await expect(page.locator("table tbody tr").first()).toBeVisible({ timeout: 5000 });
+      await expect(page.locator("table tbody tr").first()).toBeVisible({ timeout: WAIT_BUDGET_MS });
     }
     await expect(orphanRow, `orphan row served by API: ${servedProbe}`).toBeVisible({ timeout: 15000 });
     const orphanTrigger = orphanRow.getByTestId("ref-cell-trigger-text");

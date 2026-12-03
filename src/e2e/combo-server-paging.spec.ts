@@ -1,6 +1,7 @@
 import { test, expect, type Page } from "@playwright/test";
 import { extJsonParse } from "@primebrick/core/ext-json";
 import { loginAsTestAdmin } from "./helpers/admin-login";
+import { WAIT_BUDGET_MS } from "./helpers/wait-budget";
 
 /**
  * combo-server-paging — the END-USER results of the combo vertical
@@ -24,19 +25,19 @@ const TRIGGERS = "/system/job/job_triggers";
 
 async function openFiltersSheet(page: Page) {
   await page.getByRole("button", { name: "Filters", exact: true }).first().click();
-  await expect(page.getByTestId("filters-apply")).toBeVisible({ timeout: 5_000 });
+  await expect(page.getByTestId("filters-apply")).toBeVisible({ timeout: WAIT_BUDGET_MS });
 }
 
 async function openCreatedByCombo(page: Page) {
   await page.goto(TRIGGERS, { waitUntil: "domcontentloaded" });
-  await expect(page.locator("table tbody tr").first()).toBeVisible({ timeout: 5_000 });
+  await expect(page.locator("table tbody tr").first()).toBeVisible({ timeout: WAIT_BUDGET_MS });
   await openFiltersSheet(page);
   const label = page.locator("label", { hasText: /created.?by/i }).first();
-  await expect(label).toBeVisible({ timeout: 5_000 });
+  await expect(label).toBeVisible({ timeout: WAIT_BUDGET_MS });
   const id = await label.getAttribute("for");
   await page.locator(`[id="${id}"]`).click();
   const popover = page.locator("[data-popover-content], [cmdk-list]").last();
-  await expect(popover).toBeVisible({ timeout: 5_000 });
+  await expect(popover).toBeVisible({ timeout: WAIT_BUDGET_MS });
   return popover;
 }
 
@@ -58,12 +59,12 @@ test.describe("combo server paging — end-user results", () => {
 
     // 1 — the sticky footer exists and speaks loaded-of-total.
     const footer = popover.getByTestId("combo-pagination-footer");
-    await expect(footer).toBeVisible({ timeout: 5_000 });
+    await expect(footer).toBeVisible({ timeout: WAIT_BUDGET_MS });
     const footerText = (await footer.textContent()) ?? "";
     const match = footerText.match(/(\d+)\D+(\d+)/);
     expect(match, `footer "${footerText}" carries x-of-y numbers`).toBeTruthy();
 
-    await expect.poll(() => censusBodies.length, { timeout: 5_000 }).toBeGreaterThan(0);
+    await expect.poll(() => censusBodies.length, { timeout: WAIT_BUDGET_MS }).toBeGreaterThan(0);
     const total = Number(censusBodies[0].total);
     expect(total, "dev DB census exceeds one page — dead actors accumulate by design").toBeGreaterThan(100);
 
@@ -98,7 +99,7 @@ test.describe("combo server paging — end-user results", () => {
 
     const popover = await openCreatedByCombo(page);
     const input = popover.locator("[cmdk-input], input").first();
-    await expect(input).toBeVisible({ timeout: 5_000 });
+    await expect(input).toBeVisible({ timeout: WAIT_BUDGET_MS });
     // "prime" — the resolved-name group; any term reaches the server,
     // the point is the wire carries it.
     await input.fill("prime");
@@ -109,7 +110,7 @@ test.describe("combo server paging — end-user results", () => {
   test("REAL user scroll (wheel): pages stream in, scroll never jumps to top, records beyond 100 reachable", async ({ page }) => {
     const popover = await openCreatedByCombo(page);
     const list = popover.locator('[data-slot="command-list"]');
-    await expect(list).toBeVisible({ timeout: 5_000 });
+    await expect(list).toBeVisible({ timeout: WAIT_BUDGET_MS });
 
     // Instrument BEFORE scrolling: mutation observer records whether item
     // DOM nodes are destroyed/recreated (key-rebuild) vs preserved.
@@ -164,7 +165,7 @@ test.describe("combo server paging — end-user results", () => {
   test("REAL user scroll (arrow keys): highlight-driven scroll survives the append — no reset to first item", async ({ page }) => {
     const popover = await openCreatedByCombo(page);
     const list = popover.locator('[data-slot="command-list"]');
-    await expect(list).toBeVisible({ timeout: 5_000 });
+    await expect(list).toBeVisible({ timeout: WAIT_BUDGET_MS });
 
     // the user walks the list with arrow-down — the highlight moves, the
     // list scrolls under it, the append zone arrives.

@@ -6,6 +6,7 @@
  */
 import { test, expect } from "@playwright/test";
 import { loginAsTestAdmin } from "./helpers/admin-login";
+import { WAIT_BUDGET_MS } from "./helpers/wait-budget";
 
 test.use({ actionTimeout: 5000 });
 
@@ -42,7 +43,7 @@ test("versions panel — installed modules show localized display names (it-IT)"
     Settings: "Impostazioni",
   };
   for (const [english, italian] of Object.entries(expected)) {
-    await expect(installed).toContainText(italian, { timeout: 5_000 });
+    await expect(installed).toContainText(italian, { timeout: WAIT_BUDGET_MS });
     // The English registry name must not render as the primary label —
     // scoped to the medium-weight span so the mono `code` note and the
     // base_url lines stay exempt.

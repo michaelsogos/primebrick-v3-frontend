@@ -1,6 +1,7 @@
 import { test, expect } from "@playwright/test";
 import { loginAsTestAdmin } from "./helpers/admin-login";
 import { extJsonParse } from "@primebrick/core/ext-json";
+import { WAIT_BUDGET_MS } from "./helpers/wait-budget";
 
 /* `format:"i18n_key"` form fields — baseline-seeded suggestion contract:
  *
@@ -47,28 +48,28 @@ test.describe("i18n_key form fields — baseline suggestion & created anatomy", 
 		const seq = await mkSeq(page, "taint");
 		await page.goto("/crm/settings/sequences", { waitUntil: "domcontentloaded" });
 		await expect(page.locator("[data-sidebar='content'] a[href]").first()).toBeVisible({
-			timeout: 5_000,
+			timeout: WAIT_BUDGET_MS,
 		});
 
 		// Find the fixture row (registry accumulates — server-side search).
 		const listReq = page.waitForResponse(
 			(r) => r.url().includes("/entities/sequence/list") && r.status() === 200,
-			{ timeout: 5_000 },
+			{ timeout: WAIT_BUDGET_MS },
 		);
 		await page.getByTestId("entity-search").locator("input").fill(String(seq.name));
 		await listReq;
 		const row = page.locator("table tbody tr", { hasText: String(seq.name) }).first();
-		await expect(row).toBeVisible({ timeout: 5_000 });
+		await expect(row).toBeVisible({ timeout: WAIT_BUDGET_MS });
 
 		// Row actions → Modifica → the record sheet in edit mode.
 		await row.locator("td").last().getByRole("button").first().click();
 		await page.getByRole("menuitem").filter({ hasText: /modifica|edit/i }).first().click();
 		const sheet = page.getByTestId("entity-record-sheet");
-		await expect(sheet).toBeVisible({ timeout: 5_000 });
+		await expect(sheet).toBeVisible({ timeout: WAIT_BUDGET_MS });
 
 		// The suggestion IS the baseline value: pre-filled, readable.
 		const field = sheet.locator("[data-testid=entity-form-field-description_key]");
-		await expect(field).toBeVisible({ timeout: 5_000 });
+		await expect(field).toBeVisible({ timeout: WAIT_BUDGET_MS });
 		const trigger = field.getByRole("combobox");
 		await expect(trigger).toContainText(/custom\.entities\./);
 
@@ -84,7 +85,7 @@ test.describe("i18n_key form fields — baseline suggestion & created anatomy", 
 			void d.dismiss();
 		});
 		await page.keyboard.press("Escape");
-		await expect(sheet).toBeHidden({ timeout: 5_000 });
+		await expect(sheet).toBeHidden({ timeout: WAIT_BUDGET_MS });
 		expect(dialogSeen, "unsaved-guard confirm fired on an untouched sheet").toBe(false);
 	});
 
@@ -94,11 +95,11 @@ test.describe("i18n_key form fields — baseline suggestion & created anatomy", 
 		await loginAsTestAdmin(page);
 		const seq = await mkSeq(page, "guard");
 		await page.goto("/crm/settings/sequences", { waitUntil: "domcontentloaded" });
-		await expect(page.locator("table tbody tr").first()).toBeVisible({ timeout: 5_000 });
+		await expect(page.locator("table tbody tr").first()).toBeVisible({ timeout: WAIT_BUDGET_MS });
 
 		const listReq = page.waitForResponse(
 			(r) => r.url().includes("/entities/sequence/list") && r.status() === 200,
-			{ timeout: 5_000 },
+			{ timeout: WAIT_BUDGET_MS },
 		);
 		await page.getByTestId("entity-search").locator("input").fill(String(seq.name));
 		await listReq;
@@ -106,7 +107,7 @@ test.describe("i18n_key form fields — baseline suggestion & created anatomy", 
 		await row.locator("td").last().getByRole("button").first().click();
 		await page.getByRole("menuitem").filter({ hasText: /modifica|edit/i }).first().click();
 		const sheet = page.getByTestId("entity-record-sheet");
-		await expect(sheet).toBeVisible({ timeout: 5_000 });
+		await expect(sheet).toBeVisible({ timeout: WAIT_BUDGET_MS });
 
 		// A real edit: step 1 → 2 (NumericInput commits on blur).
 		const stepInput = sheet.locator("[data-testid=entity-form-field-step] input");
@@ -121,7 +122,7 @@ test.describe("i18n_key form fields — baseline suggestion & created anatomy", 
 		});
 		await page.keyboard.press("Escape");
 		await expect
-			.poll(() => dialogSeen, { timeout: 5_000 })
+			.poll(() => dialogSeen, { timeout: WAIT_BUDGET_MS })
 			.toBe(true);
 	});
 });

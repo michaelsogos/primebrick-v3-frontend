@@ -1,6 +1,7 @@
 import { test, expect } from "@playwright/test";
 import { loginAsTestAdmin } from "./helpers/admin-login";
 import { extJsonParse } from "./helpers/nats";
+import { WAIT_BUDGET_MS } from "./helpers/wait-budget";
 
 const CRM = "/svc/crm/api/v1/entities";
 
@@ -29,13 +30,13 @@ test.describe("revive-interval input display localization (it-IT session)", () =
 
   test("the unfocused input renders localized units, focus swaps to the canonical literal", async ({ page }) => {
     await page.goto(SEQUENCES, { waitUntil: "domcontentloaded" });
-    await expect(page.locator("table tbody tr").first()).toBeVisible({ timeout: 5_000 });
+    await expect(page.locator("table tbody tr").first()).toBeVisible({ timeout: WAIT_BUDGET_MS });
     await page.getByRole("button", { name: /filtri|filters/i }).first().click();
-    await expect(page.getByTestId("filters-apply")).toBeVisible({ timeout: 5_000 });
+    await expect(page.getByTestId("filters-apply")).toBeVisible({ timeout: WAIT_BUDGET_MS });
 
     const field = page.getByTestId("revive-interval-input-field").first();
     await expect(field, "the revive quick-filter input is embedded in the sheet").toBeVisible({
-      timeout: 5_000,
+      timeout: WAIT_BUDGET_MS,
     });
 
     // Type the canonical literal — editing semantics unchanged.
@@ -46,7 +47,7 @@ test.describe("revive-interval input display localization (it-IT session)", () =
     await page.getByTestId("filters-apply").focus();
     await expect(field, "unfocused display is localized, never the canonical English").toHaveValue(
       "2 anni",
-      { timeout: 5_000 },
+      { timeout: WAIT_BUDGET_MS },
     );
 
     // Focus again — the canonical literal returns for editing.
@@ -57,7 +58,7 @@ test.describe("revive-interval input display localization (it-IT session)", () =
     await field.fill("1 year");
     await page.getByTestId("filters-apply").focus();
     await expect(field, "singular unit agreement in the display").toHaveValue("1 anno", {
-      timeout: 5_000,
+      timeout: WAIT_BUDGET_MS,
     });
   });
 
@@ -88,13 +89,13 @@ test.describe("revive-interval input display localization (it-IT session)", () =
 
     try {
       await page.goto(SEQUENCES, { waitUntil: "domcontentloaded" });
-      await expect(page.locator("table tbody tr").first()).toBeVisible({ timeout: 5_000 });
+      await expect(page.locator("table tbody tr").first()).toBeVisible({ timeout: WAIT_BUDGET_MS });
 
       // revive_every is NOT a default-visible column — enable it through the
       // columns picker, the same gesture the user makes.
       await page.getByRole("button", { name: /colonne|columns/i }).first().click();
       const reviveToggle = page.getByTestId("columns-toggle-revive_every");
-      await expect(reviveToggle, "revive_every row exists in the columns panel").toBeVisible({ timeout: 5_000 });
+      await expect(reviveToggle, "revive_every row exists in the columns panel").toBeVisible({ timeout: WAIT_BUDGET_MS });
       await reviveToggle.click();
       await page.keyboard.press("Escape");
 
@@ -102,10 +103,10 @@ test.describe("revive-interval input display localization (it-IT session)", () =
       // search, never assumed on page one.
       await page.getByTestId("entity-search").locator("input").fill(NAME);
       const row = page.locator("table tbody tr", { hasText: NAME }).first();
-      await expect(row, "the seeded sequence row is listed").toBeVisible({ timeout: 5_000 });
+      await expect(row, "the seeded sequence row is listed").toBeVisible({ timeout: WAIT_BUDGET_MS });
       const cell = row.getByTestId("revive-cell-display").first();
       await expect(cell, "the cell renders localized unit prose, never '2 years'").toHaveText("2 anni", {
-        timeout: 5_000,
+        timeout: WAIT_BUDGET_MS,
       });
     } finally {
       // Version-aware cleanup — the generation lifecycle may have bumped the row.

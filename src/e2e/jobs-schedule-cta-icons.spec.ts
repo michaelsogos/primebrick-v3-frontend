@@ -2,6 +2,7 @@ import { test, expect } from "@playwright/test";
 import { loginAsTestAdmin } from "./helpers/admin-login";
 
 import { extJsonParse } from '@primebrick/core/ext-json';
+import { WAIT_BUDGET_MS } from "./helpers/wait-budget";
 /**
  * /system/job/job_schedules — `:filled` icon qualifier on lifecycle CTAs.
  *
@@ -36,7 +37,7 @@ test.describe("job_schedule lifecycle CTAs — :filled icons", () => {
     await page.goto("/system/job/job_schedules", {
       waitUntil: "domcontentloaded",
     });
-    await expect(page.locator("table")).toBeVisible({ timeout: 5_000 });
+    await expect(page.locator("table")).toBeVisible({ timeout: WAIT_BUDGET_MS });
 
     // Wire contract — synthesized row/bulk custom actions in served meta.
     const meta = await page.request
@@ -96,7 +97,7 @@ test.describe("job_schedule lifecycle CTAs — :filled icons", () => {
     await page.goto("/system/job/job_schedules", {
       waitUntil: "domcontentloaded",
     });
-    await expect(page.locator("table")).toBeVisible({ timeout: 5_000 });
+    await expect(page.locator("table")).toBeVisible({ timeout: WAIT_BUDGET_MS });
 
     // Row kebab — the actions cell is the row's last cell; state decides
     // which lifecycle ops are visible_on-gated in (stop/pause on armed,

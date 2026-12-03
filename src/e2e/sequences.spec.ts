@@ -19,6 +19,7 @@
 import { test, expect } from "@playwright/test";
 import { loginAsTestAdmin } from "./helpers/admin-login";
 import { extJsonParse, extJsonStringify } from "@primebrick/core/ext-json";
+import { WAIT_BUDGET_MS } from "./helpers/wait-budget";
 
 const CRM_BASE = "/svc/crm/api/v1/entities";
 const NAME = `e2e_seq_${Date.now()}`;
@@ -290,11 +291,11 @@ test.describe("builtin sequence registry — mounted by construction", () => {
     const b = await mk(`${runId} B`);
     try {
       await page.goto("/crm/customers", { waitUntil: "domcontentloaded" });
-      await expect(page.locator("table")).toBeVisible({ timeout: 5_000 });
+      await expect(page.locator("table")).toBeVisible({ timeout: WAIT_BUDGET_MS });
       await page.getByTestId("bulk-actions-toggle").click();
       for (const name of [`${runId} A`, `${runId} B`]) {
         const row = page.locator("tr", { hasText: name });
-        await expect(row).toBeVisible({ timeout: 5_000 });
+        await expect(row).toBeVisible({ timeout: WAIT_BUDGET_MS });
         await row.getByRole("checkbox", { name: "select row" }).click();
       }
       await page.getByTestId("entity-bulk-edit").click();
@@ -306,7 +307,7 @@ test.describe("builtin sequence registry — mounted by construction", () => {
       await page.getByRole("option", { name: /^code$/i }).first().click();
       const field = page.getByTestId("bulk-editor-field-code");
       const widget = field.getByTestId("sequence-input");
-      await expect(widget).toBeVisible({ timeout: 5000 });
+      await expect(widget).toBeVisible({ timeout: WAIT_BUDGET_MS });
       // bulk on rows with different codes is a mixed surface — the served
       // literals never leak into the directive slot: it stays empty.
       await expect(field.locator("input").first()).toHaveValue("");
@@ -315,7 +316,7 @@ test.describe("builtin sequence registry — mounted by construction", () => {
       await field.getByTestId("sequence-input-assist").click();
       await page.getByTestId("sequence-input-mode-select").click();
       const combo = page.getByTestId("sequence-input-select");
-      await expect(combo).toBeVisible({ timeout: 5000 });
+      await expect(combo).toBeVisible({ timeout: WAIT_BUDGET_MS });
       await combo.click();
       // The bound sequence's `name` is the bound field name
       // (`customers.code`) — `uuid` is the identity on the wire, `name`
@@ -324,13 +325,13 @@ test.describe("builtin sequence registry — mounted by construction", () => {
         .locator("[data-state='open'] [role='option']:visible")
         .filter({ hasText: "customers.code" })
         .first();
-      await expect(opt).toBeVisible({ timeout: 5_000 });
+      await expect(opt).toBeVisible({ timeout: WAIT_BUDGET_MS });
       await opt.click();
       await page.getByTestId("sequence-input-apply").click();
       await expect(field.locator("input").first()).toHaveValue("customers.code");
       // forecast strip — read-only `next` rendered from the registry row
       await expect(page.getByTestId("sequence-input-next")).toHaveText(/^CUST-\d{5}$/, {
-        timeout: 5_000,
+        timeout: WAIT_BUDGET_MS,
       });
 
       // ── generate mode — inline pattern directive ──
@@ -343,7 +344,7 @@ test.describe("builtin sequence registry — mounted by construction", () => {
 
       await page.getByTestId("bulk-editor-apply").click();
       const confirmBtn = page.getByTestId("entity-op-confirm");
-      await expect(confirmBtn).toBeVisible({ timeout: 5000 });
+      await expect(confirmBtn).toBeVisible({ timeout: WAIT_BUDGET_MS });
       await confirmBtn.click();
 
       // Server truth — both rows carry the SAME expr-sequence allocation:
@@ -363,7 +364,7 @@ test.describe("builtin sequence registry — mounted by construction", () => {
             codes = [String(ra.code), String(rb.code)].sort();
             return codes.every((c) => /^E2E-\d{4}$/.test(c) && parseInt(c.slice(4), 10) >= 9001);
           },
-          { timeout: 5_000 },
+          { timeout: WAIT_BUDGET_MS },
         )
         .toBe(true);
       const nums = codes.map((c) => parseInt(c.slice(4), 10));
@@ -394,17 +395,17 @@ test.describe("builtin sequence registry — mounted by construction", () => {
     // Attach the waiter BEFORE navigating: goto fires the fetch.
     const listReq = page.waitForResponse(
       (r) => r.url().includes("/entities/sequence/list") && r.status() === 200,
-      { timeout: 5_000 },
+      { timeout: WAIT_BUDGET_MS },
     );
     await page.goto("/crm/settings/sequences");
     await listReq;
     // The leaf label must resolve via the parent crm dict — never the raw key
     await expect(page.locator("body")).not.toContainText("crm.settings.nav.sequences", {
-      timeout: 5_000,
+      timeout: WAIT_BUDGET_MS,
     });
     // kind:"list" → the EntityTablePage archetype: a real table with the
     // PoC registry row, not the settings-dictionary anatomy.
-    await expect(page.locator("table")).toBeVisible({ timeout: 5_000 });
+    await expect(page.locator("table")).toBeVisible({ timeout: WAIT_BUDGET_MS });
     // The rendered columns ARE the governed surface — order and labels
     // asserted exactly as authored on the decl (audit band last;
     // description_key is default_visible:false → never in the head).
@@ -437,7 +438,7 @@ test.describe("builtin sequence registry — mounted by construction", () => {
     expect(headTexts).not.toContain("Last allocated by");
     await page.getByTestId("elt-column-selector").click();
     const allocToggle = page.getByTestId("columns-toggle-last_alloc_at");
-    await expect(allocToggle).toBeVisible({ timeout: 5_000 });
+    await expect(allocToggle).toBeVisible({ timeout: WAIT_BUDGET_MS });
     await allocToggle.click();
     await page.keyboard.press("Escape");
     const headAfter = (await page.locator("table thead th").allTextContents())
@@ -455,7 +456,7 @@ test.describe("builtin sequence registry — mounted by construction", () => {
     await page.getByTestId("columns-toggle-last_alloc_at").click();
     await page.keyboard.press("Escape");
     const row = page.locator("table tbody tr", { hasText: "customers.code" }).first();
-    await expect(row).toBeVisible({ timeout: 5_000 });
+    await expect(row).toBeVisible({ timeout: WAIT_BUDGET_MS });
     // The entity_op synthesis lands the `sequence_set` CTA on the row kebab —
     // the governed set-counter surface exists by construction.
     const kebab = row.locator("td").last().getByRole("button").first();
@@ -474,12 +475,12 @@ test.describe("builtin sequence registry — mounted by construction", () => {
     // informed by `sequence-analyze` (the strip mounts live stats).
     await cta.click();
     const dialog = page.getByRole("dialog");
-    await expect(dialog).toBeVisible({ timeout: 5_000 });
+    await expect(dialog).toBeVisible({ timeout: WAIT_BUDGET_MS });
     const analysis = dialog.getByTestId("sequence-set-analysis");
-    await expect(analysis).toContainText("Values in use", { timeout: 5_000 });
+    await expect(analysis).toContainText("Values in use", { timeout: WAIT_BUDGET_MS });
     // `next` prefills from suggested_start — operator can override.
     const nextInput = dialog.getByTestId("sequence-set-next");
-    await expect(nextInput).not.toHaveValue("", { timeout: 5_000 });
+    await expect(nextInput).not.toHaveValue("", { timeout: WAIT_BUDGET_MS });
 
     // Submit rides the governed chain — the meta-served confirm gate opens
     // (confirm_key → the generic gated-op DeleteDialog anatomy), cancelled
@@ -488,12 +489,12 @@ test.describe("builtin sequence registry — mounted by construction", () => {
     await dialog.getByTestId("sequence-set-submit").click();
     const confirmDialog = page.getByRole("dialog").last();
     await expect(confirmDialog.getByRole("button", { name: "Cancel" })).toBeVisible({
-      timeout: 5_000,
+      timeout: WAIT_BUDGET_MS,
     });
     await confirmDialog.getByRole("button", { name: "Cancel" }).click();
     // The input dialog survives a cancelled confirm — close it too.
     await dialog.getByRole("button", { name: "Cancel" }).click();
-    await expect(page.getByRole("dialog")).toHaveCount(0, { timeout: 5_000 });
+    await expect(page.getByRole("dialog")).toHaveCount(0, { timeout: WAIT_BUDGET_MS });
     expect(apiFetches).toBe(0);
   });
 
@@ -515,16 +516,16 @@ test.describe("builtin sequence registry — mounted by construction", () => {
     try {
       const listReq = page.waitForResponse(
         (r) => r.url().includes("/entities/sequence/list") && r.status() === 200,
-        { timeout: 5_000 },
+        { timeout: WAIT_BUDGET_MS },
       );
       await page.goto("/crm/settings/sequences");
       await listReq;
-      await expect(page.locator("table tbody tr").first()).toBeVisible({ timeout: 5_000 });
+      await expect(page.locator("table tbody tr").first()).toBeVisible({ timeout: WAIT_BUDGET_MS });
 
       await page.getByRole("button", { name: "Filters", exact: true }).first().click();
-      await expect(page.getByTestId("filters-apply")).toBeVisible({ timeout: 5_000 });
+      await expect(page.getByTestId("filters-apply")).toBeVisible({ timeout: WAIT_BUDGET_MS });
       const control = page.getByRole("textbox", { name: "Pattern", exact: true });
-      await expect(control).toBeVisible({ timeout: 5_000 });
+      await expect(control).toBeVisible({ timeout: WAIT_BUDGET_MS });
       await control.fill("4}");
 
       const urls: string[] = [];
@@ -535,7 +536,7 @@ test.describe("builtin sequence registry — mounted by construction", () => {
       // user must never be forced to hunt for the footer Apply button.
       await control.press("Enter");
 
-      await expect.poll(() => urls.length, { timeout: 5_000 }).toBeGreaterThan(0);
+      await expect.poll(() => urls.length, { timeout: WAIT_BUDGET_MS }).toBeGreaterThan(0);
       const filtered = urls
         .map((u) => new URL(u))
         .find((u) =>
@@ -550,7 +551,7 @@ test.describe("builtin sequence registry — mounted by construction", () => {
       expect(filtered!.searchParams.get(`filters[${idx}][op]`)).toBe("ILIKE");
       expect(filtered!.searchParams.get(`filters[${idx}][value]`)).toBe("4}");
 
-      await expect(page.locator("table tbody tr", { hasText: matchName }).first()).toBeVisible({ timeout: 5_000 });
+      await expect(page.locator("table tbody tr", { hasText: matchName }).first()).toBeVisible({ timeout: WAIT_BUDGET_MS });
       await expect(page.locator("table tbody tr", { hasText: missName })).toHaveCount(0);
     } finally {
       for (const uuid of created.splice(0)) {
@@ -594,12 +595,12 @@ test.describe("builtin sequence registry — mounted by construction", () => {
     try {
       const listReq = page.waitForResponse(
         (r) => r.url().includes("/entities/sequence/list") && r.status() === 200,
-        { timeout: 5_000 },
+        { timeout: WAIT_BUDGET_MS },
       );
       await page.goto("/crm/settings/sequences");
       await listReq;
       await page.getByRole("button", { name: "Filters", exact: true }).first().click();
-      await expect(page.getByTestId("filters-apply")).toBeVisible({ timeout: 5_000 });
+      await expect(page.getByTestId("filters-apply")).toBeVisible({ timeout: WAIT_BUDGET_MS });
 
       // ── anatomy: the governed control per column contract, never a bare textbox ──
       // The revive editor's canonical input carries the labelled field id —
@@ -609,7 +610,7 @@ test.describe("builtin sequence registry — mounted by construction", () => {
         await expect(input, `${label} must mount the revive composite`).toHaveAttribute(
           "data-testid",
           "revive-interval-input-field",
-          { timeout: 5_000 },
+          { timeout: WAIT_BUDGET_MS },
         );
       }
       // the assist machinery mounts on the filter surface too — same composite,
@@ -618,11 +619,11 @@ test.describe("builtin sequence registry — mounted by construction", () => {
       await expect(
         page.locator("[data-testid='revive-interval-input-mode-interval']"),
         "interval card in the filter-mounted popover",
-      ).toBeVisible({ timeout: 5_000 });
+      ).toBeVisible({ timeout: WAIT_BUDGET_MS });
       await expect(
         page.locator("[data-testid='revive-interval-input-mode-pin']"),
         "fixed-date card in the filter-mounted popover",
-      ).toBeVisible({ timeout: 5_000 });
+      ).toBeVisible({ timeout: WAIT_BUDGET_MS });
       await page.keyboard.press("Escape");
       // i18n key + self-ref + actor columns mount comboboxes, never textboxes.
       // ComboSelect triggers are div[role=combobox] — non-labelable elements,
@@ -630,7 +631,7 @@ test.describe("builtin sequence registry — mounted by construction", () => {
       // `label[for] → control[id]` is the wired contract under test.
       const controlFor = async (label: string) => {
         const labelEl = page.locator(`label:has-text("${label}")`).first();
-        await expect(labelEl, `${label} label`).toBeVisible({ timeout: 5_000 });
+        await expect(labelEl, `${label} label`).toBeVisible({ timeout: WAIT_BUDGET_MS });
         const forId = await labelEl.getAttribute("for");
         expect(forId, `${label} label must wire for=`).toBeTruthy();
         return page.locator(`[id="${forId}"]`);
@@ -638,7 +639,7 @@ test.describe("builtin sequence registry — mounted by construction", () => {
       for (const label of ["Description translation", "Cloned From", "Revived by", "Created by"]) {
         const control = await controlFor(label);
         await expect(control, `${label} must mount a combobox`).toHaveAttribute("role", "combobox", {
-          timeout: 5_000,
+          timeout: WAIT_BUDGET_MS,
         });
       }
 
@@ -665,7 +666,7 @@ test.describe("builtin sequence registry — mounted by construction", () => {
                   url.searchParams.get(`filters[${i}][value]`) === "1",
               );
             }),
-          { timeout: 5_000, message: `no revive_every=1 filter in: ${urls.join("\n")}` },
+          { timeout: WAIT_BUDGET_MS, message: `no revive_every=1 filter in: ${urls.join("\n")}` },
         )
         .toBe(true);
       const filtered = urls
@@ -679,7 +680,7 @@ test.describe("builtin sequence registry — mounted by construction", () => {
         (i) => filtered.searchParams.get(`filters[${i}][field]`) === "revive_every",
       )!;
       expect(filtered.searchParams.get(`filters[${idx}][op]`)).toBe("ILIKE");
-      await expect(page.locator("table tbody tr", { hasText: matchName }).first()).toBeVisible({ timeout: 5_000 });
+      await expect(page.locator("table tbody tr", { hasText: matchName }).first()).toBeVisible({ timeout: WAIT_BUDGET_MS });
       await expect(page.locator("table tbody tr", { hasText: missName })).toHaveCount(0);
 
       // ── actor labels: display names resolve server-side, label search hits them ──
@@ -688,14 +689,14 @@ test.describe("builtin sequence registry — mounted by construction", () => {
       const actorCombo = await controlFor("Created by");
       await actorCombo.click();
       const adminOption = page.getByRole("option", { name: /E2E Test Admin/ }).first();
-      await expect(adminOption, "actor vocabulary must label-resolve the live profile").toBeVisible({ timeout: 5_000 });
+      await expect(adminOption, "actor vocabulary must label-resolve the live profile").toBeVisible({ timeout: WAIT_BUDGET_MS });
       // ComboSelect client-search covers labels — typing the display name
       // prefix must keep the option visible (the raw-uuid search failure the
       // user reported cannot reproduce with resolved labels).
       const search = page.getByPlaceholder(/search/i).first();
-      await expect(search).toBeVisible({ timeout: 5_000 });
+      await expect(search).toBeVisible({ timeout: WAIT_BUDGET_MS });
       await search.fill("E2E Test");
-      await expect(adminOption).toBeVisible({ timeout: 5_000 });
+      await expect(adminOption).toBeVisible({ timeout: WAIT_BUDGET_MS });
       await page.keyboard.press("Escape");
     } finally {
       for (const uuid of created.splice(0)) {
@@ -731,11 +732,11 @@ test.describe("builtin sequence registry — mounted by construction", () => {
     );
     const listReq = page.waitForResponse(
       (r) => r.url().includes("/entities/sequence/list") && r.status() === 200,
-      { timeout: 5_000 },
+      { timeout: WAIT_BUDGET_MS },
     );
     await page.goto("/crm/settings/sequences");
     await listReq;
-    await expect(page.locator("table")).toBeVisible({ timeout: 5_000 });
+    await expect(page.locator("table")).toBeVisible({ timeout: WAIT_BUDGET_MS });
     const headTexts = (await page.locator("table thead th").allTextContents())
       .map((t) => t.replace(/\s+/g, " ").trim())
       .filter(Boolean);
@@ -756,7 +757,7 @@ test.describe("builtin sequence registry — mounted by construction", () => {
           const parsed = extJsonParse<{ v?: number; hidden?: string[] }>(raw);
           return `${parsed.v}:${(parsed.hidden ?? []).length}`;
         },
-        { timeout: 5_000 },
+        { timeout: WAIT_BUDGET_MS },
       )
       .toBe("3:0");
   });
@@ -773,11 +774,11 @@ test.describe("builtin sequence registry — mounted by construction", () => {
     );
     const listReq = page.waitForResponse(
       (r) => r.url().includes("/entities/sequence/list") && r.status() === 200,
-      { timeout: 5_000 },
+      { timeout: WAIT_BUDGET_MS },
     );
     await page.goto("/crm/settings/sequences");
     await listReq;
-    await expect(page.locator("table")).toBeVisible({ timeout: 5_000 });
+    await expect(page.locator("table")).toBeVisible({ timeout: WAIT_BUDGET_MS });
     const headOrder = async () =>
       (await page.locator("table thead th").allTextContents())
         .map((t) => t.replace(/\s+/g, " ").trim())
@@ -794,7 +795,7 @@ test.describe("builtin sequence registry — mounted by construction", () => {
 
     // The governed authored order is restored verbatim.
     await expect
-      .poll(async () => (await headOrder()).slice(0, 6).join("|"), { timeout: 5_000 })
+      .poll(async () => (await headOrder()).slice(0, 6).join("|"), { timeout: WAIT_BUDGET_MS })
       .toBe("Name|Sezionale|Sezionale 2|Sezionale 3|Increment|Start");
     // The persisted order state is wiped — no group arrays survive.
     const wiped = await page.evaluate(() =>
@@ -852,7 +853,7 @@ test.describe("builtin sequence registry — mounted by construction", () => {
     try {
       const listReq = page.waitForResponse(
         (r) => r.url().includes("/entities/sequence/list") && r.status() === 200,
-        { timeout: 5_000 },
+        { timeout: WAIT_BUDGET_MS },
       );
       await page.goto("/crm/settings/sequences");
       await listReq;
@@ -861,7 +862,7 @@ test.describe("builtin sequence registry — mounted by construction", () => {
       // column picker must surface it and the badge cell renders once on.
       await page.getByTestId("elt-column-selector").click();
       const descToggle = page.getByTestId("columns-toggle-description_key");
-      await expect(descToggle).toBeVisible({ timeout: 5_000 });
+      await expect(descToggle).toBeVisible({ timeout: WAIT_BUDGET_MS });
       // dispatchEvent: the picker popover animates its scroll area — the
       // toggle can be visible-but-unstable or momentarily below the fold;
       // the handler is a plain click listener either way.
@@ -871,7 +872,7 @@ test.describe("builtin sequence registry — mounted by construction", () => {
       // Translated badge — icon + resolved label, raw key on the tooltip.
       await page.getByTestId("entity-search").locator("input").fill(name);
       const row = page.locator("table tbody tr", { hasText: name }).first();
-      await expect(row).toBeVisible({ timeout: 5_000 });
+      await expect(row).toBeVisible({ timeout: WAIT_BUDGET_MS });
       const badge = row
         .locator('td [data-slot="badge"]')
         .filter({ has: page.locator("svg") });
@@ -886,12 +887,12 @@ test.describe("builtin sequence registry — mounted by construction", () => {
         page
           .locator('[data-tooltip-content]:visible')
           .filter({ hasText: "crm.entities.sequence.fields.name" }),
-      ).toBeVisible({ timeout: 5_000 });
+      ).toBeVisible({ timeout: WAIT_BUDGET_MS });
 
       // Raw fallback — the untranslated key renders itself, icon included.
       await page.getByTestId("entity-search").locator("input").fill(fbName);
       const fbRow = page.locator("table tbody tr", { hasText: fbName }).first();
-      await expect(fbRow).toBeVisible({ timeout: 5_000 });
+      await expect(fbRow).toBeVisible({ timeout: WAIT_BUDGET_MS });
       const fbBadge = fbRow.locator('td [data-slot="badge"]').filter({ hasText: fbKey });
       await expect(fbBadge).toBeVisible();
       await expect(fbBadge.locator("svg")).toBeVisible();
@@ -933,7 +934,7 @@ test.describe("builtin sequence registry — mounted by construction", () => {
       ["pb:crm-sequence:list:sort", extJsonStringify({ key: "code", dir: "asc" })],
     );
     await page.goto("/crm/settings/sequences", { waitUntil: "domcontentloaded" });
-    await expect(page.locator("table tbody tr").first()).toBeVisible({ timeout: 5_000 });
+    await expect(page.locator("table tbody tr").first()).toBeVisible({ timeout: WAIT_BUDGET_MS });
     // No 400 ever shipped — the stale key was dropped pre-fetch and the
     // healed default sort persisted over the poisoned slot.
     expect(listCalls.filter((s) => s >= 400)).toEqual([]);
@@ -978,11 +979,11 @@ test.describe("builtin sequence registry — mounted by construction", () => {
     // status assertions race the CDP delivery of `page.on("response")`.
     const healedList = page.waitForResponse(
       (r) => r.url().includes("/entities/sequence/list") && r.status() === 200,
-      { timeout: 5_000 },
+      { timeout: WAIT_BUDGET_MS },
     );
     await page.goto("/crm/settings/sequences", { waitUntil: "domcontentloaded" });
     await healedList;
-    await expect(page.locator("table tbody tr").first()).toBeVisible({ timeout: 5_000 });
+    await expect(page.locator("table tbody tr").first()).toBeVisible({ timeout: WAIT_BUDGET_MS });
     expect(listStatuses.filter((s) => s === 400)).toHaveLength(1);
     expect(metaFetches).toBeGreaterThanOrEqual(2);
   });
@@ -1016,7 +1017,7 @@ test.describe("builtin sequence registry — mounted by construction", () => {
     );
     const firstList = page.waitForResponse(
       (r) => r.url().includes("/entities/sequence/list"),
-      { timeout: 5_000 },
+      { timeout: WAIT_BUDGET_MS },
     );
     await page.goto("/crm/settings/sequences", { waitUntil: "domcontentloaded" });
     await firstList;
@@ -1059,7 +1060,7 @@ test.describe("builtin sequence registry — mounted by construction", () => {
     });
 
     await page.goto("/crm/settings/sequences");
-    await expect(page.locator("table")).toBeVisible({ timeout: 5_000 });
+    await expect(page.locator("table")).toBeVisible({ timeout: WAIT_BUDGET_MS });
     const byName = (name: string) =>
       page.locator("table tbody tr", { hasText: name }).first();
     /** Registry rows accumulate across runs — server-side `search`
@@ -1067,7 +1068,7 @@ test.describe("builtin sequence registry — mounted by construction", () => {
     const searchFor = async (name: string) => {
       const listReq = page.waitForResponse(
         (r) => r.url().includes("/entities/sequence/list") && r.status() === 200,
-        { timeout: 5_000 },
+        { timeout: WAIT_BUDGET_MS },
       );
       await page.getByTestId("entity-search").locator("input").fill(name);
       await listReq;
@@ -1076,7 +1077,7 @@ test.describe("builtin sequence registry — mounted by construction", () => {
     // ── Modifica → entity.record sheet in edit mode → save ────────────
     await searchFor(String(seqEdit.name));
     const editRow = byName(String(seqEdit.name));
-    await expect(editRow).toBeVisible({ timeout: 5_000 });
+    await expect(editRow).toBeVisible({ timeout: WAIT_BUDGET_MS });
     await editRow.locator("td").last().getByRole("button").first().click();
     const menu = page.getByRole("menu");
     await expect(menu).toBeVisible();
@@ -1085,14 +1086,14 @@ test.describe("builtin sequence registry — mounted by construction", () => {
         r.url().includes("/svc/crm/api/v1/entities/sequence/") &&
         r.request().method() === "PUT" &&
         r.status() === 200,
-      { timeout: 5_000 },
+      { timeout: WAIT_BUDGET_MS },
     );
     await menu.getByText(/modifica|edit/i).first().click();
     // The record sheet opens straight into edit mode — step is editable.
     const sheet = page.getByTestId("entity-record-sheet");
-    await expect(sheet).toBeVisible({ timeout: 5_000 });
+    await expect(sheet).toBeVisible({ timeout: WAIT_BUDGET_MS });
     const stepInput = sheet.locator("[data-testid=entity-form-field-step] input");
-    await expect(stepInput).toBeEnabled({ timeout: 5_000 });
+    await expect(stepInput).toBeEnabled({ timeout: WAIT_BUDGET_MS });
     await stepInput.fill("2");
     // NumericInput commits the canonical value on blur — blur before the
     // submit click so the zod schema sees the real value.
@@ -1103,7 +1104,7 @@ test.describe("builtin sequence registry — mounted by construction", () => {
     // Post-save settle: editing flips off (submit CTA unmounts) AFTER the
     // response lands — Escape before that would trip the dirty-close
     // guard (native confirm → auto-dismissed by Playwright = decline).
-    await expect(page.getByTestId("entity-form-submit")).toBeHidden({ timeout: 5_000 });
+    await expect(page.getByTestId("entity-form-submit")).toBeHidden({ timeout: WAIT_BUDGET_MS });
 
     // ── Version history → audit on the owning service ────────────────
     await page.keyboard.press("Escape");
@@ -1115,7 +1116,7 @@ test.describe("builtin sequence registry — mounted by construction", () => {
         r.url().includes("/svc/crm/api/v1/entities/sequence/") &&
         r.url().includes("/audit") &&
         r.status() === 200,
-      { timeout: 5_000 },
+      { timeout: WAIT_BUDGET_MS },
     );
     await page.getByRole("menu").getByText(/edit log|version history/i).first().click();
     await auditReq;
@@ -1130,20 +1131,20 @@ test.describe("builtin sequence registry — mounted by construction", () => {
         r.url().includes("/svc/crm/api/v1/entities/sequence/") &&
         r.request().method() === "DELETE" &&
         r.status() === 200,
-      { timeout: 5_000 },
+      { timeout: WAIT_BUDGET_MS },
     );
     // Soft-delete presents as "Disable" on sequences (actions_overrides —
     // same semantics as job_trigger: exec-stop + destructive).
     await page.getByRole("menu").getByText(/disabilita|disable|elimina|delete/i).first().click();
     const confirm = page.getByRole("dialog").last();
-    await expect(confirm).toBeVisible({ timeout: 5_000 });
+    await expect(confirm).toBeVisible({ timeout: WAIT_BUDGET_MS });
     // Confirm the destructive op — the dialog must CLEAR (no perpetual
     // busy: the request resolves on the owning schema).
     const confirmBtn = confirm.getByRole("button", { name: /disabilita|disable|elimina|delete|conferma|confirm/i }).last();
     await confirmBtn.click();
     await delReq;
-    await expect(confirm).toBeHidden({ timeout: 5_000 });
-    await expect(delRow).toBeHidden({ timeout: 5_000 });
+    await expect(confirm).toBeHidden({ timeout: WAIT_BUDGET_MS });
+    await expect(delRow).toBeHidden({ timeout: WAIT_BUDGET_MS });
 
     // ── Bulk delete CTA present + governed dispatch ──────────────────
     await searchFor(String(seqBulk.name));
@@ -1153,13 +1154,13 @@ test.describe("builtin sequence registry — mounted by construction", () => {
       (r) =>
         r.url().includes("/svc/crm/api/v1/entities/sequence/bulk-delete") &&
         r.status() === 200,
-      { timeout: 5_000 },
+      { timeout: WAIT_BUDGET_MS },
     );
     const bulkCta = page.getByTestId("entity-bulk-delete");
-    await expect(bulkCta).toBeVisible({ timeout: 5_000 });
+    await expect(bulkCta).toBeVisible({ timeout: WAIT_BUDGET_MS });
     await bulkCta.click();
     const bulkConfirm = page.getByRole("dialog").last();
-    await expect(bulkConfirm).toBeVisible({ timeout: 5_000 });
+    await expect(bulkConfirm).toBeVisible({ timeout: WAIT_BUDGET_MS });
     await bulkConfirm.getByRole("button", { name: /disabilita|disable|elimina|delete|conferma|confirm/i }).last().click();
     await bulkReq;
 
@@ -1186,14 +1187,14 @@ test.describe("builtin sequence registry — mounted by construction", () => {
     page,
   }) => {
     await page.goto("/crm/settings/sequences");
-    await expect(page.locator("table")).toBeVisible({ timeout: 5_000 });
+    await expect(page.locator("table")).toBeVisible({ timeout: WAIT_BUDGET_MS });
 
     // ── CTA auto-wired from meta (no authored onCreateAction) ─────────
     const cta = page.getByTestId("entity-create-cta");
-    await expect(cta).toBeVisible({ timeout: 5_000 });
+    await expect(cta).toBeVisible({ timeout: WAIT_BUDGET_MS });
     await cta.click();
     const sheet = page.getByTestId("entity-record-sheet");
-    await expect(sheet).toBeVisible({ timeout: 5_000 });
+    await expect(sheet).toBeVisible({ timeout: WAIT_BUDGET_MS });
 
     // Create anatomy — record-only sections absent by construction:
     // no pencil toggle (born editable), no version badge, no audit
@@ -1202,7 +1203,7 @@ test.describe("builtin sequence registry — mounted by construction", () => {
     await expect(page.getByTestId("entity-record-sheet-version-badge")).toHaveCount(0);
     await expect(sheet.getByTestId("entity-record-sheet-audit-section")).toHaveCount(0);
     const nameInput = sheet.locator("[data-testid=entity-form-field-name] input");
-    await expect(nameInput).toBeEnabled({ timeout: 5_000 });
+    await expect(nameInput).toBeEnabled({ timeout: WAIT_BUDGET_MS });
 
     // Served defaults — the decorator→meta→FE chain: `@Column({defaultSql:"1"})`
     // → `MetaColumn.default:1n` → create prefill. The prefilled value is the
@@ -1218,7 +1219,7 @@ test.describe("builtin sequence registry — mounted by construction", () => {
     const submit = page.getByTestId("entity-form-submit");
     await expect(submit).toBeDisabled();
     await nameInput.fill("e2e_gate_probe");
-    await expect(submit).toBeDisabled({ timeout: 5_000 });
+    await expect(submit).toBeDisabled({ timeout: WAIT_BUDGET_MS });
     // `kind:"virtual"`/audited projections never reach the widget grid —
     // on ANY form surface (create AND update).
     for (const k of [
@@ -1241,7 +1242,7 @@ test.describe("builtin sequence registry — mounted by construction", () => {
         r.url().includes("/svc/crm/api/v1/entities/sequence") &&
         r.request().method() === "POST" &&
         r.status() === 201,
-      { timeout: 5_000 },
+      { timeout: WAIT_BUDGET_MS },
     );
     await page.getByTestId("entity-form-submit").click();
     const postRes = await postReq;
@@ -1254,7 +1255,7 @@ test.describe("builtin sequence registry — mounted by construction", () => {
     // Morph → update: version badge + pencil toggle + audit section
     // return, uid block renders.
     await expect(page.getByTestId("entity-record-sheet-version-badge")).toBeVisible({
-      timeout: 5_000,
+      timeout: WAIT_BUDGET_MS,
     });
     await expect(page.getByTestId("entity-record-sheet-edit-toggle")).toBeVisible();
 
@@ -1262,21 +1263,21 @@ test.describe("builtin sequence registry — mounted by construction", () => {
     // display-name is mutable any number of times) → PUT persists ────
     await page.getByTestId("entity-record-sheet-edit-toggle").click();
     const renamed = `${unique}_r`;
-    await expect(nameInput).toBeEnabled({ timeout: 5_000 });
+    await expect(nameInput).toBeEnabled({ timeout: WAIT_BUDGET_MS });
     await nameInput.fill(renamed);
     const putReq = page.waitForResponse(
       (r) =>
         r.url().includes("/svc/crm/api/v1/entities/sequence/") &&
         r.request().method() === "PUT" &&
         r.status() === 200,
-      { timeout: 5_000 },
+      { timeout: WAIT_BUDGET_MS },
     );
     await page.getByTestId("entity-form-submit").click();
     await putReq;
     // kind-projections are never in the PUT payload — the POST/PUT body
     // carries only authored columns (verified implicitly: a polluted
     // payload 400s the strict schema).
-    await expect(nameInput).toHaveValue(renamed, { timeout: 5_000 });
+    await expect(nameInput).toHaveValue(renamed, { timeout: WAIT_BUDGET_MS });
 
     // Cleanup fixture.
     const g = await page.request.get(`${CRM_BASE}/sequence/${createdRow.uuid}`);
@@ -1300,10 +1301,10 @@ test.describe("builtin sequence registry — mounted by construction", () => {
     page,
   }) => {
     await page.goto("/crm/settings/sequences");
-    await expect(page.locator("table")).toBeVisible({ timeout: 5_000 });
+    await expect(page.locator("table")).toBeVisible({ timeout: WAIT_BUDGET_MS });
     await page.getByTestId("entity-create-cta").click();
     const sheet = page.getByTestId("entity-record-sheet");
-    await expect(sheet).toBeVisible({ timeout: 5_000 });
+    await expect(sheet).toBeVisible({ timeout: WAIT_BUDGET_MS });
 
     const field = sheet.getByTestId("entity-form-field-description_key");
     await expect(field).toBeVisible();
@@ -1323,7 +1324,7 @@ test.describe("builtin sequence registry — mounted by construction", () => {
       .locator("[data-testid=entity-form-field-name] input")
       .fill("e2e dk probe");
     await expect(combo).toContainText("custom.entities.sequence.rows.e2e_dk_probe", {
-      timeout: 5_000,
+      timeout: WAIT_BUDGET_MS,
     });
     await expect(langsCta).toBeEnabled();
 
@@ -1356,10 +1357,10 @@ test.describe("builtin sequence registry — mounted by construction", () => {
       .getByRole("option")
       .filter({ hasText: "entities.sequence.rows.e2e_other" })
       .first();
-    await expect(createRow).toBeVisible({ timeout: 5_000 });
+    await expect(createRow).toBeVisible({ timeout: WAIT_BUDGET_MS });
     await createRow.click();
     await expect(combo).toContainText("custom.entities.sequence.rows.e2e_other", {
-      timeout: 5_000,
+      timeout: WAIT_BUDGET_MS,
     });
   });
 
@@ -1382,14 +1383,14 @@ test.describe("builtin sequence registry — mounted by construction", () => {
     });
 
     await page.goto("/crm/settings/sequences");
-    await expect(page.locator("table")).toBeVisible({ timeout: 5_000 });
+    await expect(page.locator("table")).toBeVisible({ timeout: WAIT_BUDGET_MS });
     await page.getByTestId("entity-create-cta").click();
     const sheet = page.getByTestId("entity-record-sheet");
-    await expect(sheet).toBeVisible({ timeout: 5_000 });
+    await expect(sheet).toBeVisible({ timeout: WAIT_BUDGET_MS });
     await sheet.locator("[data-testid=entity-form-field-name] input").fill("e2e_pattern_widget");
 
     const patternInput = sheet.locator("[data-testid=entity-form-field-pattern] input");
-    await expect(patternInput).toBeEnabled({ timeout: 5_000 });
+    await expect(patternInput).toBeEnabled({ timeout: WAIT_BUDGET_MS });
 
     // Free literal typing — arbitrary text is accepted verbatim.
     await patternInput.fill("INV-");
@@ -1403,7 +1404,7 @@ test.describe("builtin sequence registry — mounted by construction", () => {
     const tokensCta = sheet.locator("[data-testid$=-tokens-cta]");
     await expect(tokensCta).toBeVisible();
     await tokensCta.click();
-    await expect(page.getByTestId("sequence-pattern-token-seq")).toBeVisible({ timeout: 5_000 });
+    await expect(page.getByTestId("sequence-pattern-token-seq")).toBeVisible({ timeout: WAIT_BUDGET_MS });
     // Token rows render the catalog examples — the example counter rides
     // the form's `start` sibling (served default 1 on create).
     await expect(page.getByTestId("sequence-pattern-token-seq-example")).toHaveText("1");
@@ -1490,7 +1491,7 @@ test.describe("builtin sequence registry — mounted by construction", () => {
     // zero POST on the wire.
     await page.keyboard.press("Escape");
     const submit = page.getByTestId("entity-form-submit");
-    await expect(submit).toBeDisabled({ timeout: 5_000 });
+    await expect(submit).toBeDisabled({ timeout: WAIT_BUDGET_MS });
     expect(posts).toBe(0);
 
     // Reopen the token sheet, then erase — the eraser rides the same
@@ -1498,7 +1499,7 @@ test.describe("builtin sequence registry — mounted by construction", () => {
     // slot frees, the preview flips back to the parser error.
     await tokensCta.click();
     await expect(page.getByTestId("sequence-pattern-token-mm")).toHaveAttribute("data-used", "true", {
-      timeout: 5_000,
+      timeout: WAIT_BUDGET_MS,
     });
     await sheet
       .locator("[data-testid=entity-form-field-pattern] [data-testid$=-clear]")
@@ -1542,19 +1543,19 @@ test.describe("builtin sequence registry — mounted by construction", () => {
     });
 
     await page.goto("/crm/settings/sequences");
-    await expect(page.locator("table")).toBeVisible({ timeout: 5_000 });
+    await expect(page.locator("table")).toBeVisible({ timeout: WAIT_BUDGET_MS });
     const listReq = page.waitForResponse(
       (r) => r.url().includes("/entities/sequence/list") && r.status() === 200,
-      { timeout: 5_000 },
+      { timeout: WAIT_BUDGET_MS },
     );
     await page.getByTestId("entity-search").locator("input").fill(String(seq.name));
     await listReq;
     const row = page.locator("table tbody tr", { hasText: String(seq.name) }).first();
-    await expect(row).toBeVisible({ timeout: 5_000 });
+    await expect(row).toBeVisible({ timeout: WAIT_BUDGET_MS });
     await row.locator("td").last().getByRole("button").first().click();
     await page.getByRole("menu").getByText(/modifica|edit/i).first().click();
     const sheet = page.getByTestId("entity-record-sheet");
-    await expect(sheet).toBeVisible({ timeout: 5_000 });
+    await expect(sheet).toBeVisible({ timeout: WAIT_BUDGET_MS });
 
     // Update anatomy — uid pill first element, kind projections absent.
     await expect(sheet.getByTestId("entity-record-sheet-uid-badge")).toBeVisible();
@@ -1571,43 +1572,43 @@ test.describe("builtin sequence registry — mounted by construction", () => {
     // ── Reset eraser → served baseline (update: refetch rebaseline) ──
     await stepInput.fill("9");
     await stepInput.blur();
-    await expect(resetBtn).toBeEnabled({ timeout: 5_000 });
+    await expect(resetBtn).toBeEnabled({ timeout: WAIT_BUDGET_MS });
     await resetBtn.click();
-    await expect(stepInput).toHaveValue("2", { timeout: 5_000 });
-    await expect(resetBtn).toBeDisabled({ timeout: 5_000 });
+    await expect(stepInput).toHaveValue("2", { timeout: WAIT_BUDGET_MS });
+    await expect(resetBtn).toBeDisabled({ timeout: WAIT_BUDGET_MS });
 
     // ── Pencil-off = SILENT reset — no dialog, field re-baselines ────
     await stepInput.fill("7");
     await stepInput.blur();
     await page.getByTestId("entity-record-sheet-edit-toggle").click();
-    await expect(submit).toBeHidden({ timeout: 5_000 });
+    await expect(submit).toBeHidden({ timeout: WAIT_BUDGET_MS });
     expect(dialogs).toHaveLength(0); // pencil-off never asks — it IS the intent
     // Re-enter edit → the discarded value is gone (baseline, not stale).
     await page.getByTestId("entity-record-sheet-edit-toggle").click();
-    await expect(stepInput).toHaveValue("2", { timeout: 5_000 });
+    await expect(stepInput).toHaveValue("2", { timeout: WAIT_BUDGET_MS });
 
     // ── Dirty-close DECLINE → sheet stays open ───────────────────────
     await stepInput.fill("3");
     await stepInput.blur();
     await page.keyboard.press("Escape");
-    await expect.poll(() => dialogs.length, { timeout: 5_000 }).toBe(1);
+    await expect.poll(() => dialogs.length, { timeout: WAIT_BUDGET_MS }).toBe(1);
     expect(dialogs[0].type).toBe("confirm");
     await expect(sheet).toBeVisible(); // declined → vetoed
 
     // ── Dirty-close ACCEPT → draft.clear + close ─────────────────────
     confirmAnswer = true;
     await page.keyboard.press("Escape");
-    await expect(sheet).toBeHidden({ timeout: 5_000 });
+    await expect(sheet).toBeHidden({ timeout: WAIT_BUDGET_MS });
     expect(dialogs).toHaveLength(2);
 
     // Draft cleared on confirmed discard — reopen → baseline, no stale.
     const row2 = page.locator("table tbody tr", { hasText: String(seq.name) }).first();
     await row2.locator("td").last().getByRole("button").first().click();
     await page.getByRole("menu").getByText(/modifica|edit/i).first().click();
-    await expect(sheet).toBeVisible({ timeout: 5_000 });
-    await expect(stepInput).toHaveValue("2", { timeout: 5_000 });
+    await expect(sheet).toBeVisible({ timeout: WAIT_BUDGET_MS });
+    await expect(stepInput).toHaveValue("2", { timeout: WAIT_BUDGET_MS });
     await page.keyboard.press("Escape");
-    await expect(sheet).toBeHidden({ timeout: 5_000 });
+    await expect(sheet).toBeHidden({ timeout: WAIT_BUDGET_MS });
     expect(dialogs).toHaveLength(2); // pristine close → no third confirm
 
     // Cleanup.
@@ -1648,7 +1649,7 @@ test.describe("builtin sequence registry — mounted by construction", () => {
 
     const listReq = page.waitForResponse(
       (r) => r.url().includes("/entities/sequence/list") && r.status() === 200,
-      { timeout: 5_000 },
+      { timeout: WAIT_BUDGET_MS },
     );
     await page.goto("/crm/settings/sequences");
     await listReq;
@@ -1656,15 +1657,15 @@ test.describe("builtin sequence registry — mounted by construction", () => {
     // ── UPDATE surface: pencil → clear a required field → error chrome
     //    + submit disabled + no PUT ───────────────────────────────────
     const row = page.locator("table tbody tr", { hasText: seq.name! }).first();
-    await expect(row).toBeVisible({ timeout: 5_000 });
+    await expect(row).toBeVisible({ timeout: WAIT_BUDGET_MS });
     await row.dblclick();
     const sheet = page.getByTestId("entity-record-sheet");
-    await expect(sheet).toBeVisible({ timeout: 5_000 });
+    await expect(sheet).toBeVisible({ timeout: WAIT_BUDGET_MS });
     await page.getByTestId("entity-record-sheet-edit-toggle").click();
 
     const nameField = sheet.locator("[data-testid=entity-form-field-name]");
     const nameInput = nameField.locator("input");
-    await expect(nameInput).toBeEnabled({ timeout: 5_000 });
+    await expect(nameInput).toBeEnabled({ timeout: WAIT_BUDGET_MS });
     await nameInput.fill("");
     await nameInput.blur();
 
@@ -1673,7 +1674,7 @@ test.describe("builtin sequence registry — mounted by construction", () => {
     // empty, and bare `.text-destructive` is also the required `*`.
     await expect(
       nameField.locator(".text-destructive.text-xs").filter({ hasText: /\S/ }).first(),
-    ).toBeVisible({ timeout: 5_000 });
+    ).toBeVisible({ timeout: WAIT_BUDGET_MS });
     await expect(page.getByTestId("entity-form-submit")).toBeDisabled();
     // Pristine-required → also other required siblings error? Only
     // untouched-by-user required fields validate via forceValidation —
@@ -1682,13 +1683,13 @@ test.describe("builtin sequence registry — mounted by construction", () => {
     // Pencil-off = silent discard → pristine → clean close.
     await page.getByTestId("entity-record-sheet-edit-toggle").click();
     await page.keyboard.press("Escape");
-    await expect(sheet).toBeHidden({ timeout: 5_000 });
+    await expect(sheet).toBeHidden({ timeout: WAIT_BUDGET_MS });
 
     // ── CREATE surface: one required filled → the OTHER required
     //    fields show error chrome, submit disabled, no POST ───────────
     await page.getByTestId("entity-create-cta").click();
     const cSheet = page.getByTestId("entity-record-sheet");
-    await expect(cSheet).toBeVisible({ timeout: 5_000 });
+    await expect(cSheet).toBeVisible({ timeout: WAIT_BUDGET_MS });
     const cNameInput = cSheet.locator("[data-testid=entity-form-field-name] input");
     await cNameInput.fill("e2e_val_partial");
     await cNameInput.blur();
@@ -1704,7 +1705,7 @@ test.describe("builtin sequence registry — mounted by construction", () => {
         .locator("[data-testid=entity-form-field-pattern] .text-destructive.text-xs")
         .filter({ hasText: /\S/ })
         .first(),
-    ).toBeVisible({ timeout: 5_000 });
+    ).toBeVisible({ timeout: WAIT_BUDGET_MS });
     await expect(
       cSheet
         .locator("[data-testid=entity-form-field-step] .text-destructive.text-xs")
@@ -1720,7 +1721,7 @@ test.describe("builtin sequence registry — mounted by construction", () => {
     // Dirty close → native confirm fires (accept → discard).
     page.once("dialog", (d) => void d.accept());
     await page.keyboard.press("Escape");
-    await expect(cSheet).toBeHidden({ timeout: 5_000 });
+    await expect(cSheet).toBeHidden({ timeout: WAIT_BUDGET_MS });
 
     // Cleanup.
     const g = await page.request.get(`${CRM_BASE}/sequence/${seq.uuid}`);
@@ -1750,13 +1751,13 @@ test.describe("builtin sequence registry — mounted by construction", () => {
 
     await page.goto("/crm/settings/sequences");
     const row = page.locator("table tbody tr", { hasText: seq.name! }).first();
-    await expect(row).toBeVisible({ timeout: 5_000 });
+    await expect(row).toBeVisible({ timeout: WAIT_BUDGET_MS });
     await row.dblclick();
 
     // Sheet opens in update mode — readonly anatomy: uid pill + pencil
     // toggle present, submit absent until the pencil arms editing.
     const sheet = page.getByTestId("entity-record-sheet");
-    await expect(sheet).toBeVisible({ timeout: 5_000 });
+    await expect(sheet).toBeVisible({ timeout: WAIT_BUDGET_MS });
     await expect(sheet.getByTestId("entity-record-sheet-uid-badge")).toBeVisible();
     // The pencil lives in the header chrome (actions snippet), gated on
     // update.single — not inside the sheet body testid.
@@ -1765,7 +1766,7 @@ test.describe("builtin sequence registry — mounted by construction", () => {
 
     // Pristine close — no dirty guard.
     await page.keyboard.press("Escape");
-    await expect(sheet).toBeHidden({ timeout: 5_000 });
+    await expect(sheet).toBeHidden({ timeout: WAIT_BUDGET_MS });
 
     // Cleanup.
     const g = await page.request.get(`${CRM_BASE}/sequence/${seq.uuid}`);
@@ -1805,7 +1806,7 @@ test.describe("builtin sequence registry — mounted by construction", () => {
     await page.goto("/crm/settings/sequences");
     await page.getByTestId("entity-search").locator("input").fill(seq.name!);
     const row = page.locator("table tbody tr", { hasText: seq.name! }).first();
-    await expect(row).toBeVisible({ timeout: 5_000 });
+    await expect(row).toBeVisible({ timeout: WAIT_BUDGET_MS });
 
     // Row actions menu → the sequence_set parametric op. Its menu label is
     // `<entities_ns>.actions.sequence_set` — resolved or raw-key fallback.
@@ -1813,15 +1814,15 @@ test.describe("builtin sequence registry — mounted by construction", () => {
     const setItem = page
       .getByRole("menuitem")
       .filter({ hasText: /sequence_set|counter|contatore/i });
-    await expect(setItem).toBeVisible({ timeout: 5_000 });
+    await expect(setItem).toBeVisible({ timeout: WAIT_BUDGET_MS });
     await setItem.click();
 
     const dialog = page.getByRole("dialog");
-    await expect(dialog).toBeVisible({ timeout: 5_000 });
+    await expect(dialog).toBeVisible({ timeout: WAIT_BUDGET_MS });
     await expect(dialog.getByTestId("sequence-set-analysis")).toBeVisible();
     await expect(dialog.getByTestId("sequence-set-analysis")).toContainText(
       /bound to a field|associat/i,
-      { timeout: 5_000 },
+      { timeout: WAIT_BUDGET_MS },
     );
     await page.waitForTimeout(500); // analyze debounce window — zero calls must remain zero
     expect(analyzeFetches).toBe(0);
@@ -1843,7 +1844,7 @@ test.describe("builtin sequence registry — mounted by construction", () => {
 
     // Cancel closes — no submit, no counter write.
     await dialog.getByRole("button", { name: /cancel|annulla/i }).click();
-    await expect(dialog).toBeHidden({ timeout: 5_000 });
+    await expect(dialog).toBeHidden({ timeout: WAIT_BUDGET_MS });
 
     // Cleanup.
     const g = await page.request.get(`${CRM_BASE}/sequence/${seq.uuid}`);

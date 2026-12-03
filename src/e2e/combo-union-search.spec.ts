@@ -23,6 +23,7 @@
  */
 import { test, expect } from "@playwright/test";
 import { loginAsTestAdmin } from "./helpers/admin-login";
+import { WAIT_BUDGET_MS } from "./helpers/wait-budget";
 
 test("users/create roles picker — popover search matches raw key text AND visible translation", async ({ page }) => {
   await loginAsTestAdmin(page);
@@ -31,11 +32,11 @@ test("users/create roles picker — popover search matches raw key text AND visi
   // The testid lands ON the combobox trigger itself (ComboSelect forwards
   // data-testid to the role=combobox element) — click it directly.
   const rolesSelect = page.getByTestId("admin-user-create-roles-select");
-  await expect(rolesSelect).toBeVisible({ timeout: 5000 });
+  await expect(rolesSelect).toBeVisible({ timeout: WAIT_BUDGET_MS });
   await rolesSelect.click();
 
   const options = page.getByRole("option");
-  await expect(options.first(), "the roles vocabulary renders").toBeVisible({ timeout: 5000 });
+  await expect(options.first(), "the roles vocabulary renders").toBeVisible({ timeout: WAIT_BUDGET_MS });
 
   const popoverInput = page.locator('[data-slot="command-input"] input, [data-slot="popover-content"] input').first();
 
@@ -44,7 +45,7 @@ test("users/create roles picker — popover search matches raw key text AND visi
   await popoverInput.fill("system.roles");
   await expect
     .poll(async () => options.count(), {
-      timeout: 5000,
+      timeout: WAIT_BUDGET_MS,
       message: "typing raw-key text keeps the matching roles — the search covers the stored key",
     })
     .toBeGreaterThan(0);
@@ -53,14 +54,14 @@ test("users/create roles picker — popover search matches raw key text AND visi
   // matches. Read whatever the first unfiltered option shows, clear, type
   // a fragment of it.
   await popoverInput.fill("");
-  await expect(options.first()).toBeVisible({ timeout: 5000 });
+  await expect(options.first()).toBeVisible({ timeout: WAIT_BUDGET_MS });
   const firstLabel = (await options.first().textContent()) ?? "";
   const fragment = firstLabel.trim().slice(0, 4);
   expect(fragment.length, "a visible label fragment exists").toBeGreaterThanOrEqual(3);
   await popoverInput.fill(fragment);
   await expect
     .poll(async () => options.count(), {
-      timeout: 5000,
+      timeout: WAIT_BUDGET_MS,
       message: "typing the visible translation keeps its option — the translation direction",
     })
     .toBeGreaterThan(0);
