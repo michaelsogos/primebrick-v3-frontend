@@ -47,6 +47,15 @@ test.describe("entity CRUD over the wire", () => {
     await loginAsTestAdmin(page);
     const api = page.request;
 
+    // ── @ReasonOf mandate: customer deletes/restores carry a vocabulary
+    //    reason — the same wire crm-delete-reason proves end to end. ──
+    const vocab = await getPool().query(
+      "SELECT label_key FROM crm.customers_deleted_at_reasons WHERE deleted_at IS NULL ORDER BY sort LIMIT 1",
+    );
+    const reasonKey = String(vocab.rows[0]?.label_key ?? "");
+    expect(reasonKey, "the seeded vocabulary serves at least one active reason").toBeTruthy();
+    const reasonQS = (v: unknown) => `version=${v}&reasons[deleted_at]=${encodeURIComponent(reasonKey)}`;
+
     // ── hygiene: soft-delete any leftover E2E customers from previous
     // runs (e.g. a run that crashed mid-lifecycle). `code` is seq-bound —
     // allocated CUST-* values can't carry the marker, so leftovers are
@@ -57,7 +66,7 @@ test.describe("entity CRUD over the wire", () => {
     if (leftoversRes.ok()) {
       const leftovers = ((await leftoversRes.text().then((t) => extJsonParse<Record<string, unknown>>(t))).rows ?? []) as Array<{ uuid: string; version: number }>;
       for (const row of leftovers) {
-        await api.delete(`${CRM_BASE}/customer/${row.uuid}?version=${row.version}`);
+        await api.delete(`${CRM_BASE}/customer/${row.uuid}?${reasonQS(row.version)}`);
       }
     }
 
@@ -125,7 +134,7 @@ test.describe("entity CRUD over the wire", () => {
     // remove the clone residue (fresh row → version 1)
     const cloneGet = await api.get(`${CRM_BASE}/customer/${cloneUuid}`);
     const cloneVersion = (await cloneGet.text().then((t) => extJsonParse<{ version?: number | bigint }>(t))).version ?? 1;
-    await api.delete(`${CRM_BASE}/customer/${cloneUuid}?version=${cloneVersion}`);
+    await api.delete(`${CRM_BASE}/customer/${cloneUuid}?${reasonQS(cloneVersion)}`);
 
     // ── delete without version → 400 VERSION_REQUIRED ────────────────────
     const noVer = await api.delete(`${CRM_BASE}/customer/${uuid}`);
@@ -134,15 +143,17 @@ test.describe("entity CRUD over the wire", () => {
     expect(noVerBody.internal_code).toBe("VERSION_REQUIRED");
 
     // ── delete with STALE version → concurrency error ────────────────────
-    const stale = await api.delete(`${CRM_BASE}/customer/${uuid}?version=1`);
+    const stale = await api.delete(`${CRM_BASE}/customer/${uuid}?${reasonQS(1)}`);
     expect([400, 409]).toContain(stale.status());
 
     // ── soft delete with the observed version → 200 entity ───────────────
-    const del = await api.delete(`${CRM_BASE}/customer/${uuid}?version=${version}`);
+    const del = await api.delete(`${CRM_BASE}/customer/${uuid}?${reasonQS(version)}`);
     expect(del.status()).toBe(200);
     version = Number((await del.text().then((t) => extJsonParse<{ version?: number | bigint }>(t))).version ?? version + 1);
 
     // ── restore → 200 entity ─────────────────────────────────────────────
+    // restore is the mirror transition: the graph matches no mandate, so a
+    // provided reason is REFUSED — the undo carries no fresh capture.
     const restore = await api.post(`${CRM_BASE}/customer/${uuid}/restore?version=${version}`);
     expect(restore.status()).toBe(200);
     version = Number((await restore.text().then((t) => extJsonParse<{ version?: number | bigint }>(t))).version ?? version + 1);
@@ -152,7 +163,7 @@ test.describe("entity CRUD over the wire", () => {
     expect(purge404.status()).toBe(404);
 
     // ── final soft delete — residue is a flagged-deleted ad-hoc row ──────
-    const finalDel = await api.delete(`${CRM_BASE}/customer/${uuid}?version=${version}`);
+    const finalDel = await api.delete(`${CRM_BASE}/customer/${uuid}?${reasonQS(version)}`);
     expect(finalDel.status()).toBe(200);
   });
 
@@ -285,8 +296,9 @@ test.describe("entity CRUD over the wire", () => {
         },
       },
     });
-    expect(modelRes.status()).toBe(201);
-    const model = await modelRes.text().then((t) => extJsonParse<{ uuid?: string; model_id?: string; power_level?: number; version?: number | bigint }>(t));
+    const modelCreateBody = await modelRes.text();
+    expect(modelRes.status(), modelCreateBody).toBe(201);
+    const model = extJsonParse<{ uuid?: string; model_id?: string; power_level?: number; version?: number | bigint }>(modelCreateBody);
     expect(model.uuid).toBeTruthy();
     expect(model.model_id).toBe(E2E_MODEL_ID);
     expect(model.power_level).toBeGreaterThanOrEqual(1);

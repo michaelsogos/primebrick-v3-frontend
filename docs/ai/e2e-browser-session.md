@@ -169,3 +169,18 @@ session shapes — the shape is part of the product contract under test:
 - AI agent MUST NOT modify production components to make a test pass — fix
   the test against the existing DOM contract.
 - AI agent MUST report the actual DOM/state in failures (bounded, fail-fast).
+
+## Environment confounds — never judge a cold run
+
+- Vite invalidates the module graph on every source edit. A spec run
+  launched right after edits measures COMPILATION (login-input 5s
+  timeouts, 10-20s per test), not the product. The control is always
+  a warm rerun: same command, same stack, second execution.
+- Git-checkout bisecting does NOT work against the dev server: vite
+  serves the working tree — a detached checkout rewrites every module
+  and the recompile storm confounds the evidence. Instrument inside
+  the final spec instead (exploratory diagnostics are sanctioned by
+  the workflow), never scratch files.
+- Symptom signature of the confound: tests fail at
+  `login-username-input` visibility — the login boot itself is fine;
+  the bundle is simply not ready yet.

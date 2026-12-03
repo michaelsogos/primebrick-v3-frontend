@@ -1,5 +1,5 @@
 export type { SortDir, ViewName, MetaColumn, RowCustomAction, EntityMeta, EntityAction, EntityActionEndpoint, SnakeCaseSingular, DeletionFilterMode } from './types';
-export { defaultVisibleColumnKeys, deriveVisibleKeyPrefs, resolveVisibleKeyPrefs, sanitizeVisibleKeys, orderedColumns, searchableTextColumns, isSnakeCaseSingular, isColumnVisible, isColumnSortable, isColumnFilterable, isColumnSearchable } from './types';
+export { defaultVisibleColumnKeys, deriveVisibleKeyPrefs, migrateVisibleKeyPrefs, resolveVisibleKeyPrefs, sanitizeVisibleKeys, orderedColumns, searchableTextColumns, isSnakeCaseSingular, isColumnVisible, isColumnSortable, isColumnFilterable, isColumnSearchable } from './types';
 export { formatDatetimeCellDisplay } from './format-datetime-iana-cell';
 export { ApiListError, readApiErrorDetails, asApiListError, isAbortError, isBackendGatewayUnreachable, backendOfflineTags } from './api-list-error';
 export { defaultSearchGate } from './search-gate';
@@ -7,6 +7,7 @@ export { nextSearchScopeKeys } from './search-scope';
 export { useEntitySheetSync } from './use-entity-sheet-sync.svelte';
 export type { UseEntitySheetSyncOptions, EntitySheetPanelId } from './use-entity-sheet-sync.svelte';
 export { fetchEntityMeta, invalidateEntityMeta, clearEntityMetaCache } from './meta-cache';
+export { normalizePagingEnvelope, normalizePageSizeOptions } from './page-envelope';
 export { isStaleFieldRejection } from './api-list-error';
 export { findActionEndpoint, fillActionPath, isCustomActionVisible } from './action-endpoints';
 export { runEntityOp, entityOpState, entityOpMfa, settleEntityOpConfirm } from './use-entity-op.svelte';

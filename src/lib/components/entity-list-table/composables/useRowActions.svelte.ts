@@ -19,6 +19,10 @@ export interface RowActionsOptions<TRow extends Record<string, unknown>> {
   service?: () => string | undefined;
   uid: () => string;
   columns: () => MetaColumn[];
+  /** `meta.display_field`/`display_name` — the record-identity template the
+   *  invoker expands in confirm dialogs (never a local code-first hack). */
+  display_field?: () => string | undefined;
+  display_name?: () => string | undefined;
   /** `meta.actions` — when present, write ops dispatch to their declared
    *  `endpoint` (`{method, path}` from the BE route scan) instead of the
    *  `/api/v1/entities/{entity}` convention. Required for entities whose
@@ -57,6 +61,8 @@ export function useRowActions<TRow extends Record<string, unknown>>(
     entities_ns: entitiesNsFn,
     uid: uidFn,
     columns: columnsFn,
+    display_field: displayFieldFn,
+    display_name: displayNameFn,
     actions: getActions,
     onEditAction: getOnEditAction,
     onRowActionComplete,
@@ -91,7 +97,7 @@ export function useRowActions<TRow extends Record<string, unknown>>(
   /** Minimal meta the invoker needs — the table carries the fields as
    *  separate getters, not a meta object. */
   function metaForOp(): EntityMeta {
-    return { actions: getActions?.(), entities_ns: entitiesNsFn?.(), uid: uidFn() } as EntityMeta;
+    return { actions: getActions?.(), entities_ns: entitiesNsFn?.(), uid: uidFn(), columns: columnsFn(), display_field: displayFieldFn?.(), display_name: displayNameFn?.() } as EntityMeta;
   }
 
   function handleDeleteRow(row: TRow) {

@@ -43,6 +43,8 @@
 		TranslatedFormFieldErrors,
 	} from '@primebrick/ui';
 	import EntityFormField from './EntityFormField.svelte';
+	import { UseRemoteCheck, type RemoteCheckState } from '@primebrick/ui';
+	import { toDisplayString } from '@primebrick/ui';
 	import EntityRecordUid from '../entity-list/sheets/EntityRecordUid.svelte';
 	import { buildEntityFormSchema, synthesizeFormDecl } from './build-entity-form-schema';
 	import { wireVersion } from './wire-version';
@@ -68,7 +70,7 @@
 	import type { FormPageDecl } from '@primebrick/ui';
 	import { seedPayloadMapEntries, type PayloadMap } from '@primebrick/ui';
 
-	import { SvelteMap } from 'svelte/reactivity';
+	import { SvelteMap, SvelteURLSearchParams } from 'svelte/reactivity';
 
 	let {
 		entity,
@@ -271,12 +273,30 @@
 						// `immutable` lifecycle — create-set, frozen for the record's
 						// life: never crosses the update write boundary.
 						if (!isCreate && col?.immutable === true) continue;
+						// `write_once` lifecycle — frozen once the persisted value
+						// exists: a frozen column never crosses the update write
+						// boundary; while still empty it writes normally.
+						if (!isCreate && col?.write_once === true) {
+							const persisted = (servedRecord as Record<string, unknown> | undefined)?.[
+								placement.key
+							];
+							if (persisted !== undefined && persisted !== null && persisted !== '') continue;
+						}
 						let v = (updateForm.data as Record<string, unknown>)[placement.key];
 						if (v === '' || v === undefined) {
-							// seq-bound empty = untouched: the column is OMITTED —
-							// never null-written (the resolver would reject a
-							// non-directive write attempt).
-							if (col?.format !== 'sequence' && col?.nullable) entityPayload[placement.key] = null;
+							// Empty means UNTOUCHED by default: omit the column. The
+							// only null-write case is a deliberate clear of a value the
+							// surface initially carried — '' is the control binding
+							// sentinel, not user intent. Seq-bound empty is always
+							// untouched (the write tx allocates the default sequence).
+							const initialValue = initial[placement.key];
+							const clearedExisting =
+								col?.format !== 'sequence' &&
+								col?.nullable === true &&
+								initialValue !== undefined &&
+								initialValue !== '' &&
+								initialValue !== null;
+							if (clearedExisting) entityPayload[placement.key] = null;
 							continue;
 						}
 						if (col?.format === 'json' || col?.pg_type === 'jsonb' || col?.pg_type === 'json') {
@@ -292,6 +312,17 @@
 						const src = col.type === 'avatar' ? col.avatar?.initials_field : undefined;
 						if (src && entityPayload[src] !== undefined) {
 							entityPayload[col.key] = ($form as Record<string, unknown>)[col.key];
+						}
+					}
+					// `@IanaOf` pair ride-along — the zone column is never a
+					// standalone form field, but when its instant partner
+					// crosses the wire the zone rides WITH it: ONE pick writes
+					// BOTH columns atomically, they never travel separately.
+					for (const col of meta?.columns ?? []) {
+						const zoneKey = col.datetime_iana_toggle?.record_iana_field;
+						if (zoneKey && entityPayload[col.key] !== undefined) {
+							const zoneValue = ($form as Record<string, unknown>)[zoneKey];
+							if (zoneValue !== undefined && zoneValue !== '') entityPayload[zoneKey] = zoneValue;
 						}
 					}
 					if (!isCreate) entityPayload.version = recordVersion;
@@ -461,6 +492,147 @@
 		) => boolean,
 	);
 
+	// ── remote-check unique-probe wiring (derived contract) ─────────────
+	// Every `uniques` group served on meta columns gets ONE debounced
+	// probe against `<basePath>/check-exists` — the derived route the SDK
+	// contract describes. A group FIRES only when every member value is
+	// resolvable by this surface: form fields first, then (update) the
+	// hydrated record for members the form never carries. Verdicts:
+	//   - `taken` → validation error on every form-rendered member +
+	//     submit blocked (the wire-format key renders through the standard
+	//     translated field errors);
+	//   - `checking` → submit waits (in-flight verdict);
+	//   - `error` (transport) → NEVER a verdict, never blocks — the BE
+	//     unique constraint remains the enforcement net.
+	const uniqueGroups = $derived.by(() => {
+		const groups = new SvelteMap<string, string[]>();
+		for (const col of meta?.columns ?? []) {
+			for (const g of col.uniques ?? []) {
+				groups.set(g, [...(groups.get(g) ?? []), col.key]);
+			}
+		}
+		return groups;
+	});
+	const remoteChecks = new SvelteMap<string, UseRemoteCheck>();
+	const remoteCheckSignatures = new SvelteMap<string, string>();
+	const REMOTE_CHECK_ERROR_KEY = 'app.common.validation.remote_check_taken';
+
+	const remoteMemberValue = (key: string): unknown => {
+		if (formDecl.fields.some((f) => f.key === key)) return formObj ? $form[key] : undefined;
+		if (!isCreate) return servedRecord?.[key];
+		return undefined;
+	};
+
+	/** The probe state a form field renders — the first group the key
+	 *  belongs to, undefined when the field is outside every group. */
+	const remoteCheckFor = (key: string): RemoteCheckState | undefined => {
+		for (const [gkey, members] of uniqueGroups) {
+			if (!members.includes(key)) continue;
+			if (!formDecl.fields.some((f) => f.key === key)) continue;
+			return remoteChecks.get(gkey)?.state;
+		}
+		return undefined;
+	};
+
+	// Firing effect — schedules/resets probes on member-value changes. A
+	// signature guard keeps unchanged groups from re-probing on unrelated
+	// keystrokes (the form store is whole-object, so the effect re-runs on
+	// ANY field edit).
+	$effect(() => {
+		if (!formObj) return;
+		for (const [gkey, members] of uniqueGroups) {
+			let rc = remoteChecks.get(gkey);
+			if (!rc) {
+				rc = new UseRemoteCheck();
+				remoteChecks.set(gkey, rc);
+			}
+			const values = members.map((m) => remoteMemberValue(m));
+			const complete = values.every((v) => v !== undefined && v !== null && v !== '');
+			if (!complete) {
+				remoteCheckSignatures.delete(gkey);
+				rc.reset();
+				continue;
+			}
+			const filters: { field: string; op: string; value: string }[] = members.map((m, i) => ({
+				field: m,
+				op: '=',
+				value: toDisplayString(values[i]),
+			}));
+			// Update exclusion — the record itself never collides with its
+			// own persisted values.
+			if (!isCreate && recordUuid) {
+				filters.push({ field: meta?.uid ?? 'uuid', op: '!=', value: toDisplayString(recordUuid) });
+			}
+			const sig = extJsonStringify(filters);
+			if (remoteCheckSignatures.get(gkey) === sig) continue;
+			remoteCheckSignatures.set(gkey, sig);
+			const probeFilters = filters;
+			rc.schedule(async () => {
+				const params = new SvelteURLSearchParams();
+				probeFilters.forEach((f, i) => {
+					params.set(`filters[${i}][field]`, f.field);
+					params.set(`filters[${i}][op]`, f.op);
+					params.set(`filters[${i}][value]`, f.value);
+				});
+				const res = await apiFetch(`${basePath}/check-exists?${params.toString()}`);
+				if (!res.ok) throw new Error(`check-exists ${res.status}`);
+				const body = extJsonParse(await res.text()) as { available?: boolean };
+				return body.available === true;
+			});
+		}
+	});
+
+	// Error-channel effect — writes/clears the taken verdict inside the
+	// form's own error store (the same channel zod validation uses, so
+	// `useFormGuard.canSave` + `TranslatedFormFieldErrors` consume it
+	// unchanged). Reads `$errors` AND writes it: the write is conditional,
+	// so the loop converges — a zod rewrite wiping the verdict is repaired
+	// on the next pass.
+	$effect(() => {
+		if (!formObj) return;
+		const current = (($errors as Record<string, unknown>) ?? {}) as Record<string, unknown>;
+		for (const [gkey, members] of uniqueGroups) {
+			const rc = remoteChecks.get(gkey);
+			if (!rc) continue;
+			const state = rc.state;
+			for (const member of members) {
+				if (!formDecl.fields.some((f) => f.key === member)) continue;
+				const existing = Array.isArray(current[member]) ? (current[member] as string[]) : [];
+				const hasRemote = existing.some((e) => e.startsWith(REMOTE_CHECK_ERROR_KEY));
+				if (state === 'taken' && !hasRemote) {
+					errors.update((cur) => ({
+						...cur,
+						[member]: [
+							...(Array.isArray((cur as Record<string, unknown>)[member])
+								? ((cur as Record<string, unknown>)[member] as string[]).filter(
+										(e) => !e.startsWith(REMOTE_CHECK_ERROR_KEY),
+									)
+								: []),
+							REMOTE_CHECK_ERROR_KEY,
+						],
+					}));
+				} else if (state !== 'taken' && hasRemote) {
+					errors.update((cur) => {
+						const next = { ...cur } as Record<string, unknown>;
+						const filtered = (Array.isArray(next[member]) ? (next[member] as string[]) : []).filter(
+							(e) => !e.startsWith(REMOTE_CHECK_ERROR_KEY),
+						);
+						if (filtered.length) next[member] = filtered;
+						else delete next[member];
+						return next as typeof cur;
+					});
+				}
+			}
+		}
+	});
+
+	/** `true` while any probe is in flight or proven conflicted — closes
+	 *  the submit window the error channel alone cannot (a zod rewrite
+	 *  transiently wipes the verdict error). */
+	const remoteCheckBlocking = $derived(
+		[...remoteChecks.values()].some((rc) => rc.pending || rc.conflicted),
+	);
+
 	// Unsaved-changes guard — the SAME composable the form pages wire:
 	// nav guard + beforeunload + the shared confirm channel. `editing`
 	// gates it (a readonly sheet has nothing to lose). A confirmed leave
@@ -614,7 +786,7 @@
 			return formGuard.hasChanges;
 		},
 		get canSave() {
-			return formGuard.canSave;
+			return formGuard.canSave && !remoteCheckBlocking;
 		},
 		get submitting() {
 			return submitting;
@@ -623,11 +795,21 @@
 
 	const uidValue = $derived(servedRecord?.[meta?.uid ?? 'uuid']);
 	const formTwoCol = $derived(formDecl.fields.some((p) => (p.col ?? 1) > 1));
+	/** `@IanaOf` zone columns never render as standalone form fields — the
+	 *  pair widget owns them: ONE widget writes BOTH columns atomically.
+	 *  Derived from the served toggle contract, never authored placement. */
+	const ianaZoneKeys = $derived(
+		new Set(
+			(meta?.columns ?? [])
+				.map((c) => c.datetime_iana_toggle?.record_iana_field)
+				.filter((k): k is string => k !== undefined),
+		),
+	);
 </script>
 
 <svelte:window onbeforeunload={handleBeforeUnload} />
 
-<div class="@container flex h-full flex-col gap-4" data-testid="entity-form-surface">
+<div class="@container flex min-h-full flex-col gap-4" data-testid="entity-form-surface">
 	{#if mode === 'update' && uidValue !== undefined && uidValue !== null}
 		<!-- Identity pill — the same `EntityRecordUid` the sheet hero states
 		     carry: ONE declaration, both surfaces. -->
@@ -648,7 +830,7 @@
 			<div class="grid gap-4 {formTwoCol ? '@xl:grid-cols-2' : 'grid-cols-1'}">
 				{#each formDecl.fields as placement (placement.key)}
 					{@const col = columnMap.get(placement.key) as MetaColumn}
-					{#if col && !col.hidden}
+					{#if col && !col.hidden && !ianaZoneKeys.has(placement.key)}
 						<div
 							style={fieldStyle(placement)}
 							class="space-y-2 @max-xl:col-start-auto! @max-xl:col-end-auto! @max-xl:row-start-auto! @max-xl:row-end-auto! {fieldCollabClass(placement.key)}"
@@ -682,6 +864,7 @@
 													: undefined}
 												readonly={collab.isConflicted(placement.key)}
 												disabled={!editing}
+												remoteCheck={remoteCheckFor(placement.key)}
 												{mode}
 												served_record={servedRecord ?? undefined}
 												service={svcCode ?? service}

@@ -20,14 +20,14 @@ import { loginAsTestAdmin } from "./helpers/admin-login";
  *   - Labels carry `MetaColumn.icon`, and the help icon exists only where
  *     `show_list_tooltip` declares it (ghost-icon regression).
  *
- * Surfaces: /system/job/triggers (census subject + badge + json→text),
+ * Surfaces: /system/job/job_triggers (census subject + badge + json→text),
  * /system/settings/users (booleans + tooltip/no-tooltip label pair),
- * /system/job/runs (entity-ref combo).
+ * /system/job/job_runs (entity-ref combo).
  */
 
-const TRIGGERS = "/system/job/triggers";
+const TRIGGERS = "/system/job/job_triggers";
 const USERS = "/system/settings/users";
-const RUNS = "/system/job/runs";
+const RUNS = "/system/job/job_runs";
 
 /** Live `/list` request URLs for one entity, captured from page traffic. */
 function watchList(page: Page, entity: string): string[] {
@@ -192,36 +192,101 @@ test.describe("elt filters widget parity", () => {
     await page.keyboard.press("Escape");
   });
 
-  test("audit actor combo renders display_name labels — never raw uuids on screen", async ({ page }) => {
-    // Capture the governed vocabulary: value = actor (uuid OR fictitious
-    // writer), label = user_profiles.display_name when the uuid resolves,
-    // else the raw actor. The combo MUST render `label`.
-    const respPromise = page.waitForResponse(
-      (r) => r.url().includes("/entities/job_trigger/audit-actors") && r.status() === 200,
-      { timeout: 5_000 },
-    );
+  test("audit actor combo — stable node, search-to-find, scroll-to-find, never raw uuids", async ({ page }) => {
+    // Task 8 redesign (combo-api-pagination-plan.md): never first-N
+    // visibility — the REAL user paths are the contract:
+    //   1. the combobox node is NEVER replaced while async state lands —
+    //      a click in that window must not die on a dead node;
+    //   2. search-to-find: typing in the popover hits the server and the
+    //      target renders with its display_name;
+    //   3. scroll-to-find: an item beyond the first render window appears
+    //      by scrolling — the user reaching for it, not the first page;
+    //   4. uuid contract over ALL rendered rows: a row showing a raw uuid
+    //      must be a genuine orphan (value === label on the wire) — no
+    //      silent-skip guard: a census without resolvable actors FAILS.
+    const census: { url: string; items: { value: string; label: string }[] }[] = [];
+    page.on("response", async (res) => {
+      if (res.url().includes("/entities/job_trigger/audit-actors") && res.status() === 200) {
+        const body = extJsonParse(await res.text()) as { items: { value: string; label: string }[] };
+        census.push({ url: res.url(), items: body.items });
+      }
+    });
     await page.goto(TRIGGERS, { waitUntil: "domcontentloaded" });
     await expect(page.locator("table tbody tr").first()).toBeVisible({ timeout: 5_000 });
     await openFiltersSheet(page);
-    const items = (await (await respPromise).text().then((t) => extJsonParse<Record<string, unknown>>(t))).items as { value: string; label: string }[];
-    expect(items.length).toBeGreaterThan(0);
 
     const { control } = await labeledControl(page, /created.?by/i);
+    const handle = await control.elementHandle();
+    expect(handle, "combobox handle captured").toBeTruthy();
+
+    // The census fetch lands AFTER the control mounts — wait for it, let
+    // the reactive dust settle, then the captured node must STILL be the
+    // live one in the DOM.
+    await expect.poll(() => census.length).toBeGreaterThan(0);
+    await expect
+      .poll(async () => page.evaluate((el) => el!.isConnected, handle), { timeout: 5_000 })
+      .toBe(true);
+    const nodeAlive = await page.evaluate((el) => el!.isConnected, handle);
+    expect(
+      nodeAlive,
+      "the combobox node was REPLACED while the census landed — user clicks in that window die on a dead node",
+    ).toBe(true);
+
     await control.click();
     const popover = page.locator("[data-popover-content], [cmdk-list]").last();
     await expect(popover).toBeVisible({ timeout: 5_000 });
+    const list = popover.locator('[data-slot="command-list"]');
+    const rows = () => list.locator('[data-slot="command-item"]');
 
-    for (const item of items.slice(0, 5)) {
-      await expect(popover.getByText(item.label, { exact: true }).first()).toBeVisible();
+    // — search-to-find ————————————————————————————————————————
+    const page1 = census[0].items;
+    const resolved = page1.find((i) => /^[0-9a-f-]{36}$/i.test(i.value) && i.label !== i.value);
+    expect(
+      resolved,
+      "census page 1 carries no resolved person — the uuid contract would be unverifiable (silent-skip forbidden)",
+    ).toBeTruthy();
+    const fragment = resolved!.label.slice(0, Math.max(4, Math.ceil(resolved!.label.length / 2)));
+    await popover.locator("input").first().fill(fragment);
+    await expect
+      .poll(() => census.some((c) => decodeURIComponent(c.url).includes("search=")), { timeout: 5_000 })
+      .toBe(true);
+    await expect(rows().getByText(resolved!.label, { exact: true }).first()).toBeVisible({ timeout: 5_000 });
+
+    // — uuid contract over ALL rendered rows ————————————————————————
+    const wireByValue = new Map(page1.map((i) => [i.value, i.label]));
+    const rowTexts = await rows().allTextContents();
+    expect(rowTexts.length, "search result rows rendered").toBeGreaterThan(0);
+    for (const text of rowTexts) {
+      const trimmed = text.trim();
+      if (/^[0-9a-f-]{36}$/i.test(trimmed)) {
+        const wireLabel = wireByValue.get(trimmed);
+        expect(
+          wireLabel === undefined || wireLabel === trimmed,
+          `raw uuid ${trimmed} on screen but the wire resolves it to "${wireLabel}" — the user sees a dead reference`,
+        ).toBe(true);
+      }
     }
-    // A uuid actor with a resolved profile shows display_name — the raw
-    // uuid string must NOT appear as an option.
-    const resolved = items.find(
-      (i) => /^[0-9a-f-]{36}$/i.test(i.value) && i.label !== i.value,
-    );
-    if (resolved) {
-      await expect(popover.getByText(resolved.label, { exact: true }).first()).toBeVisible();
-      await expect(popover.getByText(resolved.value, { exact: true })).toHaveCount(0);
+
+    // — scroll-to-find —————————————————————————————————————————
+    await popover.locator("input").first().fill("");
+    await expect.poll(async () => rows().count(), { timeout: 5_000 }).toBeGreaterThan(10);
+    // an item deep in page 1 — beyond the initial render window — is the
+    // reach target; scroll the REAL user way (wheel over the list).
+    const deep = page1[Math.min(30, page1.length - 1)];
+    const deepRow = rows().getByText(deep.label, { exact: true }).first();
+    if (await deepRow.isVisible().catch(() => false)) {
+      // already rendered — the window is wider than assumed; fine, the
+      // reach is trivially satisfied and the assertion below is moot.
+    } else {
+      const box = await list.boundingBox();
+      expect(box, "list geometry").toBeTruthy();
+      await page.mouse.move(box!.x + box!.width / 2, box!.y + box!.height / 2);
+      for (let step = 0; step < 30; step++) {
+        await page.mouse.wheel(0, 300);
+        await page.waitForTimeout(90);
+        if (await deepRow.isVisible().catch(() => false)) break;
+      }
+      await expect(deepRow, `deep item "${deep.label}" appears by scrolling — the user reaching past the first window`).toBeVisible();
     }
     await page.keyboard.press("Escape");
   });
@@ -277,6 +342,20 @@ test.describe("elt filters widget parity", () => {
     const popover = page.locator("[data-popover-content], [cmdk-list]").last();
     await popover.getByText(/listening.?event/i).first().click();
 
+    // Governed-vocabulary field — the operator set collapses to equality:
+    // a combobox value picker can never fill contains/startsWith/endsWith
+    // (user-reported: "starts with" on a timezone picker is nonsense).
+    // Count 4 = =/!= plus the null-tests IS NULL/IS NOT NULL offered on
+    // every nullable column since the null-test vertical (2026-12-01).
+    const opLabel = page.locator("label", { hasText: /\boperator\b/i }).first();
+    const opId = await opLabel.getAttribute("for");
+    await page.locator(`[id="${opId}"]`).click();
+    const opPopover = page.locator("[data-popover-content], [cmdk-list]").last();
+    await expect(opPopover).toBeVisible({ timeout: 5_000 });
+    const opRows = opPopover.locator("[cmdk-item], [role='option']");
+    await expect(opRows).toHaveCount(4, { timeout: 5_000 });
+    await page.keyboard.press("Escape");
+
     // Value → first census emit offered (multi combo on the filter surface).
     const valueLabel = page.locator("label", { hasText: /\bvalue\b/i }).first();
     const valueId = await valueLabel.getAttribute("for");
@@ -300,5 +379,90 @@ test.describe("elt filters widget parity", () => {
         ),
       )
       .toBe(true);
+  });
+
+  test("advanced tab — field picker options carry the type icon (metaColumnIcon wiring)", async ({ page }) => {
+    await page.goto(TRIGGERS, { waitUntil: "domcontentloaded" });
+    await expect(page.locator("table tbody tr").first()).toBeVisible({ timeout: 5_000 });
+    await openFiltersSheet(page);
+    await page.getByTestId("filters-mode-advanced").click();
+
+    const fieldLabel = page.locator("label", { hasText: /field/i }).first();
+    const fieldId = await fieldLabel.getAttribute("for");
+    await page.locator(`[id="${fieldId}"]`).click();
+    const popover = page.locator("[data-popover-content], [cmdk-list]").last();
+    await expect(popover).toBeVisible({ timeout: 5_000 });
+
+    // EVERY option row carries a leading svg glyph — the declared metadata
+    // icon or the type-derived fallback; a bare text row is the regression
+    // this wiring closes (user-reported: no icons in the field dropdown).
+    const rows = popover.locator("[cmdk-item], [role='option']");
+    await expect(rows.first()).toBeVisible({ timeout: 5_000 });
+    const count = await rows.count();
+    expect(count).toBeGreaterThan(3);
+    for (let i = 0; i < count; i++) {
+      await expect(rows.nth(i).locator("svg").first(), `option #${i} carries an icon`).toBeVisible();
+    }
+    await page.keyboard.press("Escape");
+  });
+
+  test("advanced tab — i18n_key value combobox opens instantly (render-window regression lock)", async ({ page }) => {
+    // The EXACT user-reported scenario (2026-11-26): sequences → advanced →
+    // Description translation → Value. Pre-cap the popover shell took 1.8s
+    // to appear (thousands of `.entities.` rows mounted synchronously —
+    // zero network involved); the render window makes open instant.
+    await page.goto("/crm/settings/sequences", { waitUntil: "domcontentloaded" });
+    await expect(page.locator("table tbody tr").first()).toBeVisible({ timeout: 5_000 });
+    await openFiltersSheet(page);
+    await page.getByTestId("filters-mode-advanced").click();
+
+    const fieldLabel = page.locator("label", { hasText: /\bfield\b/i }).first();
+    const fieldId = await fieldLabel.getAttribute("for");
+    await page.locator(`[id="${fieldId}"]`).click();
+    const fieldPopover = page.locator("[data-popover-content], [cmdk-list]").last();
+    await fieldPopover.getByText(/description.?translation/i).first().click();
+
+    const valueLabel = page.locator("label", { hasText: /\bvalue\b/i }).first();
+    const valueId = await valueLabel.getAttribute("for");
+    await page.locator(`[id="${valueId}"]`).click();
+    // 1s is generous for CI noise yet decisive: the pre-cap mount cost was
+    // cpu-bound and consistent (1.8s even on a fast machine).
+    const popover = page.locator("[data-popover-content]").last();
+    await expect(popover, "popover shell must appear immediately — the render window caps the mount cost").toBeVisible({ timeout: 1_000 });
+    await page.keyboard.press("Escape");
+  });
+
+  test("standard tab — large vocabularies render through the capped window with truncation hint", async ({ page }) => {
+    // The IANA timezone vocabulary (~400 entries) is the deterministic
+    // large-vocabulary surface: the cap must hold, the hint must tell the
+    // user the list did not end, and scrolling must disclose more rows.
+    await page.goto("/crm/settings/sequences", { waitUntil: "domcontentloaded" });
+    await expect(page.locator("table tbody tr").first()).toBeVisible({ timeout: 5_000 });
+    await openFiltersSheet(page);
+
+    const { control } = await labeledControl(page, /time.?zone|fuso/i);
+    await expect(control).toHaveAttribute("role", "combobox");
+    await control.click();
+    const popover = page.locator("[data-popover-content], [cmdk-list]").last();
+    await expect(popover).toBeVisible({ timeout: 5_000 });
+
+    const rows = popover.locator("[cmdk-item], [role='option']");
+    await expect(rows.first()).toBeVisible({ timeout: 5_000 });
+    const initialCount = await rows.count();
+    // The cap (50) bounds the initial mount — hundreds of rows here would
+    // be the synchronous-mount regression back.
+    expect(initialCount, "initial render window is capped").toBeLessThanOrEqual(51);
+    expect(initialCount).toBeGreaterThan(10);
+
+    // The truncation hint carries the hidden count — the list did NOT end.
+    const hint = popover.locator(".cb-truncation-hint");
+    await expect(hint).toBeVisible();
+    await expect(hint).toContainText(/\d+/);
+
+    // Scrolling to the bottom discloses the next chunk progressively.
+    const list = popover.locator('[data-slot="command-list"]').first();
+    await list.evaluate((el) => { el.scrollTop = el.scrollHeight; });
+    await expect.poll(async () => rows.count(), { timeout: 3_000 }).toBeGreaterThan(initialCount);
+    await page.keyboard.press("Escape");
   });
 });

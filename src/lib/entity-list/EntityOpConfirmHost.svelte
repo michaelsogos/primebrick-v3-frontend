@@ -18,11 +18,31 @@
    * mount per-page instances for entity ops).
    */
   import { DeleteDialog } from '@primebrick/ui';
+  import { ComboSelect, PrimeField } from '@primebrick/ui';
+  import { t } from '$lib/i18n';
   import { RestoreDialog, BulkDeleteDialog, BulkRestoreDialog } from '$lib/components/entity-list-table/dialogs';
   import MfaStepUpDialog from '$lib/components/auth/MfaStepUpDialog.svelte';
   import { entityOpMfa, entityOpState, settleEntityOpConfirm } from './use-entity-op.svelte';
 
   let req = $derived(entityOpState.confirm);
+
+  /** The merged reason capture (D6): present ⟺ the combobox renders
+   *  INSIDE the one confirm dialog and the CTA waits for a choice. */
+  let capture = $derived(req?.reasonCapture);
+  /** LA DOMANDA TRADOTTA — the capture question label: the dev-authored
+   *  override key when served AND translated, otherwise the platform
+   *  default question. The raw-key sentinel compare is the documented
+   *  missing-translation detector (i18n/index.ts). */
+  let captureLabel = $derived.by(() => {
+    const custom = capture?.capture_label_key;
+    if (custom) {
+      const translated = $t(custom);
+      if (translated !== custom) return translated;
+    }
+    return $t('app.common.op_confirm_reason_label');
+  });
+  let confirmDisabled = $derived(capture != null && !entityOpState.reasonSelection);
+    let irreversible = $derived(req?.irreversible === true);
 
   /** `generic` gated ops (confirm_key-only custom ops) reuse the delete
    *  dialog anatomy — it is fully chrome-driven; the op's own
@@ -44,6 +64,29 @@
   const onCancel = () => settleEntityOpConfirm(false);
 </script>
 
+{#snippet reasonInput()}
+  {#if capture}
+    <PrimeField label={captureLabel} required>
+      {#snippet control({ id })}
+        <ComboSelect
+          {id}
+          mode="single"
+          value={entityOpState.reasonSelection ?? ''}
+          onChange={(v) => {
+            entityOpState.reasonSelection = typeof v === 'string' && v.length > 0 ? v : null;
+          }}
+          options={capture.options}
+          valueField="label_key"
+          labelField="label_key"
+          isLabelTranslated
+          placeholder={$t('app.common.op_confirm_reason_placeholder')}
+          data-testid="op-confirm-reason"
+        />
+      {/snippet}
+    </PrimeField>
+  {/if}
+{/snippet}
+
 {#if req}
   {#if req.family === 'delete' && req.scope === 'single'}
     <DeleteDialog
@@ -52,6 +95,9 @@
       recordName={req.recordName}
       chrome={req.chrome}
       open={true}
+      children={reasonInput}
+      {confirmDisabled}
+      {irreversible}
       {onOpenChange}
       isDeleting={entityOpState.busy}
       {onConfirm}
@@ -63,6 +109,9 @@
       entities_ns={req.entities_ns}
       chrome={req.chrome}
       open={true}
+      children={reasonInput}
+      {confirmDisabled}
+      {irreversible}
       {onOpenChange}
       selectedCount={req.count ?? 0}
       deleteScope={req.scopeChoice?.value}
@@ -79,6 +128,8 @@
       recordName={req.recordName}
       chrome={req.chrome}
       open={true}
+      children={reasonInput}
+      {confirmDisabled}
       {onOpenChange}
       isRestoring={entityOpState.busy}
       {onConfirm}
@@ -90,6 +141,8 @@
       entities_ns={req.entities_ns}
       chrome={req.chrome}
       open={true}
+      children={reasonInput}
+      {confirmDisabled}
       {onOpenChange}
       selectedCount={req.count ?? 0}
       restoreScope={req.scopeChoice?.value}
@@ -106,6 +159,8 @@
       recordName={req.recordName}
       chrome={genericChrome}
       open={true}
+      children={reasonInput}
+      {confirmDisabled}
       {onOpenChange}
       isDeleting={entityOpState.busy}
       {onConfirm}
@@ -117,6 +172,8 @@
       entities_ns={req.entities_ns}
       chrome={genericChrome}
       open={true}
+      children={reasonInput}
+      {confirmDisabled}
       {onOpenChange}
       selectedCount={req.count ?? 0}
       isDeleting={entityOpState.busy}

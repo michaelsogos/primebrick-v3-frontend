@@ -10,6 +10,7 @@
   import { Button } from '@primebrick/ui';
   import { DynamicIcon } from '@primebrick/ui';
   import { Checkbox } from '@primebrick/ui';
+  import { Tooltip } from '@primebrick/ui';
   import { cn } from '$lib/utils';
   import { stickyCellClassWithCompute, datetimeIanaHeadHighlightClass } from '../utils/cell-styling';
   import type { MetaColumn } from '$lib/entity-list/types';
@@ -138,27 +139,36 @@
                   {/if}
                 {/if}
               </span>
-              <button
-                type="button"
-                data-pb-datetime-iana-toggle
-                class="inline-flex shrink-0 rounded-md p-0.5 text-muted-foreground hover:bg-accent hover:text-foreground"
-                title={(datetimeIanaModeByKey[col.key] ?? 'browser') === 'browser'
-                  ? $t('system.entities.list.datetime_iana.hint_browser')
-                  : $t('system.entities.list.datetime_iana.hint_record')}
-                aria-label={(datetimeIanaModeByKey[col.key] ?? 'browser') === 'browser'
-                  ? $t('system.entities.list.datetime_iana.hint_browser')
-                  : $t('system.entities.list.datetime_iana.hint_record')}
-                onclick={(e) => {
-                  e.stopPropagation();
-                  toggleDatetimeIana(col);
-                }}
-              >
-                {#if (datetimeIanaModeByKey[col.key] ?? 'browser') === 'browser'}
-                  <Globe class="size-3.5 opacity-90" />
-                {:else}
-                  <MapPin class="size-3.5 opacity-90" />
-                {/if}
-              </button>
+              <Tooltip.Root>
+                <Tooltip.Trigger>
+                  {#snippet child({ props })}
+                    <button
+                      type="button"
+                      {...props}
+                      data-pb-datetime-iana-toggle
+                      class="inline-flex shrink-0 rounded-md p-0.5 text-muted-foreground hover:bg-accent hover:text-foreground"
+                      aria-label={(datetimeIanaModeByKey[col.key] ?? 'browser') === 'browser'
+                        ? $t('system.entities.list.datetime_iana.hint_browser')
+                        : $t('system.entities.list.datetime_iana.hint_record')}
+                      onclick={(e) => {
+                        e.stopPropagation();
+                        toggleDatetimeIana(col);
+                      }}
+                    >
+                      {#if (datetimeIanaModeByKey[col.key] ?? 'browser') === 'browser'}
+                        <Globe class="size-3.5 opacity-90" />
+                      {:else}
+                        <MapPin class="size-3.5 opacity-90" />
+                      {/if}
+                    </button>
+                  {/snippet}
+                </Tooltip.Trigger>
+                <Tooltip.Content>
+                  {(datetimeIanaModeByKey[col.key] ?? 'browser') === 'browser'
+                    ? $t('system.entities.list.datetime_iana.hint_browser')
+                    : $t('system.entities.list.datetime_iana.hint_record')}
+                </Tooltip.Content>
+              </Tooltip.Root>
             </div>
           {:else}
             <span class="inline-flex items-center gap-1 {sortKey === col.key ? 'text-primary font-semibold' : ''}">

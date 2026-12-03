@@ -1,5 +1,6 @@
 <script lang="ts">
   import { t } from '$lib/i18n';
+  import type { Snippet } from 'svelte';
   import { Button } from '@primebrick/ui';
   import { Dialog } from '@primebrick/ui';
   import { BorderedDialog } from '@primebrick/ui';
@@ -28,6 +29,12 @@
     isRestoring: boolean;
     onConfirm: () => void;
     onCancel: () => void;
+    /** Confirm-with-input extension point — rendered between the question
+     *  and the footer (e.g. the @ReasonOf merged reason combobox). */
+    children?: Snippet;
+    /** Extra confirm gate — the CTA stays disabled until the caller's
+     *  input is satisfied (e.g. no reason chosen yet). */
+    confirmDisabled?: boolean;
   }
 
   let {
@@ -39,7 +46,9 @@
     onOpenChange,
     isRestoring,
     onConfirm,
-    onCancel
+    onCancel,
+    children,
+    confirmDisabled
   }: RestoreDialogProps = $props();
 
   const ns = $derived(entities_ns ?? getEntitiesNsContext());
@@ -57,6 +66,11 @@
       <EntityConfirmQuestion action="restore" {entity} entities_ns={ns} {recordName} confirm_key={chrome?.confirm_key} />
     </Dialog.Description>
   </Dialog.Header>
+  {#if children}
+    <div class="pb-4">
+      {@render children()}
+    </div>
+  {/if}
   <Dialog.Footer class="gap-2 sm:space-x-0">
     <Button
       variant="secondary-outline"
@@ -70,7 +84,7 @@
       variant={actionColorButtonVariant(severity)}
       class="hover:scale-105 transition-all"
       onclick={onConfirm}
-      disabled={isRestoring}
+      disabled={isRestoring || confirmDisabled === true}
     >
       {#if isRestoring}
         {$t(chrome?.busy_key ?? 'app.common.restoring')}

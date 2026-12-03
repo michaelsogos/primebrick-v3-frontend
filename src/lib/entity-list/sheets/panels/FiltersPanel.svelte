@@ -5,8 +5,11 @@
    * contract (`type`/`format`/`options_source`/`ref`) — the panel owns no
    * control anatomy of its own: badges are `display="badge"` multi
    * ComboSelects, census subjects the detailed multi combo, booleans the
-   * tri-state, entity refs the paged server combobox, write-only editor
-   * widgets degrade to text.
+   * tri-state, entity refs the paged server combobox, revive specs the
+   * dual-mode composite, i18n keys the governed vocabulary pick. Only
+   * write-only EDITOR widgets degrade to text (`payload_map`/json/
+   * rule_filter/schedule_spec/sequence authoring) — value controls never
+   * do (user-ratified 2026-11-26).
    *
    * Standard tab = one criterion per filterable column (quick filters).
    * Advanced tab = explicit {field, operator, value} criteria rows — the
@@ -30,6 +33,7 @@
     DynamicIcon,
     formatListCellValue,
     getResolvedIanaTimeZone,
+    metaColumnIcon,
     numericKindOf, toDisplayString } from '@primebrick/ui';
   import SheetHeaderAction from '$lib/shell/sheets/SheetHeaderAction.svelte';
   import FormFieldDispatcher from '$lib/entity-form/FormFieldDispatcher.svelte';
@@ -52,7 +56,7 @@
     FilterOperator,
   } from '$lib/entity-list/types';
   import {
-    getOperatorsForColumnType,
+    getOperatorsForColumn,
     FILTER_OPERATOR_ICON,
     FILTER_OPERATOR_KEY,
   } from '$lib/entity-list/types';
@@ -64,6 +68,10 @@
     /** Owning service — threaded into audit-actor resolution; required
      *  for builtin entities (the census map is last-wins ambiguous). */
     service?: string;
+    /** Served-meta `translation_key` — scopes `format:"i18n_key"` value
+     *  vocabularies to the entity's own row keys; absent → the dispatcher's
+     *  broad `.entities.` fallback (accepted degradation). */
+    translation_key?: string;
     filterableColumns?: MetaColumn[];
     filterValues?: Record<string, unknown>;
     onFilterValuesChange?: (values: Record<string, unknown>) => void;
@@ -75,6 +83,7 @@
   let {
     entity,
     service,
+    translation_key,
     filterableColumns = [],
     filterValues = {},
     onFilterValuesChange,
@@ -175,6 +184,19 @@
     onAdvancedFiltersChange?.(tempAdvancedFilters, globalConnector);
   }
 
+  /** Enter in a plain scalar input is the standard keyboard commit gesture
+   *  for a draft FORM panel. It must not steal Enter from option pickers,
+   *  textareas, or contenteditable controls, where the key already owns
+   *  selection/newline semantics. */
+  function commitOnEnter(event: KeyboardEvent) {
+    if (event.key !== 'Enter' || event.shiftKey || event.ctrlKey || event.metaKey || event.altKey) return;
+    const target = event.target as HTMLElement | null;
+    if (!(target instanceof HTMLInputElement)) return;
+    if (target.closest('[role="combobox"], [data-combobox-input], textarea, [contenteditable="true"]')) return;
+    event.preventDefault();
+    applyFilters();
+  }
+
   function resetAllFilters() {
     tempFilterValues = {};
     timezoneValues = {};
@@ -192,10 +214,10 @@
 
   const selectedColumn = $derived(filterableColumns.find((c) => c.key === newFilterField));
   const availableOperators = $derived(
-    selectedColumn ? getOperatorsForColumnType(selectedColumn.type) : [],
+    selectedColumn ? getOperatorsForColumn(selectedColumn) : [],
   );
   const fieldOptions = $derived(
-    fieldOptionsColumns.map((c) => ({ value: c.key, label: $t(c.label_key), _icon: c.icon ?? '' })),
+    fieldOptionsColumns.map((c) => ({ value: c.key, label: $t(c.label_key), _icon: metaColumnIcon(c) })),
   );
   const operatorOptions = $derived(
     availableOperators.map((op) => ({
@@ -218,7 +240,7 @@
     newFilterStart = null;
     newFilterEnd = null;
     const col = filterableColumns.find((c) => c.key === f);
-    const ops = col ? getOperatorsForColumnType(col.type) : [];
+    const ops = col ? getOperatorsForColumn(col) : [];
     if (ops.length && !ops.includes(newFilterOperator)) newFilterOperator = ops[0];
   });
 
@@ -235,7 +257,10 @@
   function addAdvancedFilter() {
     if (!newFilterField) return;
     let value: AdvancedFilter['value'];
-    if (newFilterOperator === 'BETWEEN') {
+    if (newFilterOperator === 'IS NULL' || newFilterOperator === 'IS NOT NULL') {
+      // Null tests carry no value — the operator owns the semantics.
+      value = undefined;
+    } else if (newFilterOperator === 'BETWEEN') {
       const start = criterionValue(newFilterStart);
       const end = criterionValue(newFilterEnd);
       if (start == null || start === '' || end == null || end === '') return;
@@ -321,6 +346,8 @@
   }
 
   function summaryValue(col: MetaColumn | undefined, filter: AdvancedFilter): string {
+    // Null tests are valueless operators — nothing to summarize.
+    if (filter.operator === 'IS NULL' || filter.operator === 'IS NOT NULL') return '';
     const v = filter.value;
     if (Array.isArray(v)) return v.map((x) => badgeLabel(col, x)).join(', ');
     if (col?.type === 'boolean' || col?.pg_type === 'boolean') {
@@ -344,13 +371,17 @@
 
   const addDisabled = $derived(
     !newFilterField ||
-      (newFilterOperator === 'BETWEEN'
-        ? newFilterStart == null || newFilterStart === '' || newFilterEnd == null || newFilterEnd === ''
-        : newFilterValue == null ||
-          newFilterValue === '' ||
-          (Array.isArray(newFilterValue) && newFilterValue.length === 0)),
+      (newFilterOperator === 'IS NULL' || newFilterOperator === 'IS NOT NULL'
+        ? false
+        : newFilterOperator === 'BETWEEN'
+          ? newFilterStart == null || newFilterStart === '' || newFilterEnd == null || newFilterEnd === ''
+          : newFilterValue == null ||
+            newFilterValue === '' ||
+            (Array.isArray(newFilterValue) && newFilterValue.length === 0)),
   );
 </script>
+
+<svelte:window onkeydown={commitOnEnter} />
 
 <SheetPanelLayout contentClass="p-4" footer={applyFooter}>
   {#snippet icon()}
@@ -428,6 +459,7 @@
             column={col}
             filterEntity={entity}
             {service}
+            {translation_key}
             bind:value={tempFilterValues[col.key]}
             bind:timezone={timezoneValues[col.key]}
             emitsOptions={census.emitsOptions}
@@ -516,15 +548,17 @@
             {/snippet}
           </PrimeField>
 
-          <PrimeField label={$t('system.entities.list.value')}>
-            {#snippet control({ id })}
-              {#if newFilterOperator === 'BETWEEN'}
+          {#if newFilterOperator !== 'IS NULL' && newFilterOperator !== 'IS NOT NULL'}
+            <PrimeField label={$t('system.entities.list.value')}>
+              {#snippet control({ id })}
+                {#if newFilterOperator === 'BETWEEN'}
                 <div class="space-y-2">
                   <FormFieldDispatcher
                     surface="filter"
                     column={selectedColumn}
                     filterEntity={entity}
             {service}
+            {translation_key}
                     bind:value={newFilterStart}
                     bind:timezone={advancedTimezone}
                     controlProps={{ id }}
@@ -534,6 +568,7 @@
                     column={selectedColumn}
                     filterEntity={entity}
             {service}
+            {translation_key}
                     bind:value={newFilterEnd}
                     bind:timezone={advancedTimezone}
                   />
@@ -544,6 +579,7 @@
                   column={selectedColumn}
                   filterEntity={entity}
             {service}
+            {translation_key}
                   bind:value={newFilterValue}
                   bind:timezone={advancedTimezone}
                   emitsOptions={census.emitsOptions}
@@ -552,7 +588,8 @@
                 />
               {/if}
             {/snippet}
-          </PrimeField>
+            </PrimeField>
+          {/if}
 
           {#if editingFilterId}
             <div class="flex gap-2">

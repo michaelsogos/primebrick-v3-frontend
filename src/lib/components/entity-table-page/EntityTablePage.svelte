@@ -5,6 +5,7 @@
   import { resolve } from '$app/paths';
   import { onMount, untrack, type Snippet } from 'svelte';
   import { entitiesNs } from '$lib/utils/entity-meta';
+  import { normalizePageSizeOptions } from '$lib/entity-list/page-envelope';
   import { pushNotification } from '$lib/errors/app-errors';
   import { shellNav } from '$lib/shell/modules-shell.svelte';
   import { isSnakeCaseSingular } from '$lib/entity-list';
@@ -169,7 +170,7 @@
 
   /**
    * Meta-driven edit: census `kind:"detail"` routes end in a `[param]`
-   * segment (e.g. `/system/job/triggers/[uuid]`) — convert to the `:uuid`
+   * segment (e.g. `/system/job/job_triggers/[uuid]`) — convert to the `:uuid`
    * template `openEdit` substitutes. Explicit `editPath` still wins.
    */
   const censusDetailRoute = $derived(
@@ -275,6 +276,8 @@
     {service}
     {translationKey}
     entities_ns={entitiesNs(meta)}
+    display_field={meta?.display_field}
+    display_name={meta?.display_name}
     bind:datetimeIanaModeByKey
     bind:datetimeIanaRenderTick
     {uid}
@@ -291,7 +294,7 @@
     onRowDblClick={effectiveOnRowDblClick}
     defaultView={list.viewMode}
     defaultSort={meta?.table?.default_sort}
-    pageSizeOptions={meta?.table?.page_size_options}
+    pageSizeOptions={normalizePageSizeOptions(meta?.table?.page_size_options)}
     selectionLabelKey={effectiveSelectionLabelKey}
     selectionLabelSingularKey={effectiveSelectionLabelSingularKey}
     {selectionLabelText}
