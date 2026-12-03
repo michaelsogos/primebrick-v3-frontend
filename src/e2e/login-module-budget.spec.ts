@@ -1,50 +1,81 @@
 /**
- * E2E — login page module-graph budget (dev unbundled serving).
+ * E2E — login chain barrel-import ban (static enforcement, no browser).
  *
- * The login page is the front door of every e2e spec and every user session.
- * In dev, vite serves modules unbundled: importing the `@primebrick/ui` barrel
- * instantiates the whole library (~266 ui source modules) even when the chain
- * only needs a handful of components. Under parallel e2e load the vite pipeline
- * saturates and the username input mounts past the 5s budget — measured root
- * cause of the deterministic parallel-batch login timeouts.
+ * History: in dev the `@primebrick/ui` barrel instantiated the whole library
+ * (~266 ui source modules) for a handful of real components; the narrow-import
+ * migration slimmed the login chain to its measured floor. Since the prebundle
+ * slice, ui/core ship to the browser as .vite/deps chunks — counting browser
+ * module requests can NO LONGER distinguish barrel from narrow imports, so the
+ * original browser-side count went vacuous.
  *
- * This spec counts the ui-library source modules the browser requests while
- * loading /login in a fresh context. The count is deterministic — it does not
- * depend on machine timing — so the budget is enforceable:
- *   - before the narrow-import migration: ~266 ui src modules
- *   - after: only the component subtrees actually used (badge, button, forms…)
+ * Enforcement therefore moved to static analysis, which is strictly stronger:
+ * it does not measure a symptom, it bans the cause. This spec resolves the
+ * login boot-chain import graph starting from the route entries and fails if
+ * ANY chain file carries a VALUE import from the exact barrel '@primebrick/ui'
+ * (subpaths like '@primebrick/ui/components/badge' are the sanctioned pattern;
+ * type-only imports erase at compile time and are allowed).
  *
- * If anyone reintroduces a barrel import into the login chain, this spec
- * turns red — enforcement by construction, not discipline.
- *
- * Budget rationale: the measured narrow-subtree floor is 83 modules (forms 13, dialog 11, otp 7, badge/button/tooltip/label/input small subtrees). 90 is deliberately tight (floor 83 + 7 slack): any barrel regression jumps the count back to ~259, and even partial barrel-creep of a single heavy component subtree trips it. If legitimate chain growth hits this budget, the right move is slimming the chain further — not raising the cap.
+ * No browser, no timing, no flake: the graph is deterministic. Runs standalone
+ * with `npx playwright test login-module-budget`.
  */
 import { test, expect } from "@playwright/test";
-import { WAIT_BUDGET_MS } from "./helpers/wait-budget";
+import { readFileSync, existsSync, statSync } from "node:fs";
+import { resolve, dirname, join } from "node:path";
+import { fileURLToPath } from "node:url";
 
-const UI_MODULE_BUDGET = 90;
+const SRC = resolve(dirname(fileURLToPath(import.meta.url)), "..");
+const ENTRIES = [
+	join(SRC, "routes", "login", "+page.svelte"),
+	join(SRC, "routes", "+layout.svelte"),
+	join(SRC, "routes", "+layout.ts"),
+];
 
-test("login page loads a bounded ui module graph", async ({ page }) => {
-	const uiModuleUrls = new Set<string>();
-	page.on("request", (req) => {
-		const url = req.url();
-		if (url.includes("@fs") && url.includes("primebrick-v3-ui")) {
-			// strip query strings (vite timestamps, import flags) — count modules, not requests
-			uiModuleUrls.add(url.split("?")[0]);
+function resolveImport(spec: string, fromFile: string): string | null {
+	let base: string | null = null;
+	if (spec.startsWith(".")) base = resolve(dirname(fromFile), spec);
+	else if (spec.startsWith("$lib")) base = join(SRC, "lib", spec.slice(4));
+	if (!base) return null;
+	for (const cand of [base, base + ".ts", base + ".svelte", base + ".js", join(base, "index.ts"), join(base, "index.svelte")]) {
+		if (existsSync(cand) && statSync(cand).isFile()) return cand;
+	}
+	return null;
+}
+
+/** Extract static import statements: [specifier, isTypeOnly]. Multiline-safe. */
+function importsOf(content) {
+	const out = [];
+	// statement-anchored at line start, never spans across a semicolon — handles multiline braces
+	const re = /^[ \t]*(?:import|export)\s+(type\s+)?[^;]*?\sfrom\s+['"]([^'"]+)['"]/gm;
+	for (const m of content.matchAll(re)) out.push({ spec: m[2], typeOnly: Boolean(m[1]) });
+	// bare side-effect imports carry runtime cost too — include them in the graph walk
+	const bare = /^[ \t]*import\s+['"]([^'"]+)['"]/gm;
+	for (const m of content.matchAll(bare)) out.push({ spec: m[1], typeOnly: false });
+	return out;
+}
+
+test("login boot chain never value-imports the @primebrick/ui barrel", () => {
+	const visited = new Set<string>();
+	const offenders: string[] = [];
+	const queue = ENTRIES.filter((f) => existsSync(f));
+	while (queue.length) {
+		const file = queue.pop()!;
+		if (visited.has(file)) continue;
+		visited.add(file);
+		const content = readFileSync(file, "utf8");
+		for (const imp of importsOf(content)) {
+			if (imp.spec === "@primebrick/ui" && !imp.typeOnly) {
+				offenders.push(file.replace(SRC, "src"));
+			}
+			if (!imp.typeOnly) {
+				const resolved = resolveImport(imp.spec, file);
+				if (resolved && !visited.has(resolved)) queue.push(resolved);
+			}
 		}
-	});
-
-	await page.goto("/login");
-	await page.waitForSelector('[data-testid="login-username-input"]', {
-		state: "visible",
-		timeout: WAIT_BUDGET_MS,
-	});
-	// let trailing module requests settle — the count must be complete, not racy
-	await page.waitForLoadState("networkidle");
-
+	}
 	expect(
-		uiModuleUrls.size,
-		`login pulled ${uiModuleUrls.size} ui-library src modules (budget ${UI_MODULE_BUDGET}) — ` +
-			`a barrel import crept back into the login chain`,
-	).toBeLessThanOrEqual(UI_MODULE_BUDGET);
+		offenders,
+		`login chain files value-importing the barrel (use narrow subpaths, e.g. '@primebrick/ui/components/badge'):\n${offenders.join("\n")}`,
+	).toEqual([]);
+	// sanity: the walker must actually cover the chain — an empty graph means the walker broke, not that the chain is clean
+	expect(visited.size, "chain walker coverage").toBeGreaterThan(15);
 });
