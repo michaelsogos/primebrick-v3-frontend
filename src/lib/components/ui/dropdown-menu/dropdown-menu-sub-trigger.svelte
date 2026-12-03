@@ -2,7 +2,7 @@
 	import { DropdownMenu as DropdownMenuPrimitive } from '@primebrick/ui/vendor/bits-ui';
 	import { ChevronRight as ChevronRightIcon } from '@primebrick/ui/vendor/lucide';
 	import { cn } from "$lib/utils.js";
-	import { menuSoftRowBorderBase, menuSoftRowHighlightData, menuSoftSubTriggerOpenData } from '@primebrick/ui';
+	import { menuSoftRowBorderBase, menuSoftRowHighlightData, menuSoftSubTriggerOpenData } from '@primebrick/ui/components/menu-row-chrome';
 
 	let {
 		ref = $bindable(null),

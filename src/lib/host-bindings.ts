@@ -13,11 +13,11 @@
  * The remote realm binds its own vendored copy via `bindRemoteCtx(ctx)` —
  * these bindings never cross the boundary.
  */
-import { bindI18n, bindNotify, bindServiceApi, bindSheet } from '@primebrick/ui';
+import { bindI18n, bindNotify, bindServiceApi, bindSheet } from '@primebrick/ui/bridges';
 import { apiFetch } from '$lib/api';
 import { t } from '$lib/i18n';
 import { uiLang } from '$lib/i18n/store.svelte';
-import { uiLocaleTag } from '@primebrick/ui';
+import { uiLocaleTag } from '@primebrick/ui/utils';
 import { pushNotification } from '$lib/errors/app-errors';
 import { get } from 'svelte/store';
 import { openSheet } from '$lib/shell/sheets/sheet-manager.svelte';

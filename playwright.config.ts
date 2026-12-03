@@ -1,4 +1,5 @@
 import { defineConfig, devices } from "@playwright/test";
+import { MAX_CONCURRENT_CLIENTS } from "./src/e2e/helpers/parallelism-budget";
 
 /**
  * Playwright configuration for Primebrick FE.
@@ -41,7 +42,7 @@ export default defineConfig({
   fullyParallel: true,
   forbidOnly: !!process.env.CI,
   retries: process.env.CI ? 2 : 0,
-  workers: process.env.CI ? 1 : undefined,
+  workers: process.env.CI ? 1 : MAX_CONCURRENT_CLIENTS,
   reporter: [["html", { open: "never" }], ["list"]],
   // Global setup: precondition port checks + start fake Brevo + upsert
   // providers row. Global teardown: stop fake Brevo + close PG pool.

@@ -5,7 +5,7 @@
 	import { usePasswordToggleVisibility } from './password-context.svelte.js';
 	import type { PasswordToggleVisibilityProps } from './types.js';
 	import { cn } from '$lib/utils.js';
-	import { inputTrailingIconButtonClasses } from '@primebrick/ui';
+	import { inputTrailingIconButtonClasses } from '@primebrick/ui/components/input/input-chrome';
 
 	let { ref = $bindable(null), class: className }: PasswordToggleVisibilityProps = $props();
 

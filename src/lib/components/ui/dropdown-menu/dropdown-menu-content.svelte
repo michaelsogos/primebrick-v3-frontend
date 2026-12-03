@@ -2,7 +2,7 @@
 	import { cn, type WithoutChildrenOrChild } from "$lib/utils.js";
 	import DropdownMenuPortal from "./dropdown-menu-portal.svelte";
 	import { DropdownMenu as DropdownMenuPrimitive } from '@primebrick/ui/vendor/bits-ui';
-	import { overlayLayerHost } from '@primebrick/ui';
+	import { overlayLayerHost } from '@primebrick/ui/composables/overlay-layer';
 	import type { ComponentProps } from "svelte";
 
 	let {

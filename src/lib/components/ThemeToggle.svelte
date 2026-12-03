@@ -1,6 +1,6 @@
 <script lang="ts">
   import { onMount } from 'svelte';
-  import { Button } from '@primebrick/ui';
+  import { Button } from '@primebrick/ui/components/button';
   import { t } from '$lib/i18n';
   import { Moon } from '@primebrick/ui/vendor/lucide'
   import { Sun } from '@primebrick/ui/vendor/lucide';

@@ -16,8 +16,8 @@ import { apiFetch } from "./api";
 // Canonical codec lives in @primebrick/core (env-neutral — remote module
 // pages bundle it too). Re-exported so existing `$lib/api-ext` imports keep
 // working; the fetch wrappers below stay FE-local.
-export { extJsonParse, extJsonStringify } from "@primebrick/ui";
-import { extJsonParse } from "@primebrick/ui";
+export { extJsonParse, extJsonStringify } from "@primebrick/core";
+import { extJsonParse } from "@primebrick/core";
 
 /**
  * Fetch with Ext-JSON parsing.

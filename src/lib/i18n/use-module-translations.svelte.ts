@@ -24,7 +24,7 @@ import { shellNav } from '$lib/shell/modules-shell.svelte';
 import { fetchModuleTranslations, fetchPublicTranslations, fetchTranslationsFind } from '$lib/api';
 import { onConnectivityRestored } from '$lib/app-connectivity-events';
 import { pushNotification } from '$lib/errors/app-errors';
-import { toDisplayString } from '@primebrick/ui';
+import { toDisplayString } from '@primebrick/ui/utils';
 
 const LOADED_TTL_MS = 60 * 60 * 1000; // 1 hour — same as i18n localStorage TTL
 const LOADED_MODULES = new SvelteMap<string, number>(); // cacheKey → loaded_at epoch
