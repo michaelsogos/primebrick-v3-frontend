@@ -89,7 +89,7 @@ test.describe("crm customers — @ReasonOf delete-reason contract", () => {
       labelText,
       "the label carries the ratified platform copy (customer authors no override — the default applies)",
     ).toMatch(/select a reason|seleziona un motivo|sélectionnez un motif|seleccione un motivo|wählen sie einen grund|selecione um motivo/i);
-    expect(labelText, "the label renders translated copy, never the raw dotted key").not.toMatch(/w+.w+./);
+    expect(labelText, "the label renders translated copy, never the raw dotted key").not.toMatch(/\w+\.\w+\.\w+/);
     // ── Required by contract — the capture is mandatory, the field shows it. ──
     await expect(
       reasonLabel,
