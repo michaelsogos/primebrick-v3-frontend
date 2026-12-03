@@ -7,7 +7,7 @@
     "node": "24"
   },
   "scripts": {
-    "predev": "node scripts/i18n-fallback.mjs && pnpm check:standards && pnpm check:stringify && pnpm lint",
+    "predev": "node scripts/i18n-fallback.mjs && pnpm check:types && pnpm check:standards && pnpm check:stringify && pnpm lint",
     "dev": "node vendor/vendor-ensure.mjs && vite dev",
     "vendor:ensure": "node vendor/vendor-ensure.mjs",
     "vendor:build": "vite build --config vendor/vite.vendor.config.ts",
