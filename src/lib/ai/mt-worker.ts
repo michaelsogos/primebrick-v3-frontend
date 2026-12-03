@@ -25,7 +25,7 @@ import {
   type ProgressInfo,
   type TranslationPipeline,
 } from '@primebrick/ui/vendor/transformers';
-import { toDisplayString } from '@primebrick/ui';
+import { toDisplayString } from '@primebrick/ui/utils';
 
 const MODEL_ID = 'Xenova/m2m100_418M';
 /** Per-component dtype — seq2seq wants encoder + merged-decoder flavors. */

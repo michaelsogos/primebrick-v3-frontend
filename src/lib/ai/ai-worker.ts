@@ -27,8 +27,8 @@ import {
   type DeviceType,
 } from '@primebrick/ui/vendor/transformers';
 import { resumableFetch, setByteReporter } from '@primebrick/ui/ai';
-import { extJsonParse } from '$lib/api-ext';
-import { toDisplayString } from '@primebrick/ui';
+import { extJsonParse } from '@primebrick/core';
+import { toDisplayString } from '@primebrick/ui/utils';
 
 // ─── TEMP: WebGPU kernel profiling instrumentation ───────────────────────
 // Collects per-kernel GPU execution time via onnxruntime-web's
