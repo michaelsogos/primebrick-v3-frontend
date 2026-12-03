@@ -119,7 +119,7 @@ test.describe("entity-op confirm gate — dict surfaces", () => {
     await loginAsTestAdmin(page);
     await createTempRow(page, code);
     const counts = watchEntity(page);
-    await gotoDict(page);
+    await gotoDict(page, code);
 
     const target = tempRow(page, code);
     await expect(target).toBeVisible();
@@ -151,7 +151,7 @@ test.describe("entity-op confirm gate — dict surfaces", () => {
     await loginAsTestAdmin(page);
     await createTempRow(page, code);
     const counts = watchEntity(page);
-    await gotoDict(page);
+    await gotoDict(page, code);
 
     const target = tempRow(page, code);
     await expect(target).toBeVisible();
@@ -193,7 +193,7 @@ test.describe("entity-op confirm gate — dict surfaces", () => {
     expect(del.ok()).toBeTruthy();
 
     const counts = watchEntity(page);
-    await gotoDict(page);
+    await gotoDict(page, code);
     await page.getByTestId("dict-deletion-filter-deleted").click();
 
     const target = tempRow(page, code);
@@ -228,7 +228,7 @@ test.describe("entity-op confirm gate — dict surfaces", () => {
     expect(del.ok()).toBeTruthy();
 
     const counts = watchEntity(page);
-    await gotoDict(page);
+    await gotoDict(page, code);
     await page.getByTestId("dict-deletion-filter-deleted").click();
 
     const target = tempRow(page, code);
