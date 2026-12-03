@@ -89,7 +89,7 @@ test.describe("confirm dialogs — record identity auto-wired from display_name"
     await loginAsTestAdmin(page);
     await page.goto(ROLES_URL, { waitUntil: "domcontentloaded" });
     const rows = page.locator("tbody tr");
-    await expect(rows.first()).toBeVisible({ timeout: 10_000 });
+    await expect(rows.first()).toBeVisible();
     const firstRow = rows.first();
     const uuidText = await firstRow.getAttribute("data-row-key");
 
