@@ -194,3 +194,32 @@ When the user starts a fresh piece of work with phrases such as "Let's start a n
 2. Before the first tracked-file change, ensure a branch `feature/<slug>` exists from up-to-date `develop`
 3. State the slug once (e.g. "Branch: `feature/<slug>`") so the user can rename if needed
 4. After creating a feature branch, verify with `git branch --show-current` so the working tree matches the branch
+
+## Release enforcement (2026-12-03) — non-eludible by construction
+
+The rules above are enforced physically, not just documented:
+
+- **`finish` hard-fails before merging** if `package.json` version (or the
+  monorepo sentinel configured via `git config primebrick.versionfile`)
+  does not match the branch-derived release version. A drifted tag is
+  impossible to create through the governed tool.
+- **`finish` is idempotent** — if it dies mid-sequence (network, dirty
+  tree), re-run the same command: completed steps are detected and skipped,
+  the finish resumes where it stopped. Manual surgery with raw git commands
+  is never needed and remains forbidden.
+- **The pre-push hook** (wired in every repo via `core.hooksPath`) rejects
+  tag pushes whose name mismatches the committed package version, and any
+  v-prefixed or non-semver tag name.
+- **`bun tools/release-chain.ts`** (in primebrick-v3-sdk) is THE release
+  procedure: audits all 7 repos, skips repos with no new tree since their
+  latest tag, then per repo in dependency order: release start, version
+  sync, full build on the release branch, commit of the regenerated docs
+  (`docs/user-guide/generated/` are mandatory release artifacts — they feed
+  the runtime AI KB and the docs-site syncs from main), governed finish,
+  postcondition verification. The chain stops dead at the first failure.
+- **CI publish gate** — every tag-triggered workflow first runs
+  `verify-release-invariant.mjs`: a drifted tag produces NO npm/docker
+  artifacts and fails loudly in public.
+- **GitHub rulesets** are active on all 7 repos: tags are immutable for
+  everyone (update/deletion rejected server-side, no bypass), main and
+  develop are append-only (no force-push) and cannot be deleted.

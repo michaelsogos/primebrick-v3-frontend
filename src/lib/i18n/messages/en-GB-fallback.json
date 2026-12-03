@@ -243,7 +243,7 @@
   "app.common.delete": "Delete",
   "app.common.delete_confirm": "This action cannot be undone.",
   "app.common.delete_confirm_title": "Are you sure you want to delete this record?",
-  "app.common.delete_entities_confirm": "Are you sure you want to delete {count} {entity}? This action cannot be undone.",
+  "app.common.delete_entities_confirm": "Are you sure you want to delete {count} {entity}?",
   "app.common.delete_entities_title": "Delete {entity}",
   "app.common.delete_entity_confirm": "Are you sure you want to delete {entity}{name}?",
   "app.common.delete_entity_title": "Delete {entity}",
@@ -316,6 +316,8 @@
   "app.common.next": "Next",
   "app.common.no_changes": "No unsaved changes",
   "app.common.no_results": "No results found.",
+  "app.common.op_confirm_reason_label": "Select a reason for this operation",
+  "app.common.op_confirm_reason_placeholder": "Select the reason…",
   "app.common.optional": "(optional)",
   "app.common.optional_tooltip_text": "Leave this empty to use the suggested value; type your own to override it.",
   "app.common.optional_tooltip_title": "Suggested value",
@@ -1211,6 +1213,5 @@
   "app.widgets.sequence.sez_sez2": "Section 2",
   "app.widgets.sequence.sez_sez3": "Section 3",
   "app.widgets.sequence.start": "Start",
-  "app.widgets.sequence.step": "Step",
-  "app.common.op_confirm_reason_label": "Select a reason for this operation"
+  "app.widgets.sequence.step": "Step"
 }
