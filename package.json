@@ -31,7 +31,8 @@
     "test:e2e:ui": "playwright test --ui",
     "test:a11y": "node scripts/axe-audit.mjs",
     "test:a11y:ci": "node scripts/axe-audit.mjs --base-url $PLAYWRIGHT_BASE_URL",
-    "extract-docs": "node scripts/extract-component-docs.mjs"
+    "extract-docs": "node scripts/extract-component-docs.mjs",
+    "check:types": "svelte-kit sync && svelte-check --tsconfig ./tsconfig.json && tsc -p tsconfig.node.json"
   },
   "devDependencies": {
     "@axe-core/playwright": "4.14.0",
