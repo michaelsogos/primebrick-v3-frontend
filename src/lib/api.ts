@@ -26,6 +26,9 @@ import { extJsonParse, extJsonStringify } from '$lib/api-ext';
 import { appendListFilterTerm } from '$lib/entity-list/entity-links';
 import type { FilterCondition } from '$lib/entity-list/types';
 import { getCachedETag, setCachedETag } from '@primebrick/ui/cache';
+import { createLogger } from '$lib/observability/logger';
+
+const logger = createLogger('api');
 
 export type { HealthModule, HealthPayload, ModuleInfo, ModuleNav, ModuleNavLink, ServiceInfo, ConfigEntry, ConfigEntryType, AiModel } from '$lib/api-types';
 export { ApiDatabaseUnavailableError, ApiRedisUnavailableError, ApiUnreachableError, isUnreachableHttpStatus } from '$lib/api-types';
@@ -144,7 +147,7 @@ async function handleRFC7807Error(res: Response): Promise<Response> {
     }
   } catch (e) {
     // If parsing fails, just return the response as-is
-    console.warn('[api] Failed to parse RFC7807 error:', e);
+    logger.warn('[api] Failed to parse RFC7807 error:', e);
   }
   return res;
 }
@@ -269,7 +272,7 @@ export async function apiFetch(input: RequestInfo | URL, init?: RequestInit): Pr
     // Check if we have a local session before attempting refresh
     if (!hasLocalSession()) {
       // No local session - open session-expired dialog instead of force-redirecting
-      console.error('[api] No local session, opening session-expired dialog');
+      logger.error('[api] No local session, opening session-expired dialog');
       if (typeof window !== 'undefined') {
         // Clear in-memory profile so the passkey dialog doesn't render
         // on top of the session-expired dialog with stale data.
@@ -289,7 +292,7 @@ export async function apiFetch(input: RequestInfo | URL, init?: RequestInit): Pr
         return await apiFetch(input, nextInit);
       } catch (refreshError) {
         // Refresh failed, open session-expired dialog instead of force-redirecting
-        console.error('[api] Token refresh failed, opening session-expired dialog:', refreshError);
+        logger.error('[api] Token refresh failed, opening session-expired dialog:', refreshError);
         if (typeof window !== 'undefined') {
           // Clear corrupted session data (both sessionStorage and in-memory)
           // before showing dialog so the passkey dialog doesn't render with

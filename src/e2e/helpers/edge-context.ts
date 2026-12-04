@@ -3,6 +3,9 @@ import { existsSync, rmSync, readdirSync, mkdirSync, writeFileSync, statSync } f
 import { join } from "node:path";
 import { chromium, type BrowserContext, type Page } from "@playwright/test";
 import { WAIT_BUDGET_MS } from "./wait-budget";
+import { createLogger } from '../../lib/observability/logger';
+
+const logger = createLogger('edge-context');
 
 /**
  * Shared harness for specs that need the real Edge browser (WebGPU /
@@ -22,7 +25,7 @@ export const E2E_PROFILE = "D:\\git\\primebrick\\temp\\pw-edge-profile";
 export const CDP_URL = "http://127.0.0.1:9333";
 
 const log = (msg: string) =>
-  console.log(`[edge-ctx ${new Date().toISOString().slice(11, 19)}] ${msg}`);
+  logger.info(`[edge-ctx ${new Date().toISOString().slice(11, 19)}] ${msg}`);
 
 // ─── Launch mutex ────────────────────────────────────────────────────────────
 // Parallel workers race the launch: connectOverCDP fails while Edge is still

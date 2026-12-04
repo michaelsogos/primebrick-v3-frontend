@@ -1,4 +1,6 @@
 <script lang="ts">
+  import { createLogger } from '$lib/observability/logger';
+  const logger = createLogger('MfaStepUpDialog');
   import type { RFC7807Error } from '$lib/errors/rfc7807';
   import { Dialog } from '@primebrick/ui';
   import { BorderedDialog } from '@primebrick/ui';
@@ -71,7 +73,7 @@
       availableFactors = data.available_factors;
       factorId = availableFactors[0]?.factor_id ?? '';
     } catch (e) {
-      console.error('[MfaStepUp] Initiate failed:', e);
+      logger.error('[MfaStepUp] Initiate failed:', e);
       error = $t('app.auth.mfa.connection_error');
     } finally {
       loading = false;
@@ -114,7 +116,7 @@
       onauthorized?.(data.action_authorization_token);
       open = false;
     } catch (e) {
-      console.error('[MfaStepUp] Verify failed:', e);
+      logger.error('[MfaStepUp] Verify failed:', e);
       error = $t('app.auth.mfa.connection_error');
     } finally {
       verifying = false;

@@ -1,4 +1,6 @@
 <script lang="ts">
+  import { createLogger } from '$lib/observability/logger';
+  const logger = createLogger('RemotePageMount');
   /**
    * RemotePageMount — mounts a module-owned page delivered as a precompiled
    * ESM chunk (`component_format: 'esm-mount'`).
@@ -166,7 +168,7 @@
         dispose_source?.();
         // Mount failures are unexpected — keep the stack in the console for
         // diagnostics; the user still sees the classified in-content panel.
-        console.error('[remote-page] mount failed', e);
+        logger.error('[remote-page] mount failed', e);
         throw e instanceof RemoteLoadError
           ? e
           : new RemoteLoadError('mount', e instanceof Error ? e.message : String(e));

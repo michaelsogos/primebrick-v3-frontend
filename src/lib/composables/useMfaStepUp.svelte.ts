@@ -30,6 +30,9 @@
  */
 
 import { extJsonParse, extJsonStringify } from '$lib/api-ext';
+import { createLogger } from '$lib/observability/logger';
+
+const logger = createLogger('useMfaStepUp.svelte');
 
 interface StepUpState {
   dialogOpen: boolean;
@@ -81,7 +84,7 @@ export function useMfaStepUp() {
           pendingRetryWithToken = (token: string) => {
             pendingCancel = null;
             requestFn(token).then(resolve).catch((err) => {
-              console.error('[MfaStepUp] Retry failed:', err);
+              logger.error('[MfaStepUp] Retry failed:', err);
               // Resolve with a synthetic error response so the caller can handle it
               resolve(new Response(extJsonStringify({ type: '/errors/internal-error', title: 'Internal server error', status: 500, detail: 'Retry failed' }), { status: 500, headers: { 'Content-Type': 'application/json' } }));
             });

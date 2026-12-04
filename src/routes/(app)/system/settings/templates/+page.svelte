@@ -1,4 +1,6 @@
 <script lang="ts">
+  import { createLogger } from '$lib/observability/logger';
+  const logger = createLogger('page');
   import { t } from '$lib/i18n';
   import { Button } from '@primebrick/ui';
   import { Input } from '@primebrick/ui';
@@ -40,19 +42,19 @@
   function handleUpload() {
     if (uploadedFile) {
       // TODO: Implement template upload logic
-      console.log('Uploading template:', uploadedFile.name, 'Type:', selectedType);
+      logger.info('Uploading template:', uploadedFile.name, 'Type:', selectedType);
       uploadedFile = null;
     }
   }
 
   function handleDeleteTemplate(templateId: number) {
     // TODO: Implement template deletion logic
-    console.log('Deleting template:', templateId);
+    logger.info('Deleting template:', templateId);
   }
 
   function handleDownloadTemplate(templateId: number) {
     // TODO: Implement template download logic
-    console.log('Downloading template:', templateId);
+    logger.info('Downloading template:', templateId);
   }
 
   const filteredTemplates = $derived(templates.filter(t => t.type === selectedType));

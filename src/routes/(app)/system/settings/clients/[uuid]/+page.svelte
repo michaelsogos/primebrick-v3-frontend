@@ -1,4 +1,6 @@
 <script lang="ts">
+  import { createLogger } from '$lib/observability/logger';
+  const logger = createLogger('page');
   import { orderedColumns } from '$lib/entity-list';
   import { page } from '$app/state';
   import { t } from '$lib/i18n';
@@ -140,7 +142,7 @@
       await loadClient();
       notifyParentRefresh();
     } catch (error) {
-      console.error('Failed to rotate client key:', error);
+      logger.error('Failed to rotate client key:', error);
     } finally {
       rotating = false;
     }
@@ -187,7 +189,7 @@
         notifyParentRefresh();
         if (window.opener) window.close();
       } catch (error) {
-        console.error('Failed to update client registry row:', error);
+        logger.error('Failed to update client registry row:', error);
         cancel();
       }
     },
@@ -216,7 +218,7 @@
         },
       });
     } catch (error) {
-      console.error('Failed to load client registry row:', error);
+      logger.error('Failed to load client registry row:', error);
     } finally {
       loading = false;
     }

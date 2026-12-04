@@ -23,9 +23,12 @@ import {
 } from "./helpers/db";
 import { getBrevoProviderSnapshot, setBrevoProviderSnapshot, setFakeBrevo } from "./helpers/global-state";
 import { createE2eAdminActor, createE2eCollabActor, createE2eMfaActor, createE2eUserActor } from "./helpers/test-users";
+import { createLogger } from '../lib/observability/logger';
+
+const logger = createLogger('global.setup');
 
 export default async function globalSetup(): Promise<void> {
-  console.log("[globalSetup] Starting E2E preconditions...");
+  logger.info("[globalSetup] Starting E2E preconditions...");
 
   // 1. Precondition: FE dev server reachable.
   const feUrl = process.env.PLAYWRIGHT_BASE_URL ?? "http://localhost:5173";
@@ -39,7 +42,7 @@ export default async function globalSetup(): Promise<void> {
   try {
     const pool = getPool();
     await pool.query("SELECT 1");
-    console.log("[globalSetup] Postgres reachable.");
+    logger.info("[globalSetup] Postgres reachable.");
   } catch (err) {
     throw new Error(
       `[globalSetup] Postgres not reachable at ${process.env.DATABASE_URL ?? "default"}: ${err}`,
@@ -50,7 +53,7 @@ export default async function globalSetup(): Promise<void> {
   // 4. Start the fake Brevo server.
   const fakeBrevo = await startFakeBrevoServer();
   setFakeBrevo(fakeBrevo);
-  console.log(`[globalSetup] Fake Brevo listening on ${fakeBrevo.url}`);
+  logger.info(`[globalSetup] Fake Brevo listening on ${fakeBrevo.url}`);
 
   // 5. Upsert the providers row so emailsender points at the fake Brevo.
   //    NOTE: if emailsender caches the provider config in-memory, this row
@@ -59,7 +62,7 @@ export default async function globalSetup(): Promise<void> {
   try {
     setBrevoProviderSnapshot(await snapshotBrevoProvider());
     await upsertFakeBrevoProvider(fakeBrevo.url);
-    console.log("[globalSetup] Upserted fake Brevo provider row.");
+    logger.info("[globalSetup] Upserted fake Brevo provider row.");
   } catch (err) {
     await fakeBrevo.close();
     throw new Error(`[globalSetup] Failed to snapshot or upsert fake Brevo provider row: ${err}`, { cause: err });
@@ -69,12 +72,12 @@ export default async function globalSetup(): Promise<void> {
   //    teardown) and publish its credentials to the test workers via env.
   try {
     const actor = await createE2eAdminActor();
-    console.log(`[globalSetup] Ephemeral E2E test actor created: ${actor.username}`);
+    logger.info(`[globalSetup] Ephemeral E2E test actor created: ${actor.username}`);
   } catch (err) {
     const snapshot = getBrevoProviderSnapshot();
     if (snapshot) {
       await restoreBrevoProvider(snapshot, fakeBrevo.url).catch((restoreErr) => {
-        console.error("[globalSetup] Failed to restore Brevo provider after actor setup failure:", restoreErr);
+        logger.error("[globalSetup] Failed to restore Brevo provider after actor setup failure:", restoreErr);
       });
     }
     await fakeBrevo.close();
@@ -86,7 +89,7 @@ export default async function globalSetup(): Promise<void> {
   //    access-filtering suite.
   try {
     const actor = await createE2eUserActor();
-    console.log(`[globalSetup] Ephemeral non-admin actor created: ${actor.username}`);
+    logger.info(`[globalSetup] Ephemeral non-admin actor created: ${actor.username}`);
   } catch (err) {
     await fakeBrevo.close();
     throw new Error(`[globalSetup] Failed to create non-admin E2E actor: ${err}`, { cause: err });
@@ -99,7 +102,7 @@ export default async function globalSetup(): Promise<void> {
   //    isolated; only auth-mfa.spec.ts may authenticate as it.
   try {
     const actor = await createE2eMfaActor();
-    console.log(`[globalSetup] Ephemeral MFA actor created: ${actor.username}`);
+    logger.info(`[globalSetup] Ephemeral MFA actor created: ${actor.username}`);
   } catch (err) {
     await fakeBrevo.close();
     throw new Error(`[globalSetup] Failed to create MFA E2E actor: ${err}`, { cause: err });
@@ -109,13 +112,13 @@ export default async function globalSetup(): Promise<void> {
   //    need a second identity (a same-user save is filtered as self-change).
   try {
     const actor = await createE2eCollabActor();
-    console.log(`[globalSetup] Ephemeral collab actor created: ${actor.username}`);
+    logger.info(`[globalSetup] Ephemeral collab actor created: ${actor.username}`);
   } catch (err) {
     await fakeBrevo.close();
     throw new Error(`[globalSetup] Failed to create collab E2E actor: ${err}`, { cause: err });
   }
 
-  console.log("[globalSetup] All preconditions OK. E2E tests can start.");
+  logger.info("[globalSetup] All preconditions OK. E2E tests can start.");
 }
 
 async function assertReachable(url: string, label: string): Promise<void> {
@@ -123,7 +126,7 @@ async function assertReachable(url: string, label: string): Promise<void> {
     const res = await fetch(url, { signal: AbortSignal.timeout(5000) });
     // 5xx is also a failure for a dev server health check.
     if (res.status >= 500) throw new Error(`HTTP ${res.status}`);
-    console.log(`[globalSetup] ${label} reachable (${res.status}).`);
+    logger.info(`[globalSetup] ${label} reachable (${res.status}).`);
   } catch (err) {
     throw new Error(
       `[globalSetup] ${label} not reachable at ${url}: ${err}. Per .devin/rules/dev-server.md, the E2E tests do NOT start dev servers — start the stack manually before running E2E.`,

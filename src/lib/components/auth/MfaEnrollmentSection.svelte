@@ -1,4 +1,6 @@
 <script lang="ts">
+  import { createLogger } from '$lib/observability/logger';
+  const logger = createLogger('MfaEnrollmentSection');
   import { Button } from '@primebrick/ui';
   import { Spinner } from '$lib/components/ui/spinner';
   import { TextInput } from '@primebrick/ui';
@@ -50,7 +52,7 @@
       recoveryCodes = data.recovery_codes ?? [];
       enrollStep = 'qr';
     } catch (error) {
-      console.error('[MfaEnrollmentSection] Failed to start enrollment:', error);
+      logger.error('[MfaEnrollmentSection] Failed to start enrollment:', error);
       pushNotification({
         impact: 'HIGH',
         message: $t('app.auth.mfa.enrollment_error'),
@@ -103,7 +105,7 @@
       enrollmentToken = "";
       oncomplete();
     } catch (error) {
-      console.error('[MfaEnrollmentSection] Failed to finish enrollment:', error);
+      logger.error('[MfaEnrollmentSection] Failed to finish enrollment:', error);
       enrollError = $t('app.auth.mfa.connection_error');
     } finally {
       enrolling = false;

@@ -1,4 +1,6 @@
 <script lang="ts">
+  import { createLogger } from '$lib/observability/logger';
+  const logger = createLogger('VersionHistoryPanel');
   import { SvelteSet } from 'svelte/reactivity';
   import { apiFetch, entityApiBase, ApiUnreachableError } from "$lib/api";
   import { shellNav } from "$lib/shell/modules-shell.svelte";
@@ -148,7 +150,7 @@
         e instanceof ApiUnreachableError
           ? ownerUnreachableMessage
           : $t('system.entities.version_history.error');
-      console.error('Failed to load version history:', e);
+      logger.error('Failed to load version history:', e);
     } finally {
       versionHistoryLoading = false;
     }
@@ -175,7 +177,7 @@
         e instanceof ApiUnreachableError
           ? ownerUnreachableMessage
           : $t('system.entities.version_history.error');
-      console.error('Failed to load version history:', e);
+      logger.error('Failed to load version history:', e);
     } finally {
       versionHistoryLoading = false;
     }

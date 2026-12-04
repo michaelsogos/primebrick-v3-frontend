@@ -11,6 +11,9 @@
 
 import { userProfileStore } from '$lib/user-profile-store.svelte';
 import { extJsonParse } from '$lib/api-ext';
+import { createLogger } from '$lib/observability/logger';
+
+const logger = createLogger('session-check');
 
 // Concurrency control for token refresh — multiple simultaneous callers
 // wait on the same refresh operation.
@@ -78,7 +81,7 @@ export async function refreshAccessToken(): Promise<void> {
 
     if (!response.ok) {
       const errorData = await response.text().then((t) => extJsonParse<{ detail?: string }>(t));
-      console.error('[Token Refresh] Failed:', errorData);
+      logger.error('[Token Refresh] Failed:', errorData);
       throw new Error(errorData.detail || 'Token refresh failed');
     }
 
@@ -90,10 +93,10 @@ export async function refreshAccessToken(): Promise<void> {
     // the /auth/me-owned identity (the bug this fixes).
     if (data.success && data.user) {
       userProfileStore.setSession(data.user);
-      console.log('[Token Refresh] Successfully refreshed token');
+      logger.info('[Token Refresh] Successfully refreshed token');
     }
   } catch (error) {
-    console.error('[Token Refresh] Error:', error);
+    logger.error('[Token Refresh] Error:', error);
     throw error;
   }
 }

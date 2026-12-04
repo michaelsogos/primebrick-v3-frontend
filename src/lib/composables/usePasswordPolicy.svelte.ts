@@ -21,6 +21,9 @@ import {
   PASSWORD_SPECIAL_CHARS,
 } from "$lib/types/password-policy";
 import { extJsonParse } from '$lib/api-ext';
+import { createLogger } from '$lib/observability/logger';
+
+const logger = createLogger('usePasswordPolicy.svelte');
 
 const DEFAULT_RESPONSE: PasswordPolicyResponse = {
   policy: DEFAULT_PASSWORD_POLICY,
@@ -54,7 +57,7 @@ export function usePasswordPolicy() {
         _state.loaded = true;
       }
     } catch (e) {
-      console.error("Failed to load password policy, using default:", e);
+      logger.error("Failed to load password policy, using default:", e);
     } finally {
       _state.loading = false;
     }

@@ -1,4 +1,6 @@
 <script lang="ts">
+  import { createLogger } from '$lib/observability/logger';
+  const logger = createLogger('ChangePasswordCard');
   import { z } from 'zod';
   import { superForm, defaults } from 'sveltekit-superforms';
   import { zod4 } from 'sveltekit-superforms/adapters';
@@ -82,7 +84,7 @@
           cancel();
         }
       } catch (error) {
-        console.error('Failed to change password:', error);
+        logger.error('Failed to change password:', error);
         pushNotification({
           impact: 'HIGH',
           message: $t('system.settings.security.password_changed_error'),

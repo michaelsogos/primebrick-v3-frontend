@@ -1,4 +1,6 @@
 <script lang="ts">
+  import { createLogger } from '$lib/observability/logger';
+  const logger = createLogger('page');
   import { orderedColumns } from '$lib/entity-list';
   import { browser } from '$app/environment';
   import { t } from '$lib/i18n';
@@ -103,7 +105,7 @@
           );
         }
       } catch (e) {
-        console.error('Failed to load active organizations:', e);
+        logger.error('Failed to load active organizations:', e);
       } finally {
         orgsLoading = false;
       }
@@ -198,13 +200,13 @@
 
         if (!response.ok) {
           const errorData = await response.text().then((t) => extJsonParse<unknown>(t));
-          console.error('Failed to create user:', errorData);
+          logger.error('Failed to create user:', errorData);
           cancel();
           return;
         }
 
         const data = await response.text().then((t) => extJsonParse<{ profile?: { email?: string; uuid?: string } }>(t));
-        console.log('User created successfully');
+        logger.info('User created successfully');
 
         // Show toast — different message when invitation was sent
         if (updateForm.data.send_invitation && data.profile?.email) {
@@ -226,7 +228,7 @@
         justSaved = true;
         await goto(resolve(`/system/settings/users/${encodeURIComponent(toDisplayString(data.profile?.uuid))}` as '/'));
       } catch (error) {
-        console.error('Failed to create user:', error);
+        logger.error('Failed to create user:', error);
         cancel();
       }
     },
@@ -270,7 +272,7 @@
       const data = await response.text().then((t) => extJsonParse<{ available?: boolean }>(t));
       return data.available === true ? ValidationResult.VALID : ValidationResult.NOT_VALID;
     } catch (error) {
-      console.error('Error checking username availability:', error);
+      logger.error('Error checking username availability:', error);
       return ValidationResult.ERROR_API;
     }
   }

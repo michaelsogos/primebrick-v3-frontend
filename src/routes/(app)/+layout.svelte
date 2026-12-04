@@ -1,4 +1,6 @@
 <script lang="ts">
+  import { createLogger } from '$lib/observability/logger';
+  const logger = createLogger('layout');
   import type { Snippet } from 'svelte';
   import { onMount } from 'svelte';
   import AppShell from '$lib/components/AppShell.svelte';
@@ -128,7 +130,7 @@
         userProfileStore.clear();
       }
     } catch (error) {
-      console.error('Failed to bootstrap user profile:', error);
+      logger.error('Failed to bootstrap user profile:', error);
     }
 
     // Restore last-visited route from localStorage (if not already on it)

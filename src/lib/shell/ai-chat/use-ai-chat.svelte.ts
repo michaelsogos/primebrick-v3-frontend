@@ -18,6 +18,9 @@ import { apiFetch, callMcpTool, listMcpTools, type McpToolDef } from '$lib/api';
 import { createSsePostStream, parseSseData } from '$lib/sse/create-sse-connection';
 import { invokeClientTool, type ClientToolResult } from './client-tool-registry';
 import { extJsonParse, extJsonStringify } from '$lib/api-ext';
+import { createLogger } from '$lib/observability/logger';
+
+const logger = createLogger('use-ai-chat.svelte');
 
 // ─── Types ────────────────────────────────────────────────────────────────
 
@@ -297,7 +300,7 @@ function openChatStream(opts: {
       void finishStreamStep();
     },
     onError: (err) => {
-      console.error('[ai-chat] Stream error:', err);
+      logger.error('[ai-chat] Stream error:', err);
       state.error = 'Something went wrong. Please try again.';
       state.isStreaming = false;
       closeStream = null;
@@ -448,7 +451,7 @@ export const aiChatStore = {
       const data = await res.text().then((t) => extJsonParse<unknown>(t)) as { conversations: AiConversation[] };
       state.conversations = data.conversations ?? [];
     } catch (err) {
-      console.error('[ai-chat] Failed to load conversations:', err);
+      logger.error('[ai-chat] Failed to load conversations:', err);
     }
   },
 
@@ -462,7 +465,7 @@ export const aiChatStore = {
       state.messages = data.messages ?? [];
       state.error = null;
     } catch (err) {
-      console.error('[ai-chat] Failed to load conversation:', err);
+      logger.error('[ai-chat] Failed to load conversation:', err);
       state.error = 'Failed to load conversation.';
     }
   },
@@ -613,7 +616,7 @@ export const aiChatStore = {
         this.newConversation();
       }
     } catch (err) {
-      console.error('[ai-chat] Failed to delete conversation:', err);
+      logger.error('[ai-chat] Failed to delete conversation:', err);
     }
   },
 
@@ -637,7 +640,7 @@ export const aiChatStore = {
         }),
       });
     } catch (err) {
-      console.error('[ai-chat] Failed to submit feedback:', err);
+      logger.error('[ai-chat] Failed to submit feedback:', err);
       // Revert optimistic update on error.
       state.messages = state.messages.map((m) =>
         m.uuid === messageUuid ? { ...m, feedback: null } : m,

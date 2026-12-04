@@ -1,4 +1,6 @@
 <script lang="ts">
+  import { createLogger } from '$lib/observability/logger';
+  const logger = createLogger('page');
   import { orderedColumns } from '$lib/entity-list';
 
   import { t } from '$lib/i18n';
@@ -76,7 +78,7 @@
 
         if (!response.ok) {
           const errorData = await response.text().then((t) => extJsonParse<unknown>(t));
-          console.error('Failed to create organization:', errorData);
+          logger.error('Failed to create organization:', errorData);
           cancel();
           return;
         }
@@ -84,7 +86,7 @@
         // The response IS the created entity (DAL RETURNING), not a wrapper.
         const organization = await response.text().then((t) => extJsonParse<{ uuid?: string }>(t));
         if (organization?.uuid) {
-          console.log('Organization created successfully');
+          logger.info('Organization created successfully');
 
           // Notify parent BEFORE navigating away; after goto the component may unmount and close the channel
           notifyParentRefresh();
@@ -94,7 +96,7 @@
           await goto(resolve(`/system/settings/organizations/${encodeURIComponent(organization.uuid)}` as '/'));
         }
       } catch (error) {
-        console.error('Failed to create organization:', error);
+        logger.error('Failed to create organization:', error);
         cancel();
       }
     },
@@ -178,7 +180,7 @@
         return ValidationResult.NOT_VALID;
       }
     } catch (error) {
-      console.error('Error checking idp_name availability:', error);
+      logger.error('Error checking idp_name availability:', error);
       return ValidationResult.ERROR_API;
     }
   }

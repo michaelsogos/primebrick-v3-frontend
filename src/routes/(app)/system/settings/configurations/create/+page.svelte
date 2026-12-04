@@ -1,4 +1,6 @@
 <script lang="ts">
+  import { createLogger } from '$lib/observability/logger';
+  const logger = createLogger('page');
 
   import { onMount, tick } from 'svelte';
   import { t, dict } from '$lib/i18n';
@@ -144,7 +146,7 @@
           ...(translations.length > 0 ? { translations } : {}),
         };
         await createConfigEntry(params);
-        console.log('Config entry created successfully');
+        logger.info('Config entry created successfully');
 
         notifyParentRefresh();
         reset({ data: $form });
@@ -159,7 +161,7 @@
           window.close();
         }
       } catch (error) {
-        console.error('Failed to create config entry:', error);
+        logger.error('Failed to create config entry:', error);
         // Re-queue drained translations so a retry can still flush them.
         for (const row of translations) {
           addPendingTranslation(PENDING_TRANSLATIONS_OWNER, row.key, {

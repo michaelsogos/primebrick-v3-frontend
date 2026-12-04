@@ -6,6 +6,9 @@ import { findActionEndpoint, fillActionPath, runEntityOp } from '$lib/entity-lis
 import type { DeepReadonly } from '@primebrick/ui';
 import { extJsonParse, extJsonStringify } from '$lib/api-ext';
 import { toDisplayString } from '@primebrick/ui';
+import { createLogger } from '$lib/observability/logger';
+
+const logger = createLogger('useRowActions.svelte');
 
 export interface RowActionsOptions<TRow extends Record<string, unknown>> {
   entity: () => string;
@@ -86,7 +89,7 @@ export function useRowActions<TRow extends Record<string, unknown>>(
 
   function handleEditRow(row: TRow) {
     if (isRowDeleted?.(row)) {
-      console.log('Cannot edit deleted row:', rowKey?.(row));
+      logger.info('Cannot edit deleted row:', rowKey?.(row));
       return;
     }
     getOnEditAction?.()?.(row);
@@ -114,7 +117,7 @@ export function useRowActions<TRow extends Record<string, unknown>>(
         onRowActionComplete?.();
       }
     }).catch((error) => {
-      console.error('Delete failed:', error);
+      logger.error('Delete failed:', error);
       onRowActionError?.(error as Error);
     });
     closeRowDropdown?.();
@@ -132,7 +135,7 @@ export function useRowActions<TRow extends Record<string, unknown>>(
         onRowActionComplete?.();
       }
     }).catch((error) => {
-      console.error('Restore failed:', error);
+      logger.error('Restore failed:', error);
       onRowActionError?.(error as Error);
     });
     closeRowDropdown?.();
@@ -140,7 +143,7 @@ export function useRowActions<TRow extends Record<string, unknown>>(
 
   function handleDuplicateRow(row: TRow) {
     if (isRowDeleted?.(row)) {
-      console.log('Cannot duplicate deleted row:', rowKey?.(row));
+      logger.info('Cannot duplicate deleted row:', rowKey?.(row));
       return;
     }
     dialogs?.setSingleRowToDuplicate?.(row);
@@ -202,7 +205,7 @@ export function useRowActions<TRow extends Record<string, unknown>>(
       getOnRefresh?.()?.();
       onRowActionComplete?.();
     } catch (error) {
-      console.error('Duplicate failed:', error);
+      logger.error('Duplicate failed:', error);
       onRowActionError?.(error as Error);
     } finally {
       _state.isDuplicating = false;
@@ -298,7 +301,7 @@ export function useRowActions<TRow extends Record<string, unknown>>(
       try {
         dispatched = await runEndpointAction(action, row);
       } catch (error) {
-        console.error('Custom action failed:', error);
+        logger.error('Custom action failed:', error);
         onRowActionError?.(error as Error);
         dispatched = true; // surfaced — don't double-notify with the 501
       }

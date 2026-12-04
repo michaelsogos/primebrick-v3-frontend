@@ -39,6 +39,9 @@ import type {
   ProcessedResponse,
 } from './ai-assistant.types';
 import { extJsonParse, extJsonStringify } from '$lib/api-ext';
+import { createLogger } from '$lib/observability/logger';
+
+const logger = createLogger('use-ai-assistant.svelte');
 
 /**
  * Maximum number of user+assistant turns to send to the model. When exceeded,
@@ -421,11 +424,11 @@ export function useAiAssistant<TChoice = unknown>(
         break;
       }
       case 'stream_complete': {
-        console.debug('[ai-raw]', (msg.text ?? '').slice(0, 200));
+        logger.debug('[ai-raw]', (msg.text ?? '').slice(0, 200));
         break;
       }
       case 'stream_error': {
-        console.debug('[ai-err]', extJsonStringify(msg.error));
+        logger.debug('[ai-err]', extJsonStringify(msg.error));
         const error = new Error(msg.error);
         _state.error = msg.error;
         if (active_generation) active_generation.error = error;
@@ -458,11 +461,11 @@ export function useAiAssistant<TChoice = unknown>(
       }
       case 'measure': {
         _state.measurements = msg.data;
-        console.debug('[ai-worker]', 'measure', msg.data);
+        logger.debug('[ai-worker]', 'measure', msg.data);
         break;
       }
       case 'debug': {
-        console.debug('[ai-worker]', msg.step, msg);
+        logger.debug('[ai-worker]', msg.step, msg);
         break;
       }
       default: {
@@ -537,7 +540,7 @@ export function useAiAssistant<TChoice = unknown>(
         }
       };
       const errHandler = (e: ErrorEvent) => {
-        console.warn('[destroyWorker] worker error during dispose:', e.message);
+        logger.warn('[destroyWorker] worker error during dispose:', e.message);
         cleanup();
       };
       workerRef.addEventListener('message', msgHandler);
@@ -545,7 +548,7 @@ export function useAiAssistant<TChoice = unknown>(
       try {
         workerRef.postMessage({ type: 'dispose' });
       } catch (e) {
-        console.warn('[destroyWorker] postMessage failed:', e);
+        logger.warn('[destroyWorker] postMessage failed:', e);
         cleanup();
         return;
       }
@@ -747,7 +750,7 @@ export function useAiAssistant<TChoice = unknown>(
     } catch { /* noop */ }
 
     const measurement = { label, timestamp, js_heap_mb, cache_bytes, gpu_adapter };
-    console.log('[VRAM]', label, measurement);
+    logger.info('[VRAM]', label, measurement);
     return measurement;
   }
 
@@ -795,7 +798,7 @@ export function useAiAssistant<TChoice = unknown>(
     const heap_net = vram_before.js_heap_mb != null && vram_after_load.js_heap_mb != null
       ? vram_after_load.js_heap_mb - vram_before.js_heap_mb : null;
     if (heap_net != null && heap_net > 50) {
-      console.warn('[VRAM] Net heap grew > 50MB after switch — possible leak!');
+      logger.warn('[VRAM] Net heap grew > 50MB after switch — possible leak!');
     }
     void vram_after_destroy;
   }
@@ -1017,7 +1020,7 @@ export function useAiAssistant<TChoice = unknown>(
       _state.is_streaming = true;
       _state.streaming_text = '';
       const responseText = await runGeneration(modelMessages);
-      console.debug('[ai-resp]', responseText.length, extJsonStringify(responseText.slice(-80)));
+      logger.debug('[ai-resp]', responseText.length, extJsonStringify(responseText.slice(-80)));
 
       /**
        * regenerate(): sends another generation round with an appended repair

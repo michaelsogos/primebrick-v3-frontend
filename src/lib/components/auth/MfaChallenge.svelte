@@ -1,4 +1,6 @@
 <script lang="ts">
+  import { createLogger } from '$lib/observability/logger';
+  const logger = createLogger('MfaChallenge');
   import { onMount, untrack } from 'svelte';
   import { apiFetch } from '$lib/api';
   import { mapRFC7807ToMessageKey } from '$lib/errors/rfc7807-mapper';
@@ -119,7 +121,7 @@
       otp.reset();
       onsuccess?.(data as { success: boolean; user: Record<string, unknown> });
     } catch (error) {
-      console.error('[MFA Verify Error]', error);
+      logger.error('[MFA Verify Error]', error);
       errorMsg = $t('app.auth.login.mfa.connection_error');
     } finally {
       submitting = false;

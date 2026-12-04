@@ -1,4 +1,6 @@
 <script lang="ts">
+  import { createLogger } from '$lib/observability/logger';
+  const logger = createLogger('page');
   import { orderedColumns } from '$lib/entity-list';
   import { page } from '$app/state';
   import { t } from '$lib/i18n';
@@ -165,7 +167,7 @@
           }
         }
       } catch (error) {
-        console.error('Failed to update user:', error);
+        logger.error('Failed to update user:', error);
         cancel();
       }
     },
@@ -185,7 +187,7 @@
     try {
       const response = await apiFetch(`/api/v1/entities/user_profile/${uuid}`);
       if (!response.ok) {
-        console.error('Failed to load user');
+        logger.error('Failed to load user');
         return;
       }
       const data = await response.text().then((t) => extJsonParse<NonNullable<typeof user>>(t));
@@ -201,7 +203,7 @@
         },
       });
     } catch (error) {
-      console.error('Failed to load user:', error);
+      logger.error('Failed to load user:', error);
     } finally {
       loading = false;
     }

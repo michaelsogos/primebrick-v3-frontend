@@ -74,6 +74,9 @@ import { serviceCodeOf, useServiceAvailability } from '$lib/composables/use-serv
 import { onConnectivityRestored } from '$lib/app-connectivity-events';
 import type { DeepReadonly } from '@primebrick/ui';
 import { toDisplayString } from '@primebrick/ui';
+import { createLogger } from '$lib/observability/logger';
+
+const logger = createLogger('useEntityList.svelte');
 
 export interface FixedFilter {
   field: string;
@@ -764,7 +767,7 @@ export function useEntityList<TRow extends Record<string, unknown>>(opts: UseEnt
         if (import.meta.env.DEV) {
           const { droppedFilterFields, droppedAdvancedIds, droppedSearchInKeys, droppedSortKey } = dropped;
           if (droppedFilterFields.length || droppedAdvancedIds.length || droppedSearchInKeys.length || droppedSortKey !== null) {
-            console.warn(
+            logger.warn(
               `[useEntityList] dropped stale persisted list criteria for "${opts.basePath}": ` +
               `filters=[${droppedFilterFields.join(',')}] advanced=[${droppedAdvancedIds.join(',')}] search_in=[${droppedSearchInKeys.join(',')}] sort=[${droppedSortKey ?? ''}]`
             );

@@ -1,4 +1,6 @@
 <script lang="ts">
+  import { createLogger } from '$lib/observability/logger';
+  const logger = createLogger('page');
   import { z } from "zod";
   import { superForm, defaults } from "sveltekit-superforms";
   import { zod4 } from "sveltekit-superforms/adapters";
@@ -77,14 +79,14 @@
 
         if (!response.ok) {
           const errorData = await response.text().then((t) => extJsonParse<unknown>(t));
-          console.error("Failed to update profile:", errorData);
+          logger.error("Failed to update profile:", errorData);
           cancel();
           return;
         }
 
         const data = await response.text().then((t) => extJsonParse<{ success: boolean; profile: UserProfile }>(t));
         if (data.success && data.profile) {
-          console.log("Profile updated successfully");
+          logger.info("Profile updated successfully");
 
           // Update form with response data
           $form.idp_code = data.profile.idp_code || $form.idp_code;
@@ -142,7 +144,7 @@
           reset({ data: $form });
         }
       } catch (error) {
-        console.error("Failed to update profile:", error);
+        logger.error("Failed to update profile:", error);
         cancel();
       }
     },
@@ -260,7 +262,7 @@
         }
       }
     } catch (error) {
-      console.error("Failed to refresh profile:", error);
+      logger.error("Failed to refresh profile:", error);
     }
   });
 </script>

@@ -21,6 +21,9 @@ import { Socket } from "net";
 import { getPool } from "./db";
 
 import { extJsonStringify, extJsonParse } from '@primebrick/core/ext-json';
+import { createLogger } from '../../lib/observability/logger';
+
+const logger = createLogger('test-users');
 const ACTOR_NAME = process.env.E2E_ACTOR_NAME ?? "e2e_test_admin";
 const ACTOR_DISPLAY = "E2E Test Admin";
 const ACTOR_EMAIL = `${ACTOR_NAME}@e2e.local`;
@@ -338,7 +341,7 @@ async function destroyAdminLikeActor(name: string): Promise<void> {
     const cfg = await loadIdpConfig();
     await deleteCasdoorUser(cfg, name);
   } catch (e) {
-    console.warn("[E2E] Casdoor cleanup of test actor failed:", e);
+    logger.warn("[E2E] Casdoor cleanup of test actor failed:", e);
   }
 
   // Unlink the actor from the Casdoor role (role.users array) so no dangling
@@ -347,7 +350,7 @@ async function destroyAdminLikeActor(name: string): Promise<void> {
     const cfg = await loadIdpConfig();
     await unlinkCasdoorUserFromRole(cfg, `${cfg.org}/${name}`);
   } catch (e) {
-    console.warn("[E2E] Casdoor role unlink of test actor failed:", e);
+    logger.warn("[E2E] Casdoor role unlink of test actor failed:", e);
   }
 
   await pool.query(
@@ -498,7 +501,7 @@ export async function destroyE2eUserActor(): Promise<void> {
     await deleteCasdoorUser(cfg, USER_ACTOR_NAME);
     await deleteCasdoorRole(cfg, USER_ROLE);
   } catch (e) {
-    console.warn("[E2E] Casdoor cleanup of non-admin actor failed:", e);
+    logger.warn("[E2E] Casdoor cleanup of non-admin actor failed:", e);
   }
 
   await pool.query(`DELETE FROM public.role_mappings WHERE idp_role = $1`, [USER_ROLE]);

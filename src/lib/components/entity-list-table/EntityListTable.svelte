@@ -1,4 +1,6 @@
-<script lang="ts" generics="TRow extends Record<string, unknown>">
+<script lang="ts" generics="TRow extends Record<string, unknown>
+  import { createLogger } from '$lib/observability/logger';
+  const logger = createLogger('EntityListTable');">
   import { tick } from 'svelte';
   import { t } from '$lib/i18n';
   import { checkboxInteractiveClass } from '@primebrick/ui';
@@ -545,7 +547,7 @@
       // columns.length > 0 means meta arrived but `actions` is still absent).
       // During the meta-loading window entityActions is legitimately undefined.
       if (import.meta.env.DEV && columns.length > 0) {
-        console.warn(
+        logger.warn(
           `[EntityListTable] no entityActions provided for entity "${entity}" — ` +
           `meta.actions missing (contract violation or stale meta cache); all CTAs gated off`
         );

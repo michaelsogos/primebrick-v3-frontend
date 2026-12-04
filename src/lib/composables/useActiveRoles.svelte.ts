@@ -16,6 +16,9 @@ import { apiFetch } from "$lib/api";
 
 import { extJsonParse } from '$lib/api-ext';
 import { SvelteMap } from 'svelte/reactivity';
+import { createLogger } from '$lib/observability/logger';
+
+const logger = createLogger('useActiveRoles.svelte');
 
 export interface ActiveRole {
   idp_role: string;
@@ -46,7 +49,7 @@ export function useActiveRoles(options?: {
           _state.roles = (data.roles ?? []) as ActiveRole[];
         }
       } catch (e) {
-        console.error("Failed to load roles", e);
+        logger.error("Failed to load roles", e);
       } finally {
         _state.loading = false;
       }

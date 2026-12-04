@@ -1,4 +1,6 @@
 <script lang="ts">
+  import { createLogger } from '$lib/observability/logger';
+  const logger = createLogger('SidebarOrgSwitcher');
   import * as DropdownMenu from '$lib/components/ui/dropdown-menu';
   import * as Sidebar from '$lib/components/ui/sidebar';
   import { Avatar, AvatarFallback } from '$lib/components/ui/avatar';
@@ -41,7 +43,7 @@
         }
       }
     } catch (e) {
-      console.error('Failed to load active organizations', e);
+      logger.error('Failed to load active organizations', e);
     }
   });
 </script>

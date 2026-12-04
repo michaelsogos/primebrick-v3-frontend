@@ -10,6 +10,9 @@ import type { DeepReadonly } from '@primebrick/ui';
 import { extJsonParse, extJsonStringify } from '$lib/api-ext';
 import { toDisplayString } from '@primebrick/ui';
 import { SvelteURLSearchParams } from 'svelte/reactivity';
+import { createLogger } from '$lib/observability/logger';
+
+const logger = createLogger('useBulkActions.svelte');
 
 export interface BulkActionsOptions {
   entity: () => string;
@@ -201,7 +204,7 @@ export function useBulkActions(options: BulkActionsOptions) {
         onBulkActionComplete?.();
       },
     }).catch((error) => {
-      console.error('Bulk delete failed:', error);
+      logger.error('Bulk delete failed:', error);
       onBulkActionError?.(error as Error);
     });
   }
@@ -247,7 +250,7 @@ export function useBulkActions(options: BulkActionsOptions) {
         onBulkActionComplete?.();
       },
     }).catch((error) => {
-      console.error('Bulk restore failed:', error);
+      logger.error('Bulk restore failed:', error);
       onBulkActionError?.(error as Error);
     });
   }
@@ -307,7 +310,7 @@ export function useBulkActions(options: BulkActionsOptions) {
       getOnRefresh?.()?.();
       onBulkActionComplete?.();
     } catch (error) {
-      console.error('Duplicate failed:', error);
+      logger.error('Duplicate failed:', error);
       onBulkActionError?.(error as Error);
     } finally {
       _state.isDuplicating = false;
@@ -376,7 +379,7 @@ export function useBulkActions(options: BulkActionsOptions) {
         },
       });
     } catch (error) {
-      console.error('Bulk custom action failed:', error);
+      logger.error('Bulk custom action failed:', error);
       onBulkActionError?.(error as Error);
     }
   }

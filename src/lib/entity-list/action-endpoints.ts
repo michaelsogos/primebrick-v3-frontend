@@ -12,6 +12,9 @@
  */
 import type { EntityAction, EntityActionEndpoint, RowCustomAction } from './types';
 import { toDisplayString } from '@primebrick/ui';
+import { createLogger } from '$lib/observability/logger';
+
+const logger = createLogger('action-endpoints');
 
 /** Look up the declared endpoint for an op — null when the action or its
  *  endpoint is absent (disabled ops carry no endpoint). */
@@ -53,7 +56,7 @@ export function fillActionPath(
     const value = name === 'uuid' ? row[uid] : (row[name] ?? row[uid]);
     if (value === undefined || value === null) {
       if (import.meta.env.DEV) {
-        console.warn(
+        logger.warn(
           `[fillActionPath] placeholder ${match} unresolved — ` +
             `row has no "${name}" and uid "${uid}" is absent`,
           row

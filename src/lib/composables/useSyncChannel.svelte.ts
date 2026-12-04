@@ -13,6 +13,9 @@
  */
 import { onMount, onDestroy } from "svelte";
 import { browser } from "$app/environment";
+import { createLogger } from '$lib/observability/logger';
+
+const logger = createLogger('useSyncChannel.svelte');
 
 type SyncChannelOptions =
   | { mode: "sender" }
@@ -50,7 +53,7 @@ export function useSyncChannel(
     try {
       syncChannel.postMessage("refresh");
     } catch (e) {
-      console.warn(
+      logger.warn(
         `[${channelName}] Channel not ready, skipping refresh notification:`,
         e,
       );

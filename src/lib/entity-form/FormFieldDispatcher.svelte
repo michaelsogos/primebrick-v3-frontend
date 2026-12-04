@@ -1,4 +1,6 @@
 <script lang="ts">
+  import { createLogger } from '$lib/observability/logger';
+  const logger = createLogger('FormFieldDispatcher');
 	import { untrack } from 'svelte';
 	/**
 	 * FormFieldDispatcher — the entity-form twin of `ConfigValueInput`:
@@ -473,7 +475,7 @@
 		if (v === undefined || v === null || v === '') return '';
 		if (typeof v === 'string') return v;
 		if (import.meta.env.DEV) {
-			console.error(`[uom] per-row unit code on non-string type (${typeof v}) — ${context}:`, v);
+			logger.error(`[uom] per-row unit code on non-string type (${typeof v}) — ${context}:`, v);
 		}
 		return '';
 	}

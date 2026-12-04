@@ -1,4 +1,6 @@
 <script lang="ts">
+  import { createLogger } from '$lib/observability/logger';
+  const logger = createLogger('AuthMethodsPromptDialog');
   import { Dialog } from '@primebrick/ui';
   import { BorderedDialog } from '@primebrick/ui';
   import { Button } from '@primebrick/ui';
@@ -96,7 +98,7 @@
         }
       }
     } catch (error) {
-      console.error('[AuthMethodsPromptDialog] Failed to dismiss:', error);
+      logger.error('[AuthMethodsPromptDialog] Failed to dismiss:', error);
     } finally {
       dismissing = false;
       dontAskAgain = false;
