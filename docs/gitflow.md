@@ -68,6 +68,14 @@ are unaffected. `audit` fails when the wiring is missing.
 - **Feature branches**: `git checkout -b feature/<slug>` from updated `develop`
 - **Release branches**: `git checkout -b release/<version>` from `develop` (for version bumps)
 - **Hotfix branches**: `git checkout -b hotfix/<version>` from `main` (for production fixes)
+
+**Closed vocabulary — no other work-branch prefix is legal.**
+Only `feature/*`, `release/*`, and `hotfix/*` may carry work. `arch/*`,
+`test/*`, `fix/*`, `docs/*`, `chore/*`, and every other prefix are illegal.
+Git cannot intercept raw local branch creation, but the governed hooks make
+illegal branches non-committable and non-pushable, `gitflow audit` reports
+them as violations, `gitflow finish` refuses them, and GitHub rulesets reject
+their server-side creation.
 - **`arch/*` branches**: cross-repo architectural workstreams. Same lifecycle
   as `feature/*` — cut from `develop`, close ONLY into `develop` with
   `--no-ff` + push + delete local/remote. They count toward the one-open-
