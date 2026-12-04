@@ -70,6 +70,29 @@ window dies instantly with "tee.exe non riconosciuto" then hangs at
 Read-Host; dev-stack waits the full 30s port timeout per service — it
 looks like a slow boot, it is instant death.
 
+## Startup output observability (MANDATORY)
+
+Never diagnose a service or watcher startup from the process/port alone. The
+console output is primary evidence; the port is only the final consequence.
+
+- For dev-stack-managed services, use the canonical log path printed in the
+  dev-stack output or stored in `temp/dev/<service>.json` — never reconstruct
+  or guess the path by hand.
+- Immediately after every start/restart, inspect the canonical log with
+  `node primebrick-workspace/scripts/dev-stack.mjs logs <service>`; use
+  `--follow` in a background shell when boot output is still streaming.
+  Read output in bounded ≤30s windows.
+- Any fatal output — nonzero exit, `ELIFECYCLE`, failed type/lint/check gate,
+  `Error:`, unhandled rejection — is a STOP anomaly. Never describe it as
+  "booting", "slow", or "maybe not ready".
+- Warnings are not automatically fatal, but they must be surfaced and triaged
+  before proceeding; never silently ignore them.
+- A missing/empty log, or no log growth for >30s while startup should be
+  active, is itself an anomaly.
+- `dev-stack` scans bytes appended after each start for fatal signatures and
+  prints the excerpt inline. That mechanism is a floor, not permission to skip
+  the manual log inspection above.
+
 ## Procedure — before starting or touching a server
 
 1. **Check the port** (Windows):
