@@ -76,10 +76,6 @@ Git cannot intercept raw local branch creation, but the governed hooks make
 illegal branches non-committable and non-pushable, `gitflow audit` reports
 them as violations, `gitflow finish` refuses them, and GitHub rulesets reject
 their server-side creation.
-- **`arch/*` branches**: cross-repo architectural workstreams. Same lifecycle
-  as `feature/*` — cut from `develop`, close ONLY into `develop` with
-  `--no-ff` + push + delete local/remote. They count toward the one-open-
-  work-branch rule per repo; `gitflow.ts finish` handles them (base: develop).
 
 
 ## When to ask user permission
