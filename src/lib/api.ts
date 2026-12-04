@@ -271,16 +271,18 @@ export async function apiFetch(input: RequestInfo | URL, init?: RequestInit): Pr
 
     // Check if we have a local session before attempting refresh
     if (!hasLocalSession()) {
+      // SSR can never hold a browser session — session-expired machinery
+      // (dialog, redirect cache, profile store) is browser-only by nature.
+      // Server-side the 401 propagates as the plain failure it is, without
+      // noise: the boot-log-quality spec owns the regression signal.
+      if (!browser) throw new Error('No local session');
       // No local session - open session-expired dialog instead of force-redirecting
       logger.error('[api] No local session, opening session-expired dialog');
-      if (typeof window !== 'undefined') {
-        // Clear in-memory profile so the passkey dialog doesn't render
-        // on top of the session-expired dialog with stale data.
-        userProfileStore.clear();
-        saveRedirectUrl(window.location.pathname + window.location.search);
-        return sessionExpiredStore.enqueue(input, nextInit);
-      }
-      throw new Error('No local session');
+      // Clear in-memory profile so the passkey dialog doesn't render
+      // on top of the session-expired dialog with stale data.
+      userProfileStore.clear();
+      saveRedirectUrl(window.location.pathname + window.location.search);
+      return sessionExpiredStore.enqueue(input, nextInit);
     }
 
     // Check if token is expired locally

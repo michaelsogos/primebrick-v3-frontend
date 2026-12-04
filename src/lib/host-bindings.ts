@@ -14,6 +14,8 @@
  * these bindings never cross the boundary.
  */
 import { bindI18n, bindNotify, bindServiceApi, bindSheet } from '@primebrick/ui/bridges';
+import { wireCoreConsoleTransport } from '@primebrick/core';
+import { APP_VERSION } from '$lib/version';
 import { apiFetch } from '$lib/api';
 import { t } from '$lib/i18n';
 import { uiLang } from '$lib/i18n/store.svelte';
@@ -27,3 +29,9 @@ bindSheet(openSheet as (panelKey: string, props?: Record<string, unknown>, optio
 bindNotify(pushNotification);
 bindServiceApi('host', apiFetch);
 bindServiceApi('ai', (path, init) => apiFetch(`/svc/ai${path}`, init));
+
+// Service-identity wiring for the log floor — vite-only context (package.json
+// resolution is a vite capability), so the canonical [fe#version] tag lands
+// here and not in the env-neutral observability module. Last-install-wins:
+// this replaces the plain floor wired at observability/logger.ts load.
+wireCoreConsoleTransport({ service: 'fe', version: APP_VERSION });

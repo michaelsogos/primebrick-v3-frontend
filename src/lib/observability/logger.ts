@@ -20,6 +20,12 @@ import { logger as coreLogger, wireCoreConsoleTransport } from '@primebrick/core
 // this module's load means every importer — browser, SSR or playwright — gets
 // formatted output instead of a pre-wire buffer black hole. The OTel slice
 // replaces this single wiring point; call sites never change.
+//
+// Env-neutral by construction: NO $lib/version import here — the service
+// identity wiring lives in host-bindings.ts (vite-only context) because
+// package.json resolution is a vite capability, not a Node one. Playwright
+// harnesses get the plain floor; the app boot re-wires with identity
+// (last-install-wins is the core transport contract).
 wireCoreConsoleTransport();
 
 export interface ScopedLogger {
