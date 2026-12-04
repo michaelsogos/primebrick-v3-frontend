@@ -59,3 +59,38 @@ test('startup probes produce zero session/SSR noise in canonical log', async ({ 
   const noiseLines = delta.split('\n').filter((l) => NOISE_SIGNATURES.some((s) => l.includes(s)));
   expect(noiseLines, `noise signatures in log delta after probes:\n${noiseLines.join('\n')}`).toHaveLength(0);
 });
+
+/**
+ * B1 — the CLIENT-side boot contract. A real anonymous browser visiting
+ * `/login` runs bootSessionCheck → one refresh probe (mandatory: the
+ * HttpOnly cookie is invisible to JS). For the anonymous majority the probe
+ * fails with REFRESH_TOKEN_MISSING — an EXPECTED state transition, not an
+ * error. The contract end-user: zero error noise mirrored into the log,
+ * zero duplicate renderings of the same failure.
+ *
+ * Completion evidence: `login-username-input` becomes visible only when
+ * bootState reaches 'form' — i.e. after the refresh cycle has fully settled.
+ */
+test('anonymous browser boot of /login produces zero console noise in canonical log', async ({ page }) => {
+  const sizeBefore = statSync(LOG_PATH).size;
+
+  await page.goto(`${BASE}/login`, { timeout: WAIT_BUDGET_MS });
+  await expect(page.getByTestId('login-username-input')).toBeVisible({ timeout: WAIT_BUDGET_MS });
+
+  let lastSize = -1;
+  await expect
+    .poll(
+      () => {
+        const size = statSync(LOG_PATH).size;
+        const stable = size === lastSize;
+        lastSize = size;
+        return stable;
+      },
+      { timeout: WAIT_BUDGET_MS, intervals: [500, 500, 500, 500] },
+    )
+    .toBe(true);
+
+  const delta = readFileSync(LOG_PATH).subarray(sizeBefore).toString('utf8');
+  const noiseLines = delta.split('\n').filter((l) => NOISE_SIGNATURES.some((s) => l.includes(s)));
+  expect(noiseLines, `noise signatures in log delta after anonymous browser boot:\n${noiseLines.join('\n')}`).toHaveLength(0);
+});
