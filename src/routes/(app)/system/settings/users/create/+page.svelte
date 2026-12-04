@@ -1,6 +1,4 @@
 <script lang="ts">
-  import { createLogger } from '$lib/observability/logger';
-  const logger = createLogger('page');
   import { orderedColumns } from '$lib/entity-list';
   import { browser } from '$app/environment';
   import { t } from '$lib/i18n';
@@ -47,6 +45,8 @@
   import { buildAuditData } from '$lib/utils/audit-data';
   import { usePasswordPolicy } from '$lib/composables/usePasswordPolicy.svelte';
   import { extJsonParse, extJsonStringify } from '$lib/api-ext';
+  import { createLogger } from '$lib/observability/logger';
+  const logger = createLogger('page');
 
   const { notifyParentRefresh } = useSyncChannel('primebrick_users_sync', { mode: 'sender' });
 

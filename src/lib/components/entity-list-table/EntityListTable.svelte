@@ -1,6 +1,6 @@
-<script lang="ts" generics="TRow extends Record<string, unknown>
+<script lang="ts" generics="TRow extends Record<string, unknown>">
   import { createLogger } from '$lib/observability/logger';
-  const logger = createLogger('EntityListTable');">
+  const logger = createLogger('EntityListTable');
   import { tick } from 'svelte';
   import { t } from '$lib/i18n';
   import { checkboxInteractiveClass } from '@primebrick/ui';

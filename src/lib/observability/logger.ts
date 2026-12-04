@@ -32,10 +32,20 @@ export interface ScopedLogger {
 export function createLogger(scope: string): ScopedLogger {
   const prefix = `[${scope}]`;
   const scoped = (msg: string): string => (msg.startsWith('[') ? msg : `${prefix} ${msg}`);
+  // Console-style variadic surface: extra arguments are preserved — a lone
+  // object becomes structured meta, anything else lands in `extra` as a tuple,
+  // mirroring what console.* would have printed.
+  const meta = (rest: unknown[]): Record<string, unknown> | undefined => {
+    if (rest.length === 0) return undefined;
+    if (rest.length === 1 && rest[0] !== null && typeof rest[0] === 'object' && !Array.isArray(rest[0])) {
+      return rest[0] as Record<string, unknown>;
+    }
+    return { extra: rest };
+  };
   return {
-    debug: (msg, meta) => coreLogger.debug(scoped(msg), meta),
-    info: (msg, meta) => coreLogger.info(scoped(msg), meta),
-    warn: (msg, meta) => coreLogger.warn(scoped(msg), meta),
-    error: (msg, meta) => coreLogger.error(scoped(msg), meta),
+    debug: (msg, ...rest) => coreLogger.debug(scoped(msg), meta(rest)),
+    info: (msg, ...rest) => coreLogger.info(scoped(msg), meta(rest)),
+    warn: (msg, ...rest) => coreLogger.warn(scoped(msg), meta(rest)),
+    error: (msg, ...rest) => coreLogger.error(scoped(msg), meta(rest)),
   };
 }

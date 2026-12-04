@@ -1,5 +1,7 @@
 <script lang="ts">
+
   import { createLogger } from '$lib/observability/logger';
+
   const logger = createLogger('page');
 
   import { onMount, tick } from 'svelte';

@@ -1,6 +1,4 @@
 <script lang="ts">
-  import { createLogger } from '$lib/observability/logger';
-  const logger = createLogger('page');
   import { t } from '$lib/i18n';
   import { Button } from '@primebrick/ui';
   import { Input } from '@primebrick/ui';
@@ -14,6 +12,8 @@
   import { Trash2 } from '@primebrick/ui/vendor/lucide'
   import { Plus } from '@primebrick/ui/vendor/lucide';
   import AppPageScaffold from '$lib/components/AppPageScaffold.svelte';
+  import { createLogger } from '$lib/observability/logger';
+  const logger = createLogger('page');
 
   let uploadedFile = $state<File | null>(null);
   let selectedType = $state<'pdf' | 'email' | 'excel' | 'html'>('pdf');

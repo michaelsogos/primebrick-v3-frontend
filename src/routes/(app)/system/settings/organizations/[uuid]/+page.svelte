@@ -1,6 +1,4 @@
 <script lang="ts">
-  import { createLogger } from '$lib/observability/logger';
-  const logger = createLogger('page');
   import { orderedColumns } from '$lib/entity-list';
   import { page } from '$app/state';
   import { t } from '$lib/i18n';
@@ -19,6 +17,8 @@
   import { onMount } from 'svelte';
   import { apiFetch } from '$lib/api';
   import { useEntityMetadata, type EntityMetadata } from '$lib/composables/useEntityMetadata.svelte';
+  import { createLogger } from '$lib/observability/logger';
+  const logger = createLogger('page');
 
   import { useFormGuard } from '$lib/composables/useFormGuard.svelte';
   import { useSyncChannel } from '$lib/composables/useSyncChannel.svelte';

@@ -1,7 +1,7 @@
 <script lang="ts">
+  import { orderedColumns } from '$lib/entity-list';
   import { createLogger } from '$lib/observability/logger';
   const logger = createLogger('page');
-  import { orderedColumns } from '$lib/entity-list';
 
   import { t } from '$lib/i18n';
   import { Button } from '@primebrick/ui';

@@ -1,6 +1,4 @@
 <script lang="ts">
-  import { createLogger } from '$lib/observability/logger';
-  const logger = createLogger('page');
   import { z } from "zod";
   import { superForm, defaults } from "sveltekit-superforms";
   import { zod4 } from "sveltekit-superforms/adapters";
@@ -36,6 +34,8 @@
   import MetadataLoading from "$lib/components/ui/metadata-loading/MetadataLoading.svelte";
   import { displayNameSchema } from "$lib/validation/display-name";
   import { extJsonParse, extJsonStringify } from '$lib/api-ext';
+  import { createLogger } from '$lib/observability/logger';
+  const logger = createLogger('page');
 
   // Zod schema for profile form
   const profileSchema = z.object({
