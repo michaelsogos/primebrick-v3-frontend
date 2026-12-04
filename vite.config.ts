@@ -1,65 +1,15 @@
 import { sveltekit } from '@sveltejs/kit/vite';
 import { defineConfig, loadEnv } from 'vite';
 import { fileURLToPath } from 'node:url';
-import { spawn } from 'node:child_process';
-import fs from 'node:fs';
 import Icons from 'unplugin-icons/vite';
 import tailwindcss from '@tailwindcss/vite';
 
 
 
-/**
- * primebrick-lib-watch — the dev feedback loop for workspace libs.
- *
- * Workspace libs (@primebrick/ui, @primebrick/core) are consumed PREBUNDLED in
- * dev (see optimizeDeps.include) — that's the parallel-e2e saturation fix, but
- * it means vite serves the DIST artifacts, not sources. This plugin restores
- * the fast change-observation loop the source aliases used to give:
- *
- *   edit ui/core src → svelte-package/tsc --watch rebuilds dist (incremental,
- *   seconds) → dist change detected → prebundle cache wiped → server.restart()
- *   re-optimizes → browser reloads with the new lib.
- *
- * Rebuilders spawn once per vite process (globalThis guard — server.restart()
- * re-instantiates plugins but must not duplicate them) and die with it.
- */
-function primebrickLibWatch() {
-	const UI_DIR = fileURLToPath(new URL('../primebrick-v3-ui', import.meta.url));
-	const CORE_DIR = fileURLToPath(new URL('../primebrick-v3-core', import.meta.url));
-	const uiDist = fileURLToPath(new URL('../primebrick-v3-ui/dist', import.meta.url));
-	const coreDist = fileURLToPath(new URL('../primebrick-v3-core/dist', import.meta.url));
-	const g = globalThis as Record<string, unknown>;
-	return {
-		name: 'primebrick-lib-watch',
-		apply: 'serve' as const,
-		configureServer(server: import('vite').ViteDevServer) {
-			if (!g.__pbLibRebuilders) {
-				g.__pbLibRebuilders = true;
-				const uiWatch = spawn('pnpm run watch', [], { cwd: UI_DIR, stdio: 'ignore', shell: true, windowsHide: true });
-				const coreWatch = spawn('pnpm run watch', [], { cwd: CORE_DIR, stdio: 'ignore', shell: true, windowsHide: true });
-				const children = [uiWatch, coreWatch];
-				g.__pbLibRebuildChildren = children;
-				const kill = () => children.forEach((p) => { try { p.kill(); } catch { /* already dead */ } });
-				process.once('exit', kill);
-				// the initial watch-build rewrites dist — ignore the startup burst
-				g.__pbLibWatchReadyAt = Date.now() + 40000;
-			}
-			server.watcher.add([uiDist + '/**', coreDist + '/**']);
-			let timer: ReturnType<typeof setTimeout> | undefined;
-			server.watcher.on('change', (file: string) => {
-				if (!file.startsWith(uiDist) && !file.startsWith(coreDist)) return;
-				if (Date.now() < ((g.__pbLibWatchReadyAt as number) ?? 0)) return;
-				clearTimeout(timer);
-				timer = setTimeout(() => {
-					const deps = fileURLToPath(new URL('./node_modules/.vite', import.meta.url));
-					fs.rmSync(deps, { recursive: true, force: true });
-					console.log('[primebrick-lib-watch] lib dist changed — deps cache wiped, restarting optimizer');
-					void server.restart();
-				}, 600);
-			});
-		}
-	};
-}
+const uiSrc = (sub = '') =>
+	fileURLToPath(new URL(`../primebrick-v3-ui/src/lib${sub}`, import.meta.url));
+const coreSrc = (sub = '') =>
+	fileURLToPath(new URL(`../primebrick-v3-core/src${sub}`, import.meta.url));
 
 export default defineConfig(({ mode }) => {
 	const env = loadEnv(mode, process.cwd(), '');
@@ -80,19 +30,52 @@ export default defineConfig(({ mode }) => {
 		plugins: [
 			tailwindcss(),
 			sveltekit(),
-			primebrickLibWatch(),
 			Icons({
 				compiler: 'svelte',
 				autoInstall: true
 			})
 		],
-		// No source aliases — workspace libs resolve through the node_modules
-		// symlink + their exports map and are PREBUNDLED by the dep optimizer
-		// (optimizeDeps.include below). Prebundling collapses hundreds of per-module
-		// dev requests per page into a handful of rolldown chunks — the measured
-		// structural fix for parallel-e2e vite saturation. Trade-off (accepted by
-		// design): ui/core edits require the dist rebuild — automated by the watch
-		// chain (svelte-package --watch + optimizer restart on dist change).
+		resolve: {
+			// Consume workspace libs from SOURCE — HMR on ui/core files with no
+			// svelte-package/tsc rebuild step and no dep-cache staleness. The
+			// `dist` artifacts remain the production surface (exports map
+			// untouched); the lib build stays a release gate.
+			// Every entry mirrors the package's OWN `exports` map one-to-one:
+			// subpaths resolve to real src files (e.g. `./cache` → etag-store.ts,
+			// NOT a directory index that doesn't exist in src). The core alias
+			// is mandatory — ui sources import @primebrick/core across 11 files;
+			// without it we'd get split dist+src instances of the same module.
+			alias: [
+				{ find: /^@primebrick\/ui$/, replacement: uiSrc('/index.ts') },
+				{ find: /^@primebrick\/ui\/utils$/, replacement: uiSrc('/utils/index.ts') },
+				{ find: /^@primebrick\/ui\/ai$/, replacement: uiSrc('/ai/index.ts') },
+				{ find: /^@primebrick\/ui\/cache$/, replacement: uiSrc('/cache/etag-store.ts') },
+				{ find: /^@primebrick\/ui\/bridges$/, replacement: uiSrc('/bridges.ts') },
+				{ find: /^@primebrick\/ui\/vendor\/(.+)$/, replacement: `${uiSrc()}/vendor/$1.ts` },
+			// Narrow component subpaths — mirror the package exports one-to-one.
+			// Importing a single component must NOT instantiate the whole library
+			// barrel in dev (176 svelte components for one Badge — measured root
+			// cause of parallel-e2e login timeouts; see src/e2e/login-module-budget.spec.ts).
+			{ find: /^@primebrick\/ui\/components\/badge$/, replacement: uiSrc('/components/badge/index.ts') },
+			{ find: /^@primebrick\/ui\/components\/button$/, replacement: uiSrc('/components/button/index.ts') },
+			{ find: /^@primebrick\/ui\/components\/tooltip$/, replacement: uiSrc('/components/tooltip/index.ts') },
+			{ find: /^@primebrick\/ui\/components\/dialog$/, replacement: uiSrc('/components/dialog/index.ts') },
+			{ find: /^@primebrick\/ui\/components\/forms$/, replacement: uiSrc('/components/forms/index.ts') },
+			{ find: /^@primebrick\/ui\/components\/label$/, replacement: uiSrc('/components/label/index.ts') },
+			{ find: /^@primebrick\/ui\/components\/otp-input$/, replacement: uiSrc('/components/otp-input/index.ts') },
+			{ find: /^@primebrick\/ui\/components\/dialog-bordered$/, replacement: uiSrc('/components/dialog-bordered.svelte') },
+			{ find: /^@primebrick\/ui\/components\/input\/text-input$/, replacement: uiSrc('/components/input/text-input.svelte') },
+			{ find: /^@primebrick\/ui\/composables\/useOtpInput$/, replacement: uiSrc('/composables/useOtpInput.svelte.ts') },
+			{ find: /^@primebrick\/ui\/composables\/overlay-layer$/, replacement: uiSrc('/composables/overlay-layer.svelte.ts') },
+			{ find: /^@primebrick\/ui\/components\/menu-row-chrome$/, replacement: uiSrc('/components/menu-row-chrome.ts') },
+			{ find: /^@primebrick\/ui\/components\/input\/input-chrome$/, replacement: uiSrc('/components/input/input-chrome.ts') },
+			{ find: /^@primebrick\/ui\/components\/input\/input$/, replacement: uiSrc('/components/input/input.svelte') },
+			{ find: /^@primebrick\/ui\/components\/checkbox$/, replacement: uiSrc('/components/checkbox/index.ts') },
+			{ find: /^@primebrick\/ui\/components\/copy-button$/, replacement: uiSrc('/components/copy-button/index.ts') },
+				{ find: /^@primebrick\/core$/, replacement: coreSrc('/index.ts') },
+				{ find: /^@primebrick\/core\/(.+)$/, replacement: `${coreSrc()}/$1.ts` }
+			]
+		},
 		ssr: {
 			// Workspace-linked packages carrying .svelte/.svelte.js sources must
 			// be compiled by vite in SSR too — externalizing them hits node's
@@ -100,33 +83,9 @@ export default defineConfig(({ mode }) => {
 			noExternal: ['bits-ui', '@lucide/svelte', '@primebrick/ui', '@primebrick/core']
 		},
 		optimizeDeps: {
-			include: [
-				'html2pdf.js',
-				// Workspace libs prebundled — the whole point of this config. Linked
-				// packages are never auto-discovered by the scanner crawl: every
-				// subpath in active use is listed explicitly.
-				'@primebrick/core',
-				'@primebrick/ui',
-				'@primebrick/ui/utils',
-				'@primebrick/ui/ai',
-				'@primebrick/ui/bridges',
-				'@primebrick/ui/components/badge',
-				'@primebrick/ui/components/button',
-				'@primebrick/ui/components/forms',
-				'@primebrick/ui/components/tooltip',
-				'@primebrick/ui/components/dialog',
-				'@primebrick/ui/components/label',
-				'@primebrick/ui/components/otp-input',
-				'@primebrick/ui/components/checkbox',
-				'@primebrick/ui/components/copy-button',
-				'@primebrick/ui/components/dialog-bordered',
-				'@primebrick/ui/components/input/text-input',
-				'@primebrick/ui/components/input/input',
-				'@primebrick/ui/components/input/input-chrome',
-				'@primebrick/ui/components/menu-row-chrome',
-				'@primebrick/ui/composables/useOtpInput',
-				'@primebrick/ui/composables/overlay-layer'
-			]
+			include: ['html2pdf.js'],
+			// Source-aliased libs are app code — never pre-bundle them.
+			exclude: ['@primebrick/ui', '@primebrick/core']
 		},
 		server: {
 			// Bind IPv4 loopback only — the default 'localhost' resolves to ::1

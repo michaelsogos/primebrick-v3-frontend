@@ -54,6 +54,19 @@ function feedTree(root) {
   }
 }
 
+const UI = join(WS, 'primebrick-v3-ui');
+const depthFix = spawnSync(process.execPath, [join(UI, 'scripts', 'fix-vendor-depth.mjs')], {
+  cwd: UI,
+  encoding: 'utf8'
+});
+if (depthFix.error || depthFix.status !== 0) {
+  console.error('[vendor-ensure] ui vendor-depth preflight failed');
+  if (depthFix.stdout) process.stderr.write(depthFix.stdout);
+  if (depthFix.stderr) process.stderr.write(depthFix.stderr);
+  process.exit(depthFix.status ?? 1);
+}
+const depthFixLine = String(depthFix.stdout).trim().split(/\r?\n/).filter(Boolean).pop();
+if (depthFixLine) console.log('[vendor-ensure] ui vendor-depth preflight: ' + depthFixLine);
 feedFile(join(FE, 'vendor', 'vite.vendor.config.ts'));
 for (const e of readdirSync(join(FE, 'vendor', 'entries')).sort()) {
   feedFile(join(FE, 'vendor', 'entries', e));

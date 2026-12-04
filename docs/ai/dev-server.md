@@ -137,12 +137,16 @@ replaces the link with a stale published copy.
 ## Vendor-plane build gating
 
 `pnpm run dev` runs `vendor/vendor-ensure.mjs` before `vite dev`: it
-hashes the vendor build's real inputs (vendor config + entries, ui's
-`vendor-map.json`, `package.json` + `pnpm-lock.yaml`, and a
-relpath:size:mtime fingerprint of the `dist/` trees of `@primebrick/ui`
-and `@primebrick/core` — the vendor build resolves workspace packages
-through their dist) and **skips the ~20s build when nothing changed**
-(~0.1s). The mechanism, outputs, and manifest handshake are untouched —
+first applies ui's canonical `fix-vendor-depth.mjs` postbuild repair to
+the generated `dist/` tree, then hashes the vendor build's real inputs
+(vendor config + entries, ui's `vendor-map.json`, `package.json` +
+`pnpm-lock.yaml`, and a relpath:size:mtime fingerprint of the `dist/`
+trees of `@primebrick/ui` and `@primebrick/core` — the vendor build
+resolves workspace packages through their dist) and **skips the ~20s
+build when nothing changed** (~0.1s). The preflight is required because
+at dev-server boot no ui watcher exists yet that can heal the watch-mode
+postbuild race; a broken generated tree must never enter the vendor
+build. The mechanism, outputs, and manifest handshake are untouched —
 the stamp in `static/vendor/.stamp` only gates WHEN the build runs.
 
 Force a full rebuild anytime with `pnpm vendor:build`. If the stamp
@@ -150,27 +154,27 @@ ever misfires (bundle stale while inputs look equal), that is a bug in
 the input list — report it, and extend the hash inputs in
 `vendor-ensure.mjs` rather than deleting the gate.
 
-## Library watch-chain (dev feedback loop)
+## Library src aliases (dev feedback loop)
 
-`@primebrick/ui` and `@primebrick/core` are consumed prebundled
-(`optimizeDeps.include` in `vite.config.ts`) — the dev server does NOT
-serve their sources. The `primebrick-lib-watch` vite plugin closes the
-feedback loop:
+`@primebrick/ui` and `@primebrick/core` are consumed from SOURCE in dev:
+`vite.config.ts` aliases every package export subpath to the real file in
+`../primebrick-v3-ui/src/lib` / `../primebrick-v3-core/src`, and
+`optimizeDeps.exclude` keeps them out of prebundling. The feedback loop is
+vite's native HMR on the aliased files — edit ui/core src and the running app
+updates in place, with no rebuild chain, no spawned watchers and no optimizer
+restarts. The prebundle + dist watch-chain architecture (2026-12-03) was
+reverted: `svelte-package --watch` emitted broken intermediate vendor depth
+directly into the consumed dist, and its initial rebuild burst at every boot
+re-broke the tree exactly when the first SSR request arrived (measured
+2026-12-04). There is no `watch` script in either lib — `dist/` is produced
+only by full builds (`pnpm build` / install `prepare`), which always run
+the postbuild chain.
 
-1. On dev-server start it spawns the lib watchers (guarded against
-   duplicates): `pnpm run watch` in `primebrick-v3-ui` (supervised
-   `svelte-package --watch` — see that repo's dev-server doc) and in
-   `primebrick-v3-core` (`tsc --watch`).
-2. It watches the libs' `dist/` output; when a rebuild burst settles it
-   wipes the deps cache and re-runs the optimizer, then the browser
-   reloads — measured: source edit in ui to updated DOM in ~8 seconds.
-
-This is intentionally NOT instant HMR: it is the automatic
-rebuild/reload chain. Never hand-edit `dist/` — the watchers regenerate
-it and the ui wrapper re-applies `fix-vendor-depth.mjs` after each burst
-(plain `svelte-package --watch` never runs the postbuild chain; without
-the fix the vendor files keep broken relative import depth and every
-consumer typecheck fails).
+What still consumes `dist/`: the vendor-plane build (remote-module chunks —
+vendor-ensure applies ui's canonical depth fix before fingerprinting, so a
+stale/broken tree never enters the bundle) and `svelte-check` types. Editing
+ui/core implementation propagates by HMR; editing the TYPE surface requires a
+lib `pnpm build` before the FE typecheck sees it. Never hand-edit `dist/`.
 
 ## Preview host (massive E2E) — test-stack
 
