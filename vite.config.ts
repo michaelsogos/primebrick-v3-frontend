@@ -83,7 +83,34 @@ export default defineConfig(({ mode }) => {
 			noExternal: ['bits-ui', '@lucide/svelte', '@primebrick/ui', '@primebrick/core']
 		},
 		optimizeDeps: {
-			include: ['html2pdf.js'],
+			// Lazy-discovered deps pinned upfront — cold-boot census 2026-12-05
+			// (plan bugfix-fe-boot-logging-quality): vite's scan misses anything
+			// behind lazy boundaries (dynamic imports, lazy routes), and every
+			// mid-session discovery forces a re-bundle + page reload. Enforced
+			// by src/e2e/boot-log-quality.spec.ts — a missing entry fails the
+			// invariant with the dep name.
+			include: [
+				'html2pdf.js',
+				'@codemirror/lang-json', '@codemirror/language', '@codemirror/lint',
+				'@internationalized/date', '@lezer/highlight', '@lucide/svelte',
+				'@zxcvbn-ts/core', '@zxcvbn-ts/language-common', '@zxcvbn-ts/language-en',
+				'bits-ui', 'codemirror', 'formsnap', 'json-bigint', 'runed', 'shiki',
+				'svelte-sonner', 'svelte-toolbelt', 'tailwind-merge', 'tailwind-variants',
+				'tailwindcss/colors', 'vscode-json-languageservice', 'vscode-languageserver-textdocument',
+				'@eslint-community/regexpp', '@microsoft/fetch-event-source',
+				'countries-list', 'countries-list/currencies', 'libphonenumber-js',
+				'marked', 'mermaid', 'paneforge', 'svelte-motion',
+				// ui-only deps — these packages exist ONLY in primebrick-v3-ui/node_modules
+				// and are imported exclusively through ui source files (consumed as source,
+				// never pre-bundled themselves). Plain include entries resolve from the FE
+				// root where they don't exist — silently skipped, then lazily discovered
+				// anyway (measured: the 00:41:58 rebundle named exactly these 4). The nested
+				// form is the vite-canonical syntax for deps of linked packages.
+				'@primebrick/ui > croner',
+				'@primebrick/ui > cronstrue/dist/cronstrue-i18n.js',
+				'@primebrick/ui > dompurify',
+				'@primebrick/ui > esm-env',
+			],
 			// Source-aliased libs are app code — never pre-bundle them.
 			exclude: ['@primebrick/ui', '@primebrick/core']
 		},
