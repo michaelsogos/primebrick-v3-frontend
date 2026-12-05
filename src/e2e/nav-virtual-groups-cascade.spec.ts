@@ -204,3 +204,45 @@ test.describe("favorites reproduce full source paths", () => {
     expect(stored, "orphan favorite remains stored while hidden").toHaveLength(3);
   });
 });
+
+test("breadcrumb and sidebar follow the recursive virtual-group path", async ({ page }) => {
+  await page.goto("/crm/settings/customer_types", { waitUntil: "domcontentloaded" });
+  await waitHydrated(page, "/crm/settings/customer_types");
+
+  const breadcrumb = page.getByTestId("page-header").locator("nav").first();
+  await expect(breadcrumb, "page header breadcrumb renders").toBeVisible({ timeout: WAIT_BUDGET_MS });
+  const segmentButtons = breadcrumb.locator("button");
+  await expect(segmentButtons, "every recursive path segment remains a clickable combo-select").toHaveCount(4, { timeout: WAIT_BUDGET_MS });
+  const segmentLabels = (await segmentButtons.allTextContents()).map((x) => x.replace(/\s+/g, " ").trim());
+  expect(segmentLabels, "breadcrumb exposes the full recursive CRM settings path").toEqual([
+    "CRM",
+    "Impostazioni",
+    "Enumeratori",
+    "Tipi cliente",
+  ]);
+  for (let i = 0; i < segmentLabels.length; i++) {
+    await expect(segmentButtons.nth(i), `breadcrumb segment ${segmentLabels[i]} is clickable`).toBeEnabled();
+  }
+
+  const sidebar = page.locator('[data-sidebar="sidebar"]');
+  await expect(page.getByTestId("app-launcher-trigger"), "sidebar application trigger keeps the two-level context").toHaveText(/^CRM \/ Impostazioni$/, { timeout: WAIT_BUDGET_MS });
+
+  const enumGroup = sidebar.getByRole("button", { name: "Enumeratori", exact: true });
+  await expect(enumGroup, "Enumeratori is the minimum collapsible sub-nav needed to reach dict leaves").toBeVisible({ timeout: WAIT_BUDGET_MS });
+  await expect(sidebar.locator("a").filter({ hasText: "Enumeratori" }), "Enumeratori is a virtual group, never a terminal href").toHaveCount(0);
+  const dictSidebarLeaf = sidebar.locator('a[href="/crm/settings/customer_types"]');
+  await expect(dictSidebarLeaf, "terminal dict leaf remains a sidebar link").toBeVisible({ timeout: WAIT_BUDGET_MS });
+  await expect(dictSidebarLeaf, "dict leaf uses the entity display name, never legacy list copy").toHaveText(/^Tipi cliente$/, { timeout: WAIT_BUDGET_MS });
+  await expect(sidebar.locator('a[href="/crm/settings/sequences"]'), "terminal sibling leaf remains direct inside Impostazioni").toBeVisible({ timeout: WAIT_BUDGET_MS });
+  await expect(sidebar.locator('a[href$="/create"]'), "create leaves never render in the sidebar").toHaveCount(0);
+
+  await expect(page.getByTestId("page-header").getByRole("heading", { name: "Tipi cliente", exact: true }), "dict page title uses the entity display name").toBeVisible({ timeout: WAIT_BUDGET_MS });
+
+  await segmentButtons.nth(1).click();
+  const menu = page.locator('[data-slot="dropdown-menu-content"]').last();
+  await expect(menu, "Impostazioni sibling menu opens").toBeVisible({ timeout: WAIT_BUDGET_MS });
+  const clientsGroup = menu.getByRole("menuitem", { name: "Gestione Clienti", exact: true });
+  await expect(clientsGroup, "same-level virtual groups are selectable breadcrumb items").toBeVisible({ timeout: WAIT_BUDGET_MS });
+  await clientsGroup.click();
+  await expect(page, "selecting a hrefless group resolves to its default visible descendant leaf").toHaveURL(/\/crm\/customers$/, { timeout: WAIT_BUDGET_MS });
+});
