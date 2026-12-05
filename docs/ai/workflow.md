@@ -14,6 +14,24 @@ session; "I already read it" is not compliance. This is a mechanical
 obligation, not a suggestion: a turn that analyzes, plans, or codes
 without a fresh read of this document is a protocol violation.
 
+## Operational vocabulary — `RIPRENDERE` is not `PROCEED`
+
+`RIPRENDERE` is a re-orientation command, never an execution authorization.
+It means: re-read the governing plan/dossier/docs/ledger, verify the current
+empirical state, and report a quick summary of where the work stands and what
+comes next. It MUST NOT by itself trigger branch creation, file edits, test
+execution, commits, pushes, or implementation work.
+
+The quick summary after `RIPRENDERE` MUST state, in order:
+
+1. the governing plan and active task row(s);
+2. the verified state of the world (ledger/status, not memory);
+3. the next actions in their intended order;
+4. blockers or open questions requiring a user decision.
+
+`PROCEED` is the only execution unlock. `RIPRENDERE` and `PROCEED` are distinct
+commands, not synonyms and never an automatic pair.
+
 ## Documentation deep-dive — MANDATORY gate before TIC and TOC
 
 No phase ever starts on memory or code examples alone. Before entering
