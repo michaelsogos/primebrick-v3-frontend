@@ -186,4 +186,12 @@ test('representative crawl produces zero dep-optimizer rebundle/reload lines', a
   const delta = readFileSync(LOG_PATH).subarray(sizeBefore).toString('utf8');
   const noiseLines = delta.split('\n').filter((l) => OPTIMIZER_SIGNATURES.some((s) => l.includes(s)));
   expect(noiseLines, `dep-optimizer rebundle/reload lines in log delta after crawl:\n${noiseLines.join('\n')}`).toHaveLength(0);
+
+  // The crawl navigates real pages with real data — any unhandled client
+  // error is an end-user crash surfacing in the canonical log. Zero is the
+  // only acceptable count. (Surfaced 2026-12-05: fmtDuration bigint/number
+  // arithmetic crash on /system/settings/migrations — wire integers are
+  // bigint by ext-json construction, the number type declaration was a lie.)
+  const crashLines = delta.split('\n').filter((l) => l.includes('[Unhandled error]'));
+  expect(crashLines, `unhandled client errors in log delta after crawl:\n${crashLines.join('\n')}`).toHaveLength(0);
 });
