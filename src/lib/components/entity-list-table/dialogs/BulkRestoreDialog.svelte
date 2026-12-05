@@ -24,6 +24,9 @@
     chrome?: ActionChrome;
     open: boolean;
     onOpenChange: (open: boolean) => void;
+    /** bits-ui completion hook — forwarded to BorderedDialog; the host
+     *  uses it to teardown AFTER the exit animation (never at click time). */
+    onOpenChangeComplete?: (open: boolean) => void;
     selectedCount: number;
     /** Rows matching the current filters (list `total`) — the 'all' scope.
      *  Required only when the caller enables scope selection. */
@@ -50,6 +53,7 @@
     chrome,
     open = $bindable(),
     onOpenChange,
+    onOpenChangeComplete,
     selectedCount,
     totalCount,
     isRestoring,
@@ -70,7 +74,7 @@
   let severity = $derived(chrome?.color ?? 'warning');
 </script>
 
-<BorderedDialog bind:open={open} {onOpenChange} {severity} class="sm:max-w-md" showCloseButton={false}>
+<BorderedDialog bind:open={open} {onOpenChange} {onOpenChangeComplete} {severity} class="sm:max-w-md" showCloseButton={false}>
   <Dialog.Header class="pb-4">
     <Dialog.Title>
       {actionLabel} {entityPlural}
