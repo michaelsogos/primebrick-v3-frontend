@@ -24,6 +24,7 @@ import {
 import { getBrevoProviderSnapshot, setBrevoProviderSnapshot, setFakeBrevo } from "./helpers/global-state";
 import { createE2eAdminActor, createE2eCollabActor, createE2eMfaActor, createE2eUserActor } from "./helpers/test-users";
 import { createLogger } from '../lib/observability/logger';
+import { assertReachable } from './helpers/reachable';
 
 const logger = createLogger('global.setup');
 
@@ -121,16 +122,5 @@ export default async function globalSetup(): Promise<void> {
   logger.info("[globalSetup] All preconditions OK. E2E tests can start.");
 }
 
-async function assertReachable(url: string, label: string): Promise<void> {
-  try {
-    const res = await fetch(url, { signal: AbortSignal.timeout(5000) });
-    // 5xx is also a failure for a dev server health check.
-    if (res.status >= 500) throw new Error(`HTTP ${res.status}`);
-    logger.info(`[globalSetup] ${label} reachable (${res.status}).`);
-  } catch (err) {
-    throw new Error(
-      `[globalSetup] ${label} not reachable at ${url}: ${err}. Per .devin/rules/dev-server.md, the E2E tests do NOT start dev servers — start the stack manually before running E2E.`,
-      { cause: err },
-    );
-  }
-}
+// assertReachable lives in ./helpers/reachable.ts — extracted for unit
+// spec coverage (retry-budget contract, see test-infra-hardening plan).
