@@ -77,7 +77,7 @@ test("CRM virtual groups replace the duplicated CRM module bucket", async ({ pag
   const rootLabels = await rowTexts(roots);
   expect(rootLabels.filter((x) => x.includes("CRM")).length, "CRM appears once as root").toBe(1);
   expect(rootLabels[0], "Preferiti is always the first root").toContain("Preferiti");
-  expect(rootLabels[rootLabels.length - 1], "System is always the last root").toContain("System");
+  expect(rootLabels[rootLabels.length - 1], "System is always the last root").toContain("Sistema");
 
   await roots.filter({ hasText: "CRM" }).first().click();
   const groups = launcherRows(page, 1);

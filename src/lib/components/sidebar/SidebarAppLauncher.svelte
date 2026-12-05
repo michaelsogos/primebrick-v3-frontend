@@ -8,6 +8,7 @@
   import { uiLang } from '$lib/i18n/store.svelte';
   import { loadModuleTranslations } from '$lib/i18n/use-module-translations.svelte';
   import { flattenNavLeaves, sortNavNodes } from '@primebrick/core';
+  import { compareNavRootEntries } from '$lib/shell/nav-projection';
   import { defaultLeafHref, shellNav } from '$lib/shell/modules-shell.svelte';
   import { resolveModuleLabel } from '$lib/shell/module-label';
   import { routesCensusFromModules } from '$lib/api';
@@ -84,23 +85,30 @@
    *  `accessible:false`, marked `hidden`. A hidden root previews its
    *  disabled modules but never activates. */
   const displayRoots = $derived.by((): { root: string; hidden: boolean }[] => {
-    const items = [
-      { root: FAVORITES_ROOT, hidden: false },
-      ...shellNav.roots.map((root) => ({ root, hidden: false })),
-    ];
-    if (!showAll) return items;
-    const navigable = new SvelteSet(shellNav.roots);
-    const hidden = new SvelteSet<string>();
-    for (const m of shellNav.modules) {
-      if (m.accessible !== false) continue;
-      for (const p of m.route_prefixes ?? []) hidden.add(firstSegment(p));
+    const entries = shellNav.roots.map((root) => ({ root, hidden: false }));
+    if (showAll) {
+      const navigable = new SvelteSet(shellNav.roots);
+      const hidden = new SvelteSet<string>();
+      for (const m of shellNav.modules) {
+        if (m.accessible !== false) continue;
+        for (const p of m.route_prefixes ?? []) hidden.add(firstSegment(p));
+      }
+      entries.push(
+        ...[...hidden]
+          .filter((r) => r && !navigable.has(r))
+          .map((root) => ({ root, hidden: true })),
+      );
     }
-    return [
-      ...items,
-      ...[...hidden]
-        .filter((r) => r && !navigable.has(r))
-        .map((root) => ({ root, hidden: true })),
-    ];
+    // Centralized root ordering (parent plan A11) — applied to the final
+    // rendered list AFTER the hidden/reveal merge, on resolved labels.
+    // The favorites pseudo-root is positional, never part of the sort.
+    const ordered = [...entries].sort((a, b) =>
+      compareNavRootEntries(
+        { root: a.root, label: $t(`app.nav.roots.${a.root}`) },
+        { root: b.root, label: $t(`app.nav.roots.${b.root}`) },
+      ),
+    );
+    return [{ root: FAVORITES_ROOT, hidden: false }, ...ordered];
   });
 
   /** Route census shared by favorites + leaf icon defaults — one derived

@@ -160,8 +160,13 @@ describe('root levels — part_of grouping', () => {
     await loadShellNav();
   });
 
-  it('lists distinct roots with system first', () => {
-    expect(shellNav.roots).toEqual(['system', 'crm']);
+  it('lists distinct roots as a plain alpha membership list — display ordering is centralized', () => {
+    // The legacy system-first inversion is retired: `roots` is membership
+    // only. Display ordering (business alpha by resolved label, System
+    // last, favorites first) lives in `compareNavRootEntries` and is
+    // applied at render after the hidden/reveal merge — spec'd in
+    // nav-projection.test.ts.
+    expect(shellNav.roots).toEqual(['crm', 'system']);
   });
 
   it('groups modules by root level — exactly one prefix per module', () => {

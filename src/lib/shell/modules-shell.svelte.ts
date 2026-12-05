@@ -157,7 +157,12 @@ function listRoots(modules: readonly ModuleInfo[]): string[] {
     if (m.enabled === false || m.accessible === false) continue;
     for (const l of flattenNavLeaves(m.nav ?? [])) set.add(rootOfPath(l.href));
   }
-  return [...set].sort((a, b) => (a === 'system' ? -1 : b === 'system' ? 1 : a.localeCompare(b)));
+  // Plain alpha membership list — DISPLAY ordering (business alpha by
+  // resolved label, System last, favorites first) is centralized in
+  // `compareNavRootEntries` (nav-projection) and applied at render after
+  // the hidden/reveal merge. Never re-add a system-first special case
+  // here: that legacy inversion is what the redesign retires.
+  return [...set].sort((a, b) => a.localeCompare(b));
 }
 
 export const shellNav = {
