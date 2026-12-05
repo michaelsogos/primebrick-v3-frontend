@@ -95,12 +95,18 @@ export interface EntityOpConfirmRequest {
  *  refused (fail-closed, never a silent delete). */
 export const entityOpState = $state<{
   confirm: EntityOpConfirmRequest | null;
+  /** The VISUAL open flag — separate from the request's presence so the
+   *  exit animation can play: settle paths flip this false but the request
+   *  (and thus the dialog component) stays mounted until bits-ui reports
+   *  the close animation complete via the host's onOpenChangeComplete →
+   *  teardownEntityOpConfirm. Same-frame destruction was the regression. */
+  confirmOpen: boolean;
   busy: boolean;
   /** The merged-dialog reason selection — the chosen row's `label_key`
    *  VERBATIM (D2: the stored value is the label_key, history is
    *  self-contained). Null until the user picks; reset per confirm. */
   reasonSelection: string | null;
-}>({ confirm: null, busy: false, reasonSelection: null });
+}>({ confirm: null, confirmOpen: false, busy: false, reasonSelection: null });
 
 /** The step-up driver is global too — `EntityOpConfirmHost` mounts the
  *  ONE `<MfaStepUpDialog>`; pages stop carrying per-page instances for
@@ -120,8 +126,17 @@ export function settleEntityOpConfirm(confirmed: boolean): void {
     return;
   }
   if (entityOpState.busy) return; // mid-request dismiss is not a cancel
-  entityOpState.confirm = null;
+  entityOpState.confirmOpen = false;
   req.resolve(false);
+}
+
+/** Teardown — called ONLY by the host's onOpenChangeComplete(false): the
+ *  exit animation has fully played, destruction may now happen. Never call
+ *  this at click/settle time — that same-frame destruction IS the
+ *  regression this lifecycle fixes. */
+export function teardownEntityOpConfirm(): void {
+  entityOpState.confirm = null;
+  entityOpState.reasonSelection = null;
 }
 
 export interface RunEntityOpArgs {
@@ -295,6 +310,11 @@ async function askConfirm(req: Omit<EntityOpConfirmRequest, 'resolve'>): Promise
   }
   return new Promise((resolve) => {
     entityOpState.confirm = { ...req, resolve };
+    // two-phase enter — the dialog MOUNTS closed and opens next frame, so
+    // bits-ui plays the enter transition instead of a born-open jank.
+    requestAnimationFrame(() => {
+      if (entityOpState.confirm) entityOpState.confirmOpen = true;
+    });
   });
 }
 
@@ -385,7 +405,7 @@ export async function runEntityOp(args: RunEntityOpArgs): Promise<boolean> {
       internal_code: 'ENTITY_OP_NO_ENDPOINT',
       severity: 'LOW',
     });
-    entityOpState.confirm = null;
+    entityOpState.confirmOpen = false;
     return false;
   }
 
@@ -414,7 +434,7 @@ export async function runEntityOp(args: RunEntityOpArgs): Promise<boolean> {
     return false;
   } finally {
     entityOpState.busy = false;
-    entityOpState.confirm = null;
+    entityOpState.confirmOpen = false;
   }
 }
 

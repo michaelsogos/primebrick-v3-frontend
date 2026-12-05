@@ -22,7 +22,7 @@
   import { t } from '$lib/i18n';
   import { RestoreDialog, BulkDeleteDialog, BulkRestoreDialog } from '$lib/components/entity-list-table/dialogs';
   import MfaStepUpDialog from '$lib/components/auth/MfaStepUpDialog.svelte';
-  import { entityOpMfa, entityOpState, settleEntityOpConfirm } from './use-entity-op.svelte';
+  import { entityOpMfa, entityOpState, settleEntityOpConfirm, teardownEntityOpConfirm } from './use-entity-op.svelte';
 
   let req = $derived(entityOpState.confirm);
 
@@ -60,6 +60,12 @@
   function onOpenChange(open: boolean): void {
     if (!open) settleEntityOpConfirm(false);
   }
+  /** bits-ui completion — the exit animation has fully played. ONLY NOW the
+   *  request may unmount: clearing here (never at the click) is what lets the
+   *  closing animation exist at all. */
+  function onOpenChangeComplete(open: boolean): void {
+    if (!open) teardownEntityOpConfirm();
+  }
   const onConfirm = () => settleEntityOpConfirm(true);
   const onCancel = () => settleEntityOpConfirm(false);
 </script>
@@ -94,11 +100,12 @@
       entities_ns={req.entities_ns}
       recordName={req.recordName}
       chrome={req.chrome}
-      open={true}
+      open={entityOpState.confirmOpen}
       children={reasonInput}
       {confirmDisabled}
       {irreversible}
       {onOpenChange}
+      {onOpenChangeComplete}
       isDeleting={entityOpState.busy}
       {onConfirm}
       {onCancel}
@@ -108,11 +115,12 @@
       entity={req.entity}
       entities_ns={req.entities_ns}
       chrome={req.chrome}
-      open={true}
+      open={entityOpState.confirmOpen}
       children={reasonInput}
       {confirmDisabled}
       {irreversible}
       {onOpenChange}
+      {onOpenChangeComplete}
       selectedCount={req.count ?? 0}
       deleteScope={req.scopeChoice?.value}
       onDeleteScopeChange={req.scopeChoice?.onChange}
@@ -127,10 +135,11 @@
       entities_ns={req.entities_ns}
       recordName={req.recordName}
       chrome={req.chrome}
-      open={true}
+      open={entityOpState.confirmOpen}
       children={reasonInput}
       {confirmDisabled}
       {onOpenChange}
+      {onOpenChangeComplete}
       isRestoring={entityOpState.busy}
       {onConfirm}
       {onCancel}
@@ -140,10 +149,11 @@
       entity={req.entity}
       entities_ns={req.entities_ns}
       chrome={req.chrome}
-      open={true}
+      open={entityOpState.confirmOpen}
       children={reasonInput}
       {confirmDisabled}
       {onOpenChange}
+      {onOpenChangeComplete}
       selectedCount={req.count ?? 0}
       restoreScope={req.scopeChoice?.value}
       onRestoreScopeChange={req.scopeChoice?.onChange}
@@ -158,10 +168,11 @@
       entities_ns={req.entities_ns}
       recordName={req.recordName}
       chrome={genericChrome}
-      open={true}
+      open={entityOpState.confirmOpen}
       children={reasonInput}
       {confirmDisabled}
       {onOpenChange}
+      {onOpenChangeComplete}
       isDeleting={entityOpState.busy}
       {onConfirm}
       {onCancel}
@@ -171,10 +182,11 @@
       entity={req.entity}
       entities_ns={req.entities_ns}
       chrome={genericChrome}
-      open={true}
+      open={entityOpState.confirmOpen}
       children={reasonInput}
       {confirmDisabled}
       {onOpenChange}
+      {onOpenChangeComplete}
       selectedCount={req.count ?? 0}
       isDeleting={entityOpState.busy}
       {onConfirm}
