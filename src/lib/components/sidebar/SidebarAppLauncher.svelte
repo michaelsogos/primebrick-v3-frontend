@@ -7,15 +7,16 @@
   import { t } from '$lib/i18n';
   import { uiLang } from '$lib/i18n/store.svelte';
   import { loadModuleTranslations } from '$lib/i18n/use-module-translations.svelte';
-  import { defaultLeafHref, flattenNavLeaves, shellNav } from '$lib/shell/modules-shell.svelte';
-  import { sortNavLeaves, pairCreatesBeforeLists } from '$lib/shell/nav-ordering';
+  import { flattenNavLeaves, sortNavNodes } from '@primebrick/core';
+  import { defaultLeafHref, shellNav } from '$lib/shell/modules-shell.svelte';
   import { resolveModuleLabel } from '$lib/shell/module-label';
   import { routesCensusFromModules } from '$lib/api';
   import { routePatternMatches } from '$lib/navigation/access-guard';
   // Leaf/page icons arrive materialized in the discovery payload — read
   // them plainly; `file-box` stays the fail-closed tail on statics.
   import { userPreferences } from '$lib/composables/useUserPreferences.svelte';
-  import type { ModuleInfo, ModuleNavLink } from '$lib/api-types';
+  import type { ModuleInfo } from '$lib/api-types';
+  import type { ModuleNavLink } from '@primebrick/core';
   import { goto } from '$app/navigation';
   import { page } from '$app/state';
   import { resolve } from '$app/paths';
@@ -210,20 +211,17 @@
     // (pinned positions win, unpinned alphabetical by translated label).
     // Surfaced by the user 2026-11-27: reading the raw payload here made
     // the launcher disagree with the sidebar.
-    // Children (the auto-wired create leaves) flatten immediately after
-    // their parent — the popover column is flat, but a leaf is a leaf on
-    // every surface; hiding children here dropped the creates (same user
-    // catch, same day).
-    const sorted = sortNavLeaves((mod?.nav ?? []).filter(inRoot), (key) => $t(key));
-    const flat: (ModuleNavLink & { hidden?: boolean })[] = [];
-    const pushWithChildren = (l: ModuleNavLink) => {
-      flat.push(l);
-      for (const c of sortNavLeaves(l.children ?? [], (key) => $t(key))) pushWithChildren(c);
-    };
-    for (const l of sorted) pushWithChildren(l);
-    const paired = pairCreatesBeforeLists(flat);
+    // Leaf-only flattening is the core algebra — hrefless groups never
+    // reach this column (the 2026-12-05 crash class), and the recursive
+    // tree flattens depth-first so popover-only create leaves land in the
+    // same scope as their list; `sortNavNodes` then applies the pinned/
+    // alpha ordering, the create-before-list pairing and the settings
+    // clamp in one composition. The recursive cascade anatomy is wave-4
+    // turn w4c scope — this is the degenerate flat restoration.
+    const leaves = flattenNavLeaves(mod?.nav ?? []).filter(inRoot);
+    const paired = sortNavNodes(leaves, (key) => $t(key)) as ModuleNavLink[];
     if (!showAll) return paired;
-    const hidden = (mod?.nav_hidden ?? [])
+    const hidden = flattenNavLeaves(mod?.nav_hidden ?? [])
       .filter(inRoot)
       .map((i) => ({ ...i, hidden: true as const }));
     return [...paired, ...hidden];

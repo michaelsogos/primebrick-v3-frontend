@@ -1,3 +1,4 @@
+import { extJsonParse, extJsonStringify } from "@primebrick/core/ext-json";
 import { test, expect, type Page, type Locator } from "@playwright/test";
 import { loginAsTestAdmin } from "./helpers/admin-login";
 import { WAIT_BUDGET_MS } from "./helpers/wait-budget";
@@ -36,14 +37,17 @@ async function openLauncher(page: Page): Promise<Locator> {
 }
 
 async function putFavoritePages(page: Page, routes: string[]): Promise<void> {
-  const result = await page.evaluate(async (value) => {
+  // The wire codec is ext-json — serialization happens in the test realm,
+  // the browser context only carries the encoded string across.
+  const body = extJsonStringify({ value: routes });
+  const result = await page.evaluate(async (payload) => {
     const res = await fetch("/api/v1/auth/me/preferences/favorite_pages", {
       method: "PUT",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ value }),
+      body: payload,
     });
     return { ok: res.ok, status: res.status, body: await res.text() };
-  }, routes);
+  }, body);
   expect(result.ok, `favorite_pages PUT failed: ${result.status} ${result.body}`).toBeTruthy();
 }
 
@@ -54,12 +58,13 @@ async function deleteFavoritePages(page: Page): Promise<void> {
 }
 
 async function serverFavoritePages(page: Page): Promise<string[]> {
-  return page.evaluate(async () => {
+  const raw = await page.evaluate(async () => {
     const res = await fetch("/api/v1/auth/me/preferences");
-    const body = (await res.json()) as { preferences?: { favorite_pages?: unknown } };
-    const value = body.preferences?.favorite_pages;
-    return Array.isArray(value) ? value.filter((x): x is string => typeof x === "string") : [];
+    return res.text();
   });
+  const body = extJsonParse(raw) as { preferences?: { favorite_pages?: unknown } };
+  const value = body.preferences?.favorite_pages;
+  return Array.isArray(value) ? value.filter((x): x is string => typeof x === "string") : [];
 }
 
 test("CRM virtual groups replace the duplicated CRM module bucket", async ({ page }) => {

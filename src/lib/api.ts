@@ -20,6 +20,7 @@ import {
   type DbMigrationDriftResult
 } from '$lib/api-types';
 import type { PageRouteDeclaration } from '@primebrick/ui';
+import { flattenNavLeaves } from '@primebrick/core';
 import { PUBLIC_API_ORIGIN } from '$env/static/public';
 import { building, browser } from '$app/environment';
 import { extJsonParse, extJsonStringify } from '$lib/api-ext';
@@ -30,7 +31,7 @@ import { createLogger } from '$lib/observability/logger';
 
 const logger = createLogger('api');
 
-export type { HealthModule, HealthPayload, ModuleInfo, ModuleNav, ModuleNavLink, ServiceInfo, ConfigEntry, ConfigEntryType, AiModel } from '$lib/api-types';
+export type { HealthModule, HealthPayload, ModuleInfo, ModuleNav, ServiceInfo, ConfigEntry, ConfigEntryType, AiModel } from '$lib/api-types';
 export { ApiDatabaseUnavailableError, ApiRedisUnavailableError, ApiUnreachableError, isUnreachableHttpStatus } from '$lib/api-types';
 
 /** Avoid stale list/meta until server-side cache (e.g. Redis) is in place. */
@@ -668,7 +669,10 @@ export function routesCensusFromModules(modules: readonly ModuleInfo[]): CensusR
       seen.add(r.route);
       routes.push({ ...r, module: m.id });
     }
-    for (const l of m.nav ?? []) {
+    // Leaf-only recursive flattening (core algebra) — nested leaves inside
+    // virtual groups must enter the census exactly like top-level ones,
+    // and hrefless groups never leak into route logic.
+    for (const l of flattenNavLeaves(m.nav ?? [])) {
       if (seen.has(l.href)) continue;
       seen.add(l.href);
       routes.push({ route: l.href, kind: 'page', label_key: l.label_key, module: m.id });

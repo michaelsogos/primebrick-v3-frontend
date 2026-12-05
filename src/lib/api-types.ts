@@ -7,6 +7,7 @@
  * Bulk endpoints (stream/temp-table) and RPC endpoints do NOT use it.
  */
 import type { ModuleCallablesDecl, ModuleEventsDecl, ModuleSheetDecl, PageRouteDeclaration } from '@primebrick/ui';
+import type { ModuleNavNode } from '@primebrick/core';
 
 /**
  * AI domain types — canonical home is `@primebrick/ui/ai/types.ts` (the
@@ -57,9 +58,10 @@ export type ModuleInfo = {
    * The module's declared nav, ALREADY access-filtered server-side —
    * present only when the module owns pages (absent for headless services).
    * `/api/v1/modules` is the single discovery document; there is no
-   * per-module meta endpoint anymore.
+   * per-module meta endpoint anymore. Recursive forest of the core
+   * `ModuleNavNode` union — groups are hrefless structure, leaves navigate.
    */
-  nav?: ModuleNavLink[];
+  nav?: ModuleNavNode[];
   /** Route census declared by the module — access-filtered like `nav`. */
   routes?: ModuleRouteDecl[];
   /**
@@ -105,40 +107,18 @@ export type ModuleInfo = {
    */
   accessible?: boolean;
   /**
-   * Nav items the access filter dropped — flat, declaration order. The
-   * launcher reveal switch renders them disabled; never a navigation
-   * source (`nav` remains the only actionable document).
+   * Nav items the access filter dropped — a recursive parallel forest
+   * (parent plan B4): each denied leaf reconstructed at its real nested
+   * position through minimum ancestor group shells. The launcher reveal
+   * switch merges them in place disabled; never a navigation source
+   * (`nav` remains the only actionable document).
    */
-  nav_hidden?: ModuleNavLink[];
-};
-
-export type ModuleNavLink = {
-  id: string;
-  label_key: string;
-  href: string;
-  icon?: string;
-  /**
-   * The module's DEFAULT leaf — exactly one per declaration. GOTO(module)
-   * resolves it; when access filtering removed it, the first accessible
-   * leaf wins. Leaf items only (never a `children` parent).
-   */
-  default?: boolean;
-  /**
-   * Explicit pin position (1-based) in the leaf array — leaves carrying
-   * it are pinned at their position; every unpinned leaf fills the
-   * remaining slots alphabetically by its translated label. The sort is
-   * render-time in the sidebar (the only place translations exist);
-   * this payload stays language-neutral. Pin beyond length clamps to
-   * last; colliding pins tie-break alphabetically.
-   */
-  order?: number;
-  sidebar?: boolean;
-  children?: ModuleNavLink[];
+  nav_hidden?: ModuleNavNode[];
 };
 
 export type ModuleNav = {
   module: string;
-  nav: ModuleNavLink[];
+  nav: ModuleNavNode[];
   /** Full route census declared by the module (nav + non-nav pages). */
   routes?: ModuleRouteDecl[];
 };

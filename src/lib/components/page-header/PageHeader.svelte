@@ -24,7 +24,8 @@
   import { fetchEntityMeta } from '$lib/entity-list/meta-cache';
   import { entityPageTitle } from '$lib/utils/entity-meta';
   import type { EntityMeta } from '$lib/entity-list/types';
-  import { flattenNavLeaves, shellNav } from '$lib/shell/modules-shell.svelte';
+  import { findNavLeafByHref } from '@primebrick/core';
+  import { shellNav } from '$lib/shell/modules-shell.svelte';
   import { GradientIcon, GRADIENT_ICON_PATHS, GRADIENT_ICON_STOPS } from '$lib/components/ui/gradient-icon';
   import { Star } from '@primebrick/ui/vendor/lucide';
   import PresenceAvatars from '$lib/components/collaboration/PresenceAvatars.svelte';
@@ -67,9 +68,7 @@
   const title = $derived.by((): string | null => {
     if (!routeDecl) return null;
     if (routeDecl.label_key) return $t(routeDecl.label_key);
-    const leaf = flattenNavLeaves(shellNav.moduleNav?.nav ?? []).find(
-      (l) => l.href === routePath,
-    );
+    const leaf = findNavLeafByHref(shellNav.moduleNav?.nav ?? [], routePath)?.leaf;
     if (leaf) return $t(leaf.label_key);
     if (routeDecl.entity && meta) {
       const kind =

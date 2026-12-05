@@ -1,4 +1,5 @@
 import type { AppBreadcrumbSegment } from './types';
+import { flattenNavLeaves } from '@primebrick/core';
 import { defaultLeafHref, shellNav } from '$lib/shell/modules-shell.svelte';
 import { resolveModuleLabel } from '$lib/shell/module-label';
 // Nav-leaf icons arrive materialized in the discovery payload (authored or
@@ -40,7 +41,11 @@ export function moduleBreadcrumbSegments(args: {
   const module = shellNav.modules.find((m) => m.id === shellNav.selectedModuleId);
   const root = shellNav.rootForRoute(args.pathname);
 
-  const rootNav = (nav?.nav ?? []).filter(
+  // Leaf-only flattening is the core algebra — hrefless groups never
+  // reach segment resolution. The recursive path-resolution model
+  // (virtual-group combo-selects) is wave-4 turn w4d scope — this is the
+  // degenerate flat restoration.
+  const rootNav = flattenNavLeaves(nav?.nav ?? []).filter(
     (i) => i.href.split('/').filter(Boolean)[0] === root
   );
   const hrefs = rootNav.map((i) => i.href);

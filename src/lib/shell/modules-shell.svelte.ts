@@ -1,6 +1,7 @@
 import { SvelteSet } from 'svelte/reactivity';
 import { get } from 'svelte/store';
-import { fetchModules, registerEntityServices, ApiUnreachableError, type ModuleInfo, type ModuleNav, type ModuleNavLink } from '$lib/api';
+import { flattenNavLeaves } from '@primebrick/core';
+import { fetchModules, registerEntityServices, ApiUnreachableError, type ModuleInfo, type ModuleNav } from '$lib/api';
 import { uiLang } from '$lib/i18n/store.svelte';
 import { mergeModuleDict } from '$lib/i18n';
 import type { ModuleSheetDecl } from '@primebrick/ui';
@@ -74,15 +75,16 @@ function resolveModuleFromRoute(pathname: string): string | null {
 }
 
 /**
- * Settings-family modules — the reserved `settings` module and sibling
- * `*-settings` nodes (e.g. `crm-settings`) — always render LAST within
- * their root level, whatever the registry order. Convention on the
- * emitted id (no declaration flag): the same seam feeds the launcher
- * column and the breadcrumb module switcher, so one comparator keeps
- * every surface consistent.
+ * The reserved `settings` module always renders LAST within its root
+ * level, whatever the registry order. Convention on the emitted id (no
+ * declaration flag): the same seam feeds the launcher column and the
+ * breadcrumb module switcher, so one comparator keeps every surface
+ * consistent. The sibling `*-settings` era is retired — the recursive
+ * owner tree confines settings inside each module, so no `*-settings`
+ * module can exist anymore.
  */
 function isSettingsModule(m: { id: string }): boolean {
-  return m.id === 'settings' || m.id.endsWith('-settings');
+  return m.id === 'settings';
 }
 
 /** Stable settings-last ordering — non-settings order preserved. */
@@ -126,26 +128,12 @@ function rootOfPath(href: string): string {
 }
 
 /**
- * Every nav leaf in declaration order — children flattened after their
- * parent. `nav` is already access-filtered server-side, so every entry
- * here is a page this user may open.
- */
-export function flattenNavLeaves(
-  links: readonly { children?: readonly unknown[] }[],
-  out: ModuleNavLink[] = [],
-): ModuleNavLink[] {
-  for (const l of links as ModuleNavLink[]) {
-    out.push(l);
-    if (l.children) flattenNavLeaves(l.children, out);
-  }
-  return out;
-}
-
-/**
  * GOTO(module, root) target — the declared `default` leaf when it lives
  * under this root AND survived access filtering, else the first
  * accessible leaf under the root. `undefined` when nothing is navigable
- * there — the module is routing-domain only in that root.
+ * there — the module is routing-domain only in that root. Leaf-only
+ * flattening is the core algebra (`@primebrick/core`) — groups are
+ * hrefless structure and never enter route logic.
  */
 export function defaultLeafHref(
   mod: Pick<ModuleInfo, 'nav'>,

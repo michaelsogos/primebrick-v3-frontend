@@ -3,14 +3,14 @@
   import * as Sidebar from '$lib/components/ui/sidebar';
   import { t } from '$lib/i18n';
   import { shellNav } from '$lib/shell/modules-shell.svelte';
-  import { sortNavLeaves } from '$lib/shell/nav-ordering';
+  import { flattenNavLeaves, sortNavNodes } from '@primebrick/core';
   import { afterNavigate } from '$app/navigation';
   import { resolve } from '$app/paths';
   import { userProfileState, userProfileStore } from '$lib/user-profile-store.svelte';
   import { getAndClearRedirectUrl } from '$lib/auth/redirect-cache';
   // Leaf icons arrive materialized in the discovery payload — `icon` is
   // emitted (authored or kind-defaulted); `file-box` is the fail-closed tail.
-  import type { ModuleNavLink } from '$lib/api-types';
+  import type { ModuleNavLink } from '@primebrick/core';
 
   import SidebarOrgSwitcher from '$lib/components/sidebar/SidebarOrgSwitcher.svelte';
   import SidebarAppLauncher from '$lib/components/sidebar/SidebarAppLauncher.svelte';
@@ -19,9 +19,7 @@
   import SidebarVersionBadge from '$lib/components/sidebar/SidebarVersionBadge.svelte';
   import { DynamicIcon } from '@primebrick/ui';
 
-  import { ChevronRight } from '@primebrick/ui/vendor/lucide';
 
-  let openGroups = $state<Record<string, boolean>>({});
 
   const sidebar = Sidebar.useSidebar();
   const collapsed = $derived(sidebar.state === 'collapsed');
@@ -29,31 +27,32 @@
   const user = $derived(userProfileState.current);
 
   /**
-   * Nav items scoped to the ROUTE's root — a module with pages under two
-   * roots (crm → /crm/* + /system/crm/*) only shows the slice owned by
-   * the current app level. Links whose first segment differs from the
-   * route root are hidden; children inherit their parent's scope.
+   * Terminal nav leaves scoped to the ROUTE's root — leaf-only flattening
+   * is the core algebra, so hrefless groups never reach route logic (the
+   * 2026-12-05 crash class). Links whose first segment differs from the
+   * route root are hidden. The recursive group anatomy (minimum
+   * collapsible sub-nav) is wave-4 turn w4e scope — this render is the
+   * degenerate flat restoration.
    */
   const navItems = $derived.by(() => {
     const nav = shellNav.moduleNav?.nav ?? [];
     const root = shellNav.rootForRoute(page.url.pathname);
-    const scoped = nav.filter((item) => item.href.split('/').filter(Boolean)[0] === root && item.sidebar !== false);
+    const scoped = flattenNavLeaves(nav).filter(
+      (item) => item.href.split('/').filter(Boolean)[0] === root && item.sidebar !== false,
+    );
     // Pinned positions win; unpinned leaves sort alphabetically by their
     // translated label — the ordering can only live here, where the i18n
-    // resolution exists (user-ratified 2026-11-27).
-    return sortNavLeaves(scoped, (key) => $t(key));
+    // resolution exists (user-ratified 2026-11-27). The sort composes the
+    // core algebra with label resolution injected at this call site. The
+    // input is provably leaf-only and ordering never introduces groups —
+    // the cast narrows the union back to the leaf shape.
+    return sortNavNodes(scoped, (key) => $t(key)) as ModuleNavLink[];
   });
   const moduleNavLoading = $derived(shellNav.moduleNavLoading);
   const moduleNavError = $derived(shellNav.moduleNavError);
 
-  /** All declared nav hrefs (links + group children) — flattened once so
-   *  active resolution can pick the longest match. */
-  const navHrefs = $derived(
-    navItems.flatMap((item) => [
-      item.href,
-      ...(item.children ?? []).map((child) => child.href)
-    ])
-  );
+  /** All declared nav hrefs — the active resolution picks the longest match. */
+  const navHrefs = $derived(navItems.map((item) => item.href));
 
   function isLinkActive(href: string): boolean {
     const pathname = page.url.pathname;
@@ -162,50 +161,7 @@
 </Sidebar.Root>
 
 {#snippet navLink(item: ModuleNavLink, level: 1 | 2)}
-  {#if item.children && item.children.length > 0}
-    {@const isParentActive =
-      isLinkActive(item.href) || item.children.some((child) => isLinkActive(child.href))}
-    {@const groupOpen = openGroups[item.id] ?? isParentActive}
-    <Sidebar.MenuItem>
-      <div class="group/collapsible" data-state={groupOpen ? 'open' : 'closed'}>
-        <Sidebar.MenuButton
-          isActive={isParentActive}
-          aria-expanded={groupOpen}
-          onclick={() => {
-            if (collapsed) {
-              sidebar.setOpen(true);
-              openGroups[item.id] = true;
-              return;
-            }
-            openGroups[item.id] = !groupOpen;
-          }}
-        >
-          {#if item.icon}
-            <DynamicIcon name={item.icon} size={16} />
-          {/if}
-          <span>{$t(item.label_key)}</span>
-          <ChevronRight
-            class="ms-auto size-4 shrink-0 transition-transform group-data-[state=open]/collapsible:rotate-90 group-data-[collapsible=icon]:hidden"
-            aria-hidden="true"
-          />
-        </Sidebar.MenuButton>
-        {#if groupOpen}
-          <Sidebar.MenuSub>
-            {#each item.children as child (child.id)}
-              <Sidebar.MenuSubItem>
-                <Sidebar.MenuSubButton href={child.href} isActive={isLinkActive(child.href)}>
-                  {#if child.icon}
-                    <DynamicIcon name={child.icon} size={14} />
-                  {/if}
-                  <span>{$t(child.label_key)}</span>
-                </Sidebar.MenuSubButton>
-              </Sidebar.MenuSubItem>
-            {/each}
-          </Sidebar.MenuSub>
-        {/if}
-      </div>
-    </Sidebar.MenuItem>
-  {:else if level === 1}
+  {#if level === 1}
     <Sidebar.MenuItem>
       <Sidebar.MenuButton isActive={isLinkActive(item.href)}>
         {#snippet child({ props })}
