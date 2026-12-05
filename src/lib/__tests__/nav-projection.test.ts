@@ -123,32 +123,35 @@ describe('projectRootForests — virtual root tree projection (parent plan B5)',
   });
 });
 
-describe('compareNavRootEntries — centralized root ordering (parent plan A11)', () => {
-  it('business roots sort alphabetically by resolved label, system lands last', () => {
-    const entries = [
-      { root: 'system', label: 'Sistema' },
-      { root: 'crm', label: 'CRM' },
-      { root: 'wms', label: 'Magazzino' },
-    ];
+describe('compareNavRootEntries — centralized root ordering (parent plan A10)', () => {
+  it('business roots sort alphabetically BY ROOT ID, system lands last', () => {
+    const entries = [{ root: 'system' }, { root: 'wms' }, { root: 'crm' }];
     const sorted = [...entries].sort(compareNavRootEntries);
     expect(sorted.map((e) => e.root)).toEqual(['crm', 'wms', 'system']);
   });
 
-  it('label ties fall back to root id for a deterministic order', () => {
-    const entries = [
-      { root: 'b', label: 'Same' },
-      { root: 'a', label: 'Same' },
-    ];
-    const sorted = [...entries].sort(compareNavRootEntries);
-    expect(sorted.map((e) => e.root)).toEqual(['a', 'b']);
-  });
-
-  it('system-last holds regardless of label alphabetics', () => {
-    const entries = [
-      { root: 'system', label: 'AAA first alphabetically' },
-      { root: 'zzz', label: 'ZZZ last alphabetically' },
-    ];
+  it('system-last holds regardless of root id alphabetics', () => {
+    const entries = [{ root: 'system' }, { root: 'zzz' }];
     const sorted = [...entries].sort(compareNavRootEntries);
     expect(sorted.map((e) => e.root)).toEqual(['zzz', 'system']);
+  });
+
+  it('ordering is translation-independent — ids, never resolved labels', () => {
+    // A10: "alphabetically by root id (existing deterministic ordering)" —
+    // no label resolution enters the comparator, so reordering can never
+    // flicker with locale switches.
+    const entries = [{ root: 'b2b' }, { root: 'crm' }, { root: 'system' }];
+    expect([...entries].sort(compareNavRootEntries).map((e) => e.root)).toEqual(['b2b', 'crm', 'system']);
+  });
+});
+
+describe('global_settings clamp — owner folders alpha, Impostazioni Globali last', () => {
+  it('global_settings clamps last inside the System root even when alpha would place it first', () => {
+    const job = mod({ id: 'job', part_of: 'system', label_key: 'app.nav.test.job', nav: [leaf('jobs', '/system/job/jobs')] });
+    const settings = mod({ id: 'settings', part_of: 'system', is_reserved: true, nav: [leaf('users', '/system/settings/users')] });
+    const proj = projectRootForests([settings, job], labelOf).find((p) => p.root === 'system')!;
+    const ids = proj.tree.filter(isNavGroup).map((n) => n.id);
+    expect(ids[ids.length - 1], 'Impostazioni Globali is the last System folder').toBe(SYSTEM_SETTINGS_GROUP_ID);
+    expect(ids[0]).toBe('job');
   });
 });

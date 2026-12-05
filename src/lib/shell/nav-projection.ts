@@ -28,10 +28,20 @@ import {
   SYSTEM_ROOT,
   SYSTEM_SETTINGS_GROUP_ID,
   SYSTEM_SETTINGS_GROUP_LABEL_KEY,
+  isNavGroup,
   sortNavNodes,
   type ModuleNavNode,
 } from '@primebrick/core';
 import type { ModuleInfo } from '$lib/api-types';
+
+/** Owner folders sort alpha, but the platform `Impostazioni Globali`
+ *  folder is clamped last inside the System root (parent refinement:
+ *  "owner folders alpha with settings/global settings clamped last"). */
+function clampGlobalSettingsLast(nodes: ModuleNavNode[]): ModuleNavNode[] {
+  const idx = nodes.findIndex((n) => isNavGroup(n) && n.id === SYSTEM_SETTINGS_GROUP_ID);
+  if (idx < 0 || idx === nodes.length - 1) return nodes;
+  return [...nodes.slice(0, idx), ...nodes.slice(idx + 1), nodes[idx]];
+}
 
 export type RootProjection = {
   /** The root level — first route segment (`crm`, `system`, …). */
@@ -114,8 +124,8 @@ export function projectRootForests(
   }
   return [...byRoot.values()].map((p) => ({
     ...p,
-    tree: sortNavNodes(p.tree, labelOf),
-    hidden_tree: sortNavNodes(p.hidden_tree, labelOf),
+    tree: p.root === SYSTEM_ROOT ? clampGlobalSettingsLast(sortNavNodes(p.tree, labelOf)) : sortNavNodes(p.tree, labelOf),
+    hidden_tree: p.root === SYSTEM_ROOT ? clampGlobalSettingsLast(sortNavNodes(p.hidden_tree, labelOf)) : sortNavNodes(p.hidden_tree, labelOf),
   }));
 }
 
@@ -128,11 +138,13 @@ export function projectRootForests(
  * Ties fall back to the root id — ordering is total and deterministic.
  */
 export function compareNavRootEntries(
-  a: { root: string; label: string },
-  b: { root: string; label: string },
+  a: { root: string },
+  b: { root: string },
 ): number {
   const aSys = a.root === SYSTEM_ROOT;
   const bSys = b.root === SYSTEM_ROOT;
   if (aSys !== bSys) return aSys ? 1 : -1;
-  return a.label.localeCompare(b.label, undefined, { sensitivity: 'base' }) || a.root.localeCompare(b.root);
+  // Parent plan A10: business roots alphabetical BY ROOT ID — the existing
+  // deterministic ordering, independent of translation resolution.
+  return a.root.localeCompare(b.root);
 }

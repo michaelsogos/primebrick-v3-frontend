@@ -99,15 +99,10 @@
           .map((root) => ({ root, hidden: true })),
       );
     }
-    // Centralized root ordering (parent plan A11) — applied to the final
-    // rendered list AFTER the hidden/reveal merge, on resolved labels.
-    // The favorites pseudo-root is positional, never part of the sort.
-    const ordered = [...entries].sort((a, b) =>
-      compareNavRootEntries(
-        { root: a.root, label: $t(`app.nav.roots.${a.root}`) },
-        { root: b.root, label: $t(`app.nav.roots.${b.root}`) },
-      ),
-    );
+    // Centralized root ordering (parent plan A10) — applied to the final
+    // rendered list AFTER the hidden/reveal merge. The favorites
+    // pseudo-root is positional, never part of the sort.
+    const ordered = [...entries].sort(compareNavRootEntries);
     return [{ root: FAVORITES_ROOT, hidden: false }, ...ordered];
   });
 
