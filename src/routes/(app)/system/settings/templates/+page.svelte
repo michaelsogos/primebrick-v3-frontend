@@ -12,6 +12,8 @@
   import { Trash2 } from '@primebrick/ui/vendor/lucide'
   import { Plus } from '@primebrick/ui/vendor/lucide';
   import AppPageScaffold from '$lib/components/AppPageScaffold.svelte';
+  import { createLogger } from '$lib/observability/logger';
+  const logger = createLogger('page');
 
   let uploadedFile = $state<File | null>(null);
   let selectedType = $state<'pdf' | 'email' | 'excel' | 'html'>('pdf');
@@ -40,19 +42,19 @@
   function handleUpload() {
     if (uploadedFile) {
       // TODO: Implement template upload logic
-      console.log('Uploading template:', uploadedFile.name, 'Type:', selectedType);
+      logger.info('Uploading template:', uploadedFile.name, 'Type:', selectedType);
       uploadedFile = null;
     }
   }
 
   function handleDeleteTemplate(templateId: number) {
     // TODO: Implement template deletion logic
-    console.log('Deleting template:', templateId);
+    logger.info('Deleting template:', templateId);
   }
 
   function handleDownloadTemplate(templateId: number) {
     // TODO: Implement template download logic
-    console.log('Downloading template:', templateId);
+    logger.info('Downloading template:', templateId);
   }
 
   const filteredTemplates = $derived(templates.filter(t => t.type === selectedType));

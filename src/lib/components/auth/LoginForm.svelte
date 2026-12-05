@@ -1,4 +1,6 @@
 <script lang="ts">
+  import { createLogger } from '$lib/observability/logger';
+  const logger = createLogger('LoginForm');
   import { z } from 'zod';
   import { superForm, defaults, setError } from 'sveltekit-superforms';
   import { zod4 } from 'sveltekit-superforms/adapters';
@@ -119,7 +121,7 @@
           }
           onsuccess?.(data as { success: boolean; user: Record<string, unknown> });
         } catch (error) {
-          console.error('[Login Error]', error);
+          logger.error('[Login Error]', error);
           message.set('Errore di connessione o login fallito.');
           onerror?.();
           cancel();

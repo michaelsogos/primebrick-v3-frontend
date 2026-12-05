@@ -19,6 +19,9 @@
 import { expect, type APIRequestContext, type TestInfo } from "@playwright/test";
 import { getPool } from "./db";
 import { purgeScheduleDecl, extJsonStringify, extJsonParse } from "./nats";
+import { createLogger } from '../../lib/observability/logger';
+
+const logger = createLogger('job-chain');
 export const JOB_API = "/svc/job/api/v1";
 export const TRIGGER_SCHEDULE_PREFIX = "jobs.schedule.job.";
 
@@ -233,9 +236,9 @@ export class JobChainMetrics {
   async attach(testInfo: TestInfo, name = "job-chain-latency"): Promise<void> {
     const body = extJsonStringify({ generated_at: new Date().toISOString(), records: this.records });
     await testInfo.attach(`${name}.json`, { body, contentType: "application/json" });
-    console.log(`[job-chain-metrics] ${this.records.length} fire measurement(s):`);
+    logger.info(`[job-chain-metrics] ${this.records.length} fire measurement(s):`);
     for (const r of this.records) {
-      console.log(
+      logger.info(
         `  seq=${r.fire_seq ?? "?"} run→wire=${r.run_to_wire_ms ?? "n/a"}ms ` +
           `run→sender=${r.run_to_sender_ms ?? "n/a"}ms brevo→log=${r.brevo_to_log_ms ?? "n/a"}ms`,
       );

@@ -1,5 +1,6 @@
 {
   "rules": {
+    "no-console": {},
     "raw-switch": {
       "allowPaths": [
         "lib/components/config-list/ConfigValueInput.svelte",

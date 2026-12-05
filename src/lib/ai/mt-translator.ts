@@ -12,6 +12,9 @@
  */
 import MtWorker from './mt-worker.ts?worker';
 import { toMtLang } from './browser-translator';
+import { createLogger } from '$lib/observability/logger';
+
+const logger = createLogger('mt-translator');
 
 export type MtStatus = 'idle' | 'loading' | 'ready' | 'error';
 
@@ -66,7 +69,7 @@ function ensureWorker(): Worker {
         setStatus('ready');
         break;
       case 'warn':
-        console.warn('[mt-worker]', msg.message);
+        logger.warn('[mt-worker]', msg.message);
         break;
       case 'result': {
         const p = pending.get(msg.seq);
@@ -82,7 +85,7 @@ function ensureWorker(): Worker {
           pending.delete(msg.seq);
         } else {
           setStatus('error');
-          console.error('[mt-worker]', msg.message);
+          logger.error('[mt-worker]', msg.message);
         }
         break;
       case 'unloaded':

@@ -31,6 +31,9 @@ import {
 	type VendorMismatch, toDisplayString } from '@primebrick/ui';
 import HostMountShell from './HostMountShell.svelte';
 import { extJsonParse } from '$lib/api-ext';
+import { createLogger } from '$lib/observability/logger';
+
+const logger = createLogger('remote-loader');
 
 /** The `esm-mount` chunk shape: preferred self-mount export, default fallback. */
 export type RemoteModule = {
@@ -269,7 +272,7 @@ async function verifyVendorDeps(
 			}
 		}
 		if (tolerated.length > 0) {
-			console.warn(
+			logger.warn(
 				`[remote-loader] vendor drift tolerated (rebuild the module chunk at your next convenience): ${mismatchDetail(tolerated)}`,
 			);
 		}

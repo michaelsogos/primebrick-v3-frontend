@@ -1,6 +1,9 @@
 <script lang="ts">
+  import { createLogger } from '$lib/observability/logger';
+  const logger = createLogger('layout');
   import type { Snippet } from 'svelte';
   import { onMount } from 'svelte';
+  import { browser } from '$app/environment';
   import AppShell from '$lib/components/AppShell.svelte';
   import AuthMethodsPromptDialog from '$lib/components/auth/AuthMethodsPromptDialog.svelte';
   import EntityOpConfirmHost from '$lib/entity-list/EntityOpConfirmHost.svelte';
@@ -30,8 +33,13 @@
    * gate below holds the very first render until the fetch settles.
    * Failures still mount children (their own error surfaces take over;
    * the session-expired dialog lives outside this gate by design).
+   *
+   * Browser-only: during SSR there is no session — the census fetch can
+   * only fail (401 noise) and the client re-kicks it at hydration anyway.
+   * The gate still holds identically on the client because init runs
+   * before the first client render.
    */
-  void shellNav.loadShellNav();
+  if (browser) void shellNav.loadShellNav();
 
   // Route-aware translation loader — watches route + language changes.
   // Call-only: the composable registers its own $effect watchers; the return
@@ -128,7 +136,7 @@
         userProfileStore.clear();
       }
     } catch (error) {
-      console.error('Failed to bootstrap user profile:', error);
+      logger.error('Failed to bootstrap user profile:', error);
     }
 
     // Restore last-visited route from localStorage (if not already on it)

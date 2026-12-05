@@ -11,6 +11,10 @@
 
 import { userProfileStore } from '$lib/user-profile-store.svelte';
 import { extJsonParse } from '$lib/api-ext';
+import { toDisplayString } from '@primebrick/ui';
+import { createLogger } from '$lib/observability/logger';
+
+const logger = createLogger('session-check');
 
 // Concurrency control for token refresh — multiple simultaneous callers
 // wait on the same refresh operation.
@@ -77,9 +81,12 @@ export async function refreshAccessToken(): Promise<void> {
     });
 
     if (!response.ok) {
-      const errorData = await response.text().then((t) => extJsonParse<{ detail?: string }>(t));
-      console.error('[Token Refresh] Failed:', errorData);
-      throw new Error(errorData.detail || 'Token refresh failed');
+      const errorData = await response.text().then((t) => extJsonParse<{ detail?: string; internal_code?: string }>(t));
+      // Carry the RFC7807 machine code on the error so the single log point
+      // in the catch can classify the failure without re-parsing.
+      const failure = new Error(errorData.detail || 'Token refresh failed') as Error & { internal_code?: string };
+      if (errorData.internal_code) failure.internal_code = errorData.internal_code;
+      throw failure;
     }
 
     const data = await response.text().then((t) => extJsonParse<{ success?: boolean; user?: Record<string, unknown> }>(t));
@@ -90,10 +97,20 @@ export async function refreshAccessToken(): Promise<void> {
     // the /auth/me-owned identity (the bug this fixes).
     if (data.success && data.user) {
       userProfileStore.setSession(data.user);
-      console.log('[Token Refresh] Successfully refreshed token');
+      logger.info('[Token Refresh] Successfully refreshed token');
     }
   } catch (error) {
-    console.error('[Token Refresh] Error:', error);
+    // Single classified log point — one failure, one rendering.
+    // REFRESH_TOKEN_MISSING is the EXPECTED state for an anonymous visitor:
+    // the probe is mandatory because the HttpOnly cookie is invisible to JS,
+    // so a missing-token answer is a normal state transition (→ login form),
+    // not an error. Everything else (network down, 5xx, malformed payload,
+    // expired/revoked token) is a real failure and is logged exactly once.
+    const code = (error as { internal_code?: string }).internal_code;
+    if (code !== 'REFRESH_TOKEN_MISSING') {
+      const detail = error instanceof Error ? error.message : toDisplayString(error);
+      logger.error(`[Token Refresh] failed: ${detail}${code ? ` (${code})` : ''}`);
+    }
     throw error;
   }
 }

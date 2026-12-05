@@ -107,8 +107,12 @@
 
   function fmtDuration(ms: number | null): string {
     if (ms == null) return '—';
-    if (ms < 1000) return `${ms} ms`;
-    return `${(ms / 1000).toFixed(1)} s`;
+    // Wire integers arrive as bigint (ext-json by construction) and mixed
+    // arithmetic throws — coerce at this consumer boundary, the same
+    // doctrine as nav-ordering's ord(). duration_ms is a small-domain value.
+    const n = Number(ms);
+    if (n < 1000) return `${n} ms`;
+    return `${(n / 1000).toFixed(1)} s`;
   }
 
   function fmtTimestamp(iso: string | null | undefined): string {

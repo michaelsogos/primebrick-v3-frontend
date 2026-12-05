@@ -26,6 +26,9 @@ import { extJsonParse, extJsonStringify } from '$lib/api-ext';
 import { appendListFilterTerm } from '$lib/entity-list/entity-links';
 import type { FilterCondition } from '$lib/entity-list/types';
 import { getCachedETag, setCachedETag } from '@primebrick/ui/cache';
+import { createLogger } from '$lib/observability/logger';
+
+const logger = createLogger('api');
 
 export type { HealthModule, HealthPayload, ModuleInfo, ModuleNav, ModuleNavLink, ServiceInfo, ConfigEntry, ConfigEntryType, AiModel } from '$lib/api-types';
 export { ApiDatabaseUnavailableError, ApiRedisUnavailableError, ApiUnreachableError, isUnreachableHttpStatus } from '$lib/api-types';
@@ -144,7 +147,7 @@ async function handleRFC7807Error(res: Response): Promise<Response> {
     }
   } catch (e) {
     // If parsing fails, just return the response as-is
-    console.warn('[api] Failed to parse RFC7807 error:', e);
+    logger.warn('[api] Failed to parse RFC7807 error:', e);
   }
   return res;
 }
@@ -268,16 +271,18 @@ export async function apiFetch(input: RequestInfo | URL, init?: RequestInit): Pr
 
     // Check if we have a local session before attempting refresh
     if (!hasLocalSession()) {
+      // SSR can never hold a browser session — session-expired machinery
+      // (dialog, redirect cache, profile store) is browser-only by nature.
+      // Server-side the 401 propagates as the plain failure it is, without
+      // noise: the boot-log-quality spec owns the regression signal.
+      if (!browser) throw new Error('No local session');
       // No local session - open session-expired dialog instead of force-redirecting
-      console.error('[api] No local session, opening session-expired dialog');
-      if (typeof window !== 'undefined') {
-        // Clear in-memory profile so the passkey dialog doesn't render
-        // on top of the session-expired dialog with stale data.
-        userProfileStore.clear();
-        saveRedirectUrl(window.location.pathname + window.location.search);
-        return sessionExpiredStore.enqueue(input, nextInit);
-      }
-      throw new Error('No local session');
+      logger.error('[api] No local session, opening session-expired dialog');
+      // Clear in-memory profile so the passkey dialog doesn't render
+      // on top of the session-expired dialog with stale data.
+      userProfileStore.clear();
+      saveRedirectUrl(window.location.pathname + window.location.search);
+      return sessionExpiredStore.enqueue(input, nextInit);
     }
 
     // Check if token is expired locally
@@ -289,7 +294,7 @@ export async function apiFetch(input: RequestInfo | URL, init?: RequestInit): Pr
         return await apiFetch(input, nextInit);
       } catch (refreshError) {
         // Refresh failed, open session-expired dialog instead of force-redirecting
-        console.error('[api] Token refresh failed, opening session-expired dialog:', refreshError);
+        logger.error('[api] Token refresh failed, opening session-expired dialog:', refreshError);
         if (typeof window !== 'undefined') {
           // Clear corrupted session data (both sessionStorage and in-memory)
           // before showing dialog so the passkey dialog doesn't render with

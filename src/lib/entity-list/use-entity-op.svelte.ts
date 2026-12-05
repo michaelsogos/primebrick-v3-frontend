@@ -44,6 +44,9 @@ import { toDisplayString } from '@primebrick/ui';
 import { matchReasonGraphRow, resolveReasonVerdict } from '@primebrick/core';
 import { interpolateTemplate } from '$lib/template-interpolate';
 import type { ReasonGraphRow } from '@primebrick/core';
+import { createLogger } from '$lib/observability/logger';
+
+const logger = createLogger('use-entity-op.svelte');
 
 /** Chrome fields an op may override via `meta.actions[op]` — the shape
  *  the confirm dialogs already consume (ELT's `ActionChrome`). */
@@ -287,7 +290,7 @@ async function evaluateReasonCapture(
 
 async function askConfirm(req: Omit<EntityOpConfirmRequest, 'resolve'>): Promise<boolean> {
   if (entityOpState.confirm) {
-    if (import.meta.env.DEV) console.warn('[entityOp] confirm gate already open — refusing concurrent op');
+    if (import.meta.env.DEV) logger.warn('[entityOp] confirm gate already open — refusing concurrent op');
     return false;
   }
   return new Promise((resolve) => {

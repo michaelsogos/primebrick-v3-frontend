@@ -1,4 +1,6 @@
 <script lang="ts">
+  import { createLogger } from '$lib/observability/logger';
+  const logger = createLogger('PasskeyEnrollment');
   import { onMount } from "svelte";
   import { apiFetch } from "$lib/api";
   import { pushNotification } from "$lib/errors/app-errors";
@@ -50,7 +52,7 @@
         credentials = (data.credentials ?? []) as WebauthnCredentialInfo[];
       }
     } catch (error) {
-      console.error("[PasskeyEnrollment] Failed to load credentials:", error);
+      logger.error("[PasskeyEnrollment] Failed to load credentials:", error);
     } finally {
       loading = false;
     }
@@ -137,7 +139,7 @@
         await loadCredentials();
         return;
       }
-      console.error("[PasskeyEnrollment] Failed to add passkey:", error);
+      logger.error("[PasskeyEnrollment] Failed to add passkey:", error);
       pushNotification({
         impact: "HIGH",
         message: $t("app.auth.passkeys.enrollment_error"),
@@ -162,7 +164,7 @@
       }
       await loadCredentials();
     } catch (error) {
-      console.error("[PasskeyEnrollment] Failed to delete passkey:", error);
+      logger.error("[PasskeyEnrollment] Failed to delete passkey:", error);
       pushNotification({
         impact: "HIGH",
         message: $t("app.auth.passkeys.delete_error"),

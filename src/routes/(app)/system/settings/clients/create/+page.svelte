@@ -1,4 +1,6 @@
 <script lang="ts">
+  import { createLogger } from '$lib/observability/logger';
+  const logger = createLogger('page');
   import { onMount, tick } from 'svelte';
   import { t } from '$lib/i18n';
   import { Button } from '@primebrick/ui';
@@ -113,7 +115,7 @@
         });
         if (window.opener) window.close();
       } catch (error) {
-        console.error('Failed to create client registry row:', error);
+        logger.error('Failed to create client registry row:', error);
         cancel();
       }
     },

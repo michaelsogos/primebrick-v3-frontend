@@ -5,6 +5,9 @@ import type { EntityMeta } from '$lib/entity-list/types';
 import type { DeepReadonly } from '@primebrick/ui';
 import { extJsonParse, extJsonStringify } from '$lib/api-ext';
 import { toDisplayString } from '@primebrick/ui';
+import { createLogger } from '$lib/observability/logger';
+
+const logger = createLogger('useEntityMetadata.svelte');
 
 /** @deprecated use `EntityMeta` from `$lib/entity-list/types` — kept as an
  *  alias during the canonical-schema migration. */
@@ -35,7 +38,7 @@ export function useEntityMetadata(options: UseEntityMetadataOptions) {
 
         // Code Guardrail: Check if metadata becomes null after loading
         if (!data || !data.columns || data.columns.length === 0) {
-          console.error('[METADATA PARSING ERROR] Metadata loaded but columns is null or empty:', {
+          logger.error('[METADATA PARSING ERROR] Metadata loaded but columns is null or empty:', {
             endpoint,
             entity: entityName,
             response: data,
@@ -58,7 +61,7 @@ export function useEntityMetadata(options: UseEntityMetadataOptions) {
         }
       } else {
         // Code Guardrail: Metadata endpoint error
-        console.error('[METADATA ENDPOINT ERROR] Failed to load metadata:', {
+        logger.error('[METADATA ENDPOINT ERROR] Failed to load metadata:', {
           endpoint,
           entity: entityName,
           status: res.status,
@@ -79,7 +82,7 @@ export function useEntityMetadata(options: UseEntityMetadataOptions) {
       }
     } catch (err) {
       // Code Guardrail: Network/other error
-      console.error('[METADATA NETWORK ERROR] Failed to load entity metadata:', {
+      logger.error('[METADATA NETWORK ERROR] Failed to load entity metadata:', {
         endpoint,
         entity: entityName,
         error: err instanceof Error ? err.message : toDisplayString(err),

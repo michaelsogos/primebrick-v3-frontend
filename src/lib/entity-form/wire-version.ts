@@ -1,3 +1,7 @@
+import { createLogger } from '$lib/observability/logger';
+
+const logger = createLogger('wire-version');
+
 /**
  * `version` on the wire is bigint BY CONSTRUCTION — every transport
  * (HTTP bodies, SSE markers, MCP results) parses through extJsonParse,
@@ -22,7 +26,7 @@ export function wireVersion(v: unknown, context: string): bigint {
 	if (typeof v === 'bigint') return v;
 	if (typeof v === 'number') {
 		if (import.meta.env.DEV) {
-			console.error(
+			logger.error(
 				`[version] number on the version channel — bigint by construction — ${context}:`,
 				v,
 			);

@@ -1,5 +1,8 @@
 import type { useRowActions } from '../composables/useRowActions.svelte';
 import type { useRowRangeSelection } from '../composables/useRowRangeSelection.svelte';
+import { createLogger } from '$lib/observability/logger';
+
+const logger = createLogger('click-handlers');
 
 export function createClickHandlers<TRow extends Record<string, unknown>>(
   rowActionsComposable: ReturnType<typeof useRowActions<TRow>>,
@@ -21,7 +24,7 @@ export function createClickHandlers<TRow extends Record<string, unknown>>(
     const href = detailHref(row);
     if (!href) {
       if (import.meta.env.DEV) {
-        console.warn('[EntityListTable] dblclick ignored — no kind:"detail" census route for this entity');
+        logger.warn('[EntityListTable] dblclick ignored — no kind:"detail" census route for this entity');
       }
       return;
     }

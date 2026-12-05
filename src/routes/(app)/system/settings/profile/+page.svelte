@@ -34,6 +34,8 @@
   import MetadataLoading from "$lib/components/ui/metadata-loading/MetadataLoading.svelte";
   import { displayNameSchema } from "$lib/validation/display-name";
   import { extJsonParse, extJsonStringify } from '$lib/api-ext';
+  import { createLogger } from '$lib/observability/logger';
+  const logger = createLogger('page');
 
   // Zod schema for profile form
   const profileSchema = z.object({
@@ -77,14 +79,14 @@
 
         if (!response.ok) {
           const errorData = await response.text().then((t) => extJsonParse<unknown>(t));
-          console.error("Failed to update profile:", errorData);
+          logger.error("Failed to update profile:", errorData);
           cancel();
           return;
         }
 
         const data = await response.text().then((t) => extJsonParse<{ success: boolean; profile: UserProfile }>(t));
         if (data.success && data.profile) {
-          console.log("Profile updated successfully");
+          logger.info("Profile updated successfully");
 
           // Update form with response data
           $form.idp_code = data.profile.idp_code || $form.idp_code;
@@ -142,7 +144,7 @@
           reset({ data: $form });
         }
       } catch (error) {
-        console.error("Failed to update profile:", error);
+        logger.error("Failed to update profile:", error);
         cancel();
       }
     },
@@ -260,7 +262,7 @@
         }
       }
     } catch (error) {
-      console.error("Failed to refresh profile:", error);
+      logger.error("Failed to refresh profile:", error);
     }
   });
 </script>

@@ -16,6 +16,9 @@
  *     enabled gate.
  */
 import type { FilterCondition, MetaColumn, MetaColumnFormat } from '@primebrick/ui';
+import { createLogger } from '$lib/observability/logger';
+
+const logger = createLogger('depends-on');
 
 type DependsOn = NonNullable<MetaColumn['depends_on']>;
 
@@ -99,7 +102,7 @@ export function scalarKeyString(v: unknown, context: string): string {
 		return String(v);
 	}
 	if (import.meta.env.DEV) {
-		console.error(`[depends-on] scalar key on unmanaged type (${typeof v}) — ${context}:`, v);
+		logger.error(`[depends-on] scalar key on unmanaged type (${typeof v}) — ${context}:`, v);
 	}
 	return '';
 }
