@@ -34,7 +34,12 @@ pushes the base nor deletes the remote branch nor audits.
 ## ⚠️ CRITICAL: One open work branch — never orphans
 
 At most ONE branch across `feature/*`, `release/*`, `hotfix/*` may be
-open at a time (zero is the cleanest state: `/main` + `/develop` only).
+open LOCALLY at a time (zero is the cleanest state: `/main` + `/develop`
+only). This is LOCAL workspace hygiene, enforced physically by the shared
+pre-commit hook: while more than one work branch exists locally, NO commit
+lands on any of them — a second branch is useless by construction until
+the extra is closed (`gitflow finish`) or deleted. Origin legitimately
+carries parallel feature branches of other devs — never a violation.
 Before starting or closing work — and at every session start — run:
 
     bun ../primebrick-v3-sdk/tools/gitflow.ts audit
@@ -46,7 +51,8 @@ Before starting or closing work — and at every session start — run:
 - Release/Hotfix follow the same law: one open at a time, closed via
   `gitflow finish` (merge to main, tag, back-merge to develop, delete
   local + remote).
-- Origin must carry only `main`, `develop` and the one open branch.
+- Origin legitimately carries parallel feature branches of other devs —
+  never a violation; your own branch is deleted on origin by `finish`.
 
 **Bases are merge-only — nobody commits on `main` or `develop`,
 ever** (no fixes, no docs, no regen output, no exceptions). All work
