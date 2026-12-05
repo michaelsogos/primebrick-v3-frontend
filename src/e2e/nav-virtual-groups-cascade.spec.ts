@@ -35,6 +35,33 @@ async function openLauncher(page: Page): Promise<Locator> {
   return panel;
 }
 
+async function putFavoritePages(page: Page, routes: string[]): Promise<void> {
+  const result = await page.evaluate(async (value) => {
+    const res = await fetch("/api/v1/auth/me/preferences/favorite_pages", {
+      method: "PUT",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ value }),
+    });
+    return { ok: res.ok, status: res.status, body: await res.text() };
+  }, routes);
+  expect(result.ok, `favorite_pages PUT failed: ${result.status} ${result.body}`).toBeTruthy();
+}
+
+async function deleteFavoritePages(page: Page): Promise<void> {
+  await page.evaluate(async () => {
+    await fetch("/api/v1/auth/me/preferences/favorite_pages", { method: "DELETE" });
+  });
+}
+
+async function serverFavoritePages(page: Page): Promise<string[]> {
+  return page.evaluate(async () => {
+    const res = await fetch("/api/v1/auth/me/preferences");
+    const body = (await res.json()) as { preferences?: { favorite_pages?: unknown } };
+    const value = body.preferences?.favorite_pages;
+    return Array.isArray(value) ? value.filter((x): x is string => typeof x === "string") : [];
+  });
+}
+
 test("CRM virtual groups replace the duplicated CRM module bucket", async ({ page }) => {
   await page.goto("/crm/customers", { waitUntil: "domcontentloaded" });
   await waitHydrated(page, "/crm/customers");
@@ -99,4 +126,81 @@ test("System composes owner folders and exactly one Impostazioni Globali branch"
   await expect(jobRows.filter({ hasText: "Impostazioni" }).first()).toBeVisible({ timeout: WAIT_BUDGET_MS });
   await jobRows.filter({ hasText: "Impostazioni" }).first().hover();
   await expect(launcherRows(page, 3).filter({ hasText: "Sequenze" }).first()).toBeVisible({ timeout: WAIT_BUDGET_MS });
+});
+
+test.describe("favorites reproduce full source paths", () => {
+  test.afterEach(async ({ page }) => {
+    await deleteFavoritePages(page);
+  });
+
+  test("Preferiti merge shared ancestors and navigate terminal favorite leaves", async ({ page }) => {
+    const dictRoute = "/crm/settings/customer_types";
+    const operationalRoute = "/crm/customers";
+    const orphanRoute = "/crm/settings/definitely_missing";
+
+    await page.goto(operationalRoute, { waitUntil: "domcontentloaded" });
+    await waitHydrated(page, operationalRoute);
+    await putFavoritePages(page, [dictRoute, operationalRoute, orphanRoute]);
+    await page.reload({ waitUntil: "domcontentloaded" });
+    await waitHydrated(page, operationalRoute);
+    await expect(page.getByTestId("page-header-favorite-toggle")).toHaveAttribute("aria-pressed", "true", { timeout: WAIT_BUDGET_MS });
+
+    const panel = await openLauncher(page);
+    await launcherRows(page, 0).filter({ hasText: "Preferiti" }).first().click();
+
+    const sourceRoots = launcherRows(page, 1);
+    await expect(sourceRoots, "favorites sharing the CRM source root merge into one CRM branch").toHaveCount(1, { timeout: WAIT_BUDGET_MS });
+    await expect(sourceRoots.first()).toContainText("CRM");
+    const crmRow = sourceRoots.first();
+    await expect(crmRow.getByTestId("launcher-favorite-remove")).toHaveCount(0);
+    await expect(panel.getByText(orphanRoute, { exact: true }), "orphan favorite stays hidden").toHaveCount(0);
+
+    await crmRow.hover();
+    const favoriteGroups = launcherRows(page, 2);
+    const clientGroup = favoriteGroups.filter({ hasText: "Gestione Clienti" });
+    const settingsGroup = favoriteGroups.filter({ hasText: "Impostazioni" });
+    await expect(clientGroup, "operational favorite keeps its source group").toHaveCount(1, { timeout: WAIT_BUDGET_MS });
+    await expect(settingsGroup, "dict favorite keeps its source settings group").toHaveCount(1, { timeout: WAIT_BUDGET_MS });
+    await expect(clientGroup.first().getByTestId("launcher-favorite-remove")).toHaveCount(0);
+    await expect(settingsGroup.first().getByTestId("launcher-favorite-remove")).toHaveCount(0);
+
+    await settingsGroup.first().hover();
+    const enumRows = launcherRows(page, 3);
+    const enumGroup = enumRows.filter({ hasText: "Enumeratori" });
+    await expect(enumGroup, "dict favorite keeps the recursive Enumeratori ancestor").toHaveCount(1, { timeout: WAIT_BUDGET_MS });
+    await expect(enumGroup.first().getByTestId("launcher-favorite-remove")).toHaveCount(0);
+    await expect(enumRows.filter({ hasText: "Sequenze" }), "non-favorited source siblings are not cloned into Preferiti").toHaveCount(0);
+
+    await enumGroup.first().hover();
+    const dictLeaf = launcherRows(page, 4).filter({ hasText: "Tipi cliente" });
+    await expect(dictLeaf, "terminal dict favorite leaf renders at the end of its full source path").toHaveCount(1, { timeout: WAIT_BUDGET_MS });
+    await expect(dictLeaf.first().getByTestId("launcher-favorite-remove"), "remove affordance exists on the terminal favorite leaf").toHaveCount(1);
+    await dictLeaf.first().hover();
+    await expect(page.getByTestId("app-launcher-path")).toContainText("Preferiti › CRM › Impostazioni › Enumeratori › Tipi cliente", { timeout: WAIT_BUDGET_MS });
+    await dictLeaf.first().click();
+    await expect(page).toHaveURL(/\/crm\/settings\/customer_types$/, { timeout: WAIT_BUDGET_MS });
+    await expect(panel).toBeHidden({ timeout: WAIT_BUDGET_MS });
+
+    const reopenedPanel = await openLauncher(page);
+    await launcherRows(page, 0).filter({ hasText: "Preferiti" }).first().click();
+    const crmAgain = launcherRows(page, 1).filter({ hasText: "CRM" }).first();
+    await expect(crmAgain).toBeVisible({ timeout: WAIT_BUDGET_MS });
+    await crmAgain.hover();
+    const clientAgain = launcherRows(page, 2).filter({ hasText: "Gestione Clienti" }).first();
+    await expect(clientAgain).toBeVisible({ timeout: WAIT_BUDGET_MS });
+    await clientAgain.hover();
+    const operationalLeaf = launcherRows(page, 3).filter({ hasText: "Lista Clienti" });
+    await expect(operationalLeaf, "terminal operational favorite leaf renders under Gestione Clienti").toHaveCount(1, { timeout: WAIT_BUDGET_MS });
+    await expect(operationalLeaf.first().getByTestId("launcher-favorite-remove"), "remove affordance exists on the terminal operational leaf").toHaveCount(1);
+    await expect(launcherRows(page, 3).filter({ hasText: "Nuovo Cliente" }), "non-favorited create siblings are not cloned into Preferiti").toHaveCount(0);
+    await operationalLeaf.first().hover();
+    await expect(page.getByTestId("app-launcher-path")).toContainText("Preferiti › CRM › Gestione Clienti › Lista Clienti", { timeout: WAIT_BUDGET_MS });
+    await operationalLeaf.first().click();
+    await expect(page).toHaveURL(/\/crm\/customers$/, { timeout: WAIT_BUDGET_MS });
+    await expect(reopenedPanel).toBeHidden({ timeout: WAIT_BUDGET_MS });
+
+    const stored = await serverFavoritePages(page);
+    expect(stored, "both source favorites remain stored").toEqual(expect.arrayContaining([dictRoute, operationalRoute, orphanRoute]));
+    expect(stored, "orphan favorite remains stored while hidden").toHaveLength(3);
+  });
 });
