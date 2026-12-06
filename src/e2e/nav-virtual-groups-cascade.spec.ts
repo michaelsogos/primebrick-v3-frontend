@@ -224,18 +224,72 @@ test("CRM settings expose the recursive Enumeratori cascade without moving route
   await expect(panel).toBeHidden({ timeout: WAIT_BUDGET_MS });
 });
 
-test("post-open branch navigation never reapplies the current page path", async ({ page }) => {
+test("post-open root selection uses the default path inside three fully visible columns", async ({ page }) => {
   await page.goto("/crm/settings/customer_types", { waitUntil: "domcontentloaded" });
   await waitHydrated(page, "/crm/settings/customer_types");
   await openLauncher(page);
 
   await expect(launcherRows(page, 3).filter({ hasText: "Tipi cliente" }).first(), "current deep leaf is preselected only on open").toBeVisible({ timeout: WAIT_BUDGET_MS });
 
-  await launcherRows(page, 0).filter({ hasText: "CRM" }).first().click();
-  await expect(launcherRows(page, 1).filter({ hasText: "Impostazioni" }).first(), "root click still shows CRM children").toBeVisible({ timeout: WAIT_BUDGET_MS });
-  await expect(launcherRows(page, 2), "root click collapses every deeper auto-expanded current-path column").toHaveCount(0, { timeout: WAIT_BUDGET_MS });
+  await launcherRows(page, 0).filter({ hasText: "Sistema" }).first().click();
+  await expect(launcherRows(page, 1).filter({ hasText: "Gestione Assistenti AI" }).first(), "System root click shows owner folders").toBeVisible({ timeout: WAIT_BUDGET_MS });
+  await expect(launcherRows(page, 2).filter({ hasText: "Gestione Modelli AI" }).first(), "System root click preselects the AI default leaf instead of collapsing to two columns").toBeVisible({ timeout: WAIT_BUDGET_MS });
   await expect(page).toHaveURL(/\/crm\/settings\/customer_types$/, { timeout: WAIT_BUDGET_MS });
-  await test.info().attach("post-open-root-click-collapsed-visual-evidence", {
+
+  const systemGeometry = await page.evaluate(() => {
+    const viewport = document.querySelector('[data-launcher-col="0"]')?.parentElement;
+    if (!viewport) return null;
+    const v = viewport.getBoundingClientRect();
+    return {
+      count: viewport.querySelectorAll('[data-launcher-col]').length,
+      scroll_left: viewport.scrollLeft,
+      viewport_left: v.left,
+      viewport_right: v.right,
+      columns: [...viewport.querySelectorAll('[data-launcher-col]')].slice(0, 3).map((el) => {
+        const r = el.getBoundingClientRect();
+        return { left: r.left, right: r.right };
+      }),
+    };
+  });
+  expect(systemGeometry, "columns viewport exists").not.toBeNull();
+  expect(systemGeometry!.count, "System default path populates at least three columns").toBeGreaterThanOrEqual(3);
+  for (const [idx, edge] of systemGeometry!.columns.entries()) {
+    expect(edge.left, `System root-click column ${idx} left edge fully inside`).toBeGreaterThanOrEqual(systemGeometry!.viewport_left - 1);
+    expect(edge.right, `System root-click column ${idx} right edge fully inside`).toBeLessThanOrEqual(systemGeometry!.viewport_right + 1);
+  }
+  await test.info().attach("post-open-system-root-default-three-columns-visual-evidence", {
+    body: await page.getByTestId("app-launcher-panel").screenshot(),
+    contentType: "image/png",
+  });
+
+  await launcherRows(page, 0).filter({ hasText: "CRM" }).first().click();
+  await expect(launcherRows(page, 1).filter({ hasText: "Impostazioni" }).first(), "CRM root click still shows CRM children").toBeVisible({ timeout: WAIT_BUDGET_MS });
+  await expect(launcherRows(page, 2).filter({ hasText: "Elenco Clienti" }).first(), "CRM root click preselects the root default leaf chain instead of collapsing to two columns").toBeVisible({ timeout: WAIT_BUDGET_MS });
+  await expect(launcherRows(page, 2).filter({ hasText: "Tipi cliente" }), "default path is not the current deep page path").toHaveCount(0);
+  await expect(page).toHaveURL(/\/crm\/settings\/customer_types$/, { timeout: WAIT_BUDGET_MS });
+
+  const rootGeometry = await page.evaluate(() => {
+    const viewport = document.querySelector('[data-launcher-col="0"]')?.parentElement;
+    if (!viewport) return null;
+    const v = viewport.getBoundingClientRect();
+    return {
+      count: viewport.querySelectorAll('[data-launcher-col]').length,
+      scroll_left: viewport.scrollLeft,
+      viewport_left: v.left,
+      viewport_right: v.right,
+      columns: [...viewport.querySelectorAll('[data-launcher-col]')].slice(0, 3).map((el) => {
+        const r = el.getBoundingClientRect();
+        return { left: r.left, right: r.right };
+      }),
+    };
+  });
+  expect(rootGeometry, "columns viewport exists").not.toBeNull();
+  expect(rootGeometry!.count, "root default path populates at least three columns").toBeGreaterThanOrEqual(3);
+  for (const [idx, edge] of rootGeometry!.columns.entries()) {
+    expect(edge.left, `root-click column ${idx} left edge fully inside`).toBeGreaterThanOrEqual(rootGeometry!.viewport_left - 1);
+    expect(edge.right, `root-click column ${idx} right edge fully inside`).toBeLessThanOrEqual(rootGeometry!.viewport_right + 1);
+  }
+  await test.info().attach("post-open-root-default-three-columns-visual-evidence", {
     body: await page.getByTestId("app-launcher-panel").screenshot(),
     contentType: "image/png",
   });
@@ -245,9 +299,33 @@ test("post-open branch navigation never reapplies the current page path", async 
   await expect(launcherRows(page, 3), "branch click does not auto-expand the next current-path branch").toHaveCount(0, { timeout: WAIT_BUDGET_MS });
   await expect(page).toHaveURL(/\/crm\/settings\/customer_types$/, { timeout: WAIT_BUDGET_MS });
 
+  const branchGeometry = await page.evaluate(() => {
+    const viewport = document.querySelector('[data-launcher-col="0"]')?.parentElement;
+    const clicked = document.querySelector('[data-launcher-col="1"]');
+    if (!viewport || !clicked) return null;
+    const v = viewport.getBoundingClientRect();
+    const c = clicked.getBoundingClientRect();
+    return { viewport_left: v.left, viewport_right: v.right, clicked_left: c.left, clicked_right: c.right };
+  });
+  expect(branchGeometry, "clicked L1 column geometry exists").not.toBeNull();
+  expect(branchGeometry!.clicked_left, "clicked L1 column left edge stays fully visible").toBeGreaterThanOrEqual(branchGeometry!.viewport_left - 1);
+  expect(branchGeometry!.clicked_right, "clicked L1 column right edge stays fully visible").toBeLessThanOrEqual(branchGeometry!.viewport_right + 1);
+
   await launcherRows(page, 2).filter({ hasText: "Enumeratori" }).first().click();
   await expect(launcherRows(page, 3).filter({ hasText: "Tipi cliente" }).first(), "explicit deeper branch click shows the leaf column").toBeVisible({ timeout: WAIT_BUDGET_MS });
   await expect(page).toHaveURL(/\/crm\/settings\/customer_types$/, { timeout: WAIT_BUDGET_MS });
+
+  const deeperGeometry = await page.evaluate(() => {
+    const viewport = document.querySelector('[data-launcher-col="0"]')?.parentElement;
+    const clicked = document.querySelector('[data-launcher-col="2"]');
+    if (!viewport || !clicked) return null;
+    const v = viewport.getBoundingClientRect();
+    const c = clicked.getBoundingClientRect();
+    return { viewport_left: v.left, viewport_right: v.right, clicked_left: c.left, clicked_right: c.right };
+  });
+  expect(deeperGeometry, "clicked deeper column geometry exists").not.toBeNull();
+  expect(deeperGeometry!.clicked_left, "clicked deeper column left edge stays fully visible").toBeGreaterThanOrEqual(deeperGeometry!.viewport_left - 1);
+  expect(deeperGeometry!.clicked_right, "clicked deeper column right edge stays fully visible").toBeLessThanOrEqual(deeperGeometry!.viewport_right + 1);
 });
 
 test("System composes owner folders and exactly one Impostazioni Globali branch", async ({ page }) => {

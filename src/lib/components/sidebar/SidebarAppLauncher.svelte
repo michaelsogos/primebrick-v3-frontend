@@ -340,12 +340,13 @@
   }
 
 
-  /** Row SELECTED after the popover is open — shows that root's children
-   *  only. The current-route chain is seeded exclusively by handleOpenChange;
-   *  re-selecting a root must never reapply it over manual navigation. */
+  /** Row SELECTED after the popover is open — previews that root's default
+   *  visible descendant chain. The current-route chain is seeded exclusively
+   *  by handleOpenChange; re-selecting a root must never reapply it over
+   *  manual navigation, but it must not collapse the surface to two columns. */
   function selectApp(root: string) {
     previewRoot = root;
-    selPathIds = [];
+    selPathIds = root === FAVORITES_ROOT ? [] : defaultPathIdsForRoot(root);
     previewFavGroupId = null;
     if (root !== FAVORITES_ROOT) ensureRootData(root);
   }
