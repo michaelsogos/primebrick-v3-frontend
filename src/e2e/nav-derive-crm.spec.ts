@@ -293,8 +293,8 @@ test.describe("create leaf auto-wire — the leaf follows the route's fate (2026
 /* Entity display-name construction + enum icon levels (user-ratified 2027-01-02):
  * the `.nav` seed is an OVERRIDE slot, never the default carrier — when
  * unresolved, the default is composed BY CONSTRUCTION per language:
- *   dict leaf  → the bare entity plural ("Tipi cliente", never "Lista …")
- *   list leaf  → `{list prefix} {entity plural}` ("Lista Clienti")
+ *   dict leaf  → the bare entity plural ("Customer Types", never "Lista …")
+ *   list leaf  → `{list prefix} {entity plural}` ("List Customers")
  * A seed whose value equals the composed default is ILLEGAL redundancy and
  * is deleted; a seed that genuinely drifts (the deletion-reason companions)
  * is valid authored and always wins. Icon levels: the enumerators GROUP
@@ -310,13 +310,13 @@ test.describe("entity display-name construction + enum icon levels", () => {
     await page.goto("/crm/settings/customer_types", { waitUntil: "domcontentloaded" });
     const dictLeaf = page.locator('a[href="/crm/settings/customer_types"]').first();
     await expect(dictLeaf).toBeVisible({ timeout: WAIT_BUDGET_MS });
-    // exact-text match: "Tipi cliente" is a substring of the legacy
-    // "Lista Tipi cliente", so only an exact assertion separates the
+    // exact-text match: "Customer Types" is a substring of the legacy
+    // "Lista Customer Types", so only an exact assertion separates the
     // composed default from the mechanical prefix artifact.
     await expect(
       dictLeaf,
       "dict leaf label is the bare plural — the Lista prefix belongs to ELT pages only",
-    ).toHaveText(/^\s*Tipi cliente\s*$/);
+    ).toHaveText(/^\s*Customer Types\s*$/);
   });
 
   test("an ELT leaf keeps the composed list-prefixed name", async ({ page }) => {
@@ -326,7 +326,7 @@ test.describe("entity display-name construction + enum icon levels", () => {
     await expect(
       listLeaf,
       "list leaf label stays `{list} {plural}` — composed or authored, the prefix belongs here",
-    ).toHaveText(/^\s*Lista Clienti\s*$/);
+    ).toHaveText(/^\s*List Customers\s*$/);
   });
 
   test("the dict page header title is the bare plural too", async ({ page }) => {
