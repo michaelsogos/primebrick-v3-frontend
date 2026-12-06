@@ -64,3 +64,34 @@ test("authenticated shell boots and navigates on the live modules payload", asyn
 
   expect(errors, "zero uncaught page errors — the shell never crashes on the live payload").toEqual([]);
 });
+
+test("nothing renders before Inter Variable is available — the font gate is the boot contract", async ({ page, context }) => {
+  // Deterministic cause-effect proof, no timing assumptions: caching is
+  // disabled so the webfont always hits the network, and every woff2 is held
+  // at the network layer until this test releases it. The boot must proceed
+  // underneath the visibility clamp (DOM builds, APIs resolve) while nothing
+  // paints; releasing the font is what makes content appear.
+  const cdp = await context.newCDPSession(page);
+  await cdp.send("Network.enable");
+  await cdp.send("Network.setCacheDisabled", { cacheDisabled: true });
+
+  let releaseFonts!: () => void;
+  const fontsHeld = new Promise<void>((resolve) => {
+    releaseFonts = resolve;
+  });
+  await page.route("**/*.woff2", async (route) => {
+    await fontsHeld;
+    await route.continue();
+  });
+
+  await page.goto("/crm/customers", { waitUntil: "domcontentloaded" });
+
+  const trigger = page.getByTestId("app-launcher-trigger");
+  await expect(trigger, "shell boot completes underneath the clamp — DOM evidence, never visibility").toBeAttached({ timeout: WAIT_BUDGET_MS });
+  await expect(trigger, "nothing renders while Inter is unavailable").toBeHidden();
+
+  releaseFonts();
+  await expect(trigger, "content appears once Inter is available").toBeVisible({ timeout: WAIT_BUDGET_MS });
+  const interReady = await page.evaluate(() => document.fonts.check('16px "Inter Variable"'));
+  expect(interReady, "Inter Variable is loaded when content is visible").toBe(true);
+});

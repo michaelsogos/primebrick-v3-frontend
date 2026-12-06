@@ -54,6 +54,24 @@
 				}
 			}
 		</script>
+
+		<!--
+			Font gate — nothing paints before Inter Variable is usable (user-ratified boot
+			contract, 2026-12-06: rendering starts when Inter is there, never a visible
+			fallback→swap reflow). The clamp is visibility-only: layout, JS boot and API
+			work proceed underneath. Released from the root layout once
+			document.fonts.load() settles — module scripts run after render-blocking
+			CSS, so the fontsource @font-face is registered by then. Keep in sync with
+			src/routes/+layout.svelte.
+		-->
+		<script>
+			document.documentElement.classList.add('pb-fonts-pending');
+		</script>
+		<style>
+			html.pb-fonts-pending body {
+				visibility: hidden;
+			}
+		</style>
 		%sveltekit.head%
 	</head>
 	<body data-sveltekit-preload-data="hover">

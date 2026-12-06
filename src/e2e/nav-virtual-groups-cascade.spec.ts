@@ -142,18 +142,37 @@ test("launcher opens on the current recursive path inside an adaptive three-colu
   await waitHydrated(page, "/crm/settings/customer_types");
   await openLauncher(page);
   await expect(launcherRows(page, 3).filter({ hasText: "Tipi cliente" }).first(), "current deep leaf is visible on open").toBeVisible({ timeout: WAIT_BUDGET_MS });
-  const deep = await page.evaluate(() => {
+
+  // Inter Variable is gate-loaded before ANY render (app.html clamp + boot
+  // release), so the first rendered frame IS the final frame — a single-shot
+  // measurement is the deterministic end-user invariant, no frame timing.
+  const trailing = await page.evaluate(() => {
     const viewport = document.querySelector('[data-launcher-col="0"]')?.parentElement;
-    const col = document.querySelector('[data-launcher-col="3"]');
-    if (!viewport || !col) return null;
+    if (!viewport) return null;
+    const cols = [...viewport.querySelectorAll('[data-launcher-col]')];
     const v = viewport.getBoundingClientRect();
-    const c = col.getBoundingClientRect();
-    return { scrollLeft: viewport.scrollLeft, left: c.left, right: c.right, viewportLeft: v.left, viewportRight: v.right };
+    return {
+      count: cols.length,
+      trailing: cols.slice(-3).map((el) => {
+        const r = el.getBoundingClientRect();
+        return { left: r.left, right: r.right };
+      }),
+      viewport_left: v.left,
+      viewport_right: v.right,
+      scroll_left: viewport.scrollLeft,
+    };
   });
-  expect(deep, "deep column exists").not.toBeNull();
-  expect(deep!.scrollLeft, "viewport is scrolled toward the deepest column").toBeGreaterThan(0);
-  expect(deep!.right, "deepest column right edge stays inside viewport").toBeLessThanOrEqual(deep!.viewportRight + 1);
-  expect(deep!.left, "deepest column left edge stays inside viewport").toBeGreaterThanOrEqual(deep!.viewportLeft - 1);
+  expect(trailing, "columns viewport exists").not.toBeNull();
+  expect(trailing!.count, "deep path renders the full recursive cascade").toBeGreaterThanOrEqual(4);
+  await test.info().attach('deep-open-launcher-visual-evidence', {
+    body: await page.getByTestId('app-launcher-panel').screenshot(),
+    contentType: 'image/png',
+  });
+  expect(trailing!.scroll_left, "viewport is scrolled into the trailing window").toBeGreaterThan(0);
+  for (const [idx, edge] of trailing!.trailing.entries()) {
+    expect(edge.left, `trailing column ${idx + 1} left edge fully inside — never icon-clipped`).toBeGreaterThanOrEqual(trailing!.viewport_left - 1);
+    expect(edge.right, `trailing column ${idx + 1} right edge fully inside`).toBeLessThanOrEqual(trailing!.viewport_right + 1);
+  }
 });
 
 test("CRM settings expose the recursive Enumeratori cascade without moving routes", async ({ page }) => {

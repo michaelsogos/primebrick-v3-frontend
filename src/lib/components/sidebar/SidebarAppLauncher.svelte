@@ -269,24 +269,57 @@
    *  content-first; this viewport cap is what makes depth-4+ scroll instead
    *  of silently becoming a four-column popover. */
   let columnViewportWidth = $state<number | null>(null);
+
+  /** ONE atomic geometry pass — measure the trailing-three window, cap the
+   *  viewport to it, and scroll the trailing window fully into view so
+   *  all three columns are fully inside, never clipped. Measurement, cap and
+   *  scroll are computed together so they can never disagree. Re-runs after
+   *  column-set changes (tick) and on any column width change (ResizeObserver
+   *  — translation revalidation, locale switch); fonts are stable before any
+   *  render because of the app.html gate, so the first pass is already exact. */
+  function syncColumnGeometry() {
+    if (!panelEl) return;
+
+    const cols = [...panelEl.querySelectorAll<HTMLElement>('[data-launcher-col]')];
+    if (cols.length <= 3) {
+      columnViewportWidth = null;
+      panelEl.scrollLeft = 0;
+      return;
+    }
+    const trailing = cols.slice(-3);
+    // offsetWidth, never getBoundingClientRect: the popover entry animation
+    // zooms from scale-0.95 and rect widths are transform-aware — measuring rects
+    // mid-animation caps the viewport to 95% of the real columns forever (the
+    // 2026-12-06 icon-clipping bug). Layout widths are animation-independent.
+    const sum = trailing.reduce((acc, el) => acc + el.offsetWidth, 0);
+    columnViewportWidth = Math.ceil(sum + 4);
+    // The scroll write MUST land after the cap reaches the DOM: writing while
+    // the viewport is still uncapped/wide gets clamped to the smaller pre-cap
+    // maximum and the trailing window never re-anchors. At full right scroll
+    // the deepest column is flush-right and the first trailing column sits
+    // inside the leftover slack — all three fully visible by construction,
+    // because the cap IS the trailing-three width. scrollWidth overwrites are
+    // clamped to the real maximum by the browser, no offset math needed.
+    void tick().then(() => {
+      if (panelEl) panelEl.scrollLeft = panelEl.scrollWidth;
+    });
+  }
+
   $effect(() => {
     columns;
     if (!open || !panelEl) {
       columnViewportWidth = null;
       return;
     }
-    void tick().then(() => {
-      if (!panelEl) return;
-      const widths = [...panelEl.querySelectorAll<HTMLElement>('[data-launcher-col]')].map(
-        (el) => el.getBoundingClientRect().width,
-      );
-      if (widths.length <= 3) {
-        columnViewportWidth = null;
-        return;
-      }
-      const latestThree = widths.slice(-3).reduce((sum, width) => sum + width, 0);
-      columnViewportWidth = Math.ceil(latestThree + 4);
-    });
+    void tick().then(syncColumnGeometry);
+  });
+
+  $effect(() => {
+    columns;
+    if (!open || !panelEl) return;
+    const observer = new ResizeObserver(() => syncColumnGeometry());
+    for (const col of panelEl.querySelectorAll<HTMLElement>('[data-launcher-col]')) observer.observe(col);
+    return () => observer.disconnect();
   });
 
   function firstSegment(href: string): string {
@@ -306,22 +339,6 @@
     for (const m of shellNav.modulesForRoot(root)) ensureModuleData(m);
   }
 
-  function scrollColumnIntoView(col: number) {
-    void tick().then(() => {
-      panelEl
-        ?.querySelector<HTMLElement>(`[data-launcher-col='${col}']`)
-        ?.scrollIntoView({ block: 'nearest', inline: 'end' });
-    });
-  }
-
-  function scrollDeepestColumnIntoView() {
-    void tick().then(() => {
-      const deepest = columns.at(-1)?.index ?? 0;
-      panelEl
-        ?.querySelector<HTMLElement>('[data-launcher-col="' + deepest + '"]')
-        ?.scrollIntoView({ block: 'nearest', inline: 'end' });
-    });
-  }
 
   /** Row SELECTED (tap/click/focus/hover) — descends into the recursive
    *  cascade, never navigates by itself. */
@@ -330,7 +347,6 @@
     selPathIds = root === FAVORITES_ROOT ? [] : selectionPathIdsForRoot(root);
     previewFavGroupId = null;
     if (root !== FAVORITES_ROOT) ensureRootData(root);
-    scrollDeepestColumnIntoView();
   }
 
   function selectNodeAt(col: number, node: CascadeNode) {
@@ -340,7 +356,6 @@
     if (isCascadeGroup(node)) {
       const owner = activeProjection?.owner_folders[node.id];
       if (owner) ensureModuleData(owner);
-      scrollColumnIntoView(col + 1);
     }
   }
 
@@ -546,7 +561,6 @@
       void tick().then(() => {
         const idx = displayRoots.findIndex((d) => d.root === currentRoot);
         if (idx >= 0) focusRow(0, idx);
-        scrollDeepestColumnIntoView();
       });
     }
   }
