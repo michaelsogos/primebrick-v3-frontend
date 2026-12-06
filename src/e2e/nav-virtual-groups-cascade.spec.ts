@@ -123,8 +123,12 @@ test("CRM virtual groups replace the duplicated CRM module bucket", async ({ pag
   await expect(leaves.first()).toBeVisible({ timeout: WAIT_BUDGET_MS });
   const leafLabels = await rowTexts(leaves);
   expect(leafLabels[0], "create precedes list inside Gestione Clienti").toContain("Nuovo Cliente");
-  expect(leafLabels[1], "list follows create inside Gestione Clienti").toContain("Lista Clienti");
-  expect(leafLabels.join("\n"), "unassigned operational leaves remain in the renamed default bucket").toContain("Lista Account cliente");
+  expect(leafLabels[1], "list follows create inside Gestione Clienti").toContain("Elenco Clienti");
+  expect(leafLabels.join("\n"), "unassigned operational leaves remain in the renamed default bucket").toContain("Elenco Account cliente");
+  await test.info().attach("launcher-elenco-clienti-visual-evidence", {
+    body: await page.getByTestId("app-launcher-panel").screenshot(),
+    contentType: "image/png",
+  });
 });
 
 test("launcher opens on the current recursive path inside an adaptive three-column viewport", async ({ page }) => {
@@ -133,7 +137,7 @@ test("launcher opens on the current recursive path inside an adaptive three-colu
   await openLauncher(page);
 
   await expect(launcherRows(page, 1).first(), "root children column is populated on open").toBeVisible({ timeout: WAIT_BUDGET_MS });
-  await expect(launcherRows(page, 2).filter({ hasText: "Lista Clienti" }).first(), "current leaf column is populated before any hover").toBeVisible({ timeout: WAIT_BUDGET_MS });
+  await expect(launcherRows(page, 2).filter({ hasText: "Elenco Clienti" }).first(), "current leaf column is populated before any hover").toBeVisible({ timeout: WAIT_BUDGET_MS });
 
   const groups = launcherRows(page, 1);
   for (const label of ["Gestione Clienti", "Gestione Contatti", "Gestione Indirizzi"]) {
@@ -150,7 +154,7 @@ test("launcher opens on the current recursive path inside an adaptive three-colu
   const contacts = groups.filter({ hasText: "Gestione Contatti" }).first();
   await contacts.hover();
   await expect(contacts, "hover alone never selects a sibling group").not.toHaveAttribute("aria-selected", "true");
-  await expect(launcherRows(page, 2).filter({ hasText: "Lista Contatti" }), "hover alone never replaces the current child column").toHaveCount(0);
+  await expect(launcherRows(page, 2).filter({ hasText: "Elenco Contatti" }), "hover alone never replaces the current child column").toHaveCount(0);
   await contacts.click();
   await expect(contacts, "click selects the sibling group").toHaveAttribute("aria-selected", "true");
 
@@ -306,12 +310,12 @@ test.describe("favorites reproduce full source paths", () => {
     const clientAgain = launcherRows(page, 2).filter({ hasText: "Gestione Clienti" }).first();
     await expect(clientAgain).toBeVisible({ timeout: WAIT_BUDGET_MS });
     await clientAgain.click();
-    const operationalLeaf = launcherRows(page, 3).filter({ hasText: "Lista Clienti" });
+    const operationalLeaf = launcherRows(page, 3).filter({ hasText: "Elenco Clienti" });
     await expect(operationalLeaf, "terminal operational favorite leaf renders under Gestione Clienti").toHaveCount(1, { timeout: WAIT_BUDGET_MS });
     await expect(operationalLeaf.first().getByTestId("launcher-favorite-remove"), "remove affordance exists on the terminal operational leaf").toHaveCount(1);
     await expect(launcherRows(page, 3).filter({ hasText: "Nuovo Cliente" }), "non-favorited create siblings are not cloned into Preferiti").toHaveCount(0);
     await operationalLeaf.first().hover();
-    await expect(page.getByTestId("app-launcher-path")).toContainText("Preferiti › CRM › Gestione Clienti › Lista Clienti", { timeout: WAIT_BUDGET_MS });
+    await expect(page.getByTestId("app-launcher-path")).toContainText("Preferiti › CRM › Gestione Clienti › Elenco Clienti", { timeout: WAIT_BUDGET_MS });
     await operationalLeaf.first().click();
     await expect(page).toHaveURL(/\/crm\/customers$/, { timeout: WAIT_BUDGET_MS });
     await expect(reopenedPanel).toBeHidden({ timeout: WAIT_BUDGET_MS });
