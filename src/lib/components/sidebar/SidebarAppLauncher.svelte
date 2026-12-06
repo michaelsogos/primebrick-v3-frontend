@@ -306,7 +306,7 @@
   }
 
   $effect(() => {
-    columns;
+    void columns;
     if (!open || !panelEl) {
       columnViewportWidth = null;
       return;
@@ -315,7 +315,7 @@
   });
 
   $effect(() => {
-    columns;
+    void columns;
     if (!open || !panelEl) return;
     const observer = new ResizeObserver(() => syncColumnGeometry());
     for (const col of panelEl.querySelectorAll<HTMLElement>('[data-launcher-col]')) observer.observe(col);
@@ -617,12 +617,17 @@
         sideOffset={8}
         data-testid="app-launcher-panel"
       >
+        <!-- Header anatomy is ALWAYS two lines — labels above, mono href below.
+             The mono line must render even when href is empty: a normal space is
+             collapsible whitespace and drops the line box to zero height, making
+             the whole popover jump on hover. NBSP reserves the same height
+             invisibly. Do not replace it with ' ' or conditional rendering. -->
         <div
           class="border-b border-sidebar-border bg-sidebar-accent px-3 py-1.5 text-sidebar-accent-foreground"
           data-testid="app-launcher-path"
         >
           <div class="truncate text-sm font-medium">{shownPath.label}</div>
-          <div class="truncate font-mono text-[11px] text-muted-foreground">{shownPath.href || ' '}</div>
+          <div class="truncate font-mono text-[11px] text-muted-foreground">{shownPath.href || '\u00a0'}</div>
         </div>
         <div
           bind:this={panelEl}

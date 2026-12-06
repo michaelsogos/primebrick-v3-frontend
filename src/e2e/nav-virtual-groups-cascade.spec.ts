@@ -67,6 +67,35 @@ async function serverFavoritePages(page: Page): Promise<string[]> {
   return Array.isArray(value) ? value.filter((x): x is string => typeof x === "string") : [];
 }
 
+test("launcher header always occupies two lines when the previewed path has no href", async ({ page }) => {
+  await page.goto("/crm/customers", { waitUntil: "domcontentloaded" });
+  await waitHydrated(page, "/crm/customers");
+  await openLauncher(page);
+
+  const header = page.getByTestId("app-launcher-path");
+  await expect(header, "launcher path header is visible").toBeVisible({ timeout: WAIT_BUDGET_MS });
+  const heightOf = () => header.evaluate((el) => (el as HTMLElement).offsetHeight);
+  const initialHeight = await heightOf();
+
+  const favoritesRoot = launcherRows(page, 0).filter({ hasText: "Preferiti" }).first();
+  await favoritesRoot.hover();
+  await expect(header, "favorites preview owns the first header line").toContainText("Preferiti", { timeout: WAIT_BUDGET_MS });
+
+  const hoverHeight = await heightOf();
+  expect(hoverHeight, "empty mono href must not collapse the second header line").toBe(initialHeight);
+  const monoLineHeight = await header.locator("div").nth(1).evaluate((el) => (el as HTMLElement).offsetHeight);
+  expect(monoLineHeight, "mono path line reserves its row even when visually empty").toBeGreaterThan(0);
+
+  await test.info().attach("launcher-header-two-line-measurements", {
+    body: extJsonStringify({ initial_height_px: initialHeight, empty_href_hover_height_px: hoverHeight, mono_line_height_px: monoLineHeight }),
+    contentType: "application/json",
+  });
+  await test.info().attach("launcher-header-empty-href-visual-evidence", {
+    body: await header.screenshot(),
+    contentType: "image/png",
+  });
+});
+
 test("CRM virtual groups replace the duplicated CRM module bucket", async ({ page }) => {
   await page.goto("/crm/customers", { waitUntil: "domcontentloaded" });
   await waitHydrated(page, "/crm/customers");

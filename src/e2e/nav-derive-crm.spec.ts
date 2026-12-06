@@ -1,4 +1,4 @@
-import { extJsonParse } from "@primebrick/core/ext-json";
+import { extJsonParse, extJsonStringify } from "@primebrick/core/ext-json";
 import { test, expect } from "@playwright/test";
 import { loginAsTestAdmin } from "./helpers/admin-login";
 import { WAIT_BUDGET_MS } from "./helpers/wait-budget";
@@ -335,7 +335,7 @@ test.describe("entity display-name construction + enum icon levels", () => {
     const headings = await page.locator("h1, h2").allTextContents();
     expect(
       headings.some((h) => h.trim() === "Customer Types"),
-      `page header carries the bare plural — got: ${JSON.stringify(headings)}`,
+      `page header carries the bare plural — got: ${extJsonStringify(headings)}`,
     ).toBe(true);
     expect(
       headings.some((h) => h.includes("List Customer Types")),
