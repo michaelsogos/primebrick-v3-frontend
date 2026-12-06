@@ -289,3 +289,103 @@ test.describe("create leaf auto-wire — the leaf follows the route's fate (2026
     ).toBe(0);
   });
 });
+
+/* Entity display-name construction + enum icon levels (user-ratified 2027-01-02):
+ * the `.nav` seed is an OVERRIDE slot, never the default carrier — when
+ * unresolved, the default is composed BY CONSTRUCTION per language:
+ *   dict leaf  → the bare entity plural ("Tipi cliente", never "Lista …")
+ *   list leaf  → `{list prefix} {entity plural}` ("Lista Clienti")
+ * A seed whose value equals the composed default is ILLEGAL redundancy and
+ * is deleted; a seed that genuinely drifts (the deletion-reason companions)
+ * is valid authored and always wins. Icon levels: the enumerators GROUP
+ * carries the plural tables-dictionary glyph (the collection); each enum
+ * LEAF keeps the singular table-dictionary glyph (one dictionary table).
+ */
+test.describe("entity display-name construction + enum icon levels", () => {
+  test.beforeEach(async ({ page }) => {
+    await loginAsTestAdmin(page);
+  });
+
+  test("a dict leaf renders the bare entity plural — never the list prefix", async ({ page }) => {
+    await page.goto("/crm/settings/customer_types", { waitUntil: "domcontentloaded" });
+    const dictLeaf = page.locator('a[href="/crm/settings/customer_types"]').first();
+    await expect(dictLeaf).toBeVisible({ timeout: WAIT_BUDGET_MS });
+    // exact-text match: "Tipi cliente" is a substring of the legacy
+    // "Lista Tipi cliente", so only an exact assertion separates the
+    // composed default from the mechanical prefix artifact.
+    await expect(
+      dictLeaf,
+      "dict leaf label is the bare plural — the Lista prefix belongs to ELT pages only",
+    ).toHaveText(/^\s*Tipi cliente\s*$/);
+  });
+
+  test("an ELT leaf keeps the composed list-prefixed name", async ({ page }) => {
+    await page.goto("/crm/customers", { waitUntil: "domcontentloaded" });
+    const listLeaf = page.locator('a[href="/crm/customers"]').first();
+    await expect(listLeaf).toBeVisible({ timeout: WAIT_BUDGET_MS });
+    await expect(
+      listLeaf,
+      "list leaf label stays `{list} {plural}` — composed or authored, the prefix belongs here",
+    ).toHaveText(/^\s*Lista Clienti\s*$/);
+  });
+
+  test("the dict page header title is the bare plural too", async ({ page }) => {
+    await page.goto("/crm/settings/customer_types", { waitUntil: "domcontentloaded" });
+    await expect(page.locator("main li").first()).toBeVisible({ timeout: WAIT_BUDGET_MS });
+    const headings = await page.locator("h1, h2").allTextContents();
+    expect(
+      headings.some((h) => h.trim() === "Customer Types"),
+      `page header carries the bare plural — got: ${JSON.stringify(headings)}`,
+    ).toBe(true);
+    expect(
+      headings.some((h) => h.includes("List Customer Types")),
+      "no header surface carries the retired mechanical prefix",
+    ).toBe(false);
+  });
+
+  test("the enumerators group carries the plural glyph — leaves keep the singular", async ({ page }) => {
+    await page.goto("/crm/settings/customer_types", { waitUntil: "domcontentloaded" });
+    type NavNode = {
+      id: string;
+      kind?: string;
+      icon?: string;
+      children?: NavNode[];
+    };
+    type ModuleSummary = { id: string; nav?: NavNode[] };
+    const raw = (await page.evaluate(async () => {
+      const r = await fetch("/api/v1/modules", { credentials: "include" });
+      if (!r.ok) return `{"error":${r.status}}`;
+      return r.text();
+    })) as string;
+    const payload = extJsonParse(raw) as { error?: number; modules?: ModuleSummary[] };
+    expect(payload.error, "modules payload reachable").toBeUndefined();
+    const findGroup = (nodes: NavNode[], id: string): NavNode | undefined => {
+      for (const n of nodes) {
+        if (n.kind === "group" && n.id === id) return n;
+        const hit = findGroup(n.children ?? [], id);
+        if (hit) return hit;
+      }
+      return undefined;
+    };
+    const findLeaf = (nodes: NavNode[], id: string): NavNode | undefined => {
+      for (const n of nodes) {
+        if (n.id === id && n.kind !== "group") return n;
+        const hit = findLeaf(n.children ?? [], id);
+        if (hit) return hit;
+      }
+      return undefined;
+    };
+    const allNav = (payload.modules ?? []).flatMap((m) => m.nav ?? []);
+    const enumerators = findGroup(allNav, "enumerators");
+    expect(enumerators, "the enumerators virtual group exists in the tree").toBeTruthy();
+    expect(
+      enumerators?.icon,
+      "L3 — the enums COLLECTION carries the plural tables-dictionary glyph",
+    ).toBe("tables-dictionary");
+    const typesLeaf = findLeaf(allNav, "customer_types");
+    expect(
+      typesLeaf?.icon,
+      "L4 — each enum leaf IS one dictionary table: the singular glyph stays",
+    ).toBe("table-dictionary");
+  });
+});
