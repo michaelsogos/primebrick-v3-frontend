@@ -16,6 +16,7 @@
     sortNavNodes,
   } from '@primebrick/core';
   import { compareNavRootEntries, projectRootForests } from '$lib/shell/nav-projection';
+  import { findNavPathForRoute } from '$lib/shell/nav-paths';
   import { shellNav } from '$lib/shell/modules-shell.svelte';
   import { resolveModuleLabel } from '$lib/shell/module-label';
   import { routesCensusFromModules } from '$lib/api';
@@ -559,13 +560,24 @@
   }
 
   const appLabel = $derived($t(`app.nav.roots.${currentRoot}`));
-  const moduleLabel = $derived(
-    resolveModuleLabel(
-      shellNav.modules.find((m) => m.id === currentModuleId),
-      $t,
-    ) || $t('app.nav.module'),
+  const currentProjection = $derived(projections.find((p) => p.root === currentRoot) ?? null);
+  const currentNavPath = $derived(
+    currentProjection ? findNavPathForRoute(currentProjection.tree, page.url.pathname) : undefined,
   );
-  const triggerLabel = $derived(`${appLabel} / ${moduleLabel}`);
+  const contextLabel = $derived.by(() => {
+    const firstGroup = currentNavPath?.ancestors[0];
+    if (firstGroup && currentProjection) {
+      const owner = currentProjection.owner_folders[firstGroup.id];
+      return owner ? resolveModuleLabel(owner, $t) : $t(firstGroup.label_key);
+    }
+    return (
+      resolveModuleLabel(
+        shellNav.modules.find((m) => m.id === currentModuleId),
+        $t,
+      ) || $t('app.nav.module')
+    );
+  });
+  const triggerLabel = $derived(`${appLabel} / ${contextLabel}`);
 
   const rowBase =
     'flex h-11 w-max min-w-full max-w-full cursor-pointer items-center gap-2 rounded-md border border-transparent px-2 text-left text-sm outline-hidden select-none touch-manipulation focus-visible:ring-2 focus-visible:ring-ring';
@@ -591,15 +603,7 @@
           >
             <div
               class="flex size-8 shrink-0 items-center justify-center rounded-md border border-sidebar-border bg-sidebar text-sidebar-foreground"
-            >
-              <DynamicIcon name={APP_ROOT_ICON} size={18} />
-            </div>
-            {#if !collapsed}
-              <div class="grid min-w-0 flex-1 text-left leading-tight">
-                <span class="truncate text-sm font-semibold">{triggerLabel}</span>
-              </div>
-              <ChevronsUpDown class="ms-auto size-4 shrink-0 opacity-70" aria-hidden="true" />
-            {/if}
+            ><DynamicIcon name={APP_ROOT_ICON} size={18} /></div>{#if !collapsed}<div class="grid min-w-0 flex-1 text-left leading-tight"><span class="truncate text-sm font-semibold">{triggerLabel}</span></div><ChevronsUpDown class="ms-auto size-4 shrink-0 opacity-70" aria-hidden="true" />{/if}
           </Sidebar.MenuButton>
         {/snippet}
       </Popover.Trigger>

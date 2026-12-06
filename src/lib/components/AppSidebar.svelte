@@ -3,14 +3,12 @@
   import * as Sidebar from '$lib/components/ui/sidebar';
   import { t } from '$lib/i18n';
   import { shellNav } from '$lib/shell/modules-shell.svelte';
-  import { flattenNavLeaves, sortNavNodes } from '@primebrick/core';
+  import { flattenNavLeaves, isNavGroup, type ModuleNavLink, type ModuleNavNode } from '@primebrick/core';
+  import { findNavPathForRoute, projectShellNav } from '$lib/shell/nav-paths';
   import { afterNavigate } from '$app/navigation';
   import { resolve } from '$app/paths';
   import { userProfileState, userProfileStore } from '$lib/user-profile-store.svelte';
   import { getAndClearRedirectUrl } from '$lib/auth/redirect-cache';
-  // Leaf icons arrive materialized in the discovery payload — `icon` is
-  // emitted (authored or kind-defaulted); `file-box` is the fail-closed tail.
-  import type { ModuleNavLink } from '@primebrick/core';
 
   import SidebarOrgSwitcher from '$lib/components/sidebar/SidebarOrgSwitcher.svelte';
   import SidebarAppLauncher from '$lib/components/sidebar/SidebarAppLauncher.svelte';
@@ -18,53 +16,43 @@
   import SidebarHealthBadge from '$lib/components/sidebar/SidebarHealthBadge.svelte';
   import SidebarVersionBadge from '$lib/components/sidebar/SidebarVersionBadge.svelte';
   import { DynamicIcon } from '@primebrick/ui';
-
-
+  import { ChevronDown } from '@primebrick/ui/vendor/lucide';
 
   const sidebar = Sidebar.useSidebar();
   const collapsed = $derived(sidebar.state === 'collapsed');
-
   const user = $derived(userProfileState.current);
 
-  /**
-   * Terminal nav leaves scoped to the ROUTE's root — leaf-only flattening
-   * is the core algebra, so hrefless groups never reach route logic (the
-   * 2026-12-05 crash class). Links whose first segment differs from the
-   * route root are hidden. The recursive group anatomy (minimum
-   * collapsible sub-nav) is wave-4 turn w4e scope — this render is the
-   * degenerate flat restoration.
-   */
-  const navItems = $derived.by(() => {
-    const nav = shellNav.moduleNav?.nav ?? [];
-    const root = shellNav.rootForRoute(page.url.pathname);
-    const scoped = flattenNavLeaves(nav).filter(
-      (item) => item.href.split('/').filter(Boolean)[0] === root && item.sidebar !== false,
-    );
-    // Pinned positions win; unpinned leaves sort alphabetically by their
-    // translated label — the ordering can only live here, where the i18n
-    // resolution exists (user-ratified 2026-11-27). The sort composes the
-    // core algebra with label resolution injected at this call site. The
-    // input is provably leaf-only and ordering never introduces groups —
-    // the cast narrows the union back to the leaf shape.
-    return sortNavNodes(scoped, (key) => $t(key)) as ModuleNavLink[];
-  });
+  const projections = $derived(projectShellNav(shellNav.modules, (key) => $t(key)));
+  const routeRoot = $derived(shellNav.rootForRoute(page.url.pathname));
+  const routeProjection = $derived(projections.find((p) => p.root === routeRoot) ?? null);
+  const currentPath = $derived(
+    routeProjection ? findNavPathForRoute(routeProjection.tree, page.url.pathname) : undefined,
+  );
+  const activeContextGroup = $derived(currentPath?.ancestors[0] ?? null);
+  const navItems = $derived(activeContextGroup?.children ?? []);
   const moduleNavLoading = $derived(shellNav.moduleNavLoading);
   const moduleNavError = $derived(shellNav.moduleNavError);
 
-  /** All declared nav hrefs — the active resolution picks the longest match. */
-  const navHrefs = $derived(navItems.map((item) => item.href));
+  let openOverrides = $state<Record<string, boolean>>({});
+
+  function hasVisibleLeaves(node: ModuleNavNode): boolean {
+    return flattenNavLeaves(isNavGroup(node) ? node.children : [node]).some((leaf) => leaf.sidebar !== false);
+  }
+
+  function isGroupOpen(id: string): boolean {
+    if (id in openOverrides) return openOverrides[id];
+    return currentPath?.ancestors.some((ancestor) => ancestor.id === id) ?? false;
+  }
+
+  function toggleGroup(id: string) {
+    openOverrides = { ...openOverrides, [id]: !isGroupOpen(id) };
+  }
+
+  const navHrefs = $derived(flattenNavLeaves(navItems).map((item) => item.href));
 
   function isLinkActive(href: string): boolean {
     const pathname = page.url.pathname;
-    // Prefix match alone is not enough: a link only glows when the current
-    // route actually belongs to THIS module — otherwise a broad declared
-    // prefix would light up on pages owned by another module.
     if (!(pathname === href || pathname.startsWith(href + '/'))) return false;
-    if (shellNav.resolveModuleFromRoute(pathname) !== shellNav.selectedModuleId) return false;
-    // LONGEST MATCH WINS — sibling links may share prefixes (e.g. `/system/job`
-    // and `/system/job/job_triggers`); only the most specific declared link is active,
-    // never both. On deeper sub-pages (`/system/job/job_triggers/123`) the longest
-    // declared prefix still resolves correctly.
     return !navHrefs.some(
       (h) => h !== href && h.length > href.length && (pathname === h || pathname.startsWith(h + '/'))
     );
@@ -79,25 +67,24 @@
   });
 
   async function handleLogout() {
-    // Auth cookies are HttpOnly — document.cookie cannot touch them (the
-    // previous attempt was dead code: the refresh cookie survived and the
-    // login boot silently re-authenticated). Only the server can clear
-    // them, via POST /auth/logout. Best-effort: local state is cleared
-    // regardless of the response.
     try {
       await fetch('/api/v1/auth/logout', { method: 'POST', credentials: 'include' });
     } catch {
       // offline / BE down — still clear everything local
     }
-    userProfileStore.clear();      // sessionStorage['user'] + in-memory profile
-    getAndClearRedirectUrl();      // a logout must never restore a saved redirect
-    shellNav.clearLastRoute();     // don't land the next session on this user's page
-    window.location.href = '/login'; // NO redirect_path — by definition
+    userProfileStore.clear();
+    getAndClearRedirectUrl();
+    shellNav.clearLastRoute();
+    window.location.href = '/login';
   }
 
   afterNavigate(() => {
     shellNav.saveLastRoute(page.url.pathname);
   });
+
+  function cnChevron(open: boolean): string {
+    return `ms-auto size-4 shrink-0 opacity-70 transition-transform${open ? '' : ' -rotate-90'}`;
+  }
 </script>
 
 <Sidebar.Root side="left" variant="sidebar" collapsible="icon" aria-label={$t('app.nav.aria')}>
@@ -130,9 +117,7 @@
               </button>
             </div>
           {:else if navItems.length > 0}
-            {#each navItems as item (item.id)}
-              {@render navLink(item, 1)}
-            {/each}
+            {@render navNodes(navItems, 1)}
           {/if}
         </Sidebar.Menu>
       </Sidebar.GroupContent>
@@ -160,19 +145,77 @@
   </Sidebar.Footer>
 </Sidebar.Root>
 
-{#snippet navLink(item: ModuleNavLink, level: 1 | 2)}
+{#snippet navNodes(nodes: ModuleNavNode[], level: number)}
+  {#each nodes as node (`${level}:${node.id}`)}
+    {#if hasVisibleLeaves(node)}
+      {#if isNavGroup(node)}
+        {@const open = isGroupOpen(node.id)}
+        {@const ItemTag = level === 1 ? Sidebar.MenuItem : Sidebar.MenuSubItem}
+        <ItemTag>
+          {#if level === 1}
+            <Sidebar.MenuButton>
+              {#snippet child({ props })}
+                <button
+                  {...props}
+                  type="button"
+                  aria-expanded={open}
+                  data-testid="sidebar-nav-group-item"
+                  data-node-id={node.id}
+                  onclick={() => toggleGroup(node.id)}
+                >
+                  {#if node.icon}<DynamicIcon name={node.icon} size={16} />{/if}
+                  <span>{$t(node.label_key)}</span>
+                  <ChevronDown class={cnChevron(open)} aria-hidden="true" />
+                </button>
+              {/snippet}
+            </Sidebar.MenuButton>
+          {:else}
+            <Sidebar.MenuSubButton>
+              {#snippet child({ props })}
+                <button
+                  {...props}
+                  type="button"
+                  aria-expanded={open}
+                  data-testid="sidebar-nav-group-item"
+                  data-node-id={node.id}
+                  onclick={() => toggleGroup(node.id)}
+                >
+                  {#if node.icon}<DynamicIcon name={node.icon} size={16} />{/if}
+                  <span>{$t(node.label_key)}</span>
+                  <ChevronDown class={cnChevron(open)} aria-hidden="true" />
+                </button>
+              {/snippet}
+            </Sidebar.MenuSubButton>
+          {/if}
+          {#if open}
+            <Sidebar.MenuSub>
+              {@render navNodes(node.children, level + 1)}
+            </Sidebar.MenuSub>
+          {/if}
+        </ItemTag>
+      {:else}
+        {@render navLeaf(node, level)}
+      {/if}
+    {/if}
+  {/each}
+{/snippet}
+
+{#snippet navLeaf(item: ModuleNavLink, level: number)}
   {#if level === 1}
     <Sidebar.MenuItem>
       <Sidebar.MenuButton isActive={isLinkActive(item.href)}>
         {#snippet child({ props })}
-          <a {...props} href={resolve(item.href as '/')}>
-            {#if item.icon}
-              <DynamicIcon name={item.icon} size={16} />
-            {/if}
-            <span>{$t(item.label_key)}</span>
-          </a>
+          <a {...props} href={resolve(item.href as '/')}>{#if item.icon}<DynamicIcon name={item.icon} size={16} />{/if}<span>{$t(item.label_key)}</span></a>
         {/snippet}
       </Sidebar.MenuButton>
     </Sidebar.MenuItem>
+  {:else}
+    <Sidebar.MenuSubItem>
+      <Sidebar.MenuSubButton isActive={isLinkActive(item.href)}>
+        {#snippet child({ props })}
+          <a {...props} href={resolve(item.href as '/')}>{#if item.icon}<DynamicIcon name={item.icon} size={16} />{/if}<span>{$t(item.label_key)}</span></a>
+        {/snippet}
+      </Sidebar.MenuSubButton>
+    </Sidebar.MenuSubItem>
   {/if}
 {/snippet}

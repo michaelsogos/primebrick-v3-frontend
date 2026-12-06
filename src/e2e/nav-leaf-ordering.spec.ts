@@ -81,7 +81,7 @@ test.describe("nav leaf ordering — pinned + alphabetical + recursive structura
     await openCrmLauncher(page);
     const settingsGroup = launcherRows(page, 1).filter({ hasText: "Impostazioni" });
     await expect(settingsGroup, "CRM exposes exactly one settings group").toHaveCount(1, { timeout: WAIT_BUDGET_MS });
-    await settingsGroup.first().hover();
+    await settingsGroup.first().click();
     const settingsRows = launcherRows(page, 2);
     await expect(settingsRows.first(), "settings children render in the next cascade column").toBeVisible({ timeout: WAIT_BUDGET_MS });
     expect(await rowTexts(settingsRows), "settings keeps Enumeratori first and Sequenze structurally last").toEqual([
@@ -130,10 +130,10 @@ test.describe("nav leaf ordering — pinned + alphabetical + recursive structura
     expect(sidebarDictLabels.length, "the sidebar exposes the terminal dict leaves").toBeGreaterThan(5);
 
     await openCrmLauncher(page);
-    await launcherRows(page, 1).filter({ hasText: "Impostazioni" }).first().hover();
+    await launcherRows(page, 1).filter({ hasText: "Impostazioni" }).first().click();
     const enumGroup = launcherRows(page, 2).filter({ hasText: "Enumeratori" });
     await expect(enumGroup, "settings exposes the recursive Enumeratori group").toHaveCount(1, { timeout: WAIT_BUDGET_MS });
-    await enumGroup.first().hover();
+    await enumGroup.first().click();
     const enumRows = launcherRows(page, 3);
     await expect(enumRows.first(), "Enumeratori terminal leaves render in the recursive cascade").toBeVisible({ timeout: WAIT_BUDGET_MS });
     expect(await rowTexts(enumRows), "launcher and sidebar expose the same terminal ordering").toEqual(sidebarDictLabels);

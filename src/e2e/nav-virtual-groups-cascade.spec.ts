@@ -463,6 +463,15 @@ test("breadcrumb and sidebar follow the recursive virtual-group path", async ({ 
 
   await expect(page.getByTestId("page-header").getByRole("heading", { name: "Tipi cliente", exact: true }), "dict page title uses the entity display name").toBeVisible({ timeout: WAIT_BUDGET_MS });
 
+  await test.info().attach("recursive-breadcrumb-end-user-visual-evidence", {
+    body: await page.getByTestId("page-header").screenshot(),
+    contentType: "image/png",
+  });
+  await test.info().attach("recursive-sidebar-end-user-visual-evidence", {
+    body: await sidebar.screenshot(),
+    contentType: "image/png",
+  });
+
   await segmentButtons.nth(1).click();
   const menu = page.locator('[data-slot="dropdown-menu-content"]').last();
   await expect(menu, "Impostazioni sibling menu opens").toBeVisible({ timeout: WAIT_BUDGET_MS });

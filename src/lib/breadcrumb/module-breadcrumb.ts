@@ -1,102 +1,65 @@
 import type { AppBreadcrumbSegment } from './types';
-import { flattenNavLeaves } from '@primebrick/core';
-import { defaultLeafHref, shellNav } from '$lib/shell/modules-shell.svelte';
+import { defaultNavLeaf, isNavGroup, type ModuleNavNode } from '@primebrick/core';
+import { shellNav } from '$lib/shell/modules-shell.svelte';
 import { resolveModuleLabel } from '$lib/shell/module-label';
-// Nav-leaf icons arrive materialized in the discovery payload (authored or
-// kind-defaulted at emission) — the breadcrumb reads them plainly.
+import { findNavPathForRoute, projectShellNav } from '$lib/shell/nav-paths';
+import type { RootProjection } from '$lib/shell/nav-projection';
+
+function nodeLabel(
+  node: ModuleNavNode,
+  projection: RootProjection,
+  t: (key: string) => string,
+): string {
+  if (isNavGroup(node)) {
+    const owner = projection.owner_folders[node.id];
+    if (owner) return resolveModuleLabel(owner, t);
+  }
+  return t(node.label_key);
+}
+
+function nodeHref(node: ModuleNavNode): string | undefined {
+  return isNavGroup(node) ? defaultNavLeaf(node.children)?.href : node.href;
+}
 
 /**
- * Generic module breadcrumb segments — works for ANY module-owned page
- * (job, crm, …), not just settings.
- *
- * Returns the two mechanical middle segments of the standard breadcrumb
- * shape `{root} / {module} / {page} [/ {detail}]` (the root segment is
- * auto-prepended by `AppPageBreadcrumb`; detail pages append their own
- * trailing segment):
- *
- *   1. MODULE segment — dropdown labeled with the module's LOCALIZED
- *      display name (`service_registry.label_key` via resolveModuleLabel),
- *      listing the SIBLING modules of the same root level; each item
- *      points to that module's DEFAULT leaf WITHIN this root
- *      (`defaultLeafHref` — declared `default` flag, access-filtered
- *      server-side, first accessible leaf as fallback).
- *   2. PAGE segment — dropdown labeled with the CURRENT page's nav label
- *      (e.g. "Clienti"), listing the module's sibling pages in this root
- *      with the current one marked.
- *
- * Reads `shellNav.moduleNav` (current module's nav) and `shellNav.modules`
- * (sibling module list) — both come from the single `/modules` discovery
- * payload. Current-item detection uses LONGEST-MATCH semantics:
- * on `/crm/customers/create` the `/crm/customers` item is current — `/crm`
- * is a prefix, not a second current entry. Items are scoped to the
- * ROUTE's root (same rule as the sidebar): a module with pages under two
- * roots (crm → /crm/* + /system/crm/*) only lists the slice owned by the
- * current app level.
+ * Recursive breadcrumb segments over the same projected virtual tree consumed
+ * by the launcher. Every ancestor group and the terminal nav leaf remains a
+ * clickable sibling combo-select. Group items are hrefless in the tree; the
+ * menu item target is resolved here to that group's default visible
+ * descendant leaf after ordering/access filtering.
  */
 export function moduleBreadcrumbSegments(args: {
   pathname: string;
   t: (key: string) => string;
 }): AppBreadcrumbSegment[] {
-  const nav = shellNav.moduleNav;
-  const module = shellNav.modules.find((m) => m.id === shellNav.selectedModuleId);
   const root = shellNav.rootForRoute(args.pathname);
+  const projections = projectShellNav(shellNav.modules, args.t);
+  const projection = projections.find((candidate) => candidate.root === root);
+  if (!projection) return [];
 
-  // Leaf-only flattening is the core algebra — hrefless groups never
-  // reach segment resolution. The recursive path-resolution model
-  // (virtual-group combo-selects) is wave-4 turn w4d scope — this is the
-  // degenerate flat restoration.
-  const rootNav = flattenNavLeaves(nav?.nav ?? []).filter(
-    (i) => i.href.split('/').filter(Boolean)[0] === root
-  );
-  const hrefs = rootNav.map((i) => i.href);
-  const activeHref = hrefs
-    .filter((h) => args.pathname === h || args.pathname.startsWith(h + '/'))
-    .sort((a, b) => b.length - a.length)[0];
+  const hit = findNavPathForRoute(projection.tree, args.pathname);
+  if (!hit) return [];
 
-  const items = rootNav.map((item) => ({
-    label: args.t(item.label_key),
-    href: item.href,
-    icon: item.icon,
-    current: item.href === activeHref
-  }));
-
-  const currentItem = items.find((item) => item.current);
-  const moduleLabel = resolveModuleLabel(module, args.t);
   const segments: AppBreadcrumbSegment[] = [];
-
-  // Sibling modules of this root — every level of the breadcrumb is a
-  // switcher of its own level (Finder-style, symmetric with app/page).
-  // A module without a reachable home in this root is not listed.
-  const siblings = shellNav
-    .modulesForRoot(root)
-    .map((m) => ({
-      label: resolveModuleLabel(m, args.t) || m.name,
-      href: defaultLeafHref(m, root),
-      icon: m.icon,
-      current: m.id === module?.id
-    }))
-    .filter((i): i is typeof i & { href: string } => !!i.href);
-
-  if (moduleLabel) {
+  let siblings: readonly ModuleNavNode[] = projection.tree;
+  for (const node of [...hit.ancestors, hit.leaf] as ModuleNavNode[]) {
+    const items = siblings
+      .map((sibling) => ({
+        label: nodeLabel(sibling, projection, args.t),
+        href: nodeHref(sibling),
+        icon: sibling.icon,
+        current: sibling.id === node.id,
+      }))
+      .filter((item): item is typeof item & { href: string } => !!item.href);
+    const label = nodeLabel(node, projection, args.t);
     segments.push({
       kind: 'menu',
-      label: moduleLabel,
-      icon: module?.icon,
-      menuAriaLabel: moduleLabel,
-      items: siblings.length > 0 ? siblings : [{ label: moduleLabel, href: rootNav[0]?.href ?? '/', icon: module?.icon, current: true }]
+      label,
+      icon: node.icon,
+      menuAriaLabel: label,
+      items: items.length > 0 ? items : [{ label, href: nodeHref(node) ?? '/', icon: node.icon, current: true }],
     });
-  }
-  if (items.length > 0) {
-    segments.push({
-      kind: 'menu',
-      label: currentItem?.label ?? moduleLabel,
-      icon: currentItem?.icon ?? module?.icon,
-      // Accessible name = the current page (module name lives on the
-      // module switcher — distinct aria-labels keep the two triggers
-      // addressable and truthful).
-      menuAriaLabel: currentItem?.label || moduleLabel || undefined,
-      items
-    });
+    siblings = isNavGroup(node) ? node.children : [];
   }
   return segments;
 }

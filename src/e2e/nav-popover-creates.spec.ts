@@ -43,7 +43,7 @@ test("the popover preview lists create leaves inside their assigned group — an
   const groupRows = launcherRows(page, 1);
   const customerGroup = groupRows.filter({ hasText: "Gestione Clienti" });
   await expect(customerGroup, "CRM exposes the authored customer-management group").toHaveCount(1, { timeout: WAIT_BUDGET_MS });
-  await customerGroup.first().hover();
+  await customerGroup.first().click();
   const rows = launcherRows(page, 2);
   await expect(rows.first(), "the preview lists the group leaves").toBeVisible({ timeout: WAIT_BUDGET_MS });
 
@@ -62,22 +62,27 @@ test("the popover preview lists create leaves inside their assigned group — an
   // the create page title ("New"/"Nuovo") and sits immediately BEFORE its
   // list leaf inside the assigned virtual group.
   const createIdx = labels.map((l, i) => (/^New |^Nuovo /.test(l) ? i : -1)).filter((i) => i >= 0);
-  expect(createIdx.length, "the popover lists the auto-wired create leaves").toBeGreaterThanOrEqual(3);
+  expect(createIdx.length, "the popover lists exactly the create leaves of entities that may be created — customer_consent is read/audit-only by construction").toBe(2);
   for (const i of createIdx) {
     const next = labels[i + 1] ?? "";
     expect(next, `the create at position ${i} immediately precedes its list leaf`).not.toMatch(/^New |^Nuovo /);
   }
 
   // Wired icon contract (user-ratified 2026-11-27): create pages default
-  // to file-plus. The rows render DynamicIcon — lucide stamps the name in
-  // the svg class list; the visible svg presence is the end-user truth.
-  let filePlusCount = 0;
+  // to file-plus unless an explicit authored cosmetic overrides the glyph.
+  // The rows render DynamicIcon — lucide stamps the name in the svg class
+  // list; the visible svg presence is the end-user truth.
+  const createRows = [];
   for (const r of await rows.all()) {
     const t = ((await r.textContent()) ?? "").trim();
-    if (!/^New |^Nuovo /.test(t)) continue;
-    if ((await r.locator("svg.lucide-file-plus").count()) > 0) filePlusCount++;
+    if (/^New |^Nuovo /.test(t)) createRows.push({ label: t, row: r });
   }
-  expect(filePlusCount, "every create leaf carries the wired file-plus icon").toBe(createIdx.length);
+  const customerCreate = createRows.find((x) => x.label === "Nuovo Cliente");
+  const accountCreate = createRows.find((x) => x.label === "Nuovo Account cliente");
+  expect(customerCreate, "customer create row is visible").toBeTruthy();
+  expect(accountCreate, "customer-account create row is visible").toBeTruthy();
+  expect(await customerCreate!.row.locator("svg.lucide-user-round").count(), "customer create keeps its user-ratified authored icon").toBe(1);
+  expect(await accountCreate!.row.locator("svg.lucide-file-plus").count(), "unoverridden create leaves keep the wired file-plus default").toBe(1);
 });
 
 test("recursive settings sub-nav still renders zero create leaves in the sidebar", async ({ page }) => {
