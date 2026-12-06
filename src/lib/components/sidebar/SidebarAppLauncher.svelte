@@ -265,6 +265,30 @@
     if (open && targetRows > shownRows) shownRows = targetRows;
   });
 
+  /** Width of exactly the latest three rendered columns. Column widths stay
+   *  content-first; this viewport cap is what makes depth-4+ scroll instead
+   *  of silently becoming a four-column popover. */
+  let columnViewportWidth = $state<number | null>(null);
+  $effect(() => {
+    columns;
+    if (!open || !panelEl) {
+      columnViewportWidth = null;
+      return;
+    }
+    void tick().then(() => {
+      if (!panelEl) return;
+      const widths = [...panelEl.querySelectorAll<HTMLElement>('[data-launcher-col]')].map(
+        (el) => el.getBoundingClientRect().width,
+      );
+      if (widths.length <= 3) {
+        columnViewportWidth = null;
+        return;
+      }
+      const latestThree = widths.slice(-3).reduce((sum, width) => sum + width, 0);
+      columnViewportWidth = Math.ceil(latestThree + 4);
+    });
+  });
+
   function firstSegment(href: string): string {
     return href.split('/').filter(Boolean)[0] ?? '';
   }
@@ -290,14 +314,23 @@
     });
   }
 
+  function scrollDeepestColumnIntoView() {
+    void tick().then(() => {
+      const deepest = columns.at(-1)?.index ?? 0;
+      panelEl
+        ?.querySelector<HTMLElement>('[data-launcher-col="' + deepest + '"]')
+        ?.scrollIntoView({ block: 'nearest', inline: 'end' });
+    });
+  }
+
   /** Row SELECTED (tap/click/focus/hover) — descends into the recursive
    *  cascade, never navigates by itself. */
   function selectApp(root: string) {
     previewRoot = root;
-    selPathIds = [];
+    selPathIds = root === FAVORITES_ROOT ? [] : selectionPathIdsForRoot(root);
     previewFavGroupId = null;
     if (root !== FAVORITES_ROOT) ensureRootData(root);
-    scrollColumnIntoView(1);
+    scrollDeepestColumnIntoView();
   }
 
   function selectNodeAt(col: number, node: CascadeNode) {
@@ -309,6 +342,18 @@
       if (owner) ensureModuleData(owner);
       scrollColumnIntoView(col + 1);
     }
+  }
+
+  function defaultPathIdsForRoot(root: string): string[] {
+    return defaultChain(cascadeTreeForRoot(root, showAll)).chain.map((node) => node.id);
+  }
+
+  function selectionPathIdsForRoot(root: string): string[] {
+    if (root === currentRoot) {
+      const current = pathIdsForHref(root, page.url.pathname);
+      if (current.length > 0) return current;
+    }
+    return defaultPathIdsForRoot(root);
   }
 
   function defaultVisibleLeaf(nodes: readonly CascadeNode[]): CascadeLeaf | null {
@@ -492,7 +537,8 @@
     open = next;
     if (next) {
       previewRoot = null;
-      selPathIds = pathIdsForHref(currentRoot, page.url.pathname);
+      const currentIds = pathIdsForHref(currentRoot, page.url.pathname);
+      selPathIds = currentIds.length > 0 ? currentIds : defaultPathIdsForRoot(currentRoot);
       previewFavGroupId = null;
       hoverPath = null;
       shownRows = Math.max(ROWS_MIN, targetRows);
@@ -500,6 +546,7 @@
       void tick().then(() => {
         const idx = displayRoots.findIndex((d) => d.root === currentRoot);
         if (idx >= 0) focusRow(0, idx);
+        scrollDeepestColumnIntoView();
       });
     }
   }
@@ -514,7 +561,7 @@
   const triggerLabel = $derived(`${appLabel} / ${moduleLabel}`);
 
   const rowBase =
-    'flex h-11 w-full cursor-pointer items-center gap-2 rounded-md border border-transparent px-2 text-left text-sm outline-hidden select-none touch-manipulation focus-visible:ring-2 focus-visible:ring-ring';
+    'flex h-11 w-max min-w-full max-w-full cursor-pointer items-center gap-2 rounded-md border border-transparent px-2 text-left text-sm outline-hidden select-none touch-manipulation focus-visible:ring-2 focus-visible:ring-ring';
   const ctaBtn =
     'ms-auto flex size-9 shrink-0 items-center justify-center rounded-md text-muted-foreground outline-hidden hover:bg-sidebar-accent hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring';
   const externalLinkPaths = GRADIENT_ICON_PATHS.external_link;
@@ -566,15 +613,16 @@
         <div
           bind:this={panelEl}
           role="presentation"
-          class="flex max-w-[39rem] divide-x divide-border overflow-x-auto"
+          class="flex max-w-[75vw] divide-x divide-border overflow-x-auto"
           style:height={`${shownRows * ROW_HEIGHT_REM}rem`}
+          style:max-width={columnViewportWidth === null ? null : `${columnViewportWidth}px`}
           style:transition="height 200ms ease-out"
           onmouseleave={() => (hoverPath = null)}
         >
           {#each columns as column (column.index)}
             {#if column.kind === 'roots'}
               <div
-                class="flex w-48 shrink-0 flex-col overflow-y-auto p-1"
+                class="flex w-max min-w-48 max-w-[25vw] shrink-0 flex-col overflow-y-auto p-1"
                 role="listbox"
                 aria-label={$t('app.nav.root_level')}
                 data-launcher-col="0"
@@ -641,7 +689,7 @@
               </div>
             {:else if column.kind === 'nodes'}
               <div
-                class="flex w-52 shrink-0 flex-col overflow-y-auto p-1"
+                class="flex w-max min-w-52 max-w-[25vw] shrink-0 flex-col overflow-y-auto p-1"
                 role="listbox"
                 aria-label={column.index === 1 ? $t('app.nav.module') : $t('app.nav.links')}
                 data-launcher-col={column.index}
@@ -669,7 +717,6 @@
                       trackFocus(column.index, i);
                       selectNodeAt(column.index, node);
                     }}
-                    onmouseenter={() => selectNodeAt(column.index, node)}
                     onclick={() => {
                       if (isCascadeGroup(node)) selectNodeAt(column.index, node);
                       else void activateNode(node);
@@ -709,7 +756,7 @@
               </div>
             {:else if column.kind === 'favorite-groups'}
               <div
-                class="flex w-52 shrink-0 flex-col overflow-y-auto p-1"
+                class="flex w-max min-w-52 max-w-[25vw] shrink-0 flex-col overflow-y-auto p-1"
                 role="listbox"
                 aria-label={$t('app.favorites.title')}
                 data-launcher-col={column.index}
@@ -732,7 +779,6 @@
                       previewFavGroupId = g.m.id;
                     }}
                     onmouseenter={() => {
-                      previewFavGroupId = g.m.id;
                       hoverPath = {
                         label: `${$t('app.favorites.title')} › ${resolveModuleLabel(g.m, $t)}`,
                         href: '',
@@ -764,7 +810,7 @@
               </div>
             {:else}
               <div
-                class="flex w-52 shrink-0 flex-col overflow-y-auto p-1"
+                class="flex w-max min-w-52 max-w-[25vw] shrink-0 flex-col overflow-y-auto p-1"
                 role="listbox"
                 aria-label={$t('app.favorites.title')}
                 data-launcher-col={column.index}

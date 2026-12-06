@@ -89,13 +89,71 @@ test("CRM virtual groups replace the duplicated CRM module bucket", async ({ pag
   expect(groupLabels[groupLabels.length - 1], "settings remains last inside CRM").toContain("Impostazioni");
   expect(groupLabels, "CRM authors its default operational bucket; generic fallback is absent").not.toContain("Area operativa");
 
-  await groups.filter({ hasText: "Gestione Clienti" }).first().hover();
+  await groups.filter({ hasText: "Gestione Clienti" }).first().click();
   const leaves = launcherRows(page, 2);
   await expect(leaves.first()).toBeVisible({ timeout: WAIT_BUDGET_MS });
   const leafLabels = await rowTexts(leaves);
   expect(leafLabels[0], "create precedes list inside Gestione Clienti").toContain("Nuovo Cliente");
   expect(leafLabels[1], "list follows create inside Gestione Clienti").toContain("Lista Clienti");
-  expect(leafLabels.join("\n"), "unassigned operational leaves remain in the renamed default bucket").toContain("Accounts");
+  expect(leafLabels.join("\n"), "unassigned operational leaves remain in the renamed default bucket").toContain("Lista Account cliente");
+});
+
+test("launcher opens on the current recursive path inside an adaptive three-column viewport", async ({ page }) => {
+  await page.goto("/crm/customers", { waitUntil: "domcontentloaded" });
+  await waitHydrated(page, "/crm/customers");
+  await openLauncher(page);
+
+  await expect(launcherRows(page, 1).first(), "root children column is populated on open").toBeVisible({ timeout: WAIT_BUDGET_MS });
+  await expect(launcherRows(page, 2).filter({ hasText: "Lista Clienti" }).first(), "current leaf column is populated before any hover").toBeVisible({ timeout: WAIT_BUDGET_MS });
+
+  const groups = launcherRows(page, 1);
+  for (const label of ["Gestione Clienti", "Gestione Contatti", "Gestione Indirizzi"]) {
+    const row = groups.filter({ hasText: label }).first();
+    await expect(row).toBeVisible({ timeout: WAIT_BUDGET_MS });
+    const metrics = await row.locator("span").first().evaluate((el) => ({ client: el.clientWidth, scroll: el.scrollWidth }));
+    expect(metrics.scroll, `${label} label is not truncated`).toBeLessThanOrEqual(metrics.client + 1);
+  }
+
+  await expect(groups.filter({ hasText: "Gestione Clienti" }).first().locator("svg.lucide-users-round"), "customer management inherits the customers glyph").toHaveCount(1, { timeout: WAIT_BUDGET_MS });
+  await expect(groups.filter({ hasText: "Gestione Contatti" }).first().locator("svg.lucide-box"), "unadorned contact group uses the box convention").toHaveCount(1, { timeout: WAIT_BUDGET_MS });
+  await expect(groups.filter({ hasText: "Gestione Indirizzi" }).first().locator("svg.lucide-box"), "unadorned address group uses the box convention").toHaveCount(1, { timeout: WAIT_BUDGET_MS });
+
+  const contacts = groups.filter({ hasText: "Gestione Contatti" }).first();
+  await contacts.hover();
+  await expect(contacts, "hover alone never selects a sibling group").not.toHaveAttribute("aria-selected", "true");
+  await expect(launcherRows(page, 2).filter({ hasText: "Lista Contatti" }), "hover alone never replaces the current child column").toHaveCount(0);
+  await contacts.click();
+  await expect(contacts, "click selects the sibling group").toHaveAttribute("aria-selected", "true");
+
+  const geometry = await page.evaluate(() => {
+    const firstCol = document.querySelector('[data-launcher-col="0"]');
+    const viewport = firstCol?.parentElement;
+    const cols = [...document.querySelectorAll('[data-launcher-col]')].map((el) => el.getBoundingClientRect().width);
+    return {
+      vw: window.innerWidth,
+      viewport: viewport?.getBoundingClientRect().width ?? 0,
+      cols,
+    };
+  });
+  for (const width of geometry.cols) expect(width, "each column is capped near 25vw").toBeLessThanOrEqual(geometry.vw * 0.25 + 1);
+  expect(geometry.viewport, "columns viewport is capped near 75vw").toBeLessThanOrEqual(geometry.vw * 0.75 + 1);
+
+  await page.goto("/crm/settings/customer_types", { waitUntil: "domcontentloaded" });
+  await waitHydrated(page, "/crm/settings/customer_types");
+  await openLauncher(page);
+  await expect(launcherRows(page, 3).filter({ hasText: "Tipi cliente" }).first(), "current deep leaf is visible on open").toBeVisible({ timeout: WAIT_BUDGET_MS });
+  const deep = await page.evaluate(() => {
+    const viewport = document.querySelector('[data-launcher-col="0"]')?.parentElement;
+    const col = document.querySelector('[data-launcher-col="3"]');
+    if (!viewport || !col) return null;
+    const v = viewport.getBoundingClientRect();
+    const c = col.getBoundingClientRect();
+    return { scrollLeft: viewport.scrollLeft, left: c.left, right: c.right, viewportLeft: v.left, viewportRight: v.right };
+  });
+  expect(deep, "deep column exists").not.toBeNull();
+  expect(deep!.scrollLeft, "viewport is scrolled toward the deepest column").toBeGreaterThan(0);
+  expect(deep!.right, "deepest column right edge stays inside viewport").toBeLessThanOrEqual(deep!.viewportRight + 1);
+  expect(deep!.left, "deepest column left edge stays inside viewport").toBeGreaterThanOrEqual(deep!.viewportLeft - 1);
 });
 
 test("CRM settings expose the recursive Enumeratori cascade without moving routes", async ({ page }) => {
@@ -103,10 +161,10 @@ test("CRM settings expose the recursive Enumeratori cascade without moving route
   await waitHydrated(page, "/crm/settings/customer_types");
   const panel = await openLauncher(page);
   await launcherRows(page, 0).filter({ hasText: "CRM" }).first().click();
-  await launcherRows(page, 1).filter({ hasText: "Impostazioni" }).first().hover();
+  await launcherRows(page, 1).filter({ hasText: "Impostazioni" }).first().click();
   const settingsRows = launcherRows(page, 2);
   await expect(settingsRows.filter({ hasText: "Enumeratori" }).first()).toBeVisible({ timeout: WAIT_BUDGET_MS });
-  await settingsRows.filter({ hasText: "Enumeratori" }).first().hover();
+  await settingsRows.filter({ hasText: "Enumeratori" }).first().click();
   const enumRows = launcherRows(page, 3);
   await expect(enumRows.filter({ hasText: "Tipi cliente" }).first()).toBeVisible({ timeout: WAIT_BUDGET_MS });
   await enumRows.filter({ hasText: "Tipi cliente" }).first().click();
@@ -118,7 +176,7 @@ test("System composes owner folders and exactly one Impostazioni Globali branch"
   await page.goto("/system/job/settings/sequences", { waitUntil: "domcontentloaded" });
   await waitHydrated(page, "/system/job/settings/sequences");
   await openLauncher(page);
-  await launcherRows(page, 0).filter({ hasText: "System" }).first().click();
+  await launcherRows(page, 0).filter({ hasText: "Sistema" }).first().click();
   const owners = launcherRows(page, 1);
   await expect(owners.first()).toBeVisible({ timeout: WAIT_BUDGET_MS });
   const labels = await rowTexts(owners);
@@ -126,10 +184,16 @@ test("System composes owner folders and exactly one Impostazioni Globali branch"
   expect(labels.filter((x) => x === "Impostazioni" || x === "Settings").length, "no indistinguishable repeated settings owner rows").toBe(0);
   expect(labels.join("\n")).toContain("Gestione Processi");
 
-  await owners.filter({ hasText: "Gestione Processi" }).first().hover();
+  await owners.filter({ hasText: "Gestione Comunicazioni" }).first().click();
+  const communicationLabels = await rowTexts(launcherRows(page, 2));
+  for (const rawKey of ["emailsender.email_templates.nav", "emailsender.email_templates.nav.create", "emailsender.providers.nav.create"]) {
+    expect(communicationLabels.join("\n"), "stale raw i18n keys never reach end users").not.toContain(rawKey);
+  }
+
+  await owners.filter({ hasText: "Gestione Processi" }).first().click();
   const jobRows = launcherRows(page, 2);
   await expect(jobRows.filter({ hasText: "Impostazioni" }).first()).toBeVisible({ timeout: WAIT_BUDGET_MS });
-  await jobRows.filter({ hasText: "Impostazioni" }).first().hover();
+  await jobRows.filter({ hasText: "Impostazioni" }).first().click();
   await expect(launcherRows(page, 3).filter({ hasText: "Sequenze" }).first()).toBeVisible({ timeout: WAIT_BUDGET_MS });
 });
 
@@ -160,7 +224,7 @@ test.describe("favorites reproduce full source paths", () => {
     await expect(crmRow.getByTestId("launcher-favorite-remove")).toHaveCount(0);
     await expect(panel.getByText(orphanRoute, { exact: true }), "orphan favorite stays hidden").toHaveCount(0);
 
-    await crmRow.hover();
+    await crmRow.click();
     const favoriteGroups = launcherRows(page, 2);
     const clientGroup = favoriteGroups.filter({ hasText: "Gestione Clienti" });
     const settingsGroup = favoriteGroups.filter({ hasText: "Impostazioni" });
@@ -169,14 +233,14 @@ test.describe("favorites reproduce full source paths", () => {
     await expect(clientGroup.first().getByTestId("launcher-favorite-remove")).toHaveCount(0);
     await expect(settingsGroup.first().getByTestId("launcher-favorite-remove")).toHaveCount(0);
 
-    await settingsGroup.first().hover();
+    await settingsGroup.first().click();
     const enumRows = launcherRows(page, 3);
     const enumGroup = enumRows.filter({ hasText: "Enumeratori" });
     await expect(enumGroup, "dict favorite keeps the recursive Enumeratori ancestor").toHaveCount(1, { timeout: WAIT_BUDGET_MS });
     await expect(enumGroup.first().getByTestId("launcher-favorite-remove")).toHaveCount(0);
     await expect(enumRows.filter({ hasText: "Sequenze" }), "non-favorited source siblings are not cloned into Preferiti").toHaveCount(0);
 
-    await enumGroup.first().hover();
+    await enumGroup.first().click();
     const dictLeaf = launcherRows(page, 4).filter({ hasText: "Tipi cliente" });
     await expect(dictLeaf, "terminal dict favorite leaf renders at the end of its full source path").toHaveCount(1, { timeout: WAIT_BUDGET_MS });
     await expect(dictLeaf.first().getByTestId("launcher-favorite-remove"), "remove affordance exists on the terminal favorite leaf").toHaveCount(1);
@@ -190,10 +254,10 @@ test.describe("favorites reproduce full source paths", () => {
     await launcherRows(page, 0).filter({ hasText: "Preferiti" }).first().click();
     const crmAgain = launcherRows(page, 1).filter({ hasText: "CRM" }).first();
     await expect(crmAgain).toBeVisible({ timeout: WAIT_BUDGET_MS });
-    await crmAgain.hover();
+    await crmAgain.click();
     const clientAgain = launcherRows(page, 2).filter({ hasText: "Gestione Clienti" }).first();
     await expect(clientAgain).toBeVisible({ timeout: WAIT_BUDGET_MS });
-    await clientAgain.hover();
+    await clientAgain.click();
     const operationalLeaf = launcherRows(page, 3).filter({ hasText: "Lista Clienti" });
     await expect(operationalLeaf, "terminal operational favorite leaf renders under Gestione Clienti").toHaveCount(1, { timeout: WAIT_BUDGET_MS });
     await expect(operationalLeaf.first().getByTestId("launcher-favorite-remove"), "remove affordance exists on the terminal operational leaf").toHaveCount(1);
