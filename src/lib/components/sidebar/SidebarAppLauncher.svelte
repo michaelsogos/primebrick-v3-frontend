@@ -340,11 +340,12 @@
   }
 
 
-  /** Row SELECTED (tap/click/focus/hover) — descends into the recursive
-   *  cascade, never navigates by itself. */
+  /** Row SELECTED after the popover is open — shows that root's children
+   *  only. The current-route chain is seeded exclusively by handleOpenChange;
+   *  re-selecting a root must never reapply it over manual navigation. */
   function selectApp(root: string) {
     previewRoot = root;
-    selPathIds = root === FAVORITES_ROOT ? [] : selectionPathIdsForRoot(root);
+    selPathIds = [];
     previewFavGroupId = null;
     if (root !== FAVORITES_ROOT) ensureRootData(root);
   }
@@ -361,14 +362,6 @@
 
   function defaultPathIdsForRoot(root: string): string[] {
     return defaultChain(cascadeTreeForRoot(root, showAll)).chain.map((node) => node.id);
-  }
-
-  function selectionPathIdsForRoot(root: string): string[] {
-    if (root === currentRoot) {
-      const current = pathIdsForHref(root, page.url.pathname);
-      if (current.length > 0) return current;
-    }
-    return defaultPathIdsForRoot(root);
   }
 
   function defaultVisibleLeaf(nodes: readonly CascadeNode[]): CascadeLeaf | null {
@@ -506,7 +499,7 @@
     if (!column) return;
     if (column.kind === 'roots') {
       const row = column.rows[idx];
-      if (row && !row.hidden) void activateRoot(row.root);
+      if (row && !row.hidden) selectApp(row.root);
     } else if (column.kind === 'nodes') {
       const node = column.nodes[idx];
       if (node) void activateNode(node);
@@ -546,8 +539,7 @@
   }
 
   /** Reset the cascade to the current route's real ancestor chain on every
-   *  open, then focus the current root so focus handlers do not re-dirty the
-   *  reset with stale state. */
+   *  open, then focus the current root so keyboard users start there. */
   function handleOpenChange(next: boolean) {
     open = next;
     if (next) {
@@ -663,10 +655,7 @@
                       activeApp === root && menuListSelectedSurfaceDropdownClasses,
                       d.hidden && 'opacity-50',
                     )}
-                    onfocus={() => {
-                      trackFocus(0, i);
-                      selectApp(root);
-                    }}
+                    onfocus={() => trackFocus(0, i)}
                     onmouseenter={() =>
                       (hoverPath =
                         root === FAVORITES_ROOT

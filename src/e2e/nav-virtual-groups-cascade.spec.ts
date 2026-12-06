@@ -224,6 +224,32 @@ test("CRM settings expose the recursive Enumeratori cascade without moving route
   await expect(panel).toBeHidden({ timeout: WAIT_BUDGET_MS });
 });
 
+test("post-open branch navigation never reapplies the current page path", async ({ page }) => {
+  await page.goto("/crm/settings/customer_types", { waitUntil: "domcontentloaded" });
+  await waitHydrated(page, "/crm/settings/customer_types");
+  await openLauncher(page);
+
+  await expect(launcherRows(page, 3).filter({ hasText: "Tipi cliente" }).first(), "current deep leaf is preselected only on open").toBeVisible({ timeout: WAIT_BUDGET_MS });
+
+  await launcherRows(page, 0).filter({ hasText: "CRM" }).first().click();
+  await expect(launcherRows(page, 1).filter({ hasText: "Impostazioni" }).first(), "root click still shows CRM children").toBeVisible({ timeout: WAIT_BUDGET_MS });
+  await expect(launcherRows(page, 2), "root click collapses every deeper auto-expanded current-path column").toHaveCount(0, { timeout: WAIT_BUDGET_MS });
+  await expect(page).toHaveURL(/\/crm\/settings\/customer_types$/, { timeout: WAIT_BUDGET_MS });
+  await test.info().attach("post-open-root-click-collapsed-visual-evidence", {
+    body: await page.getByTestId("app-launcher-panel").screenshot(),
+    contentType: "image/png",
+  });
+
+  await launcherRows(page, 1).filter({ hasText: "Impostazioni" }).first().click();
+  await expect(launcherRows(page, 2).filter({ hasText: "Enumeratori" }).first(), "branch click shows its children").toBeVisible({ timeout: WAIT_BUDGET_MS });
+  await expect(launcherRows(page, 3), "branch click does not auto-expand the next current-path branch").toHaveCount(0, { timeout: WAIT_BUDGET_MS });
+  await expect(page).toHaveURL(/\/crm\/settings\/customer_types$/, { timeout: WAIT_BUDGET_MS });
+
+  await launcherRows(page, 2).filter({ hasText: "Enumeratori" }).first().click();
+  await expect(launcherRows(page, 3).filter({ hasText: "Tipi cliente" }).first(), "explicit deeper branch click shows the leaf column").toBeVisible({ timeout: WAIT_BUDGET_MS });
+  await expect(page).toHaveURL(/\/crm\/settings\/customer_types$/, { timeout: WAIT_BUDGET_MS });
+});
+
 test("System composes owner folders and exactly one Impostazioni Globali branch", async ({ page }) => {
   await page.goto("/system/job/settings/sequences", { waitUntil: "domcontentloaded" });
   await waitHydrated(page, "/system/job/settings/sequences");
