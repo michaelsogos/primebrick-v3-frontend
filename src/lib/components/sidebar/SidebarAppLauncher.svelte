@@ -578,6 +578,7 @@
     );
   });
   const triggerLabel = $derived(`${appLabel} / ${contextLabel}`);
+  const triggerSeparator = ' / ';
 
   const rowBase =
     'flex h-11 w-max min-w-full max-w-full cursor-pointer items-center gap-2 rounded-md border border-transparent px-2 text-left text-sm outline-hidden select-none touch-manipulation focus-visible:ring-2 focus-visible:ring-ring';
@@ -603,7 +604,7 @@
           >
             <div
               class="flex size-8 shrink-0 items-center justify-center rounded-md border border-sidebar-border bg-sidebar text-sidebar-foreground"
-            ><DynamicIcon name={APP_ROOT_ICON} size={18} /></div>{#if !collapsed}<div class="grid min-w-0 flex-1 text-left leading-tight"><span class="truncate text-sm font-semibold">{triggerLabel}</span></div><ChevronsUpDown class="ms-auto size-4 shrink-0 opacity-70" aria-hidden="true" />{/if}
+            ><DynamicIcon name={APP_ROOT_ICON} size={18} /></div>{#if !collapsed}<div class="flex min-w-0 flex-1 items-center text-left leading-tight"><span data-testid="app-launcher-trigger-root" class="min-w-0 truncate text-sm font-semibold [direction:rtl]">{appLabel}</span><span class="shrink-0 whitespace-pre text-sm font-semibold">{triggerSeparator}</span><span data-testid="app-launcher-trigger-context" class="shrink-0 truncate text-sm font-semibold">{contextLabel}</span></div><ChevronsUpDown class="ms-auto size-4 shrink-0 opacity-70" aria-hidden="true" />{/if}
           </Sidebar.MenuButton>
         {/snippet}
       </Popover.Trigger>
