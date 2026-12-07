@@ -139,3 +139,54 @@ test('collapsed launcher trigger carries no leftover border chrome', async ({ pa
   const borderWidth = await trigger.evaluate((el) => getComputedStyle(el).borderLeftWidth);
   expect(parseFloat(borderWidth), 'trigger button border is removed in collapsed').toBe(0);
 });
+
+test("search-in panel separator renders the muted gradient with symmetric inset", async ({ page }) => {
+  await boot(page, { width: 1440, height: 900, path: "/crm/customers" });
+  await expect(page.locator("table tbody tr").first()).toBeVisible({ timeout: WAIT_BUDGET_MS });
+
+  await page.getByTestId("entity-search-scope").click();
+  await expect(page.getByTestId("search-in-all")).toBeVisible({ timeout: WAIT_BUDGET_MS });
+
+  // end-user contract: inside overlay surfaces (menus/panels/dialogs) the
+  // divider is the muted greyscale gradient — never a flat grey line
+  const panel = page.getByTestId('search-in-all').locator('xpath=..');
+  const separator = panel.locator("[data-divider][data-tone='muted']").first();
+  await expect(separator, "search-in separator is the canonical muted Divider").toBeVisible({ timeout: WAIT_BUDGET_MS });
+  await expectGradientDivider(separator, "search-in panel separator");
+});
+
+test("rfc error dialog separator renders the muted gradient", async ({ page }) => {
+  await boot(page, { width: 1440, height: 900, path: "/crm/customers" });
+
+  // intercept the refresh with a rich RFC7807 error — everything downstream
+  // is the real production pipeline (notification → panel → details dialog)
+  await page.route("**/svc/crm/api/v1/**", (route) => {
+    route.fulfill({
+      status: 500,
+      contentType: "application/problem+json",
+      body: JSON.stringify({
+        type: "https://primebrick.dev/problems/internal-error",
+        title: "Internal Server Error",
+        status: 500,
+        detail: "Query execution failed: connection timed out",
+        instance: "/svc/crm/api/v1/entities/customer/list",
+        error_code: "DB_REPLICA_TIMEOUT",
+        extra: { trace_id: "trc-demo", replica: "pg-read-2" },
+      }),
+    });
+  });
+  const refresh = page.locator("button").filter({ hasText: /aggiorna|refresh/i }).first();
+  await refresh.click();
+
+  const errorsButton = page.locator("button[title]").filter({ has: page.locator("svg.lucide-triangle-alert") }).first();
+  await errorsButton.click();
+  const detailsButton = page.locator("button").filter({ hasText: /dettagli|details/i }).first();
+  await expect(detailsButton).toBeVisible({ timeout: WAIT_BUDGET_MS });
+  await detailsButton.click();
+
+  const dialog = page.locator("[data-slot='dialog-content'], [role='dialog']").last();
+  await expect(dialog, "rfc error dialog is open").toBeVisible({ timeout: WAIT_BUDGET_MS });
+  const separator = dialog.locator("[data-divider][data-tone='muted']").first();
+  await expect(separator, "error dialog separator is the canonical muted Divider").toBeVisible({ timeout: WAIT_BUDGET_MS });
+  await expectGradientDivider(separator, "error dialog separator");
+});

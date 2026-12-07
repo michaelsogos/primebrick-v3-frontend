@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { Checkbox, checkboxVisualOnlyClass, DynamicIcon, metaColumnIcon } from '@primebrick/ui';
+  import { Divider, Checkbox, checkboxVisualOnlyClass, DynamicIcon, metaColumnIcon } from '@primebrick/ui';
   import { t } from '$lib/i18n';
   import { SheetPanelLayout } from '@primebrick/ui';
   import SheetHeaderAction from '$lib/shell/sheets/SheetHeaderAction.svelte';
@@ -53,7 +53,7 @@
   </button>
 
   <div class="my-2">
-    <div class="h-px bg-border"></div>
+    <Divider orientation="horizontal" tone="muted" class="mx-2" />
   </div>
 
   {#each searchableColumns as col (col.key)}

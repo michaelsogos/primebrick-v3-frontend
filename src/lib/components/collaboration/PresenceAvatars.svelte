@@ -32,6 +32,7 @@
   import { t } from '$lib/i18n';
   import type { PresenceEntry } from '@primebrick/ui';
   import { untrack } from 'svelte';
+  import { Divider } from '@primebrick/ui';
 
   let { entity, uuid }: { entity: string; uuid: string } = $props();
 
@@ -128,10 +129,12 @@
       {@const ring = presenceRing(entry, now, channel.mountedAt)}
       {@const style = avatarStyle(entry)}
       {#if i === firstEditingIndex && i > 0}
-        <div
-          class="mx-1.5 h-4 w-px shrink-0 bg-border"
+        <Divider
+          orientation="vertical"
+          tone="primary"
+          class="mx-1.5 h-4"
           data-testid="presence-edit-divider"
-        ></div>
+        />
       {/if}
       <div
         class={cn(
