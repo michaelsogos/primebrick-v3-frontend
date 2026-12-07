@@ -73,7 +73,7 @@
             data-testid="sidebar-org-switcher-trigger"
           >
             <div
-              class="flex size-8 shrink-0 items-center justify-center rounded-md border border-sidebar-border bg-sidebar text-sidebar-foreground"
+              class="flex size-full shrink-0 items-center justify-center rounded-md border border-sidebar-border bg-sidebar text-sidebar-foreground"
             >
               {#if selectedOrg?.avatar}
                 <Avatar class="size-8 rounded-md">
