@@ -254,6 +254,69 @@ test("expanded org popover exposes the same unified anatomy", async ({ page }) =
   await expect(firstItem.locator("img, svg").first(), "expanded first tile uses the same large size").toHaveCSS("width", "32px", { timeout: WAIT_BUDGET_MS });
 });
 
+test("collapsed profile popover overlaps the hexagon pixel-perfect with unified anatomy", async ({ page }) => {
+  await boot(page, { width: 1024, height: 550, path: "/crm/customers" });
+  expectCollapsed(await sidebarMetrics(page));
+
+  const profileTrigger = page.getByTestId("sidebar-profile-menu-trigger");
+  await expect(profileTrigger, "profile trigger is visible in the collapsed rail").toBeVisible({ timeout: WAIT_BUDGET_MS });
+  const railHex = profileTrigger.getByTestId("sidebar-profile-trigger-avatar");
+  const railHexBox = await railHex.boundingBox();
+  expect(railHexBox, "rail exposes the profile hexagon").not.toBeNull();
+  await profileTrigger.click();
+
+  const menu = page.getByTestId("sidebar-profile-menu");
+  await expect(menu, "profile popover opens in collapsed mode").toBeVisible({ timeout: WAIT_BUDGET_MS });
+
+  const settingsItem = menu.getByTestId("sidebar-profile-settings-item");
+  const logoutItem = menu.getByTestId("sidebar-logout-button");
+  const identityItem = menu.getByTestId("sidebar-profile-identity-item");
+  await expect(settingsItem, "settings entry exists").toBeVisible({ timeout: WAIT_BUDGET_MS });
+  await expect(logoutItem, "logout entry exists").toBeVisible({ timeout: WAIT_BUDGET_MS });
+  await expect(identityItem, "identity entry exists").toBeVisible({ timeout: WAIT_BUDGET_MS });
+
+  const settingsBox = await settingsItem.boundingBox();
+  const logoutBox = await logoutItem.boundingBox();
+  const identityBox = await identityItem.boundingBox();
+  expect(settingsBox!.y, "settings is the first entry").toBeLessThan(logoutBox!.y);
+  expect(logoutBox!.y, "logout is the second entry").toBeLessThan(identityBox!.y);
+
+  const popHex = identityItem.getByTestId("sidebar-profile-identity-avatar");
+  const popHexBox = await popHex.boundingBox();
+  expect(popHexBox, "identity item exposes the hexagon").not.toBeNull();
+  expect(Math.abs(popHexBox!.width - railHexBox!.width), "popover hexagon is the same size as the rail hexagon").toBeLessThanOrEqual(0.5);
+  expect(Math.abs(popHexBox!.height - railHexBox!.height), "popover hexagon is the same size as the rail hexagon").toBeLessThanOrEqual(0.5);
+
+  let driftX = Number.NaN;
+  let driftY = Number.NaN;
+  await expect(async () => {
+    const box = await popHex.boundingBox();
+    expect(box).not.toBeNull();
+    driftX = box!.x + box!.width / 2 - (railHexBox!.x + railHexBox!.width / 2);
+    driftY = box!.y + box!.height / 2 - (railHexBox!.y + railHexBox!.height / 2);
+    expect(Math.max(Math.abs(driftX), Math.abs(driftY)), "drift x=" + driftX.toFixed(3) + " y=" + driftY.toFixed(3)).toBeLessThanOrEqual(0.5);
+  }, "identity hexagon overlaps the rail hexagon pixel-perfect after floating-ui settles").toPass({ timeout: WAIT_BUDGET_MS });
+
+  await test.info().attach("profile-overlay-visual-evidence", {
+    body: await page.screenshot(),
+    contentType: "image/png",
+  });
+});
+
+test("expanded profile popover exposes the same unified anatomy", async ({ page }) => {
+  await boot(page, { width: 1440, height: 900, path: "/crm/customers" });
+  expectExpanded(await sidebarMetrics(page));
+
+  await page.getByTestId("sidebar-profile-menu-trigger").click();
+  const menu = page.getByTestId("sidebar-profile-menu");
+  await expect(menu, "profile popover opens in expanded mode").toBeVisible({ timeout: WAIT_BUDGET_MS });
+  const identityItem = menu.getByTestId("sidebar-profile-identity-item");
+  await expect(identityItem, "expanded shows the same identity-last anatomy").toBeVisible({ timeout: WAIT_BUDGET_MS });
+  const settingsBox = await menu.getByTestId("sidebar-profile-settings-item").boundingBox();
+  const identityBox = await identityItem.boundingBox();
+  expect(settingsBox!.y, "settings stays first in expanded too").toBeLessThan(identityBox!.y);
+});
+
 test("org and app special overlays remain usable and open over the collapsed rail", async ({ page }) => {
   await boot(page, { width: 1024, height: 550, path: "/crm/customers" });
   expectCollapsed(await sidebarMetrics(page));
