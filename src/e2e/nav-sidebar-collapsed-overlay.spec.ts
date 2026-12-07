@@ -297,6 +297,12 @@ test("collapsed profile popover overlaps the hexagon pixel-perfect with unified 
     expect(Math.max(Math.abs(driftX), Math.abs(driftY)), "drift x=" + driftX.toFixed(3) + " y=" + driftY.toFixed(3)).toBeLessThanOrEqual(0.5);
   }, "identity hexagon overlaps the rail hexagon pixel-perfect after floating-ui settles").toPass({ timeout: WAIT_BUDGET_MS });
 
+
+  const panelBox = await menu.boundingBox();
+  const hexAfter = await popHex.boundingBox();
+  expect(panelBox).not.toBeNull();
+  const bottomGap = panelBox!.y + panelBox!.height - (hexAfter!.y + hexAfter!.height);
+  expect(bottomGap, "the panel keeps standard menu padding below the identity row — not glued").toBeGreaterThanOrEqual(4);
   await test.info().attach("profile-overlay-visual-evidence", {
     body: await page.screenshot(),
     contentType: "image/png",

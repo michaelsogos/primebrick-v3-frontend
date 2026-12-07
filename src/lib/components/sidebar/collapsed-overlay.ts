@@ -61,12 +61,12 @@ export const COLLAPSED_ORG_SIDE_OFFSET = COLLAPSED_OVERLAY_SIDE_OFFSET;
 
 /**
  * Profile-overlay vertical compensation for bottom alignment. The identity
- * row is flush with the panel bottom (pb-0/py-0 anatomy, hexagon pinned
+ * row is bottom-pinned (hexagon self-end, py-0) inside standard p-1 padding,
  * self-end), so the only inset below the hexagon is the panel border.
  * Measured direction: for align=end a negative alignOffset moves the panel
  * DOWN toward exact hexagon-bottom alignment — empirically verified against
  * the rail hexagon center drift in nav-sidebar-collapsed-overlay.spec.ts.
  */
-export const COLLAPSED_PROFILE_ALIGN_OFFSET = -1;
+export const COLLAPSED_PROFILE_ALIGN_OFFSET = -5;
 
 export const COLLAPSED_OVERLAY_COLLISION_PADDING = { top: -8 } as const;

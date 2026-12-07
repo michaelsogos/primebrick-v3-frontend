@@ -89,7 +89,7 @@
           align="end"
           sideOffset={collapsed ? COLLAPSED_OVERLAY_SIDE_OFFSET : 4}
           alignOffset={collapsed ? COLLAPSED_PROFILE_ALIGN_OFFSET : undefined}
-          class="w-64 p-1 pb-0"
+          class="w-64 p-1"
           style={collapsed ? COLLAPSED_OVERLAY_STYLE : undefined}
           data-testid="sidebar-profile-menu"
         >
