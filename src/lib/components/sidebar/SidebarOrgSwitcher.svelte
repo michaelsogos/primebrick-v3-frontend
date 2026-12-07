@@ -1,7 +1,7 @@
 <script lang="ts">
   import { createLogger } from '$lib/observability/logger';
   const logger = createLogger('SidebarOrgSwitcher');
-  import { Popover } from '@primebrick/ui';
+  import { Divider, Popover } from '@primebrick/ui';
   import * as Sidebar from '$lib/components/ui/sidebar';
   import { Avatar, AvatarFallback } from '$lib/components/ui/avatar';
   import { t } from '$lib/i18n';
@@ -120,7 +120,7 @@
             </div>
             <span class="min-w-0 flex-1 truncate text-sm font-semibold">{selectedOrg.display_name}</span>
           </div>
-          <div data-slot="dropdown-menu-separator" class="bg-border -mx-1 my-1 h-px"></div>
+          <Divider orientation="horizontal" tone="muted" class="-mx-1 my-1" />
         {/if}
         {#each restOrgs as org (org.idp_code)}
           <button

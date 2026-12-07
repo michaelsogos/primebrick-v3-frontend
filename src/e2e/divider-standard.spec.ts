@@ -45,3 +45,12 @@ test("collapsed rail group dividers render the branded gradient", async ({ page 
   await expect(divider, "rail group divider is present").toBeVisible({ timeout: WAIT_BUDGET_MS });
   await expectGradientDivider(divider, "rail group divider");
 });
+
+test("org popover menu separator renders the muted gradient", async ({ page }) => {
+  await boot(page, { width: 1440, height: 900, path: "/crm/customers" });
+
+  await page.getByTestId("sidebar-org-switcher-trigger").click();
+  const separator = page.locator("[data-divider][data-tone='muted']").first();
+  await expect(separator, "org popover separator is the canonical muted Divider").toBeVisible({ timeout: WAIT_BUDGET_MS });
+  await expectGradientDivider(separator, "org popover separator");
+});
