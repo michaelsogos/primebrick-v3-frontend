@@ -54,9 +54,9 @@ export const COLLAPSED_OVERLAY_STYLE = 'animation: none';
  * therefore flush-anatomy at the panel top (py-0 row) — exactly how the
  * row sits in the rail column — while the panel keeps the STANDARD uniform
  * padding (arch law: no special padding, compensation lives here):
- * inset above the tile = border 1px + panel padding 4px ⇒ compensation -5.
+ * inset above the tile = border 1px + panel padding 4px + row padding 6px ⇒ compensation -11 (same derivation as the profile overlay — the uniform-rhythm rows converge to one anatomy).
  */
-export const COLLAPSED_ORG_ALIGN_OFFSET = -5;
+export const COLLAPSED_ORG_ALIGN_OFFSET = -11;
 
 export const COLLAPSED_ORG_SIDE_OFFSET = COLLAPSED_OVERLAY_SIDE_OFFSET;
 

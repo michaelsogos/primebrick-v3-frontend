@@ -106,7 +106,7 @@
              p-1 + item px-1 = 8px inset, the same x the rail tile has) — this is
              what makes the collapsed overlay pixel-perfect by construction. -->
         {#if selectedOrg}
-          <div class="flex cursor-default items-center gap-2 rounded-md px-1 py-0" data-testid="sidebar-org-switcher-selected-item">
+          <div class="flex cursor-default items-center gap-2 rounded-md px-1 py-1.5" data-testid="sidebar-org-switcher-selected-item">
             <div
               data-testid="sidebar-org-switcher-tile" class="flex size-8 shrink-0 items-center justify-center rounded-md border border-sidebar-border bg-sidebar text-sidebar-foreground"
             >
