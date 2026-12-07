@@ -40,6 +40,12 @@ test("hovering a collapsed rail leaf opens the self popover with the full untrun
   const truncation = await labelSpan.evaluate((el) => ({ scroll: el.scrollWidth, client: el.clientWidth }));
   expect(truncation.scroll, "label renders untruncated — no ellipsing of any kind").toBeLessThanOrEqual(truncation.client + 1);
 
+  // Surface standard: the leaf popover IS the same surface as the submenu
+  // overlay — fixed w-64 replicated-column width, never adaptive width.
+  const popBox = await popover.boundingBox();
+  expect(popBox).not.toBeNull();
+  expect(Math.round(popBox!.width), 'leaf popover carries the standard overlay width (w-64 = 256px), same surface as the submenu').toBe(256);
+
   // Pixel-perfect overlap: the repeated row icon sits exactly on the rail
   // leaf icon — poll until geometry settles (animation is suppressed by
   // contract but floating-ui placement resolves async).

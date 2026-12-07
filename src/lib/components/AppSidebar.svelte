@@ -305,7 +305,7 @@
             align="start"
             alignOffset={COLLAPSED_OVERLAY_ALIGN_OFFSET}
             sideOffset={COLLAPSED_OVERLAY_SIDE_OFFSET}
-            class="w-max max-w-80 p-0"
+            class={`${COLLAPSED_OVERLAY_WIDTH_CLASS} p-0`}
             style={COLLAPSED_OVERLAY_STYLE}
             data-testid="sidebar-collapsed-leaf-popover"
             onmouseenter={() => cancelLeafPopoverClose()}
@@ -314,7 +314,7 @@
             <div class="p-2">
               <Sidebar.Menu>
                 <Sidebar.MenuItem>
-                  <Sidebar.MenuButton isActive={isLinkActive(item.href)} class="w-max [&>span:last-child]:whitespace-nowrap">
+                  <Sidebar.MenuButton isActive={isLinkActive(item.href)}>
                     {#snippet child({ props })}
                       <a {...props} href={resolve(item.href as '/')} data-testid="sidebar-collapsed-leaf-popover-row">{#if item.icon}<DynamicIcon name={item.icon} size={16} />{/if}<span>{$t(item.label_key)}</span></a>
                     {/snippet}
