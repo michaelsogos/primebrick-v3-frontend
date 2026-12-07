@@ -277,7 +277,9 @@ test("org and app special overlays remain usable and open over the collapsed rai
   await page.getByTestId("app-launcher-trigger").click();
   const appPanel = page.getByTestId("app-launcher-panel");
   await expect(appPanel, "app selector keeps its special Finder cascade").toBeVisible({ timeout: WAIT_BUDGET_MS });
-  await expectLeftEdgeAligned(page, appPanel, "app cascade starts exactly over the rail");
+  const appPanelBox = await appPanel.boundingBox();
+  expect(appPanelBox, "app cascade panel is measurable").not.toBeNull();
+  expect(appPanelBox!.x, "app cascade is detached like the profile popover — it must not overlap the rail").toBeGreaterThanOrEqual(48);
   expectCollapsed(await sidebarMetrics(page));
 
   await test.info().attach("sidebar-collapsed-app-overlay-visual-evidence", {

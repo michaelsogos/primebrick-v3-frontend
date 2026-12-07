@@ -621,8 +621,7 @@
         class="w-auto max-w-none p-0"
         side="right"
         align="start"
-        sideOffset={collapsed ? -40 : 8}
-        style={collapsed ? 'animation: none' : undefined}
+        sideOffset={8}
         data-testid="app-launcher-panel"
       >
         <!-- Header anatomy is ALWAYS two lines — labels above, mono href below.
