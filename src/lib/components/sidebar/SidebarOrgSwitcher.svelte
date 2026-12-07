@@ -66,14 +66,14 @@
           <Sidebar.MenuButton
             {...props}
             size="lg"
-            class="data-[state=open]:bg-sidebar-accent data-[state=open]:text-sidebar-accent-foreground"
+            class="data-[state=open]:bg-sidebar-accent data-[state=open]:text-sidebar-accent-foreground group-data-[collapsible=icon]:border-0!"
             title={selectedOrgLabel}
             aria-label={$t('app.org.switcher_aria')}
             aria-expanded={orgMenuOpen}
             data-testid="sidebar-org-switcher-trigger"
           >
             <div
-              data-testid="sidebar-org-switcher-tile" class="flex size-full shrink-0 items-center justify-center rounded-md border border-sidebar-border bg-sidebar text-sidebar-foreground"
+              data-testid="sidebar-org-switcher-tile" class="flex size-8 shrink-0 items-center justify-center rounded-md border border-sidebar-border bg-sidebar text-sidebar-foreground"
             >
               {#if selectedOrg?.avatar}
                 <Avatar class="size-8 rounded-md">
