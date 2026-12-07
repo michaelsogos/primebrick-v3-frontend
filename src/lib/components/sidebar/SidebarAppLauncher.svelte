@@ -597,7 +597,7 @@
           <Sidebar.MenuButton
             {...props}
             size="lg"
-            class="data-[state=open]:bg-sidebar-accent data-[state=open]:text-sidebar-accent-foreground"
+            class="data-[state=open]:bg-sidebar-accent data-[state=open]:text-sidebar-accent-foreground group-data-[collapsible=icon]:border-0!"
             title={triggerLabel}
             aria-label={$t('app.nav.root_level')}
             data-testid="app-launcher-trigger"

@@ -129,3 +129,13 @@ test("collapsed rail dividers are vertically equidistant between the content abo
     expect(Math.abs(m.gap_above! - m.gap_below!), `divider equidistant — measured above=${m.gap_above} below=${m.gap_below}`).toBeLessThanOrEqual(1);
   }
 });
+
+test('collapsed launcher trigger carries no leftover border chrome', async ({ page }) => {
+  await boot(page, { width: 1024, height: 550, path: '/crm/customers' });
+  const trigger = page.getByTestId('app-launcher-trigger');
+  await expect(trigger).toBeVisible({ timeout: WAIT_BUDGET_MS });
+  // end-user contract: collapsed rail tiles render clean — the invisible
+  // button border must not steal layout or paint artifacts (org-tile law)
+  const borderWidth = await trigger.evaluate((el) => getComputedStyle(el).borderLeftWidth);
+  expect(parseFloat(borderWidth), 'trigger button border is removed in collapsed').toBe(0);
+});
