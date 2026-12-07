@@ -578,6 +578,14 @@
     );
   });
   const triggerLabel = $derived(`${appLabel} / ${contextLabel}`);
+  const triggerIcon = $derived.by(() => {
+    const firstGroup = currentNavPath?.ancestors[0];
+    if (firstGroup) {
+      const owner = currentProjection?.owner_folders[firstGroup.id];
+      return firstGroup.icon ?? owner?.icon ?? APP_ROOT_ICON;
+    }
+    return shellNav.modules.find((m) => m.id === currentModuleId)?.icon ?? APP_ROOT_ICON;
+  });
 
   const rowBase =
     'flex h-11 w-max min-w-full max-w-full cursor-pointer items-center gap-2 rounded-md border border-transparent px-2 text-left text-sm outline-hidden select-none touch-manipulation focus-visible:ring-2 focus-visible:ring-ring';
@@ -602,8 +610,10 @@
             data-testid="app-launcher-trigger"
           >
             <div
+              data-testid="app-launcher-trigger-icon"
+              data-icon-name={triggerIcon}
               class="flex size-8 shrink-0 items-center justify-center rounded-md border border-sidebar-border bg-sidebar text-sidebar-foreground"
-            ><DynamicIcon name={APP_ROOT_ICON} size={18} /></div>{#if !collapsed}<div class="grid min-w-0 flex-1 text-left leading-tight"><span data-testid="app-launcher-trigger-label" class="truncate text-left text-sm font-semibold [direction:rtl]">{triggerLabel}</span></div><ChevronsUpDown class="ms-auto size-4 shrink-0 opacity-70" aria-hidden="true" />{/if}
+            ><DynamicIcon name={triggerIcon} size={18} /></div>{#if !collapsed}<div class="grid min-w-0 flex-1 text-left leading-tight"><span data-testid="app-launcher-trigger-label" class="truncate text-left text-sm font-semibold [direction:rtl]">{triggerLabel}</span></div><ChevronsUpDown class="ms-auto size-4 shrink-0 opacity-70" aria-hidden="true" />{/if}
           </Sidebar.MenuButton>
         {/snippet}
       </Popover.Trigger>
@@ -611,7 +621,8 @@
         class="w-auto max-w-none p-0"
         side="right"
         align="start"
-        sideOffset={8}
+        sideOffset={collapsed ? -40 : 8}
+        style={collapsed ? 'animation: none' : undefined}
         data-testid="app-launcher-panel"
       >
         <!-- Header anatomy is ALWAYS two lines — labels above, mono href below.

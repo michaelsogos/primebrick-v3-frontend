@@ -59,6 +59,7 @@
             class="data-[state=open]:bg-sidebar-accent data-[state=open]:text-sidebar-accent-foreground"
             title={selectedOrgLabel}
             aria-label={$t('app.org.switcher_aria')}
+            data-testid="sidebar-org-switcher-trigger"
           >
             <div
               class="flex size-8 shrink-0 items-center justify-center rounded-md border border-sidebar-border bg-sidebar text-sidebar-foreground"
@@ -84,6 +85,9 @@
         class="w-(--bits-dropdown-menu-anchor-width) min-w-56"
         side="right"
         align="end"
+        sideOffset={collapsed ? -40 : 4}
+        style={collapsed ? 'animation: none' : undefined}
+        data-testid="sidebar-org-switcher-menu"
       >
         {#each activeOrgs as org (org.idp_code)}
           <DropdownMenu.Item

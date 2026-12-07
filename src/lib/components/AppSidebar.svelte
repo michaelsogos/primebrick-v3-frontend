@@ -1,6 +1,7 @@
 <script lang="ts">
   import { page } from '$app/state';
   import * as Sidebar from '$lib/components/ui/sidebar';
+  import { Popover } from '@primebrick/ui';
   import { t } from '$lib/i18n';
   import { shellNav } from '$lib/shell/modules-shell.svelte';
   import { flattenNavLeaves, isNavGroup, type ModuleNavLink, type ModuleNavNode } from '@primebrick/core';
@@ -34,6 +35,7 @@
   const moduleNavError = $derived(shellNav.moduleNavError);
 
   let openOverrides = $state<Record<string, boolean>>({});
+  let openCollapsedGroupId = $state<string | null>(null);
 
   function hasVisibleLeaves(node: ModuleNavNode): boolean {
     return flattenNavLeaves(isNavGroup(node) ? node.children : [node]).some((leaf) => leaf.sidebar !== false);
@@ -153,22 +155,69 @@
         {@const ItemTag = level === 1 ? Sidebar.MenuItem : Sidebar.MenuSubItem}
         <ItemTag>
           {#if level === 1}
-            <Sidebar.MenuButton>
-              {#snippet child({ props })}
-                <button
-                  {...props}
-                  type="button"
-                  aria-expanded={open}
-                  data-testid="sidebar-nav-group-item"
-                  data-node-id={node.id}
-                  onclick={() => toggleGroup(node.id)}
+            {#if collapsed}
+              <Popover.Root
+                open={openCollapsedGroupId === node.id}
+                onOpenChange={(next) => {
+                  openCollapsedGroupId = next ? node.id : null;
+                }}
+              >
+                <Popover.Trigger>
+                  {#snippet child({ props })}
+                    <Sidebar.MenuButton
+                      {...props}
+                      aria-expanded={openCollapsedGroupId === node.id}
+                      data-testid="sidebar-nav-group-item"
+                      data-node-id={node.id}
+                    >
+                      {#if node.icon}<DynamicIcon name={node.icon} size={16} />{/if}
+                      <span>{$t(node.label_key)}</span>
+                      <ChevronDown class={cnChevron(openCollapsedGroupId === node.id)} aria-hidden="true" />
+                    </Sidebar.MenuButton>
+                  {/snippet}
+                </Popover.Trigger>
+                <Popover.Content
+                  side="right"
+                  align="start"
+                  alignOffset={-8}
+                  sideOffset={-40}
+                  class="w-64 rounded-l-none border-l-0 p-0"
+                  style="animation: none"
+                  data-testid="sidebar-collapsed-nav-popover"
                 >
-                  {#if node.icon}<DynamicIcon name={node.icon} size={16} />{/if}
-                  <span>{$t(node.label_key)}</span>
-                  <ChevronDown class={cnChevron(open)} aria-hidden="true" />
-                </button>
-              {/snippet}
-            </Sidebar.MenuButton>
+                  <div class="w-64 p-2">
+                    <div class="flex h-8 w-full items-center gap-2 rounded-md px-2 text-sm font-medium">
+                      {#if node.icon}
+                        <span data-testid="sidebar-collapsed-nav-popover-trigger-icon" class="flex size-4 shrink-0 items-center justify-center">
+                          <DynamicIcon name={node.icon} size={16} />
+                        </span>
+                      {/if}
+                      <span>{$t(node.label_key)}</span>
+                    </div>
+                    <Sidebar.MenuSub>
+                      {@render navNodes(node.children, level + 1)}
+                    </Sidebar.MenuSub>
+                  </div>
+                </Popover.Content>
+              </Popover.Root>
+            {:else}
+              <Sidebar.MenuButton>
+                {#snippet child({ props })}
+                  <button
+                    {...props}
+                    type="button"
+                    aria-expanded={open}
+                    data-testid="sidebar-nav-group-item"
+                    data-node-id={node.id}
+                    onclick={() => toggleGroup(node.id)}
+                  >
+                    {#if node.icon}<DynamicIcon name={node.icon} size={16} />{/if}
+                    <span>{$t(node.label_key)}</span>
+                    <ChevronDown class={cnChevron(open)} aria-hidden="true" />
+                  </button>
+                {/snippet}
+              </Sidebar.MenuButton>
+            {/if}
           {:else}
             <Sidebar.MenuSubButton>
               {#snippet child({ props })}
