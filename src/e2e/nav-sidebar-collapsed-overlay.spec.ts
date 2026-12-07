@@ -254,6 +254,34 @@ test("expanded org popover exposes the same unified anatomy", async ({ page }) =
   await expect(firstItem.locator("img, svg").first(), "expanded first tile uses the same large size").toHaveCSS("width", "32px", { timeout: WAIT_BUDGET_MS });
 });
 
+test("collapsed rail shows horizontal dividers instead of group labels", async ({ page }) => {
+  await boot(page, { width: 1024, height: 550, path: "/crm/customers" });
+  expectCollapsed(await sidebarMetrics(page));
+
+  const dividers = page.getByTestId("sidebar-group-divider");
+  await expect(dividers.first(), "collapsed rail exposes horizontal dividers in place of group labels").toBeVisible({ timeout: WAIT_BUDGET_MS });
+  const count = await dividers.count();
+  expect(count, "organizations / applications / links sections each expose a divider").toBeGreaterThanOrEqual(3);
+
+  const firstBox = await dividers.first().boundingBox();
+  expect(firstBox).not.toBeNull();
+  expect(firstBox!.height, "divider is a thin horizontal line").toBeLessThanOrEqual(2);
+  expect(firstBox!.width, "divider spans a meaningful share of the rail — measured w=" + firstBox!.width.toFixed(2) + " x=" + firstBox!.x.toFixed(2)).toBeGreaterThanOrEqual(16);
+  const centerX = firstBox!.x + firstBox!.width / 2;
+  expect(Math.abs(centerX - 24), "divider is horizontally centered in the 48px rail").toBeLessThanOrEqual(1);
+});
+
+test("expanded sidebar keeps textual group labels without dividers", async ({ page }) => {
+  await boot(page, { width: 1440, height: 900, path: "/crm/customers" });
+  expectExpanded(await sidebarMetrics(page));
+
+  const dividers = page.getByTestId("sidebar-group-divider");
+  const count = await dividers.count();
+  if (count > 0) {
+    await expect(dividers.first(), "expanded mode never shows the collapsed dividers").toBeHidden({ timeout: WAIT_BUDGET_MS });
+  }
+});
+
 test("collapsed profile popover overlaps the hexagon pixel-perfect with unified anatomy", async ({ page }) => {
   await boot(page, { width: 1024, height: 550, path: "/crm/customers" });
   expectCollapsed(await sidebarMetrics(page));
