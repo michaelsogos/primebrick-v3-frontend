@@ -191,7 +191,7 @@ test("collapsed org popover is the unified pixel-perfect overlay", async ({ page
 
   const orgTrigger = page.getByTestId("sidebar-org-switcher-trigger");
   await expect(orgTrigger, "org selector trigger is visible in the collapsed rail").toBeVisible({ timeout: WAIT_BUDGET_MS });
-  const railTile = orgTrigger.locator("img, svg").first();
+  const railTile = orgTrigger.getByTestId("sidebar-org-switcher-tile").first();
   const railTileBox = await railTile.boundingBox();
   expect(railTileBox, "rail exposes the selected org tile").not.toBeNull();
   await orgTrigger.click();
@@ -203,9 +203,13 @@ test("collapsed org popover is the unified pixel-perfect overlay", async ({ page
   await expect(firstItem, "the selected org is always the first item").toBeVisible({ timeout: WAIT_BUDGET_MS });
   await expect(firstItem, "the first item carries the selected org identity").toContainText("ACME", { timeout: WAIT_BUDGET_MS });
 
-  const firstTile = firstItem.locator("img, svg").first();
+  const firstTile = firstItem.getByTestId("sidebar-org-switcher-tile").first();
   const firstTileBox = await firstTile.boundingBox();
   expect(firstTileBox, "first item exposes the org tile").not.toBeNull();
+  expect(Math.abs(railTileBox!.width - 32), "rail tile renders at the canonical 32px tile size").toBeLessThanOrEqual(0.5);
+  expect(Math.abs(railTileBox!.height - 32), "rail tile renders at the canonical 32px tile size").toBeLessThanOrEqual(0.5);
+  expect(Math.abs(firstTileBox!.width - railTileBox!.width), "popover tile is the same size as the rail tile — no per-side divergence").toBeLessThanOrEqual(0.5);
+  expect(Math.abs(firstTileBox!.height - railTileBox!.height), "popover tile is the same size as the rail tile — no per-side divergence").toBeLessThanOrEqual(0.5);
   expect(Math.abs(firstTileBox!.width - 32), "first item tile is as large as the sidebar tile (subpixel noise floor)").toBeLessThanOrEqual(0.5);
   expect(Math.abs(firstTileBox!.height - 32), "first item tile is as large as the sidebar tile (subpixel noise floor)").toBeLessThanOrEqual(0.5);
 

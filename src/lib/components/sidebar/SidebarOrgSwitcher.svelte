@@ -73,7 +73,7 @@
             data-testid="sidebar-org-switcher-trigger"
           >
             <div
-              class="flex size-full shrink-0 items-center justify-center rounded-md border border-sidebar-border bg-sidebar text-sidebar-foreground"
+              data-testid="sidebar-org-switcher-tile" class="flex size-full shrink-0 items-center justify-center rounded-md border border-sidebar-border bg-sidebar text-sidebar-foreground"
             >
               {#if selectedOrg?.avatar}
                 <Avatar class="size-8 rounded-md">
@@ -108,7 +108,7 @@
         {#if selectedOrg}
           <div class="flex cursor-default items-center gap-2 rounded-md px-1 py-0" data-testid="sidebar-org-switcher-selected-item">
             <div
-              class="flex size-8 shrink-0 items-center justify-center rounded-md border border-sidebar-border bg-sidebar text-sidebar-foreground"
+              data-testid="sidebar-org-switcher-tile" class="flex size-8 shrink-0 items-center justify-center rounded-md border border-sidebar-border bg-sidebar text-sidebar-foreground"
             >
               {#if selectedOrg.avatar}
                 <Avatar class="size-8 rounded-md">
