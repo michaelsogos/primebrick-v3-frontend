@@ -18,9 +18,19 @@ const TRASH_RESTORE_PATHS = [
 
 // table-dictionary — the dict-kind default route icon (DEFAULT_ROUTE_ICONS
 // emits it for every dict route without an authored icon; nav leaves
-// inherit it). Authored glyph: table construction, column split at x=10.5
-// (7.5u code / 10.5u label ≈ 42/58).
-const TABLE_DICTIONARY_PATHS = ["M10.5 3v18", "M3 9h18", "M3 15h18"];
+// inherit it). Authored glyph: table construction, integer column split at x=11
+// (8u code / 10u label — the upstream-remediated T11 anatomy).
+const TABLE_DICTIONARY_PATHS = ["M11 3v18", "M3 9h18", "M3 15h18"];
+
+// folder-box — authored bottom-right composite: exact folder-clock interruption
+// + scan/file cube donor translated (+5,+4.5). These are the same baked path
+// tuples mirrored in the upstream Lucide contribution payload.
+const FOLDER_BOX_PATHS = [
+  "M7 20H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h3.9a2 2 0 0 1 1.69.9l.81 1.2a2 2 0 0 0 1.67.9H20a2 2 0 0 1 2 2",
+  "M12.264 13.752 17 16.5l4.737-2.748",
+  "M12.995 13.014A2 2 0 0012 14.744v3.516a2 2 0 00.996 1.73l3 1.74a2 2 0 002.008 0l3-1.74A2 2 0 0022 18.26v-3.517a2 2 0 00-.995-1.73l-3-1.742a2 2 0 00-1.892-.064z",
+  "M17 16.5V22",
+];
 
 describe("DynamicIcon — CUSTOM_ICONS (trash-arrow-up)", () => {
   it("renders the authored glyph with the lucide chrome contract", async () => {
@@ -53,6 +63,20 @@ describe("DynamicIcon — CUSTOM_ICONS (table-dictionary)", () => {
     expect(rect).toHaveAttribute("width", "18");
     expect(rect).toHaveAttribute("x", "3");
     expect(rect).toHaveAttribute("rx", "2");
+  });
+});
+
+describe("DynamicIcon — CUSTOM_ICONS (folder-box)", () => {
+  it("renders the approved BR100S authored glyph with the lucide chrome contract", async () => {
+    const { container } = render(DynamicIcon, { props: { name: "folder-box", size: 24 } });
+    await waitFor(() => expect(container.querySelector("svg")).toBeInTheDocument());
+    const svg = container.querySelector("svg")!;
+    expect(svg).toHaveAttribute("width", "24");
+    expect(svg).toHaveAttribute("stroke", "currentColor");
+    expect(svg).toHaveAttribute("stroke-width", "2");
+    expect(svg).toHaveAttribute("stroke-linecap", "round");
+    expect(svg).toHaveAttribute("stroke-linejoin", "round");
+    expect([...svg.querySelectorAll("path")].map((p) => p.getAttribute("d"))).toEqual(FOLDER_BOX_PATHS);
   });
 });
 
