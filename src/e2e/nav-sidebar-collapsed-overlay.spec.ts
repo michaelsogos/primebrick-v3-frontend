@@ -303,6 +303,14 @@ test("collapsed profile popover overlaps the hexagon pixel-perfect with unified 
   expect(panelBox).not.toBeNull();
   const bottomGap = panelBox!.y + panelBox!.height - (hexAfter!.y + hexAfter!.height);
   expect(bottomGap, "the panel keeps standard menu padding below the identity row — not glued").toBeGreaterThanOrEqual(4);
+
+  const settingsText = settingsItem.locator("span").first();
+  const emailText = identityItem.locator(".text-muted-foreground").first();
+  const settingsTextBox = await settingsText.boundingBox();
+  const emailTextBox = await emailText.boundingBox();
+  const gapAbove = settingsTextBox!.y - panelBox!.y;
+  const gapBelow = panelBox!.y + panelBox!.height - (emailTextBox!.y + emailTextBox!.height);
+  expect(Math.abs(gapBelow - gapAbove), "symmetric padding — gap below the identity text matches the gap above the first entry: gapAbove=" + gapAbove.toFixed(2) + " gapBelow=" + gapBelow.toFixed(2)).toBeLessThanOrEqual(1);
   await test.info().attach("profile-overlay-visual-evidence", {
     body: await page.screenshot(),
     contentType: "image/png",
