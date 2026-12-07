@@ -216,7 +216,7 @@ test("collapsed org popover is the unified pixel-perfect overlay", async ({ page
   expect(Math.abs(firstTileBox!.height - 32), "first item tile is as large as the sidebar tile (subpixel noise floor)").toBeLessThanOrEqual(0.5);
 
   await expect(
-    orgMenu.locator('[data-slot="dropdown-menu-separator"]').first(),
+    orgMenu.locator('[data-divider]').first(),
     "a divider separates the selected org from the other organizations",
   ).toBeVisible({ timeout: WAIT_BUDGET_MS });
 

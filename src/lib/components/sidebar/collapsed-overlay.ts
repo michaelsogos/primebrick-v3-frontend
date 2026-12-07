@@ -51,11 +51,12 @@ export const COLLAPSED_OVERLAY_STYLE = 'animation: none';
  * Org-selector vertical alignment. The org trigger is the first rail row, so
  * a panel-top-above-anchor alignment would require a negative panel position
  * and floating-ui clamps it at the viewport edge. The first overlay item is
- * therefore flush with the panel top (pt-0/py-0 anatomy) — exactly how the
- * row sits in the rail column — so the ideal position stays inside the
- * viewport: tile-center alignment resolves to -1px (panel border only).
+ * therefore flush-anatomy at the panel top (py-0 row) — exactly how the
+ * row sits in the rail column — while the panel keeps the STANDARD uniform
+ * padding (arch law: no special padding, compensation lives here):
+ * inset above the tile = border 1px + panel padding 4px ⇒ compensation -5.
  */
-export const COLLAPSED_ORG_ALIGN_OFFSET = -1;
+export const COLLAPSED_ORG_ALIGN_OFFSET = -5;
 
 export const COLLAPSED_ORG_SIDE_OFFSET = COLLAPSED_OVERLAY_SIDE_OFFSET;
 

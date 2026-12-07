@@ -97,7 +97,7 @@
         align={collapsed ? 'start' : 'end'}
         sideOffset={collapsed ? COLLAPSED_ORG_SIDE_OFFSET : 4}
         alignOffset={collapsed ? COLLAPSED_ORG_ALIGN_OFFSET : undefined}
-        class="w-64 p-1 pt-0"
+        class="w-64 p-1"
         style={collapsed ? COLLAPSED_OVERLAY_STYLE : undefined}
         data-testid="sidebar-org-switcher-menu"
       >
@@ -120,7 +120,7 @@
             </div>
             <span class="min-w-0 flex-1 truncate text-sm font-semibold">{selectedOrg.display_name}</span>
           </div>
-          <Divider orientation="horizontal" tone="muted" class="my-1" />
+          <Divider orientation="horizontal" tone="muted" class="my-1 mx-2" />
         {/if}
         {#each restOrgs as org (org.idp_code)}
           <button

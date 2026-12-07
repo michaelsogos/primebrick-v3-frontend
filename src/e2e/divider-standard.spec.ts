@@ -64,7 +64,7 @@ test("org popover menu separator renders the muted gradient", async ({ page }) =
     const itemBox = await item.boundingBox();
     expect(sepBox).not.toBeNull();
     expect(itemBox).not.toBeNull();
-    expect(Math.abs(sepBox!.x - itemBox!.x), "left inset aligned").toBeLessThanOrEqual(1);
-    expect(Math.abs((sepBox!.x + sepBox!.width) - (itemBox!.x + itemBox!.width)), "right inset aligned").toBeLessThanOrEqual(1);
+    expect(Math.abs((sepBox!.x - itemBox!.x) - 8), "divider left edge inset by exactly the option padding (px-2)").toBeLessThanOrEqual(1);
+    expect(Math.abs(((itemBox!.x + itemBox!.width) - (sepBox!.x + sepBox!.width)) - 8), "divider right edge inset by exactly the option padding (px-2)").toBeLessThanOrEqual(1);
   }).toPass({ timeout: 5000 });
 });
