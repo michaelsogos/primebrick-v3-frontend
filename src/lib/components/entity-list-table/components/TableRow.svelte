@@ -235,6 +235,7 @@
                   variant="ghost" 
                   size="icon-sm" 
                   aria-label={$t('system.entities.list.row_actions')}
+                  data-testid="row-actions-trigger"
                   title={$t('system.entities.list.row_actions')}
                   onclick={(e) => {
                     e.stopPropagation();

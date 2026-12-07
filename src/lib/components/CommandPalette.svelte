@@ -3,7 +3,7 @@
   import { tick, onMount } from 'svelte';
   import { Command } from '@primebrick/ui/vendor/bits-ui';
   import { cn } from '$lib/utils';
-  import { commandMenuItemClassName } from '@primebrick/ui';
+  import { Divider, commandMenuItemClassName } from '@primebrick/ui';
   import { t } from '$lib/i18n';
   import { Calculator as CalculatorIcon } from '@primebrick/ui/vendor/lucide';
   import { Calendar as CalendarIcon } from '@primebrick/ui/vendor/lucide';
@@ -221,7 +221,7 @@
               </Command.GroupItems>
             </Command.Group>
 
-            <Command.Separator class="-mx-1 my-1 h-px bg-border" />
+            <Divider orientation="horizontal" tone="muted" class="mx-2 my-1" />
 
             <Command.Group value="settings" class="overflow-hidden p-1 text-foreground">
               <Command.GroupHeading class="px-2 py-1.5 text-xs font-medium text-muted-foreground">

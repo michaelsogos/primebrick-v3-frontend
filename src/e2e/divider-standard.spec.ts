@@ -50,7 +50,7 @@ test("org popover menu separator renders the muted gradient", async ({ page }) =
   await boot(page, { width: 1440, height: 900, path: "/crm/customers" });
 
   await page.getByTestId("sidebar-org-switcher-trigger").click();
-  const separator = page.locator("[data-divider][data-tone='muted']").first();
+  const separator = page.getByTestId("sidebar-org-switcher-menu").locator("[data-divider][data-tone='muted']").first();
   await expect(separator, "org popover separator is the canonical muted Divider").toBeVisible({ timeout: WAIT_BUDGET_MS });
   await expectGradientDivider(separator, "org popover separator");
 
@@ -67,4 +67,22 @@ test("org popover menu separator renders the muted gradient", async ({ page }) =
     expect(Math.abs((sepBox!.x - itemBox!.x) - 8), "divider left edge inset by exactly the option padding (px-2)").toBeLessThanOrEqual(1);
     expect(Math.abs(((itemBox!.x + itemBox!.width) - (sepBox!.x + sepBox!.width)) - 8), "divider right edge inset by exactly the option padding (px-2)").toBeLessThanOrEqual(1);
   }).toPass({ timeout: 5000 });
+});
+
+test("row actions menu separator renders the muted gradient", async ({ page }) => {
+  await boot(page, { width: 1440, height: 900, path: "/crm/customers" });
+
+  await page.getByTestId("row-actions-trigger").first().click();
+  const separator = page.locator("[role='menu'] [data-divider][data-tone='muted'], [data-slot='dropdown-menu-content'] [data-divider][data-tone='muted']").first();
+  await expect(separator, "row actions separator is the canonical muted Divider").toBeVisible({ timeout: WAIT_BUDGET_MS });
+  await expectGradientDivider(separator, "row actions separator");
+});
+
+test("profile popover separator renders the muted gradient", async ({ page }) => {
+  await boot(page, { width: 1440, height: 900, path: "/crm/customers" });
+
+  await page.getByTestId("sidebar-profile-menu-trigger").click();
+  const separator = page.getByTestId("sidebar-profile-menu").locator("[data-divider][data-tone='muted']").first();
+  await expect(separator, "profile popover separator is the canonical muted Divider").toBeVisible({ timeout: WAIT_BUDGET_MS });
+  await expectGradientDivider(separator, "profile popover separator");
 });

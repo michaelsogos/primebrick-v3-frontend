@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { Popover } from '@primebrick/ui';
+  import { Divider, Popover } from '@primebrick/ui';
   import { COLLAPSED_OVERLAY_SIDE_OFFSET, COLLAPSED_OVERLAY_STYLE, COLLAPSED_PROFILE_ALIGN_OFFSET } from '$lib/components/sidebar/collapsed-overlay';
   import * as Sidebar from '$lib/components/ui/sidebar';
   import { Avatar, AvatarFallback } from '$lib/components/ui/avatar';
@@ -122,7 +122,7 @@
             <LogOut class="size-4 shrink-0" />
             <span>{$t('app.user_menu.item_sign_out')}</span>
           </button>
-          <div data-slot="dropdown-menu-separator" class="bg-border -mx-1 my-1 h-px"></div>
+          <Divider orientation="horizontal" tone="muted" class="my-1 mx-2" />
           <div class="flex cursor-default items-center gap-2 rounded-md px-1 py-1.5" data-testid="sidebar-profile-identity-item">
             <Avatar class="size-8 self-end rounded-none avatar-hex" data-testid="sidebar-profile-identity-avatar">
               {#if avatarStyle}

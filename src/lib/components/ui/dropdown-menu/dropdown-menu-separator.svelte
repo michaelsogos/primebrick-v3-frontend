@@ -1,17 +1,18 @@
 <script lang="ts">
-	import { DropdownMenu as DropdownMenuPrimitive } from '@primebrick/ui/vendor/bits-ui';
+	import { Divider } from '@primebrick/ui';
 	import { cn } from "$lib/utils.js";
+	import type { HTMLAttributes } from "svelte/elements";
 
 	let {
-		ref = $bindable(null),
 		class: className,
 		...restProps
-	}: DropdownMenuPrimitive.SeparatorProps = $props();
+	}: HTMLAttributes<HTMLDivElement> = $props();
 </script>
 
-<DropdownMenuPrimitive.Separator
-	bind:ref
+<Divider
+	orientation="horizontal"
+	tone="muted"
 	data-slot="dropdown-menu-separator"
-	class={cn("bg-border -mx-1 my-1 h-px", className)}
+	class={cn("my-1 mx-2", className)}
 	{...restProps}
 />
