@@ -10,9 +10,11 @@
 		children,
 		child,
 		class: className,
+		collapsed_divider = true,
 		...restProps
 	}: WithElementRef<HTMLAttributes<HTMLElement>> & {
 		child?: Snippet<[{ props: Record<string, unknown> }]>;
+		collapsed_divider?: boolean;
 	} = $props();
 
 	const mergedProps = $derived({
@@ -33,6 +35,6 @@
 		<span class="contents group-data-[collapsible=icon]:hidden">
 			{@render children?.()}
 		</span>
-		<Divider orientation="horizontal" data-testid="sidebar-group-divider" class="hidden w-auto flex-1 group-data-[collapsible=icon]:-mx-2 group-data-[collapsible=icon]:block" />
+		{#if collapsed_divider}<Divider orientation="horizontal" data-testid="sidebar-group-divider" class="hidden w-auto flex-1 group-data-[collapsible=icon]:-mx-2 group-data-[collapsible=icon]:block" />{/if}
 	</div>
 {/if}

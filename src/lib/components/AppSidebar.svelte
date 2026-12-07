@@ -98,7 +98,7 @@
 <Sidebar.Root side="left" variant="sidebar" collapsible="icon" aria-label={$t('app.nav.aria')}>
   <Sidebar.Content>
     <Sidebar.Group class="pb-0">
-      <Sidebar.GroupLabel class="h-7">{$t('app.org.subtitle')}</Sidebar.GroupLabel>
+      <Sidebar.GroupLabel class="h-7" collapsed_divider={false}>{$t('app.org.subtitle')}</Sidebar.GroupLabel>
       <Sidebar.GroupContent>
         <SidebarOrgSwitcher {collapsed} />
       </Sidebar.GroupContent>
@@ -136,7 +136,6 @@
     <Sidebar.GroupLabel class="h-7">{$t('app.user_menu.title')}</Sidebar.GroupLabel>
     <SidebarProfileMenu {user} {collapsed} onLogout={handleLogout} />
 
-    <Sidebar.Separator />
     <div class="w-full px-2 pb-1.5 pt-1 group-data-[collapsible=icon]:px-1.5">
       <div
         class="flex w-full flex-wrap items-center gap-2 group-data-[collapsible=icon]:flex-nowrap group-data-[collapsible=icon]:justify-center"
