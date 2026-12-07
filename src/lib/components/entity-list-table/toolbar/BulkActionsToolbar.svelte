@@ -1,6 +1,6 @@
 <script lang="ts">
   import { t } from '$lib/i18n';
-  import { Button, Checkbox } from '@primebrick/ui';
+  import { Divider, Button, Checkbox } from '@primebrick/ui';
   import FilterBar from './FilterBar.svelte';
   import SortBuilder from './SortBuilder.svelte';
   import { openSheet } from '$lib/shell/sheets/sheet-manager.svelte';
@@ -142,7 +142,7 @@
         {selectAll.checked ? $t('system.entities.list.deselect_all') : $t('system.entities.list.select_all')}
       </span>
     </div>
-    <div class="h-6 w-px divider-primary-gradient" aria-hidden="true"></div>
+    <Divider />
   {/if}
 
   {#if sort}
@@ -154,7 +154,7 @@
       onSortChange={sort.onSortChange}
       test_id={sort.test_id}
     />
-    <div class="h-6 w-px divider-primary-gradient" aria-hidden="true"></div>
+    <Divider />
   {/if}
 
   {#if ianaToggle && ianaToggle.columns.length > 0}
@@ -174,7 +174,7 @@
       {$t('system.entities.list.datetime_iana.fields_cta')}
       <span class="ml-1 text-xs opacity-70">({ianaToggle.columns.length})</span>
     </Button>
-    <div class="h-6 w-px divider-primary-gradient" aria-hidden="true"></div>
+    <Divider />
   {/if}
 
   {#if hasAnyBulkCapability}
@@ -192,7 +192,7 @@
         {$t('system.entities.list.bulk_actions.toggle_to_filters')}
       {/if}
     </Button>
-    <div class="h-6 w-px divider-primary-gradient" aria-hidden="true"></div>
+    <Divider />
   {/if}
 
   {#if !showBulkPanel}

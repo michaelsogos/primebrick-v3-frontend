@@ -1,18 +1,16 @@
 <script lang="ts">
-	import { Separator } from '@primebrick/ui';
+	import { Divider } from '@primebrick/ui';
 	import { cn } from "$lib/utils.js";
-	import type { ComponentProps } from "svelte";
 
 	let {
-		ref = $bindable(null),
 		class: className,
-		...restProps
-	}: ComponentProps<typeof Separator> = $props();
+	}: {
+		class?: string;
+	} = $props();
 </script>
 
-<Separator
-	bind:ref
+<Divider
+	orientation="horizontal"
 	data-sidebar="separator"
-	class={cn("bg-sidebar-border mx-2 w-auto", className)}
-	{...restProps}
+	class={cn("w-auto mx-2", className)}
 />

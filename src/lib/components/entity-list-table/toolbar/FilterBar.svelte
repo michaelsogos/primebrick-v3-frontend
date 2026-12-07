@@ -1,7 +1,7 @@
 <script lang="ts">
   import { t } from '$lib/i18n';
   import { uiLang } from '$lib/i18n/store.svelte';
-  import { Badge } from '@primebrick/ui';
+  import { Divider, Badge } from '@primebrick/ui';
   import { Button } from '@primebrick/ui';
   import { toDisplayString, formatUiDate, formatUiDateTime } from '@primebrick/ui';
   import { FILTER_OPERATOR_KEY } from '@primebrick/ui';
@@ -65,7 +65,7 @@
       <EraserIcon class="size-3.5" />
       {$t('app.common.clear_all')}
     </Button>
-    <div class="h-6 w-px divider-primary-gradient" aria-hidden="true"></div>
+    <Divider />
     {#if filterValues && Object.keys(filterValues).length > 0}
       {#each Object.entries(filterValues) as [key, value] (key)}
         {@const col = filterableColumns.find((c) => c.key === key)}

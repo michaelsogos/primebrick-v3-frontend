@@ -1,7 +1,7 @@
 <script lang="ts">
   import { t } from '$lib/i18n';
   import { SearchBar, ViewModeToggle, FilterPresetToolbar } from '.';
-  import { DeletionFilterToggle } from '@primebrick/ui';
+  import { Divider, DeletionFilterToggle } from '@primebrick/ui';
   import { Columns3 } from '@primebrick/ui/vendor/lucide'
   import { Funnel, Plus } from '@primebrick/ui/vendor/lucide';
   import { Button } from '@primebrick/ui';
@@ -90,7 +90,7 @@
       viewMode={viewMode}
       onViewModeChange={onViewModeChange}
     />
-    <div class="h-6 w-px divider-primary-gradient" aria-hidden="true"></div>
+    <Divider />
 
     {#if hasSoftDelete}
       <DeletionFilterToggle
@@ -98,7 +98,7 @@
         onDeletionFilterModeChange={onDeletionFilterModeChange}
         test_id="entity-deletion-filter"
       />
-      <div class="h-6 w-px divider-primary-gradient" aria-hidden="true"></div>
+      <Divider />
     {/if}
 
     {#each filterPresets as preset (preset.id)}
@@ -107,7 +107,7 @@
         selected={presetSelections[preset.id] ?? preset.default_option}
         onSelect={(optionId) => onPresetChange?.(preset.id, optionId)}
       />
-      <div class="h-6 w-px divider-primary-gradient" aria-hidden="true"></div>
+      <Divider />
     {/each}
 
     <Button
@@ -143,7 +143,7 @@
     />
 
     {#if onCreateAction}
-      <div class="h-6 w-px divider-primary-gradient" aria-hidden="true"></div>
+      <Divider />
       <Button
         variant="default"
         size="sm"

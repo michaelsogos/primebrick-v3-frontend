@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { Divider } from '@primebrick/ui';
 	import { cn } from "$lib/utils.js";
 	import type { WithElementRef } from '@primebrick/ui/vendor/bits-ui';
 	import type { Snippet } from "svelte";
@@ -32,6 +33,6 @@
 		<span class="contents group-data-[collapsible=icon]:hidden">
 			{@render children?.()}
 		</span>
-		<span data-testid="sidebar-group-divider" class="hidden h-px flex-1 bg-border group-data-[collapsible=icon]:-mx-2 group-data-[collapsible=icon]:block"></span>
+		<Divider orientation="horizontal" data-testid="sidebar-group-divider" class="hidden w-auto flex-1 group-data-[collapsible=icon]:-mx-2 group-data-[collapsible=icon]:block" />
 	</div>
 {/if}

@@ -1,0 +1,47 @@
+import { test, expect, type Page, type Locator } from "@playwright/test";
+import { loginAsTestAdmin } from "./helpers/admin-login";
+import { WAIT_BUDGET_MS } from "./helpers/wait-budget";
+
+/* Divider standard — end-user visual contract:
+ * every chrome divider renders the branded sky→indigo gradient the ELT
+ * toolbar established as baseline — never a flat grey line. */
+
+type BootOptions = { width: number; height: number; path: string };
+
+async function boot(page: Page, { width, height, path }: BootOptions) {
+  await page.setViewportSize({ width, height });
+  await page.addInitScript(() => sessionStorage.setItem("pb.lang", "it-IT"));
+  await loginAsTestAdmin(page);
+  await page.goto(path, { waitUntil: "domcontentloaded" });
+  await expect(page.getByTestId("app-launcher-trigger"), "authenticated shell is mounted").toBeVisible({ timeout: WAIT_BUDGET_MS });
+  await page.evaluate(() => document.fonts.ready);
+}
+
+async function expectGradientDivider(divider: Locator, message: string) {
+  const background = await divider.evaluate((el) => getComputedStyle(el).backgroundImage);
+  expect(background, `${message} — renders a gradient, never a flat grey`).toContain("linear-gradient");
+}
+
+test("ELT toolbar dividers render the gradient through the canonical Divider component", async ({ page }) => {
+  await boot(page, { width: 1440, height: 900, path: "/crm/customers" });
+
+  const divider = page.locator("[data-divider]:visible").first();
+  await expect(divider, "canonical Divider is rendered in the ELT toolbar").toBeVisible({ timeout: WAIT_BUDGET_MS });
+  await expectGradientDivider(divider, "ELT toolbar divider");
+});
+
+test("app topbar vertical divider renders the branded gradient", async ({ page }) => {
+  await boot(page, { width: 1440, height: 900, path: "/crm/customers" });
+
+  const divider = page.getByTestId("topbar-divider");
+  await expect(divider, "topbar divider is present").toBeVisible({ timeout: WAIT_BUDGET_MS });
+  await expectGradientDivider(divider, "topbar divider");
+});
+
+test("collapsed rail group dividers render the branded gradient", async ({ page }) => {
+  await boot(page, { width: 1024, height: 550, path: "/crm/customers" });
+
+  const divider = page.getByTestId("sidebar-group-divider").first();
+  await expect(divider, "rail group divider is present").toBeVisible({ timeout: WAIT_BUDGET_MS });
+  await expectGradientDivider(divider, "rail group divider");
+});

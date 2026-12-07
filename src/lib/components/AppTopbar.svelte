@@ -4,7 +4,7 @@
   import { Button } from '@primebrick/ui';
   import CommandPalette from '$lib/components/CommandPalette.svelte';
   import * as Sidebar from '$lib/components/ui/sidebar';
-  import { Badge, Separator } from '@primebrick/ui';
+  import { Badge, Divider } from '@primebrick/ui';
   import LangSelect from '$lib/components/LangSelect.svelte';
   import ThemeToggle from '$lib/components/ThemeToggle.svelte';
   import { t } from '$lib/i18n';
@@ -113,7 +113,7 @@
       <LangSelect />
 
       <!-- locale zone | action icons — vertical divider + tight gap-1 cluster -->
-      <Separator orientation="vertical" class="h-5 min-h-0" />
+      <Divider class="h-5 min-h-0" data-testid="topbar-divider" />
       <div class="flex items-center gap-1">
       <Button
         type="button"

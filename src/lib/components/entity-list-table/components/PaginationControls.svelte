@@ -7,7 +7,7 @@
    * e.g. TableFooter wraps it for the selected-rows client-paging mode).
    */
   import { t } from '$lib/i18n';
-  import { Button, ButtonGroup } from '@primebrick/ui';
+  import { Divider, Button, ButtonGroup } from '@primebrick/ui';
   import * as DropdownMenu from '$lib/components/ui/dropdown-menu';
   import { dropdownMenuSelectedItemClass } from '$lib/components/ui/dropdown-menu/dropdown-menu-item-selected';
   import { ChevronsLeft } from '@primebrick/ui/vendor/lucide'
@@ -62,7 +62,7 @@
     </DropdownMenu.Content>
   </DropdownMenu.Root>
 
-  <div class="mx-1 h-6 w-px divider-primary-gradient" aria-hidden="true"></div>
+  <Divider class="mx-1" />
 
   <div class="flex items-center gap-2">
     <ButtonGroup segmented aria-label={$t('system.entities.list.pagination.first_page')}>
