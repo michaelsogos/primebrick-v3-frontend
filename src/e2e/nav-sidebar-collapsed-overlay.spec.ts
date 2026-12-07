@@ -171,7 +171,7 @@ test("collapsed nav overlay repeats the expanded group anatomy with zero visual 
   }, "overlay geometry settles after floating-ui async positioning").toPass({ timeout: WAIT_BUDGET_MS });
 
   await test.info().attach("collapsed-overlay-geometry-evidence", {
-    body: extJsonStringify({ railCenter, overlayCenter, driftX, driftY, railRowBox, repeatedRowBox }, null, 2),
+    body: extJsonStringify({ railCenter, overlayCenter, driftX, driftY, railRowBox, repeatedRowBox }),
     contentType: "application/json",
   });
 
@@ -236,7 +236,7 @@ test("collapsed org popover is the unified pixel-perfect overlay", async ({ page
   }, "first item tile overlaps the rail tile pixel-perfect after floating-ui settles").toPass({ timeout: WAIT_BUDGET_MS });
 
   await test.info().attach("org-overlay-geometry-evidence", {
-    body: extJsonStringify({ railTileBox, driftX, driftY }, null, 2),
+    body: extJsonStringify({ railTileBox, driftX, driftY }),
     contentType: "application/json",
   });
   await test.info().attach("org-overlay-visual-evidence", {

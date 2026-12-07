@@ -42,6 +42,32 @@
 
   let openOverrides = $state<Record<string, boolean>>({});
   let openCollapsedGroupId = $state<string | null>(null);
+  let openCollapsedLeafHref = $state<string | null>(null);
+  let leafCloseTimer: ReturnType<typeof setTimeout> | null = null;
+
+  /* Collapsed leaf hover-popover: hover-intent open, delayed close cancelled
+   * by entering either the trigger or the overlapped content — the popover
+   * is pixel-perfect over the trigger, so the two elements behave as one
+   * continuous hot zone. Single owner: opening a leaf closes any group. */
+  function openLeafPopover(href: string) {
+    if (leafCloseTimer) clearTimeout(leafCloseTimer);
+    leafCloseTimer = null;
+    openCollapsedGroupId = null;
+    openCollapsedLeafHref = href;
+  }
+
+  function scheduleLeafPopoverClose() {
+    if (leafCloseTimer) clearTimeout(leafCloseTimer);
+    leafCloseTimer = setTimeout(() => {
+      openCollapsedLeafHref = null;
+      leafCloseTimer = null;
+    }, 120);
+  }
+
+  function cancelLeafPopoverClose() {
+    if (leafCloseTimer) clearTimeout(leafCloseTimer);
+    leafCloseTimer = null;
+  }
 
   function hasVisibleLeaves(node: ModuleNavNode): boolean {
     return flattenNavLeaves(isNavGroup(node) ? node.children : [node]).some((leaf) => leaf.sidebar !== false);
@@ -258,11 +284,53 @@
 {#snippet navLeaf(item: ModuleNavLink, level: number)}
   {#if level === 1}
     <Sidebar.MenuItem>
-      <Sidebar.MenuButton isActive={isLinkActive(item.href)}>
-        {#snippet child({ props })}
-          <a {...props} href={resolve(item.href as '/')}>{#if item.icon}<DynamicIcon name={item.icon} size={16} />{/if}<span>{$t(item.label_key)}</span></a>
-        {/snippet}
-      </Sidebar.MenuButton>
+      {#if collapsed}
+        <Popover.Root open={openCollapsedLeafHref === item.href}>
+          <Popover.Trigger>
+            {#snippet child({ props })}
+              <Sidebar.MenuButton {...props} isActive={isLinkActive(item.href)}>
+                {#snippet child({ props: anchorProps })}
+                  <a
+                    {...anchorProps}
+                    href={resolve(item.href as '/')}
+                    onmouseenter={() => openLeafPopover(item.href)}
+                    onmouseleave={() => scheduleLeafPopoverClose()}
+                  >{#if item.icon}<DynamicIcon name={item.icon} size={16} />{/if}<span>{$t(item.label_key)}</span></a>
+                {/snippet}
+              </Sidebar.MenuButton>
+            {/snippet}
+          </Popover.Trigger>
+          <Popover.Content
+            side="right"
+            align="start"
+            alignOffset={COLLAPSED_OVERLAY_ALIGN_OFFSET}
+            sideOffset={COLLAPSED_OVERLAY_SIDE_OFFSET}
+            class="w-max max-w-80 p-0"
+            style={COLLAPSED_OVERLAY_STYLE}
+            data-testid="sidebar-collapsed-leaf-popover"
+            onmouseenter={() => cancelLeafPopoverClose()}
+            onmouseleave={() => scheduleLeafPopoverClose()}
+          >
+            <div class="p-2">
+              <Sidebar.Menu>
+                <Sidebar.MenuItem>
+                  <Sidebar.MenuButton isActive={isLinkActive(item.href)} class="w-max [&>span:last-child]:whitespace-nowrap">
+                    {#snippet child({ props })}
+                      <a {...props} href={resolve(item.href as '/')} data-testid="sidebar-collapsed-leaf-popover-row">{#if item.icon}<DynamicIcon name={item.icon} size={16} />{/if}<span>{$t(item.label_key)}</span></a>
+                    {/snippet}
+                  </Sidebar.MenuButton>
+                </Sidebar.MenuItem>
+              </Sidebar.Menu>
+            </div>
+          </Popover.Content>
+        </Popover.Root>
+      {:else}
+        <Sidebar.MenuButton isActive={isLinkActive(item.href)}>
+          {#snippet child({ props })}
+            <a {...props} href={resolve(item.href as '/')}>{#if item.icon}<DynamicIcon name={item.icon} size={16} />{/if}<span>{$t(item.label_key)}</span></a>
+          {/snippet}
+        </Sidebar.MenuButton>
+      {/if}
     </Sidebar.MenuItem>
   {:else}
     <Sidebar.MenuSubItem>
