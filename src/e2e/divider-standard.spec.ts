@@ -86,3 +86,46 @@ test("profile popover separator renders the muted gradient", async ({ page }) =>
   await expect(separator, "profile popover separator is the canonical muted Divider").toBeVisible({ timeout: WAIT_BUDGET_MS });
   await expectGradientDivider(separator, "profile popover separator");
 });
+
+test("collapsed rail dividers are vertically equidistant between the content above and below", async ({ page }) => {
+  await boot(page, { width: 1024, height: 550, path: "/crm/customers" });
+
+  // End-user contract: each rail divider sits at the exact vertical midpoint
+  // of the free space between the rail content above it and the content below
+  // it — never glued to either side. Measured on the real layout, not assumed.
+  const measure = () => page.evaluate(() => {
+    const dividers = [...document.querySelectorAll("[data-testid='sidebar-group-divider']")]
+      .filter((el) => el.getBoundingClientRect().height > 0);
+    return dividers.map((divider) => {
+      const d = divider.getBoundingClientRect();
+      const rail = divider.closest("[data-sidebar='content']") ?? divider.parentElement;
+      const boxes = [...rail.querySelectorAll("button, a, [data-testid]:not([data-testid='sidebar-group-divider'])")]
+        .filter((el) => el !== divider && !el.contains(divider) && !divider.contains(el))
+        .map((el) => el.getBoundingClientRect())
+        .filter((r) => r.height > 0 && r.width > 0);
+      const above = boxes.filter((r) => r.bottom <= d.top + 0.5).sort((a, b) => b.bottom - a.bottom)[0];
+      const below = boxes.filter((r) => r.top >= d.bottom - 0.5).sort((a, b) => a.top - b.top)[0];
+      return {
+        x: d.x,
+        y: d.y,
+        group: divider.closest("[data-sidebar='group']")?.textContent?.trim().slice(0, 30) ?? "?",
+        gap_above: above ? d.top - above.bottom : null,
+        gap_below: below ? below.top - d.bottom : null,
+      };
+    });
+  });
+
+  let measurements = await measure();
+  for (let i = 0; i < 20; i++) {
+    await page.waitForTimeout(50);
+    const next = await measure();
+    if (JSON.stringify(next) === JSON.stringify(measurements)) break;
+    measurements = next;
+  }
+  for (const m of measurements) {
+    console.log("DIVIDER-MEASURE", JSON.stringify(m));
+    expect(m.gap_above, "measurement above exists").not.toBeNull();
+    expect(m.gap_below, "measurement below exists").not.toBeNull();
+    expect(Math.abs(m.gap_above! - m.gap_below!), `divider equidistant — measured above=${m.gap_above} below=${m.gap_below}`).toBeLessThanOrEqual(1);
+  }
+});
