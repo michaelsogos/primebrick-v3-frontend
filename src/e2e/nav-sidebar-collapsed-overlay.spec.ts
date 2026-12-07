@@ -55,20 +55,22 @@ async function expectLeftEdgeAligned(page: Page, panel: ReturnType<Page["getByTe
   expect(Math.abs(panelBox!.x - sidebarBox!.x), message).toBeLessThanOrEqual(1);
 }
 
-test("application trigger icon follows the selected settings group", async ({ page }) => {
+test("application trigger icon is the fixed folder-box glyph in a settings context", async ({ page }) => {
   await boot(page, { width: 1024, height: 550, path: "/crm/settings/customer_types" });
 
   const icon = page.getByTestId("app-launcher-trigger-icon");
   await expect(icon, "trigger icon is a semantic part of the application selector").toBeVisible({ timeout: WAIT_BUDGET_MS });
-  await expect(icon, "settings context renders the settings group icon").toHaveAttribute("data-icon-name", "settings", { timeout: WAIT_BUDGET_MS });
+  // End-user contract: the app-launcher trigger icon is the fixed custom
+  // folder-box glyph — it never follows the selected L2 group icon.
+  await expect(icon, "settings context still renders the fixed folder-box glyph").toHaveAttribute("data-icon-name", "folder-box", { timeout: WAIT_BUDGET_MS });
 });
 
-test("application trigger icon follows the selected operational group", async ({ page }) => {
+test("application trigger icon is the fixed folder-box glyph in an operational context", async ({ page }) => {
   await boot(page, { width: 1024, height: 550, path: "/crm/customers" });
 
   const icon = page.getByTestId("app-launcher-trigger-icon");
   await expect(icon, "trigger icon is a semantic part of the application selector").toBeVisible({ timeout: WAIT_BUDGET_MS });
-  await expect(icon, "customer-management context renders the authored group icon").toHaveAttribute("data-icon-name", "users-round", { timeout: WAIT_BUDGET_MS });
+  await expect(icon, "customer-management context still renders the fixed folder-box glyph").toHaveAttribute("data-icon-name", "folder-box", { timeout: WAIT_BUDGET_MS });
 });
 
 test("1024-wide viewport defaults to the collapsed icon rail without an explicit preference", async ({ page }) => {

@@ -30,7 +30,7 @@
   import { DynamicIcon } from '@primebrick/ui';
   import { ChevronRight, ChevronsUpDown, CircleDot, StarOff } from '@primebrick/ui/vendor/lucide';
   import { GradientIcon, GRADIENT_ICON_PATHS, GRADIENT_ICON_STOPS } from '$lib/components/ui/gradient-icon';
-  import { APP_ROOT_ICON } from '$lib/shell/app-icons';
+  import { APP_ROOT_ICON, APP_LAUNCHER_TRIGGER_ICON } from '$lib/shell/app-icons';
   import { get } from 'svelte/store';
   import { tick } from 'svelte';
 
@@ -578,14 +578,7 @@
     );
   });
   const triggerLabel = $derived(`${appLabel} / ${contextLabel}`);
-  const triggerIcon = $derived.by(() => {
-    const firstGroup = currentNavPath?.ancestors[0];
-    if (firstGroup) {
-      const owner = currentProjection?.owner_folders[firstGroup.id];
-      return firstGroup.icon ?? owner?.icon ?? APP_ROOT_ICON;
-    }
-    return shellNav.modules.find((m) => m.id === currentModuleId)?.icon ?? APP_ROOT_ICON;
-  });
+  const triggerIcon = APP_LAUNCHER_TRIGGER_ICON;
 
   const rowBase =
     'flex h-11 w-max min-w-full max-w-full cursor-pointer items-center gap-2 rounded-md border border-transparent px-2 text-left text-sm outline-hidden select-none touch-manipulation focus-visible:ring-2 focus-visible:ring-ring';
