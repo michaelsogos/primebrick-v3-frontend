@@ -17,7 +17,7 @@
 	const mergedProps = $derived({
 		class: cn(
 			"text-sidebar-foreground/70 ring-sidebar-ring flex h-8 shrink-0 items-center rounded-md px-2 text-xs font-medium outline-hidden transition-[margin,opa] duration-200 ease-linear focus-visible:ring-2 [&>svg]:size-4 [&>svg]:shrink-0",
-			"group-data-[collapsible=icon]:-mt-5 group-data-[collapsible=icon]:pointer-events-none",
+			"group-data-[collapsible=icon]:mt-0 group-data-[collapsible=icon]:h-3 group-data-[collapsible=icon]:pointer-events-none",
 			className
 		),
 		"data-sidebar": "group-label",
