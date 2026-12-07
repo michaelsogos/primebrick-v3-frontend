@@ -162,7 +162,8 @@
       "allowPaths": [
         "lib/components/ui/smart-ai/llm-control-parse.ts"
       ]
-    }
+    },
+    "raw-divider": {}
   },
   "i18n_namespaces": [
     "app",

@@ -34,8 +34,13 @@ never `Separator` primitives outside component internals.
 - Full anatomy/props/architecture: `primebrick-v3-ui/docs/dev-guide/divider.mdx`.
 
 ## Enforcement
-- `raw-divider` standards rule — ⚠️ NOT YET IMPLEMENTED in check-standards.ts
-  (tracked in the divider-standard plan). Until it lands, the contract is
-  enforced by the e2e visual spec and code review.
+- `raw-divider` standards rule (`primebrick-v3-sdk/tools/check-standards.ts`,
+  activated in `.devin/check-standards.json`) bans `<hr>` elements and
+  divider-shaped flat elements (thin `h-px`/`w-px` with flat `bg-border`-family
+  backgrounds). It runs in predev/prebuild — violations fail the build.
+  Legitimate non-divider thin lines (structural spines like the timeline,
+  interactive handles like the resizable grip) carry an explicit
+  `standards-exempt` with reason — in svelte markup use the HTML-comment form
+  `<!-- standards-exempt: raw-divider — <reason> -->`.
 - E2E visual contract: `src/e2e/divider-standard.spec.ts` — chrome dividers
   render a `linear-gradient` computed background, never a flat color.

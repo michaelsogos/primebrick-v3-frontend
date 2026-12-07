@@ -1,4 +1,5 @@
 import { test, expect, type Page, type Locator } from "@playwright/test";
+import { extJsonStringify } from "@primebrick/core/ext-json";
 import { loginAsTestAdmin } from "./helpers/admin-login";
 import { WAIT_BUDGET_MS } from "./helpers/wait-budget";
 
@@ -66,7 +67,7 @@ test("org popover menu separator renders the muted gradient", async ({ page }) =
     expect(itemBox).not.toBeNull();
     expect(Math.abs((sepBox!.x - itemBox!.x) - 8), "divider left edge inset by exactly the option padding (px-2)").toBeLessThanOrEqual(1);
     expect(Math.abs(((itemBox!.x + itemBox!.width) - (sepBox!.x + sepBox!.width)) - 8), "divider right edge inset by exactly the option padding (px-2)").toBeLessThanOrEqual(1);
-  }).toPass({ timeout: 5000 });
+  }).toPass({ timeout: WAIT_BUDGET_MS });
 });
 
 test("row actions menu separator renders the muted gradient", async ({ page }) => {
@@ -119,11 +120,11 @@ test("collapsed rail dividers are vertically equidistant between the content abo
   for (let i = 0; i < 20; i++) {
     await page.waitForTimeout(50);
     const next = await measure();
-    if (JSON.stringify(next) === JSON.stringify(measurements)) break;
+    if (extJsonStringify(next) === extJsonStringify(measurements)) break;
     measurements = next;
   }
   for (const m of measurements) {
-    console.log("DIVIDER-MEASURE", JSON.stringify(m));
+    console.log("DIVIDER-MEASURE", extJsonStringify(m));
     expect(m.gap_above, "measurement above exists").not.toBeNull();
     expect(m.gap_below, "measurement below exists").not.toBeNull();
     expect(Math.abs(m.gap_above! - m.gap_below!), `divider equidistant — measured above=${m.gap_above} below=${m.gap_below}`).toBeLessThanOrEqual(1);
@@ -164,7 +165,7 @@ test("rfc error dialog separator renders the muted gradient", async ({ page }) =
     route.fulfill({
       status: 500,
       contentType: "application/problem+json",
-      body: JSON.stringify({
+      body: extJsonStringify({
         type: "https://primebrick.dev/problems/internal-error",
         title: "Internal Server Error",
         status: 500,
