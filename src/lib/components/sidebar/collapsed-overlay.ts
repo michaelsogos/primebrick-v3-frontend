@@ -30,3 +30,33 @@ export const COLLAPSED_OVERLAY_WIDTH_CLASS = 'w-64';
  * non-animated variant upstream (@primebrick/ui), this constant goes away.
  */
 export const COLLAPSED_OVERLAY_STYLE = 'animation: none';
+
+/**
+ * The overlay replicates the expanded sidebar column, which is itself flush
+ * with (and clipped by) the viewport edge. floating-ui's shift middleware
+ * would otherwise clamp the panel inside the viewport whenever perfect
+ * tile-over-tile alignment requires a negative top position (first rail
+ * rows). Allowing top clipping reproduces exactly what the expanded sidebar
+ * looks like; bottom collision protection stays intact.
+ */
+/**
+ * Org-selector-specific horizontal compensation. The rail trigger tile sits
+ * 8.8px from the rail edge (group p-2 = 8px plus the MenuButton internal
+ * subpixel inset), while the replicated overlay anatomy places the tile 8px
+ * from the panel edge. The panel border is clipped offscreen anyway, so the
+ * extra -1px keeps tile-over-tile continuity exact without affecting any
+ * visible panel chrome.
+ */
+/**
+ * Org-selector vertical alignment. The org trigger is the first rail row, so
+ * a panel-top-above-anchor alignment would require a negative panel position
+ * and floating-ui clamps it at the viewport edge. The first overlay item is
+ * therefore flush with the panel top (pt-0/py-0 anatomy) — exactly how the
+ * row sits in the rail column — so the ideal position stays inside the
+ * viewport: tile-center alignment resolves to -1px (panel border only).
+ */
+export const COLLAPSED_ORG_ALIGN_OFFSET = -1;
+
+export const COLLAPSED_ORG_SIDE_OFFSET = COLLAPSED_OVERLAY_SIDE_OFFSET + 1;
+
+export const COLLAPSED_OVERLAY_COLLISION_PADDING = { top: -8 } as const;

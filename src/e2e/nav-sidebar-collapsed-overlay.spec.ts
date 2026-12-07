@@ -185,6 +185,71 @@ test("collapsed nav overlay repeats the expanded group anatomy with zero visual 
   expect(rowSvgCount, "repeated row renders icon and chevron like the expanded group row").toBeGreaterThanOrEqual(2);
 });
 
+test("collapsed org popover is the unified pixel-perfect overlay", async ({ page }) => {
+  await boot(page, { width: 1024, height: 550, path: "/crm/customers" });
+  expectCollapsed(await sidebarMetrics(page));
+
+  const orgTrigger = page.getByTestId("sidebar-org-switcher-trigger");
+  await expect(orgTrigger, "org selector trigger is visible in the collapsed rail").toBeVisible({ timeout: WAIT_BUDGET_MS });
+  const railTile = orgTrigger.locator("img, svg").first();
+  const railTileBox = await railTile.boundingBox();
+  expect(railTileBox, "rail exposes the selected org tile").not.toBeNull();
+  await orgTrigger.click();
+
+  const orgMenu = page.getByTestId("sidebar-org-switcher-menu");
+  await expect(orgMenu, "org popover opens in collapsed mode").toBeVisible({ timeout: WAIT_BUDGET_MS });
+
+  const firstItem = orgMenu.getByTestId("sidebar-org-switcher-selected-item");
+  await expect(firstItem, "the selected org is always the first item").toBeVisible({ timeout: WAIT_BUDGET_MS });
+  await expect(firstItem, "the first item carries the selected org identity").toContainText("ACME", { timeout: WAIT_BUDGET_MS });
+
+  const firstTile = firstItem.locator("img, svg").first();
+  const firstTileBox = await firstTile.boundingBox();
+  expect(firstTileBox, "first item exposes the org tile").not.toBeNull();
+  expect(Math.abs(firstTileBox!.width - 32), "first item tile is as large as the sidebar tile (subpixel noise floor)").toBeLessThanOrEqual(0.5);
+  expect(Math.abs(firstTileBox!.height - 32), "first item tile is as large as the sidebar tile (subpixel noise floor)").toBeLessThanOrEqual(0.5);
+
+  await expect(
+    orgMenu.locator('[data-slot="dropdown-menu-separator"]').first(),
+    "a divider separates the selected org from the other organizations",
+  ).toBeVisible({ timeout: WAIT_BUDGET_MS });
+
+  const restNames = await orgMenu.getByTestId("sidebar-org-switcher-item").allTextContents();
+  const sorted = [...restNames].map((n) => n.trim()).sort((a, b) => a.localeCompare(b));
+  expect(restNames.map((n) => n.trim()), "remaining orgs are ordered alphabetically").toEqual(sorted);
+
+  let driftX = Number.NaN;
+  let driftY = Number.NaN;
+  await expect(async () => {
+    const box = await firstTile.boundingBox();
+    expect(box).not.toBeNull();
+    driftX = box!.x + box!.width / 2 - (railTileBox!.x + railTileBox!.width / 2);
+    driftY = box!.y + box!.height / 2 - (railTileBox!.y + railTileBox!.height / 2);
+    expect(Math.max(Math.abs(driftX), Math.abs(driftY)), "drift x=" + driftX.toFixed(3) + " y=" + driftY.toFixed(3)).toBeLessThanOrEqual(0.5);
+  }, "first item tile overlaps the rail tile pixel-perfect after floating-ui settles").toPass({ timeout: WAIT_BUDGET_MS });
+
+  await test.info().attach("org-overlay-geometry-evidence", {
+    body: JSON.stringify({ railTileBox, driftX, driftY }, null, 2),
+    contentType: "application/json",
+  });
+  await test.info().attach("org-overlay-visual-evidence", {
+    body: await page.screenshot(),
+    contentType: "image/png",
+  });
+});
+
+test("expanded org popover exposes the same unified anatomy", async ({ page }) => {
+  await boot(page, { width: 1440, height: 900, path: "/crm/customers" });
+  expectExpanded(await sidebarMetrics(page));
+
+  await page.getByTestId("sidebar-org-switcher-trigger").click();
+  const orgMenu = page.getByTestId("sidebar-org-switcher-menu");
+  await expect(orgMenu, "org popover opens in expanded mode").toBeVisible({ timeout: WAIT_BUDGET_MS });
+  const firstItem = orgMenu.getByTestId("sidebar-org-switcher-selected-item");
+  await expect(firstItem, "expanded shows the same selected-first anatomy").toBeVisible({ timeout: WAIT_BUDGET_MS });
+  await expect(firstItem.locator("img, svg").first(), "expanded first tile uses the same large size").toHaveCSS("width", "32px", { timeout: WAIT_BUDGET_MS });
+});
+
 test("org and app special overlays remain usable and open over the collapsed rail", async ({ page }) => {
   await boot(page, { width: 1024, height: 550, path: "/crm/customers" });
   expectCollapsed(await sidebarMetrics(page));

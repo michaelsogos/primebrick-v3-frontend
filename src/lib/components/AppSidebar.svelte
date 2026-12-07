@@ -133,12 +133,7 @@
   </Sidebar.Content>
 
   <Sidebar.Footer class="gap-1.5 p-1.5">
-    <div
-      class="text-sidebar-foreground/70 ring-sidebar-ring flex h-7 shrink-0 items-center rounded-md px-2 text-xs font-medium outline-hidden transition-[margin,opa] duration-200 ease-linear group-data-[collapsible=icon]:-mt-8 group-data-[collapsible=icon]:opacity-0"
-      data-sidebar="group-label"
-    >
-      {$t('app.user_menu.title')}
-    </div>
+    <Sidebar.GroupLabel class="h-7">{$t('app.user_menu.title')}</Sidebar.GroupLabel>
     <SidebarProfileMenu {user} {collapsed} onLogout={handleLogout} />
 
     <Sidebar.Separator />
