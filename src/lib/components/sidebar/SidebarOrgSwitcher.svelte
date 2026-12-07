@@ -120,7 +120,7 @@
             </div>
             <span class="min-w-0 flex-1 truncate text-sm font-semibold">{selectedOrg.display_name}</span>
           </div>
-          <Divider orientation="horizontal" tone="muted" class="-mx-1 my-1" />
+          <Divider orientation="horizontal" tone="muted" class="my-1" />
         {/if}
         {#each restOrgs as org (org.idp_code)}
           <button

@@ -53,4 +53,18 @@ test("org popover menu separator renders the muted gradient", async ({ page }) =
   const separator = page.locator("[data-divider][data-tone='muted']").first();
   await expect(separator, "org popover separator is the canonical muted Divider").toBeVisible({ timeout: WAIT_BUDGET_MS });
   await expectGradientDivider(separator, "org popover separator");
+
+  // End-user contract: the separator shares the exact left/right inset of the
+  // menu option rows — never bleeding past them into the panel padding.
+  // Box reads poll until the popover open-transition settles (scale transform
+  // makes mid-animation reads asymmetric — noise, not geometry).
+  const item = page.getByTestId("sidebar-org-switcher-item").first();
+  await expect(async () => {
+    const sepBox = await separator.boundingBox();
+    const itemBox = await item.boundingBox();
+    expect(sepBox).not.toBeNull();
+    expect(itemBox).not.toBeNull();
+    expect(Math.abs(sepBox!.x - itemBox!.x), "left inset aligned").toBeLessThanOrEqual(1);
+    expect(Math.abs((sepBox!.x + sepBox!.width) - (itemBox!.x + itemBox!.width)), "right inset aligned").toBeLessThanOrEqual(1);
+  }).toPass({ timeout: 5000 });
 });
