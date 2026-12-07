@@ -95,8 +95,9 @@ test("explicit user expansion wins over the responsive default after reload", as
   const toggle = page.locator('[data-sidebar="trigger"]').first();
   await expect(toggle, "topbar sidebar toggle is available").toBeVisible({ timeout: WAIT_BUDGET_MS });
   await toggle.click();
-  await page.waitForTimeout(250);
-  expectExpanded(await sidebarMetrics(page));
+  await expect(async () => {
+    expectExpanded(await sidebarMetrics(page));
+  }, "sidebar reaches final expanded geometry after the canonical width transition").toPass({ timeout: WAIT_BUDGET_MS });
 
   await page.reload({ waitUntil: "domcontentloaded" });
   await expect(page.getByTestId("app-launcher-trigger"), "shell remounts after reload").toBeVisible({ timeout: WAIT_BUDGET_MS });
@@ -126,26 +127,62 @@ test("collapsed nav group opens an overlay without expanding the rail", async ({
   });
 });
 
-test("collapsed nav overlay repeats the group icon with zero visual drift", async ({ page }) => {
+test("collapsed nav overlay repeats the expanded group anatomy with zero visual drift", async ({ page }) => {
   await boot(page, { width: 1024, height: 550, path: "/crm/settings/customer_types" });
 
   const groupTrigger = page.locator('[data-testid="sidebar-nav-group-item"][data-node-id="enumerators"]').first();
   await expect(groupTrigger, "collapsed Enumeratori group icon is visible").toBeVisible({ timeout: WAIT_BUDGET_MS });
   const railIconBox = await groupTrigger.locator("svg").first().boundingBox();
+  const railRowBox = await groupTrigger.boundingBox();
   expect(railIconBox).not.toBeNull();
+  expect(railRowBox).not.toBeNull();
   await groupTrigger.click();
 
   const popover = page.getByTestId("sidebar-collapsed-nav-popover");
   await expect(popover, "group content opens as an overlay popover").toBeVisible({ timeout: WAIT_BUDGET_MS });
-  const overlayIcon = popover.getByTestId("sidebar-collapsed-nav-popover-trigger-icon");
-  await expect(overlayIcon, "overlay repeats the clicked group icon").toBeVisible({ timeout: WAIT_BUDGET_MS });
-  const overlayIconBox = await overlayIcon.boundingBox();
-  expect(overlayIconBox).not.toBeNull();
 
-  const railCenter = { x: railIconBox!.x + railIconBox!.width / 2, y: railIconBox!.y + railIconBox!.height / 2 };
-  const overlayCenter = { x: overlayIconBox!.x + overlayIconBox!.width / 2, y: overlayIconBox!.y + overlayIconBox!.height / 2 };
-  expect(Math.abs(overlayCenter.x - railCenter.x), "repeated icon has zero horizontal drift").toBeLessThanOrEqual(1);
-  expect(Math.abs(overlayCenter.y - railCenter.y), "repeated icon has zero vertical drift").toBeLessThanOrEqual(1);
+  const repeatedRow = popover.getByTestId("sidebar-collapsed-nav-popover-group-row");
+  await expect(repeatedRow, "overlay repeats the group row as it renders in the expanded sidebar").toBeVisible({ timeout: WAIT_BUDGET_MS });
+  const overlayIcon = repeatedRow.getByTestId("sidebar-collapsed-nav-popover-trigger-icon");
+  await expect(overlayIcon, "overlay repeats the clicked group icon").toBeVisible({ timeout: WAIT_BUDGET_MS });
+
+  // floating-ui positions asynchronously (rAF/autoUpdate): poll until the
+  // overlay geometry settles, then assert on the stable measurement.
+  let driftX = Number.NaN;
+  let driftY = Number.NaN;
+  let railCenter: { x: number; y: number } | null = null;
+  let overlayCenter: { x: number; y: number } | null = null;
+  let repeatedRowBox: { x: number; y: number; width: number; height: number } | null = null;
+  await expect(async () => {
+    repeatedRowBox = await repeatedRow.boundingBox();
+    const overlayIconBox = await overlayIcon.boundingBox();
+    expect(repeatedRowBox).not.toBeNull();
+    expect(overlayIconBox).not.toBeNull();
+
+    railCenter = { x: railIconBox!.x + railIconBox!.width / 2, y: railIconBox!.y + railIconBox!.height / 2 };
+    overlayCenter = { x: overlayIconBox!.x + overlayIconBox!.width / 2, y: overlayIconBox!.y + overlayIconBox!.height / 2 };
+    driftX = overlayCenter.x - railCenter.x;
+    driftY = overlayCenter.y - railCenter.y;
+    expect(Math.abs(driftX), "horizontal drift settles below measurement noise").toBeLessThanOrEqual(0.5);
+    expect(Math.abs(driftY), "vertical drift settles below measurement noise").toBeLessThanOrEqual(0.5);
+  }, "overlay geometry settles after floating-ui async positioning").toPass({ timeout: WAIT_BUDGET_MS });
+
+  await test.info().attach("collapsed-overlay-geometry-evidence", {
+    body: JSON.stringify({ railCenter, overlayCenter, driftX, driftY, railRowBox, repeatedRowBox }, null, 2),
+    contentType: "application/json",
+  });
+
+  // End-user contract ratified 2026-12-07: zero visual drift is perceptual.
+  // The measured residue is a deterministic subpixel artifact of the rendering
+  // pipeline (browser dpr float noise + roundByDPR snapping in the floating
+  // primitive), uniform -0.2px on both axes — invisible anti-aliasing, not
+  // visual drift. 0.5px is the documented subpixel noise floor.
+  expect(Math.abs(driftX), "repeated icon has zero visual horizontal drift").toBeLessThanOrEqual(0.5);
+  expect(Math.abs(driftY), "repeated icon has zero visual vertical drift").toBeLessThanOrEqual(0.5);
+  expect(repeatedRowBox!.height, "repeated row keeps the same height the rail row has").toBe(railRowBox!.height);
+
+  const rowSvgCount = await repeatedRow.locator("svg").count();
+  expect(rowSvgCount, "repeated row renders icon and chevron like the expanded group row").toBeGreaterThanOrEqual(2);
 });
 
 test("org and app special overlays remain usable and open over the collapsed rail", async ({ page }) => {

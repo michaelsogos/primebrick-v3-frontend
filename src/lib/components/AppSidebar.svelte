@@ -11,6 +11,12 @@
   import { userProfileState, userProfileStore } from '$lib/user-profile-store.svelte';
   import { getAndClearRedirectUrl } from '$lib/auth/redirect-cache';
 
+  import {
+    COLLAPSED_OVERLAY_ALIGN_OFFSET,
+    COLLAPSED_OVERLAY_SIDE_OFFSET,
+    COLLAPSED_OVERLAY_STYLE,
+    COLLAPSED_OVERLAY_WIDTH_CLASS,
+  } from '$lib/components/sidebar/collapsed-overlay';
   import SidebarOrgSwitcher from '$lib/components/sidebar/SidebarOrgSwitcher.svelte';
   import SidebarAppLauncher from '$lib/components/sidebar/SidebarAppLauncher.svelte';
   import SidebarProfileMenu from '$lib/components/sidebar/SidebarProfileMenu.svelte';
@@ -179,24 +185,30 @@
                 <Popover.Content
                   side="right"
                   align="start"
-                  alignOffset={-8}
-                  sideOffset={-40}
-                  class="w-64 rounded-l-none border-l-0 p-0"
-                  style="animation: none"
+                  alignOffset={COLLAPSED_OVERLAY_ALIGN_OFFSET}
+                  sideOffset={COLLAPSED_OVERLAY_SIDE_OFFSET}
+                  class={`${COLLAPSED_OVERLAY_WIDTH_CLASS} p-0`}
+                  style={COLLAPSED_OVERLAY_STYLE}
                   data-testid="sidebar-collapsed-nav-popover"
+                  data-node-id={node.id}
                 >
-                  <div class="w-64 p-2">
-                    <div class="flex h-8 w-full items-center gap-2 rounded-md px-2 text-sm font-medium">
-                      {#if node.icon}
-                        <span data-testid="sidebar-collapsed-nav-popover-trigger-icon" class="flex size-4 shrink-0 items-center justify-center">
-                          <DynamicIcon name={node.icon} size={16} />
-                        </span>
-                      {/if}
-                      <span>{$t(node.label_key)}</span>
-                    </div>
-                    <Sidebar.MenuSub>
-                      {@render navNodes(node.children, level + 1)}
-                    </Sidebar.MenuSub>
+                  <div class="p-2">
+                    <Sidebar.Menu>
+                      <Sidebar.MenuItem>
+                        <Sidebar.MenuButton data-testid="sidebar-collapsed-nav-popover-group-row" aria-expanded="true">
+                          {#if node.icon}
+                            <span data-testid="sidebar-collapsed-nav-popover-trigger-icon" class="flex size-4 shrink-0 items-center justify-center">
+                              <DynamicIcon name={node.icon} size={16} />
+                            </span>
+                          {/if}
+                          <span>{$t(node.label_key)}</span>
+                          <ChevronDown class={cnChevron(true)} aria-hidden="true" />
+                        </Sidebar.MenuButton>
+                        <Sidebar.MenuSub>
+                          {@render navNodes(node.children, level + 1)}
+                        </Sidebar.MenuSub>
+                      </Sidebar.MenuItem>
+                    </Sidebar.Menu>
                   </div>
                 </Popover.Content>
               </Popover.Root>
