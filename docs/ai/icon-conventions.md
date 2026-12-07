@@ -89,6 +89,15 @@
    surface the collision to the user and WAIT for instructions before
    coding — never silently reuse, never silently displace the existing
    meaning.
+17. **App launcher trigger = `folder-box` — fixed identity, never derived** —
+   the Finder-style application launcher trigger carries the authored
+   `folder-box` glyph (`CUSTOM_ICONS` in `@primebrick/ui`, consumed via
+   `APP_LAUNCHER_TRIGGER_ICON` in `src/lib/shell/app-icons.ts`). Semantics:
+   the box is the module/brick, the folder is the container — the module
+   navigator. The glyph is stable identity: it never follows the selected
+   L2 nav group icon and is never reused for other surfaces. `file-box`
+   stays the leaf-page kind fallback — visual cousins, distinct meanings,
+   never interchangeable.
 
 ## Deep dive
 

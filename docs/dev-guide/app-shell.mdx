@@ -100,7 +100,10 @@ automatically, loading that module's navigation structure.
 
 `SidebarAppLauncher` renders the Finder-style launcher that replaces the
 old root/module switchers: one trigger (`{app} / {module}`) opens a
-three-column panel **Applications | Modules | Pages**.
+three-column panel **Applications | Modules | Pages**. The trigger icon
+is the fixed `folder-box` authored glyph (`APP_LAUNCHER_TRIGGER_ICON` in
+`src/lib/shell/app-icons.ts`) — the stable identity of the module navigator,
+never derived from the selected L2 group icon.
 
 ## Application launcher (Finder cascade)
 
