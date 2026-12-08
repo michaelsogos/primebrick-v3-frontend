@@ -209,6 +209,79 @@ test.describe("mapper viewer", () => {
   });
 
   /**
+   * Lane-coherence write gate — the end-user HTTP outcome of TOC-6d IC-1.
+   * `emailsender.send` declares RBAC permissions and therefore rides the
+   * default user-context verify chain: a system-lane trigger can never
+   * satisfy it and the write itself must be refused. The same target remains
+   * writable on the author lane, while a system-friendly callable carrying no
+   * permissions stays writable on the system lane. Positive rows are deleted
+   * through the governed versioned DELETE — the proof leaves no live residue.
+   */
+  test("lane coherence gate — user-required target rejects system, accepts author, system-friendly target stays allowed", async ({ page }) => {
+    await loginAsTestAdmin(page);
+    const stamp = Date.now();
+    const post = (entity: Record<string, unknown>) =>
+      page.request.post(`${JOB_API}/entities/job_trigger`, { data: { entity } });
+
+    const incoherentName = `e2e-lane-system-email-${stamp}`;
+    const incoherent = await post({
+      name: incoherentName,
+      schedule_spec: "@every 1d",
+      target_subject: "emailsender.send",
+      run_as: "system",
+      payload_map: MAP,
+    });
+    const incoherentBody = await incoherent.text();
+    expect(incoherent.status(), incoherentBody).toBe(400);
+    expect(incoherentBody).toContain("emailsender.send");
+    expect(incoherentBody).toMatch(/requires a user context/i);
+
+    const incoherentList = await page.request.get(
+      `${JOB_API}/entities/job_trigger/list?filters[0][field]=name&filters[0][op]==&filters[0][value]=${encodeURIComponent(incoherentName)}`,
+    );
+    const incoherentRows = ((await incoherentList.text().then((t) => extJsonParse<Record<string, unknown>>(t))).rows ?? []) as unknown[];
+    expect(incoherentRows).toEqual([]);
+
+    const createdUuids: string[] = [];
+    const cleanup = async () => {
+      const results = await Promise.allSettled(
+        createdUuids.map((uuid) => deleteTrigger(page.request, uuid)),
+      );
+      const failures = results.filter((r) => r.status === "rejected");
+      if (failures.length > 0) {
+        throw new Error(`lane-coherence cleanup failed for ${failures.length}/${createdUuids.length} trigger(s)`);
+      }
+    };
+
+    try {
+      const author = await post({
+        name: `e2e-lane-author-email-${stamp}`,
+        schedule_spec: "@every 1d",
+        target_subject: "emailsender.send",
+        run_as: "author",
+        payload_map: MAP,
+      });
+      const authorBody = await author.text();
+      expect(author.status(), authorBody).toBe(201);
+      createdUuids.push((extJsonParse<{ uuid: string }>(authorBody)).uuid);
+
+      const systemFriendly = await post({
+        name: `e2e-lane-system-revive-${stamp}`,
+        schedule_spec: "@every 1d",
+        target_subject: "job.sequence_revive",
+        run_as: "system",
+        payload_map: null,
+      });
+      const systemFriendlyBody = await systemFriendly.text();
+      expect(systemFriendly.status(), systemFriendlyBody).toBe(201);
+      expect(systemFriendlyBody).not.toMatch(/requires a user context/i);
+      createdUuids.push((extJsonParse<{ uuid: string }>(systemFriendlyBody)).uuid);
+    } finally {
+      await cleanup();
+    }
+  });
+
+  /**
    * Audit-diff ref enrichment — `*_by` actor values inside the delta
    * carry `old_display_name`/`new_display_name` resolved per-uuid
    * through user_profiles (the SAME contract the diff-detail rows
