@@ -402,6 +402,10 @@ test.describe("favorites reproduce full source paths", () => {
     await expect(dictLeaf.first().getByTestId("launcher-favorite-remove"), "remove affordance exists on the terminal favorite leaf").toHaveCount(1);
     await dictLeaf.first().hover();
     await expect(page.getByTestId("app-launcher-path")).toContainText("Preferiti › CRM › Impostazioni › Enumeratori › Tipi cliente", { timeout: WAIT_BUDGET_MS });
+    await test.info().attach("favorites-sparse-recursive-path-visual-evidence", {
+      body: await page.getByTestId("app-launcher-panel").screenshot(),
+      contentType: "image/png",
+    });
     await dictLeaf.first().click();
     await expect(page).toHaveURL(/\/crm\/settings\/customer_types$/, { timeout: WAIT_BUDGET_MS });
     await expect(panel).toBeHidden({ timeout: WAIT_BUDGET_MS });

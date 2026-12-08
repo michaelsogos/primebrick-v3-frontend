@@ -99,7 +99,7 @@ test("collapsed rail dividers are vertically equidistant between the content abo
       .filter((el) => el.getBoundingClientRect().height > 0);
     return dividers.map((divider) => {
       const d = divider.getBoundingClientRect();
-      const rail = divider.closest("[data-sidebar='content']") ?? divider.parentElement;
+      const rail = divider.closest("[data-sidebar='content']") ?? divider.parentElement!;
       const boxes = [...rail.querySelectorAll("button, a, [data-testid]:not([data-testid='sidebar-group-divider'])")]
         .filter((el) => el !== divider && !el.contains(divider) && !divider.contains(el))
         .map((el) => el.getBoundingClientRect())

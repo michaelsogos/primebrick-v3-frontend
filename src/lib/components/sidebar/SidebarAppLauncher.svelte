@@ -11,16 +11,14 @@
     defaultNavLeaf,
     filterNavTree,
     findNavLeafByHref,
-    flattenNavLeaves,
     isNavGroup,
     sortNavNodes,
   } from '@primebrick/core';
   import { compareNavRootEntries, projectRootForests } from '$lib/shell/nav-projection';
+  import { synthesizeFavoriteForest } from '$lib/shell/favorite-nav';
   import { findNavPathForRoute } from '$lib/shell/nav-paths';
   import { shellNav } from '$lib/shell/modules-shell.svelte';
   import { resolveModuleLabel } from '$lib/shell/module-label';
-  import { routesCensusFromModules } from '$lib/api';
-  import { routePatternMatches } from '$lib/navigation/access-guard';
   import { userPreferences } from '$lib/composables/useUserPreferences.svelte';
   import type { ModuleInfo } from '$lib/api-types';
   import type { ModuleNavGroup, ModuleNavLink, ModuleNavNode } from '@primebrick/core';
@@ -52,31 +50,20 @@
   const ROWS_MAX = 12;
   const FAVORITES_ROOT = '__favorites';
 
-  type CascadeLeaf = ModuleNavLink & { hidden?: boolean };
+  type CascadeLeaf = ModuleNavLink & { hidden?: boolean; favorite_terminal?: boolean };
   type CascadeGroup = Omit<ModuleNavGroup, 'children'> & {
     hidden?: boolean;
     children: CascadeNode[];
   };
   type CascadeNode = CascadeLeaf | CascadeGroup;
 
-  type FavoriteItem = {
-    href: string;
-    label_key: string | null;
-    icon: string | null;
-    module: string | null;
-    orphan: boolean;
-  };
-  type FavoriteGroup = { m: ModuleInfo; items: FavoriteItem[] };
   type LauncherColumn =
     | { index: 0; kind: 'roots'; rows: { root: string; hidden: boolean }[] }
-    | { index: number; kind: 'nodes'; nodes: CascadeNode[] }
-    | { index: number; kind: 'favorite-groups'; groups: FavoriteGroup[] }
-    | { index: number; kind: 'favorite-items'; items: FavoriteItem[] };
+    | { index: number; kind: 'nodes'; nodes: CascadeNode[] };
 
   let open = $state(false);
   let previewRoot = $state<string | null>(null);
   let selPathIds = $state<string[]>([]);
-  let previewFavGroupId = $state<string | null>(null);
   let shownRows = $state(ROWS_MIN);
   let showAll = $state(false);
   let hoverPath = $state<{ label: string; href: string } | null>(null);
@@ -98,7 +85,6 @@
   }
 
   const projections = $derived(projectRootForests(shellNav.modules, navLabelOf));
-  const activeProjection = $derived(projections.find((p) => p.root === activeApp) ?? null);
 
   function asHiddenCascade(node: ModuleNavNode): CascadeNode {
     if (isNavGroup(node)) {
@@ -145,7 +131,11 @@
     return mergeCascadeScope(projection.tree, projection.hidden_tree, navLabelOf);
   }
 
-  const cascadeTree = $derived(cascadeTreeForRoot(activeApp ?? '', showAll));
+  function treeForRoot(root: string): CascadeNode[] {
+    return root === FAVORITES_ROOT ? favoriteForest : cascadeTreeForRoot(root, showAll);
+  }
+
+  const cascadeTree = $derived(treeForRoot(activeApp ?? ''));
 
   /** Root levels rendered in column 0 — favorites pseudo-root first, then
    *  the centralized business-alpha/System-last ordering after the reveal
@@ -169,48 +159,13 @@
     return [{ root: FAVORITES_ROOT, hidden: false }, ...ordered];
   });
 
-  const routesCensus = $derived(routesCensusFromModules(shellNav.modules));
+  /** Favorites stay href-only in storage; the sparse forest is synthesized
+   *  live from the projected trees — full source paths, merged ancestors,
+   *  orphan favorites omitted, remove affordance on terminal leaves only. */
+  const favoriteForest = $derived(
+    synthesizeFavoriteForest(projections, userPreferences.favorites()) as unknown as CascadeNode[],
+  );
 
-  /** Favorites stay href-only in preferences and resolve live against the
-   *  current census/tree. Orphans remain stored but hidden. */
-  const favoriteItems = $derived.by((): FavoriteItem[] => {
-    const census = routesCensus;
-    const leaves = shellNav.modules.flatMap((m) =>
-      flattenNavLeaves(m.nav ?? []).map((l) => ({ ...l, module: m.id })),
-    );
-    return userPreferences.favorites().map((href) => {
-      const decl =
-        census.find((r) => r.route === href) ??
-        census.find((r) => routePatternMatches(r.route, href));
-      const leaf = leaves.find((l) => l.href === href);
-      return {
-        href,
-        label_key: decl?.label_key ?? leaf?.label_key ?? null,
-        icon: decl?.icon ?? leaf?.icon ?? null,
-        module: decl?.module ?? leaf?.module ?? null,
-        orphan: !decl && !leaf,
-      };
-    });
-  });
-
-  const favoritesActive = $derived(activeApp === FAVORITES_ROOT);
-  const favoriteGroups = $derived.by((): FavoriteGroup[] => {
-    const items = favoriteItems.filter((i) => !i.orphan);
-    return shellNav.modules
-      .map((m) => ({ m, items: items.filter((i) => i.module === m.id) }))
-      .filter((g) => g.items.length > 0);
-  });
-  const activeFavGroupId = $derived(
-    previewFavGroupId && favoriteGroups.some((g) => g.m.id === previewFavGroupId)
-      ? previewFavGroupId
-      : (favoriteGroups[0]?.m.id ?? null),
-  );
-  const favGroupItems = $derived(
-    favoriteGroups.find((g) => g.m.id === activeFavGroupId)?.items ?? [],
-  );
-  const previewFavGroup = $derived(
-    shellNav.modules.find((m) => m.id === activeFavGroupId) ?? null,
-  );
 
   function resolveSelectionPath(tree: readonly CascadeNode[], ids: readonly string[]): CascadeNode[] {
     const out: CascadeNode[] = [];
@@ -237,11 +192,6 @@
 
   const columns = $derived.by((): LauncherColumn[] => {
     const cols: LauncherColumn[] = [{ index: 0, kind: 'roots', rows: displayRoots }];
-    if (favoritesActive) {
-      cols.push({ index: 1, kind: 'favorite-groups', groups: favoriteGroups });
-      cols.push({ index: 2, kind: 'favorite-items', items: favGroupItems });
-      return cols;
-    }
     cols.push({ index: 1, kind: 'nodes', nodes: cascadeTree });
     for (const [depth, node] of selPath.entries()) {
       if (!isCascadeGroup(node)) break;
@@ -251,10 +201,7 @@
   });
 
   function rowsInColumn(column: LauncherColumn): number {
-    if (column.kind === 'roots') return column.rows.length;
-    if (column.kind === 'nodes') return column.nodes.length;
-    if (column.kind === 'favorite-groups') return column.groups.length;
-    return column.items.length;
+    return column.kind === 'roots' ? column.rows.length : column.nodes.length;
   }
 
   const targetRows = $derived.by(() => {
@@ -347,8 +294,7 @@
    *  manual navigation, but it must not collapse the surface to two columns. */
   function selectApp(root: string) {
     previewRoot = root;
-    selPathIds = root === FAVORITES_ROOT ? [] : defaultPathIdsForRoot(root);
-    previewFavGroupId = null;
+    selPathIds = defaultPathIdsForRoot(root);
     if (root !== FAVORITES_ROOT) ensureRootData(root);
   }
 
@@ -357,13 +303,13 @@
     selPathIds = [...selPathIds.slice(0, depth), node.id];
     hoverPath = null;
     if (isCascadeGroup(node)) {
-      const owner = activeProjection?.owner_folders[node.id];
+      const owner = ownerFolderOf(node.id);
       if (owner) ensureModuleData(owner);
     }
   }
 
   function defaultPathIdsForRoot(root: string): string[] {
-    return defaultChain(cascadeTreeForRoot(root, showAll)).chain.map((node) => node.id);
+    return defaultChain(treeForRoot(root)).chain.map((node) => node.id);
   }
 
   function defaultVisibleLeaf(nodes: readonly CascadeNode[]): CascadeLeaf | null {
@@ -396,9 +342,17 @@
     return { nodes: [...chain], href: last.href };
   }
 
+  function ownerFolderOf(nodeId: string): ModuleInfo | null {
+    for (const projection of projections) {
+      const hit = projection.owner_folders[nodeId];
+      if (hit) return hit;
+    }
+    return null;
+  }
+
   function nodeLabel(node: CascadeNode): string {
     if (isCascadeGroup(node)) {
-      const owner = activeProjection?.owner_folders[node.id];
+      const owner = ownerFolderOf(node.id);
       if (owner) return resolveModuleLabel(owner, $t);
     }
     return $t(node.label_key);
@@ -406,7 +360,7 @@
 
   function nodeIcon(node: CascadeNode): string | null {
     if (isCascadeGroup(node)) {
-      const owner = activeProjection?.owner_folders[node.id];
+      const owner = ownerFolderOf(node.id);
       if (owner?.icon) return owner.icon;
     }
     return node.icon ?? null;
@@ -417,13 +371,6 @@
   }
 
   const composedPath = $derived.by((): { label: string; href: string } => {
-    if (favoritesActive) {
-      const parts = [
-        $t('app.favorites.title'),
-        previewFavGroup ? resolveModuleLabel(previewFavGroup, $t) : null,
-      ];
-      return { label: parts.filter(Boolean).join(' › '), href: '' };
-    }
     const root = activeApp ?? currentRoot;
     const base = rootLabel(root);
     if (selPath.length === 0) return { label: base, href: `/${root}` };
@@ -463,11 +410,6 @@
     await activateHref(node.href);
   }
 
-  function activateFavorite(item: { href: string }) {
-    open = false;
-    void goto(resolve(item.href as '/'));
-  }
-
   function removeFavorite(href: string) {
     void userPreferences.toggleFavorite(href);
   }
@@ -505,11 +447,6 @@
     } else if (column.kind === 'nodes') {
       const node = column.nodes[idx];
       if (node) void activateNode(node);
-    } else if (column.kind === 'favorite-groups') {
-      focusRow(col + 1, focusIndex(col + 1));
-    } else {
-      const item = column.items[idx];
-      if (item) activateFavorite(item);
     }
   }
 
@@ -548,7 +485,6 @@
       previewRoot = null;
       const currentIds = pathIdsForHref(currentRoot, page.url.pathname);
       selPathIds = currentIds.length > 0 ? currentIds : defaultPathIdsForRoot(currentRoot);
-      previewFavGroupId = null;
       hoverPath = null;
       shownRows = Math.max(ROWS_MIN, targetRows);
       ensureRootData(currentRoot);
@@ -764,129 +700,27 @@
                         <GradientIcon size={16} paths={externalLinkPaths} />
                       </button>
                       <ChevronRight class="size-4 shrink-0 opacity-60" aria-hidden="true" />
+                    {:else if (node as CascadeLeaf).favorite_terminal === true}
+                      <button
+                        type="button"
+                        tabindex="-1"
+                        class={ctaBtn}
+                        aria-label={$t('app.favorites.remove')}
+                        data-testid="launcher-favorite-remove"
+                        onclick={(e) => {
+                          e.stopPropagation();
+                          removeFavorite(node.href);
+                        }}
+                      >
+                        <StarOff size={16} />
+                      </button>
                     {/if}
                   </div>
                 {:else}
                   <div class="px-2 py-1.5 text-xs text-muted-foreground">—</div>
                 {/each}
               </div>
-            {:else if column.kind === 'favorite-groups'}
-              <div
-                class="flex w-max min-w-52 max-w-[25vw] shrink-0 flex-col overflow-y-auto p-1"
-                role="listbox"
-                aria-label={$t('app.favorites.title')}
-                data-launcher-col={column.index}
-                data-testid="app-launcher-modules"
-              >
-                {#each column.groups as g, i (g.m.id)}
-                  <div
-                    role="option"
-                    aria-selected={activeFavGroupId === g.m.id}
-                    tabindex={focusIndex(column.index) === i ? 0 : -1}
-                    data-launcher-row
-                    data-module-id={g.m.id}
-                    class={cn(
-                      rowBase,
-                      menuListHoverNeutral,
-                      activeFavGroupId === g.m.id && menuListSelectedSurfaceDropdownClasses,
-                    )}
-                    onfocus={() => {
-                      trackFocus(column.index, i);
-                      previewFavGroupId = g.m.id;
-                    }}
-                    onmouseenter={() => {
-                      hoverPath = {
-                        label: `${$t('app.favorites.title')} › ${resolveModuleLabel(g.m, $t)}`,
-                        href: '',
-                      };
-                    }}
-                    onclick={() => {
-                      previewFavGroupId = g.m.id;
-                      focusRow(column.index + 1, focusIndex(column.index + 1));
-                    }}
-                    onkeydown={(e) => handleRowKeydown(e, column.index, i)}
-                  >
-                    <div class="flex size-5 shrink-0 items-center justify-center">
-                      {#if g.m.icon}
-                        <DynamicIcon name={g.m.icon} size={16} />
-                      {/if}
-                    </div>
-                    <span class="min-w-0 flex-1 truncate">{resolveModuleLabel(g.m, $t)}</span>
-                    <span class="shrink-0 text-[10px] tabular-nums text-muted-foreground">{g.items.length}</span>
-                    <ChevronRight class="size-4 shrink-0 opacity-60" aria-hidden="true" />
-                  </div>
-                {:else}
-                  <div
-                    class="px-2 py-1.5 text-xs text-muted-foreground"
-                    data-testid="app-launcher-favorites-empty"
-                  >
-                    {$t('app.favorites.empty')}
-                  </div>
-                {/each}
-              </div>
-            {:else}
-              <div
-                class="flex w-max min-w-52 max-w-[25vw] shrink-0 flex-col overflow-y-auto p-1"
-                role="listbox"
-                aria-label={$t('app.favorites.title')}
-                data-launcher-col={column.index}
-                data-testid="app-launcher-pages"
-              >
-                {#each column.items as item, i (item.href)}
-                  <div
-                    role="option"
-                    aria-selected={false}
-                    tabindex={focusIndex(column.index) === i ? 0 : -1}
-                    data-launcher-row
-                    data-favorite-href={item.href}
-                    class={cn(rowBase, menuListHoverNeutral)}
-                    onfocus={() => trackFocus(column.index, i)}
-                    onmouseenter={() =>
-                      (hoverPath = {
-                        label: [
-                          $t('app.favorites.title'),
-                          previewFavGroup ? resolveModuleLabel(previewFavGroup, $t) : null,
-                          item.label_key ? $t(item.label_key) : item.href,
-                        ]
-                          .filter(Boolean)
-                          .join(' › '),
-                        href: item.href,
-                      })}
-                    onclick={() => activateFavorite(item)}
-                    onkeydown={(e) => handleRowKeydown(e, column.index, i)}
-                  >
-                    <div class="flex size-5 shrink-0 items-center justify-center">
-                      {#if item.icon}
-                        <DynamicIcon name={item.icon} size={16} />
-                      {:else}
-                        <GradientIcon size={14} paths={starPaths} stops={amberStops} filled stroke_width={1.5} />
-                      {/if}
-                    </div>
-                    <span class="min-w-0 flex-1 truncate">
-                      {item.label_key ? $t(item.label_key) : item.href}
-                    </span>
-                    {#if page.url.pathname === item.href}
-                      <CircleDot class="size-3.5 shrink-0 text-info" aria-hidden="true" />
-                    {/if}
-                    <button
-                      type="button"
-                      tabindex="-1"
-                      class={ctaBtn}
-                      aria-label={$t('app.favorites.remove')}
-                      data-testid="launcher-favorite-remove"
-                      onclick={(e) => {
-                        e.stopPropagation();
-                        removeFavorite(item.href);
-                      }}
-                    >
-                      <StarOff size={16} />
-                    </button>
-                  </div>
-                {:else}
-                  <div class="px-2 py-1.5 text-xs text-muted-foreground">—</div>
-                {/each}
-              </div>
-            {/if}
+{/if}
           {/each}
         </div>
         <KeyboardHints
