@@ -50,27 +50,30 @@ navigates to that app's declared `is_default` module home. Result:
 
 Module-owned pages never hand-build the middle segments: they call
 `moduleBreadcrumbSegments({ pathname, t })` from
-`$lib/breadcrumb/module-breadcrumb`, which returns exactly two segments
-from `shellNav.moduleNav` (the module's declared `endpoints.nav`):
+`$lib/breadcrumb/module-breadcrumb`, which resolves the current route over
+the **same projected virtual tree the launcher consumes**
+(`projectShellNav` + `findNavPathForRoute`) and emits **one menu segment
+per ancestor group plus the terminal leaf** — the breadcrumb depth follows
+the recursive nav path exactly (e.g. `CRM / Impostazioni / Enumeratori /
+Tipi cliente`), never a fixed two-level module/page shape.
 
-1. **module** — plain link labeled with the module's localized display
-   name (`service_registry.label_key`), pointing at the module's home
-   *within the route's root* (first nav item of that root's slice).
-2. **page** — dropdown labeled with the current page's nav label
-   (longest-prefix match), listing the module's sibling pages in the
-   same root with the current one marked.
+Every segment is a sibling **combo-select**: its dropdown lists the nodes
+sitting at the same level inside the same parent (labels resolved through
+the owner-module label for owner folders), with the current one marked.
+Since group nodes are hrefless containers in the tree, each menu item's
+navigation target is resolved to that node's **default visible descendant
+leaf** after ordering/access filtering.
 
 Each segment renders an icon from the same source of truth as the app
 launcher — never declared per-page:
 
 | segment | icon source |
 |---|---|
-| `{app}` (root) | `APP_ROOT_ICON` (`$lib/shell/app-icons`) — shared with the launcher's apps column |
-| `{module}` | `service_registry.icon` (fallback `layout-grid`) |
-| `{page}` / menu items | the nav item's declared `icon` (fallback `circle`) |
+| `{app}` (root) | `APP_ROOT_ICON` (`$lib/shell/app-icons`) — shared with the launcher's roots column |
+| group / leaf segments | the nav node's declared `icon` — owner folders resolve through their module's `service_registry.icon` |
 
 Detail/create pages append their own trailing segment, so the rendered
-shape is always `{app} / {module} / {page} [/ {detail}]`:
+shape is `{app} / {…recursive group segments…} / {page} [/ {detail}]`:
 
 ```svelte
 <AppPageBreadcrumb

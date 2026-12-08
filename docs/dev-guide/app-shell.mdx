@@ -98,12 +98,17 @@ When the user navigates to a route, `syncModuleFromRoute` matches the
 pathname against each module's `route_prefixes` and switches module
 automatically, loading that module's navigation structure.
 
-`SidebarAppLauncher` renders the Finder-style launcher that replaces the
-old root/module switchers: one trigger (`{app} / {module}`) opens a
-three-column panel **Applications | Modules | Pages**. The trigger icon
-is the fixed `folder-box` authored glyph (`APP_LAUNCHER_TRIGGER_ICON` in
-`src/lib/shell/app-icons.ts`) — the stable identity of the module navigator,
-never derived from the selected L2 group icon.
+`SidebarAppLauncher` renders the Finder-style recursive launcher that
+replaces the old root/module switchers. The trigger label is the
+`{L1} / {L2}` context pair: the current route's **root** label
+(`app.nav.roots.{root}`) and its **active context group** — the first
+ancestor group of the current nav path, resolved through the owner-module
+label when the group is a module owner folder. The label is a single
+right-to-left ellipsized span: the root side yields first, the context
+group stays complete. The trigger icon is the fixed `folder-box` authored
+glyph (`APP_LAUNCHER_TRIGGER_ICON` in `src/lib/shell/app-icons.ts`) — the
+stable identity of the module navigator, never derived from the selected
+L2 group icon.
 
 ## Application launcher (Finder cascade)
 
@@ -126,40 +131,94 @@ The payload is already **access-filtered server-side** — a user only ever
 sees the modules/pages their `access.{app}.{module}.{page}` grants cover
 (see the BE dev-guide for the grammar). The FE never re-filters.
 
-Columns, left to right — **click/tap descends** into the next column
-(Finder-style), hover only highlights, and every row carries an
-icon-only **goto CTA** (Enter/Space) that navigates without descending:
+The panel is a **recursive cascade** of arbitrary depth, not a fixed set of
+columns. Column 0 lists the **root levels** (applications); clicking a row
+descends — virtual groups expand into the next column, terminal leaves
+navigate directly. There are no fixed "modules" or "pages" columns: each
+root's children come from the projected nav forest in which every module's
+recursive `nav` tree is fused into its root (self-root fusion), so module
+content, structural groups and virtual groups all live in the same
+recursive structure. Rows that are **groups never navigate** — clicking
+only descends; every row also carries an icon-only **goto CTA**
+(Enter/Space) that navigates to the group's default visible descendant
+leaf. Hover only highlights and drives the footer path preview.
 
-1. **Applications** — every NAVIGABLE root level: a root appears only
-   when at least one module has `home[root]` (≥1 reachable page under it
-   post access-filter). Click = descend; goto CTA = the app's declared
-   `is_default` module's first page **under that app** (`home[root]`).
-2. **Modules** — modules NAVIGABLE under the selected app (`home[root]`
-   present — declared membership without a reachable page is
-   routing-domain only and never lists). Click = descend; goto CTA =
-   `home[root]`. Labels resolve from the embedded `nav`/`label_key` in
-   the same payload — no per-module meta fetch.
-3. **Pages** — the selected module's nav links **scoped to the selected
-   app** (a multi-root module shows only that app's slice). Click =
-   direct navigation.
+Viewport contract: the panel shows **at most three columns**. When the
+open chain is deeper, the viewport caps to the trailing three column
+widths and scrolls horizontally, anchored so the deepest column is fully
+visible flush-right; geometry is measured layout-based (`offsetWidth`,
+animation-independent) and re-anchored by a `ResizeObserver` whose writes
+are rAF-aligned — the observer callback never writes layout synchronously,
+which makes resize-feedback loops impossible by construction.
 
-The current route marks its ancestors in all three columns; the shown
-"current app" is the ROUTE's root (`shellNav.rootForRoute`), so a crm
-page at `/system/crm/pipeline` marks **System**, not CRM.
+Selection contract: opening the launcher preselects the current route's
+full ancestor chain; clicking a different root preselects that root's
+**default visible descendant chain** (the `default: true` leaf path), so
+the surface always shows a populated column window. The current route
+marks its ancestors in every column; the shown "current app" is the
+ROUTE's root (`shellNav.rootForRoute`), so a crm page at
+`/system/crm/pipeline` marks **System**, not CRM.
+
+Root-level membership is unchanged: a root appears only when at least one
+module has `home[root]` (≥1 reachable page under it post access-filter),
+and the goto CTA of a root row navigates to the app's declared
+`is_default` module's first page under that root. The **System** root
+composes one owner folder per contributing module (ownership by
+`service_registry`), with exactly one `Impostazioni Globali` folder for
+the reserved settings slice. The **Preferiti** root is special: instead of
+a tree it renders the favorites **path|leaf table** — an inert,
+non-navigable path column index-aligned with a live leaf column, so any
+favorite is exactly two clicks away (open launcher → click leaf) with its
+full source path visible at a glance.
 
 **Module labels** come from ONE source: `service_registry.label_key`
 (`ModuleInfo.label_key`), resolved by `resolveModuleLabel(module, t)`
 against the module's own dictionary with the raw `name` as the only
-fallback. The launcher trigger, the Modules column, `moduleBreadcrumbSegments`
+fallback. The launcher trigger, the cascade rows, `moduleBreadcrumbSegments`
 (breadcrumb) and the service-admin pages all share it — "Impostazioni"
 everywhere, never a registry-name drift. Row goto CTAs and the keyboard
 footer use `app.nav.goTo` ("Vai a"/"Go to"); `app.nav.open` stays on the
 sidebar open-trigger where "open navigation" is the literal action.
 
 The root segment is also the first breadcrumb segment (auto-prepended by
-`AppPageBreadcrumb`), giving `{app} / {module} / {page}`. The sidebar nav
-links are likewise root-scoped — under `/system/crm/*` only the crm
-pages declared below `/system/crm` render.
+`AppPageBreadcrumb`), giving `{app} / {module} / {page}`.
+
+## Sidebar navigation — recursive active subtree (`{L1} / {L2}`)
+
+The sidebar nav region is **not** a flat list of the module's pages and
+never renders the whole forest. It is scoped by the current route's
+position in the projected nav tree:
+
+- The launcher trigger reads `{L1} / {L2}` — the **root label** of the
+  current route (`app.nav.roots.{root}`) and the **active context group**,
+  i.e. the first ancestor group of the route's nav path below the root
+  (`findNavPathForRoute(...).ancestors[0]`, resolved through the owner
+  module's label when the group is an owner folder). The label is a single
+  RTL-ellipsized text: the root side yields first, the group context stays
+  complete and never collides with the chevron chrome.
+- The menu below renders **only the children of that active context
+  group** — the subtree the user is currently inside. Changing route
+  changes the rendered subtree; sibling groups of other contexts are not
+  shown at all.
+
+Inside the subtree the structure is recursive:
+
+- **Groups are containers, never destinations** — they render as toggle
+  rows carrying `aria-expanded` and no `href`; clicking only expands or
+  collapses. Groups on the current route's path are open by default, and
+  manual toggles are remembered as per-group overrides for the session.
+  A group with zero visible leaves is hidden entirely.
+- **Leaves are links** — plain anchor navigation. The active leaf is
+  computed by longest-prefix shadowing: a route matches a leaf's `href`
+  (or a sub-path of it) unless a longer sibling `href` matches better.
+- **`sidebar: false` leaves never render** — auto-wired create routes and
+  any leaf the module declares popover-only are reachable from the
+  launcher cascade but stay out of the sidebar by contract.
+
+When the sidebar is collapsed to icon mode, the same recursive tree is
+reached through overlays instead of inline expansion: groups open a
+click-popover rendering the full subtree, and leaves open a hover-popover
+pixel-aligned over the trigger with hover-intent close cancellation.
 
 ## Organization switcher
 
