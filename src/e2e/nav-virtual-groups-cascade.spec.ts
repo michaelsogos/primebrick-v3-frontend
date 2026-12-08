@@ -353,84 +353,132 @@ test("System composes owner folders and exactly one Impostazioni Globali branch"
   await expect(launcherRows(page, 3).filter({ hasText: "Sequenze" }).first()).toBeVisible({ timeout: WAIT_BUDGET_MS });
 });
 
-test.describe("favorites reproduce full source paths", () => {
+test.describe("favorites path-placeholder rows with directly clickable leaves", () => {
   test.afterEach(async ({ page }) => {
     await deleteFavoritePages(page);
   });
 
-  test("Preferiti merge shared ancestors and navigate terminal favorite leaves", async ({ page }) => {
+  /* w4f-redesign option A "path | leaf table" — user-ratified 2026-12-08,
+   * plan feature-nav-virtual-groups-04-fe-green-docs.md:1083-1104.
+   * Selecting Preferiti populates TWO columns in one click: L2 inert
+   * path-placeholder rows (joined source chain) index-aligned to L3 live
+   * leaf rows. Reaching any favorite is exactly 2 clicks. */
+  test("Preferiti show path-placeholder rows aligned to directly clickable leaves", async ({ page }) => {
     const dictRoute = "/crm/settings/customer_types";
     const operationalRoute = "/crm/customers";
     const orphanRoute = "/crm/settings/definitely_missing";
 
     await page.goto(operationalRoute, { waitUntil: "domcontentloaded" });
     await waitHydrated(page, operationalRoute);
-    await putFavoritePages(page, [dictRoute, operationalRoute, orphanRoute]);
+    // Duplicate seed on purpose: storage holding the same href twice must
+    // still render exactly one row — duplicates collapse by href.
+    await putFavoritePages(page, [dictRoute, operationalRoute, orphanRoute, dictRoute]);
     await page.reload({ waitUntil: "domcontentloaded" });
     await waitHydrated(page, operationalRoute);
     await expect(page.getByTestId("page-header-favorite-toggle")).toHaveAttribute("aria-pressed", "true", { timeout: WAIT_BUDGET_MS });
 
     const panel = await openLauncher(page);
+    // Click 1 of exactly 2 — the only intermediate click the contract allows.
     await launcherRows(page, 0).filter({ hasText: "Preferiti" }).first().click();
 
-    const sourceRoots = launcherRows(page, 1);
-    await expect(sourceRoots, "favorites sharing the CRM source root merge into one CRM branch").toHaveCount(1, { timeout: WAIT_BUDGET_MS });
-    await expect(sourceRoots.first()).toContainText("CRM");
-    const crmRow = sourceRoots.first();
-    await expect(crmRow.getByTestId("launcher-favorite-remove")).toHaveCount(0);
+    // (a) BOTH columns populate without any further click.
+    const pathRows = launcherRows(page, 1);
+    const leafRows = launcherRows(page, 2);
+    await expect(pathRows, "path-placeholder column populates immediately when Preferiti is selected").toHaveCount(2, { timeout: WAIT_BUDGET_MS });
+    await expect(leafRows, "leaf column populates immediately when Preferiti is selected — no intermediate expansion clicks").toHaveCount(2, { timeout: WAIT_BUDGET_MS });
+
+    // (h) chronological insertion order preserved verbatim + (b) joined source
+    // chain text — synthetic root label first, real ancestors below.
+    await expect(pathRows.nth(0), "first path row is the joined chain of the first-inserted favorite").toHaveText("CRM / Impostazioni / Enumeratori");
+    await expect(pathRows.nth(1), "second path row keeps chronological order").toHaveText("CRM / Gestione Clienti");
+    await expect(leafRows.nth(0), "first leaf row is the first-inserted favorite").toContainText("Tipi cliente");
+    await expect(leafRows.nth(1), "second leaf row keeps chronological order").toContainText("Elenco Clienti");
+
+    // (g) duplicates collapse — exactly 2 rows although storage was seeded
+    // with the dict href twice.
+    // (f) orphan favorite stays hidden everywhere in the panel.
     await expect(panel.getByText(orphanRoute, { exact: true }), "orphan favorite stays hidden").toHaveCount(0);
 
-    await crmRow.click();
-    const favoriteGroups = launcherRows(page, 2);
-    const clientGroup = favoriteGroups.filter({ hasText: "Gestione Clienti" });
-    const settingsGroup = favoriteGroups.filter({ hasText: "Impostazioni" });
-    await expect(clientGroup, "operational favorite keeps its source group").toHaveCount(1, { timeout: WAIT_BUDGET_MS });
-    await expect(settingsGroup, "dict favorite keeps its source settings group").toHaveCount(1, { timeout: WAIT_BUDGET_MS });
-    await expect(clientGroup.first().getByTestId("launcher-favorite-remove")).toHaveCount(0);
-    await expect(settingsGroup.first().getByTestId("launcher-favorite-remove")).toHaveCount(0);
+    // (b) path rows are inert placeholders — no click/keyboard affordance:
+    // never listbox options, never keyboard-focusable, visually muted.
+    const firstPathRow = pathRows.nth(0);
+    await expect(firstPathRow, "path row is not a selectable listbox option").not.toHaveAttribute("role", "option");
+    await expect(firstPathRow, "path row is excluded from keyboard focus").toHaveAttribute("tabindex", "-1");
+    const urlBeforeInertClick = page.url();
+    await firstPathRow.click({ force: true });
+    expect(page.url(), "clicking a path row never navigates").toBe(urlBeforeInertClick);
+    await expect(panel, "clicking a path row never closes the panel").toBeVisible();
+    await expect(leafRows, "clicking a path row never changes the leaf column").toHaveCount(2);
 
-    await settingsGroup.first().click();
-    const enumRows = launcherRows(page, 3);
-    const enumGroup = enumRows.filter({ hasText: "Enumeratori" });
-    await expect(enumGroup, "dict favorite keeps the recursive Enumeratori ancestor").toHaveCount(1, { timeout: WAIT_BUDGET_MS });
-    await expect(enumGroup.first().getByTestId("launcher-favorite-remove")).toHaveCount(0);
-    await expect(enumRows.filter({ hasText: "Sequenze" }), "non-favorited source siblings are not cloned into Preferiti").toHaveCount(0);
+    // (d) 1:1 vertical alignment — row N in the path column shares the exact
+    // vertical position of row N in the leaf column (fixed-height rows).
+    for (const index of [0, 1]) {
+      const pathBox = await pathRows.nth(index).boundingBox();
+      const leafBox = await leafRows.nth(index).boundingBox();
+      expect(pathBox, `path row ${index} is measurable`).not.toBeNull();
+      expect(leafBox, `leaf row ${index} is measurable`).not.toBeNull();
+      expect(Math.abs((pathBox?.y ?? 0) - (leafBox?.y ?? 0)), `row ${index} path/leaf pair is vertically aligned`).toBeLessThanOrEqual(1);
+    }
 
-    await enumGroup.first().click();
-    const dictLeaf = launcherRows(page, 4).filter({ hasText: "Tipi cliente" });
-    await expect(dictLeaf, "terminal dict favorite leaf renders at the end of its full source path").toHaveCount(1, { timeout: WAIT_BUDGET_MS });
-    await expect(dictLeaf.first().getByTestId("launcher-favorite-remove"), "remove affordance exists on the terminal favorite leaf").toHaveCount(1);
-    await dictLeaf.first().hover();
+    // (e) remove affordance exists on the live leaf rows only — never on the
+    // inert path placeholders.
+    await expect(leafRows.nth(0).getByTestId("launcher-favorite-remove"), "remove affordance on first leaf").toHaveCount(1);
+    await expect(leafRows.nth(1).getByTestId("launcher-favorite-remove"), "remove affordance on second leaf").toHaveCount(1);
+    await expect(pathRows.nth(0).getByTestId("launcher-favorite-remove"), "no remove affordance on path rows").toHaveCount(0);
+    await expect(pathRows.nth(1).getByTestId("launcher-favorite-remove"), "no remove affordance on path rows").toHaveCount(0);
+
+    // Keyboard: the inert path column never enters the focus model — arrows
+    // operate on the leaf column only; ArrowLeft from the leaves lands back
+    // on the roots column.
+    const focusColumn = () =>
+      page.evaluate(() => document.activeElement?.closest("[data-launcher-col]")?.getAttribute("data-launcher-col") ?? null);
+    await launcherRows(page, 0).filter({ hasText: "Preferiti" }).first().focus();
+    await page.keyboard.press("ArrowRight");
+    await expect.poll(focusColumn, "ArrowRight from the roots skips the inert path column and lands on the leaves").toBe("2");
+    await page.keyboard.press("ArrowLeft");
+    await expect.poll(focusColumn, "ArrowLeft from the leaves returns to the roots column").toBe("0");
+
+    // (i) hovering a leaf highlights the aligned path row — a visible computed
+    // style change on row N, never on the non-aligned sibling rows.
+    const backgroundOf = (row: number) =>
+      pathRows.nth(row).evaluate((el) => {
+        const style = getComputedStyle(el);
+        return `${style.backgroundColor}|${style.color}|${style.fontWeight}`;
+      });
+    const beforeAligned = await backgroundOf(0);
+    const beforeSibling = await backgroundOf(1);
+    await leafRows.nth(0).hover();
+    await expect
+      .poll(() => backgroundOf(0), "hovering leaf 0 visibly highlights the aligned path row 0")
+      .not.toBe(beforeAligned);
+    expect(await backgroundOf(1), "non-aligned path row 1 keeps its resting style").toBe(beforeSibling);
+
+    // Hover footer preview keeps the full source path and the concrete href.
     await expect(page.getByTestId("app-launcher-path")).toContainText("Preferiti › CRM › Impostazioni › Enumeratori › Tipi cliente", { timeout: WAIT_BUDGET_MS });
-    await test.info().attach("favorites-sparse-recursive-path-visual-evidence", {
+    await expect(page.getByTestId("app-launcher-path")).toContainText(dictRoute);
+    await test.info().attach("favorites-path-leaf-table-visual-evidence", {
       body: await page.getByTestId("app-launcher-panel").screenshot(),
       contentType: "image/png",
     });
-    await dictLeaf.first().click();
+
+    // (c) click 2 of exactly 2 — the leaf navigates directly.
+    await leafRows.nth(0).click();
     await expect(page).toHaveURL(/\/crm\/settings\/customer_types$/, { timeout: WAIT_BUDGET_MS });
     await expect(panel).toBeHidden({ timeout: WAIT_BUDGET_MS });
 
     const reopenedPanel = await openLauncher(page);
     await launcherRows(page, 0).filter({ hasText: "Preferiti" }).first().click();
-    const crmAgain = launcherRows(page, 1).filter({ hasText: "CRM" }).first();
-    await expect(crmAgain).toBeVisible({ timeout: WAIT_BUDGET_MS });
-    await crmAgain.click();
-    const clientAgain = launcherRows(page, 2).filter({ hasText: "Gestione Clienti" }).first();
-    await expect(clientAgain).toBeVisible({ timeout: WAIT_BUDGET_MS });
-    await clientAgain.click();
-    const operationalLeaf = launcherRows(page, 3).filter({ hasText: "Elenco Clienti" });
-    await expect(operationalLeaf, "terminal operational favorite leaf renders under Gestione Clienti").toHaveCount(1, { timeout: WAIT_BUDGET_MS });
-    await expect(operationalLeaf.first().getByTestId("launcher-favorite-remove"), "remove affordance exists on the terminal operational leaf").toHaveCount(1);
-    await expect(launcherRows(page, 3).filter({ hasText: "Nuovo Cliente" }), "non-favorited create siblings are not cloned into Preferiti").toHaveCount(0);
-    await operationalLeaf.first().hover();
-    await expect(page.getByTestId("app-launcher-path")).toContainText("Preferiti › CRM › Gestione Clienti › Elenco Clienti", { timeout: WAIT_BUDGET_MS });
-    await operationalLeaf.first().click();
+    const operationalLeaf = launcherRows(page, 2).nth(1);
+    await expect(operationalLeaf, "second favorite is one click away on reopen").toContainText("Elenco Clienti", { timeout: WAIT_BUDGET_MS });
+    await operationalLeaf.click();
     await expect(page).toHaveURL(/\/crm\/customers$/, { timeout: WAIT_BUDGET_MS });
     await expect(reopenedPanel).toBeHidden({ timeout: WAIT_BUDGET_MS });
 
+    // (f) the orphan favorite remains stored while hidden — hiding is a
+    // projection rule, never destructive.
     const stored = await serverFavoritePages(page);
-    expect(stored, "both source favorites remain stored").toEqual(expect.arrayContaining([dictRoute, operationalRoute, orphanRoute]));
-    expect(stored, "orphan favorite remains stored while hidden").toHaveLength(3);
+    expect(stored, "orphan favorite remains stored while hidden").toEqual(expect.arrayContaining([orphanRoute]));
+    expect(stored, "both real favorites remain stored").toEqual(expect.arrayContaining([dictRoute, operationalRoute]));
   });
 });
 
