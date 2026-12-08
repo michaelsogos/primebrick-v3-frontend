@@ -15,7 +15,7 @@
     sortNavNodes,
   } from '@primebrick/core';
   import { compareNavRootEntries, projectRootForests } from '$lib/shell/nav-projection';
-  import { synthesizeFavoriteForest } from '$lib/shell/favorite-nav';
+  import { synthesizeFavoritePairs, type FavoritePair } from '$lib/shell/favorite-nav';
   import { findNavPathForRoute } from '$lib/shell/nav-paths';
   import { shellNav } from '$lib/shell/modules-shell.svelte';
   import { resolveModuleLabel } from '$lib/shell/module-label';
@@ -41,8 +41,11 @@
    * navigate directly. The viewport stays about three columns wide and
    * scrolls horizontally as deeper columns open.
    *
-   * Favorites intentionally keep the previous module-bucket surface here:
-   * full source-path synthesis is the separate wave-4f scope.
+   * Favorites are the path|leaf table (w4f-redesign option A): selecting
+   * Preferiti populates TWO columns in one click — inert path-placeholder
+   * rows (joined source chain) index-aligned to live leaf rows. Reaching a
+   * favorite is exactly two clicks; the recursive expansion machinery is
+   * never engaged for this root.
    */
 
   const ROW_HEIGHT_REM = 2.75;
@@ -59,7 +62,9 @@
 
   type LauncherColumn =
     | { index: 0; kind: 'roots'; rows: { root: string; hidden: boolean }[] }
-    | { index: number; kind: 'nodes'; nodes: CascadeNode[] };
+    | { index: number; kind: 'nodes'; nodes: CascadeNode[] }
+    | { index: number; kind: 'favorite-paths'; pairs: FavoritePair[] }
+    | { index: number; kind: 'favorite-leaves'; pairs: FavoritePair[] };
 
   let open = $state(false);
   let previewRoot = $state<string | null>(null);
@@ -131,11 +136,7 @@
     return mergeCascadeScope(projection.tree, projection.hidden_tree, navLabelOf);
   }
 
-  function treeForRoot(root: string): CascadeNode[] {
-    return root === FAVORITES_ROOT ? favoriteForest : cascadeTreeForRoot(root, showAll);
-  }
-
-  const cascadeTree = $derived(treeForRoot(activeApp ?? ''));
+  const cascadeTree = $derived(cascadeTreeForRoot(activeApp ?? '', showAll));
 
   /** Root levels rendered in column 0 — favorites pseudo-root first, then
    *  the centralized business-alpha/System-last ordering after the reveal
@@ -159,13 +160,15 @@
     return [{ root: FAVORITES_ROOT, hidden: false }, ...ordered];
   });
 
-  /** Favorites stay href-only in storage; the sparse forest is synthesized
-   *  live from the projected trees — full source paths, merged ancestors,
-   *  orphan favorites omitted, remove affordance on terminal leaves only. */
-  const favoriteForest = $derived(
-    synthesizeFavoriteForest(projections, userPreferences.favorites()) as unknown as CascadeNode[],
-  );
+  /** Favorites stay href-only in storage; the ordered pairs are synthesized
+   *  live from the projected trees — one row per favorite, full source chain
+   *  carried as nodes for render-time label resolution, orphan favorites
+   *  omitted, duplicates collapsed, storage order preserved verbatim. */
+  const favoritePairs = $derived(synthesizeFavoritePairs(projections, userPreferences.favorites()));
 
+  /** Index of the hovered favorite leaf — drives the aligned path-row
+   *  highlight (shared-index visual pairing), never the selection model. */
+  let hoveredFavoriteIndex = $state<number | null>(null);
 
   function resolveSelectionPath(tree: readonly CascadeNode[], ids: readonly string[]): CascadeNode[] {
     const out: CascadeNode[] = [];
@@ -192,6 +195,14 @@
 
   const columns = $derived.by((): LauncherColumn[] => {
     const cols: LauncherColumn[] = [{ index: 0, kind: 'roots', rows: displayRoots }];
+    if (activeApp === FAVORITES_ROOT) {
+      // Path|leaf table — exactly two columns, both populated from the SAME
+      // pairs array so index N aligns to index N mechanically (fixed row
+      // height). The recursive expansion machinery never engages here.
+      cols.push({ index: 1, kind: 'favorite-paths', pairs: favoritePairs });
+      cols.push({ index: 2, kind: 'favorite-leaves', pairs: favoritePairs });
+      return cols;
+    }
     cols.push({ index: 1, kind: 'nodes', nodes: cascadeTree });
     for (const [depth, node] of selPath.entries()) {
       if (!isCascadeGroup(node)) break;
@@ -201,7 +212,10 @@
   });
 
   function rowsInColumn(column: LauncherColumn): number {
-    return column.kind === 'roots' ? column.rows.length : column.nodes.length;
+    if (column.kind === 'roots') return column.rows.length;
+    if (column.kind === 'favorite-paths') return column.pairs.length;
+    if (column.kind === 'favorite-leaves') return Math.max(column.pairs.length, 1);
+    return column.nodes.length;
   }
 
   const targetRows = $derived.by(() => {
@@ -274,6 +288,15 @@
     return href.split('/').filter(Boolean)[0] ?? '';
   }
 
+  /** Favorite chain labels resolve through the same translation seams as the
+   *  cascade — selecting Preferiti must load the dictionaries of every root
+   *  the pairs touch, or deep source paths render raw keys. */
+  $effect(() => {
+    if (!open || activeApp !== FAVORITES_ROOT) return;
+    const roots = new Set(favoritePairs.map((pair) => firstSegment(pair.leaf.href)));
+    for (const root of roots) ensureRootData(root);
+  });
+
   function ensureModuleData(m: ModuleInfo) {
     if (m.is_reserved) return;
     void loadModuleTranslations(m.id, get(uiLang));
@@ -309,7 +332,7 @@
   }
 
   function defaultPathIdsForRoot(root: string): string[] {
-    return defaultChain(treeForRoot(root)).chain.map((node) => node.id);
+    return defaultChain(cascadeTreeForRoot(root, showAll)).chain.map((node) => node.id);
   }
 
   function defaultVisibleLeaf(nodes: readonly CascadeNode[]): CascadeLeaf | null {
@@ -373,6 +396,7 @@
   const composedPath = $derived.by((): { label: string; href: string } => {
     const root = activeApp ?? currentRoot;
     const base = rootLabel(root);
+    if (root === FAVORITES_ROOT) return { label: base, href: '' };
     if (selPath.length === 0) return { label: base, href: `/${root}` };
     const expanded = expandedChain(selPath);
     return {
@@ -380,6 +404,21 @@
       href: expanded.href,
     };
   });
+
+  /** Path-row label — chain labels joined " / ", resolved at render through
+   *  the canonical seams ($t + ownerFolderOf), never pre-joined strings. */
+  function favoriteChainLabel(pair: FavoritePair): string {
+    return pair.chain.map((node) => nodeLabel(node as CascadeNode)).join(' / ');
+  }
+
+  /** Hover footer preview for one favorite leaf — full source path plus the
+   *  concrete stored href, exactly as the recursive cascade composes it. */
+  function favoriteHoverPath(pair: FavoritePair): { label: string; href: string } {
+    return {
+      label: [rootLabel(FAVORITES_ROOT), ...pair.chain.map((node) => nodeLabel(node as CascadeNode)), nodeLabel(pair.leaf as CascadeNode)].join(' › '),
+      href: pair.leaf.href,
+    };
+  }
 
   const shownPath = $derived(hoverPath ?? composedPath);
 
@@ -447,7 +486,23 @@
     } else if (column.kind === 'nodes') {
       const node = column.nodes[idx];
       if (node) void activateNode(node);
+    } else if (column.kind === 'favorite-leaves') {
+      const pair = column.pairs[idx];
+      if (pair) void activateHref(pair.leaf.href);
     }
+  }
+
+  /** Next keyboard-focusable column in one direction — the inert
+   *  favorite-paths column never enters the focus model: horizontal arrows
+   *  skip it by construction (ArrowRight from the roots lands on the leaves,
+   *  ArrowLeft from the leaves returns to the roots). */
+  function focusableColumn(fromCol: number, direction: 1 | -1): number | null {
+    const candidates = columns
+      .filter((column) => column.kind !== 'favorite-paths')
+      .map((column) => column.index)
+      .filter((index) => (direction === 1 ? index > fromCol : index < fromCol))
+      .sort((a, b) => (direction === 1 ? a - b : b - a));
+    return candidates[0] ?? null;
   }
 
   function handleRowKeydown(e: KeyboardEvent, col: number, idx: number) {
@@ -457,12 +512,16 @@
       e.preventDefault();
       const next = e.key === 'ArrowDown' ? idx + 1 : idx - 1;
       focusRow(col, (next + rows.length) % rows.length);
-    } else if (e.key === 'ArrowRight' && columns.some((column) => column.index === col + 1)) {
+    } else if (e.key === 'ArrowRight') {
+      const target = focusableColumn(col, 1);
+      if (target === null) return;
       e.preventDefault();
-      focusRow(col + 1, focusIndex(col + 1));
+      focusRow(target, focusIndex(target));
     } else if (e.key === 'ArrowLeft' && col > 0) {
+      const target = focusableColumn(col, -1);
+      if (target === null) return;
       e.preventDefault();
-      focusRow(col - 1, focusIndex(col - 1));
+      focusRow(target, focusIndex(target));
     } else if (e.key === 'Enter' || e.key === ' ') {
       e.preventDefault();
       activateAt(col, idx);
@@ -700,24 +759,91 @@
                         <GradientIcon size={16} paths={externalLinkPaths} />
                       </button>
                       <ChevronRight class="size-4 shrink-0 opacity-60" aria-hidden="true" />
-                    {:else if (node as CascadeLeaf).favorite_terminal === true}
-                      <button
-                        type="button"
-                        tabindex="-1"
-                        class={ctaBtn}
-                        aria-label={$t('app.favorites.remove')}
-                        data-testid="launcher-favorite-remove"
-                        onclick={(e) => {
-                          e.stopPropagation();
-                          removeFavorite(node.href);
-                        }}
-                      >
-                        <StarOff size={16} />
-                      </button>
                     {/if}
                   </div>
                 {:else}
                   <div class="px-2 py-1.5 text-xs text-muted-foreground">—</div>
+                {/each}
+              </div>
+            {:else if column.kind === 'favorite-paths'}
+              <!-- Inert path-placeholder column: rows are NEVER listbox
+                   options, never keyboard-focusable, never clickable — they
+                   exist purely as visible source-path context index-aligned
+                   to the live leaf column. Do not add handlers here. -->
+              <div
+                class="flex w-max min-w-52 max-w-[25vw] shrink-0 flex-col overflow-y-auto p-1"
+                data-launcher-col={column.index}
+                data-testid="app-launcher-favorite-paths"
+              >
+                {#each column.pairs as pair, i (pair.leaf.href)}
+                  <div
+                    tabindex="-1"
+                    data-launcher-row
+                    class={cn(
+                      'flex h-11 w-max min-w-full max-w-full items-center gap-2 rounded-md border border-transparent px-2 text-left text-sm outline-hidden select-none text-muted-foreground',
+                      hoveredFavoriteIndex === i && 'bg-zinc-200/95 text-foreground dark:bg-zinc-700/70 dark:text-foreground',
+                    )}
+                  >
+                    <span class="min-w-0 flex-1 truncate">{favoriteChainLabel(pair)}</span>
+                  </div>
+                {/each}
+              </div>
+            {:else if column.kind === 'favorite-leaves'}
+              <div
+                class="flex w-max min-w-52 max-w-[25vw] shrink-0 flex-col overflow-y-auto p-1"
+                role="listbox"
+                aria-label={$t('app.favorites.title')}
+                data-launcher-col={column.index}
+                data-testid="app-launcher-favorite-leaves"
+              >
+                {#each column.pairs as pair, i (pair.leaf.href)}
+                  {@const leafNode = pair.leaf}
+                  {@const icon = nodeIcon(leafNode as CascadeNode)}
+                  <div
+                    role="option"
+                    aria-selected={false}
+                    tabindex={focusIndex(column.index) === i ? 0 : -1}
+                    data-launcher-row
+                    data-node-id={leafNode.id}
+                    class={cn(rowBase, menuListHoverNeutral)}
+                    onfocus={() => trackFocus(column.index, i)}
+                    onmouseenter={() => {
+                      hoveredFavoriteIndex = i;
+                      hoverPath = favoriteHoverPath(pair);
+                    }}
+                    onmouseleave={() => {
+                      hoveredFavoriteIndex = null;
+                    }}
+                    onclick={() => void activateHref(leafNode.href)}
+                    onkeydown={(e) => handleRowKeydown(e, column.index, i)}
+                  >
+                    <div class="flex size-5 shrink-0 items-center justify-center">
+                      {#if icon}
+                        <DynamicIcon name={icon} size={16} />
+                      {/if}
+                    </div>
+                    <span class="min-w-0 flex-1 truncate">{nodeLabel(leafNode as CascadeNode)}</span>
+                    {#if leafNode.href === page.url.pathname}
+                      <CircleDot class="size-3.5 shrink-0 text-info" aria-hidden="true" />
+                    {/if}
+                    <button
+                      type="button"
+                      tabindex="-1"
+                      class={ctaBtn}
+                      aria-label={$t('app.favorites.remove')}
+                      data-testid="launcher-favorite-remove"
+                      onclick={(e) => {
+                        e.stopPropagation();
+                        removeFavorite(leafNode.href);
+                      }}
+                    >
+                      <StarOff size={16} />
+                    </button>
+                  </div>
+                {:else}
+                  <div class="px-2 py-1.5 text-xs text-muted-foreground" data-testid="app-launcher-favorites-empty">
+                    {$t('app.favorites.empty')}
+                  </div>
                 {/each}
               </div>
 {/if}

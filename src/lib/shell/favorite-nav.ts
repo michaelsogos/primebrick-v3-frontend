@@ -1,24 +1,30 @@
 /**
- * Favorites full source-path synthesis — parent plan
- * `feature-nav-virtual-groups-redesign` w4f. Favorites stay href-only in
- * storage; this pure helper resolves each stored href against the projected
- * visible trees and synthesizes the sparse forest the recursive cascade
- * consumes — synthetic source-root groups at level 1, real ancestor chains
- * below, terminal leaves cloned with the concrete stored href. Orphan
- * favorites stay stored but never enter the forest; non-favorited siblings
- * are never cloned.
+ * Favorites path|leaf pair synthesis — w4f-redesign option A, parent plan
+ * `feature-nav-virtual-groups-redesign`. Favorites stay href-only in storage;
+ * this pure helper resolves each stored href against the projected visible
+ * trees and synthesizes one pair per favorite: the source chain (synthetic
+ * source-root group + real ancestors — carried as nodes for render-time label
+ * resolution, never pre-joined strings) and the terminal leaf clone with the
+ * concrete stored href. Orphan favorites stay stored but never produce a
+ * pair; duplicates collapse by href; non-favorited siblings are never cloned.
+ * Storage order is preserved verbatim — chronological insertion order.
  */
-import {
-  isNavGroup,
-  type ModuleNavGroup,
-  type ModuleNavLink,
-  type ModuleNavNode,
-} from '@primebrick/core';
+import { type ModuleNavGroup, type ModuleNavLink } from '@primebrick/core';
 import { findNavPathForRoute } from '$lib/shell/nav-paths';
 import type { RootProjection } from '$lib/shell/nav-projection';
 
 export type FavoriteLeaf = ModuleNavLink & { favorite_terminal?: boolean };
 export type FavoriteNode = FavoriteLeaf | (Omit<ModuleNavGroup, 'children'> & { children: FavoriteNode[] });
+
+export type FavoritePair = {
+  /** Synthetic source-root group first, then the real ancestor chain — nodes,
+   *  never pre-joined strings: labels resolve at render through the canonical
+   *  seams ($t + ownerFolderOf). */
+  chain: FavoriteNode[];
+  /** Terminal leaf clone carrying the concrete stored href and the
+   *  favorite_terminal marker — the only row with the remove affordance. */
+  leaf: FavoriteLeaf;
+};
 
 /** Synthetic source-root group id — namespaced so it can never collide with
  *  real group ids declared by modules. */
@@ -30,40 +36,20 @@ function firstSegment(href: string): string {
   return href.replace(/^\/+/, '').split('/')[0] ?? '';
 }
 
-function sameSlot(a: FavoriteNode, b: FavoriteNode): boolean {
-  return a.id === b.id && isNavGroup(a as ModuleNavNode) === isNavGroup(b as ModuleNavNode);
-}
-
-/** Insert one chain (root group → ancestors → terminal leaf) into the sparse
- *  forest, merging nodes by recursive path identity (kind + id) so shared
- *  ancestors across favorites collapse into one branch. */
-function insertChain(scope: FavoriteNode[], chain: FavoriteNode[]): void {
-  if (chain.length === 0) return;
-  const [head, ...rest] = chain;
-  const existing = scope.find((node) => sameSlot(node, head));
-  if (!existing) {
-    if (rest.length > 0 && isNavGroup(head as ModuleNavNode)) {
-      insertChain((head as ModuleNavGroup & { children: FavoriteNode[] }).children, rest);
-    }
-    scope.push(head);
-    return;
-  }
-  if (isNavGroup(existing as ModuleNavNode) && isNavGroup(head as ModuleNavNode) && rest.length > 0) {
-    insertChain((existing as ModuleNavGroup & { children: FavoriteNode[] }).children, rest);
-  }
-}
-
 /**
- * Synthesize the sparse favorites forest from stored hrefs and the projected
+ * Synthesize the ordered favorite pairs from stored hrefs and the projected
  * visible trees. Pure: consumes projections, never queries storage nor
  * translates labels.
  */
-export function synthesizeFavoriteForest(
+export function synthesizeFavoritePairs(
   projections: readonly RootProjection[],
   favoriteHrefs: readonly string[],
-): FavoriteNode[] {
-  const forest: FavoriteNode[] = [];
+): FavoritePair[] {
+  const pairs: FavoritePair[] = [];
+  const seen = new Set<string>();
   for (const href of favoriteHrefs) {
+    if (seen.has(href)) continue;
+    seen.add(href);
     const root = firstSegment(href);
     const projection = projections.find((candidate) => candidate.root === root);
     if (!projection) continue;
@@ -86,7 +72,7 @@ export function synthesizeFavoriteForest(
       href,
       favorite_terminal: true,
     };
-    insertChain(forest, [rootGroup, ...ancestors, terminal]);
+    pairs.push({ chain: [rootGroup, ...ancestors], leaf: terminal });
   }
-  return forest;
+  return pairs;
 }

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { ModuleNavNode } from '@primebrick/core';
-import { synthesizeFavoriteForest, type FavoriteLeaf, type FavoriteNode } from '$lib/shell/favorite-nav';
+import { synthesizeFavoritePairs, type FavoriteLeaf, type FavoriteNode } from '$lib/shell/favorite-nav';
 import type { RootProjection } from '$lib/shell/nav-projection';
 
 function leaf(id: string, href: string, label_key: string): ModuleNavNode {
@@ -27,59 +27,65 @@ const projections: RootProjection[] = [
   { root: 'crm', tree: crmTree, hidden_tree: [], owner_folders: {} },
 ] as unknown as RootProjection[];
 
-const childrenOf = (node: FavoriteNode): FavoriteNode[] =>
-  (node as { children?: FavoriteNode[] }).children ?? [];
+const chainIds = (chain: FavoriteNode[]): string[] => chain.map((node) => node.id);
 
-describe('synthesizeFavoriteForest', () => {
-  it('merges favorites sharing the source root into one synthetic branch with real ancestors', () => {
-    const forest = synthesizeFavoriteForest(projections, [
+describe('synthesizeFavoritePairs', () => {
+  it('produces one pair per favorite with the synthetic source root and the real ancestor chain', () => {
+    const pairs = synthesizeFavoritePairs(projections, [
       '/crm/customers',
       '/crm/settings/customer_types',
     ]);
-    expect(forest).toHaveLength(1);
-    const crmRoot = forest[0];
-    expect(crmRoot.id).toBe('__favroot:crm');
-    expect(crmRoot.label_key).toBe('app.nav.roots.crm');
-    const level2 = childrenOf(crmRoot);
-    expect(level2.map((n) => n.id).sort()).toEqual(['gestione_clienti', 'impostazioni']);
-    const impostazioni = level2.find((n) => n.id === 'impostazioni')!;
-    const enumGroup = childrenOf(impostazioni).find((n) => n.id === 'enumeratori')!;
-    expect(enumGroup).toBeDefined();
-    // non-favorited siblings are never cloned
-    expect(childrenOf(impostazioni).some((n) => n.id === 'sequences')).toBe(false);
-    expect(childrenOf(level2.find((n) => n.id === 'gestione_clienti')!).some((n) => n.id === 'customers_new')).toBe(false);
-    const terminal = childrenOf(enumGroup).find((n) => n.id === 'customer_types')! as FavoriteLeaf;
-    expect(terminal.favorite_terminal).toBe(true);
-    expect(terminal.href).toBe('/crm/settings/customer_types');
-    // intermediate groups never carry the remove affordance
-    expect((impostazioni as FavoriteLeaf).favorite_terminal).toBeUndefined();
-    expect((enumGroup as FavoriteLeaf).favorite_terminal).toBeUndefined();
+    expect(pairs).toHaveLength(2);
+    const [operational, dict] = pairs;
+    expect(chainIds(operational.chain)).toEqual(['__favroot:crm', 'gestione_clienti']);
+    expect(chainIds(dict.chain)).toEqual(['__favroot:crm', 'impostazioni', 'enumeratori']);
+    const rootNode = dict.chain[0];
+    expect(rootNode.label_key).toBe('app.nav.roots.crm');
+    // the chain carries no leaves and no non-favorited siblings — ancestors only
+    expect(chainIds(operational.chain)).not.toContain('customers');
+    expect(chainIds(operational.chain)).not.toContain('customers_new');
+    expect(chainIds(dict.chain)).not.toContain('sequences');
+    // terminal leaf carries the concrete href and the favorite_terminal marker
+    expect(dict.leaf.id).toBe('customer_types');
+    expect(dict.leaf.href).toBe('/crm/settings/customer_types');
+    expect(dict.leaf.favorite_terminal).toBe(true);
+    expect((dict.leaf as FavoriteLeaf).label_key).toBe('crm.nav.customer_types');
+    // chain nodes never carry the remove affordance
+    for (const node of dict.chain) expect((node as FavoriteLeaf).favorite_terminal).toBeUndefined();
+  });
+
+  it('preserves storage order verbatim — chronological insertion order', () => {
+    const pairs = synthesizeFavoritePairs(projections, [
+      '/crm/settings/customer_types',
+      '/crm/customers',
+    ]);
+    expect(pairs.map((pair) => pair.leaf.href)).toEqual(['/crm/settings/customer_types', '/crm/customers']);
   });
 
   it('omits orphan favorites while keeping resolvable ones', () => {
-    const forest = synthesizeFavoriteForest(projections, ['/crm/customers', '/gone/nowhere']);
-    expect(forest).toHaveLength(1);
-    expect(childrenOf(forest[0]).some((n) => n.id === 'gone')).toBe(false);
+    const pairs = synthesizeFavoritePairs(projections, ['/crm/customers', '/gone/nowhere']);
+    expect(pairs).toHaveLength(1);
+    expect(pairs[0].leaf.href).toBe('/crm/customers');
   });
 
-  it('collapses duplicate favorite hrefs into one terminal leaf', () => {
-    const forest = synthesizeFavoriteForest(projections, ['/crm/customers', '/crm/customers']);
-    const gc = childrenOf(forest[0]).find((n) => n.id === 'gestione_clienti')!;
-    expect(childrenOf(gc).filter((n) => n.id === 'customers')).toHaveLength(1);
+  it('collapses duplicate favorite hrefs into one pair', () => {
+    const pairs = synthesizeFavoritePairs(projections, ['/crm/customers', '/crm/customers']);
+    expect(pairs).toHaveLength(1);
   });
 
   it('clones detail-page favorites with the concrete stored href and inherited label', () => {
-    const forest = synthesizeFavoriteForest(projections, ['/crm/customers/abc-123']);
-    const gc = childrenOf(forest[0]).find((n) => n.id === 'gestione_clienti')!;
-    const detail = childrenOf(gc)[0] as FavoriteLeaf;
+    const pairs = synthesizeFavoritePairs(projections, ['/crm/customers/abc-123']);
+    expect(pairs).toHaveLength(1);
+    const detail = pairs[0].leaf;
     expect(detail.href).toBe('/crm/customers/abc-123');
     expect(detail.label_key).toBe('crm.nav.customers');
     expect(detail.id).toBe('customers@/crm/customers/abc-123');
     expect(detail.favorite_terminal).toBe(true);
+    expect(chainIds(pairs[0].chain)).toEqual(['__favroot:crm', 'gestione_clienti']);
   });
 
-  it('returns an empty forest when no favorites resolve', () => {
-    expect(synthesizeFavoriteForest(projections, [])).toEqual([]);
-    expect(synthesizeFavoriteForest(projections, ['/unknown/x'])).toEqual([]);
+  it('returns an empty array when no favorites resolve', () => {
+    expect(synthesizeFavoritePairs(projections, [])).toEqual([]);
+    expect(synthesizeFavoritePairs(projections, ['/unknown/x'])).toEqual([]);
   });
 });

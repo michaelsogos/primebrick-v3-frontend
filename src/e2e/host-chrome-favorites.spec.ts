@@ -27,11 +27,17 @@ const DESC = "[data-testid='page-header-description']";
 const STAR = "[data-testid='page-header-favorite-toggle']";
 const LAUNCHER_TRIGGER = "[data-testid='app-launcher-trigger']";
 const LAUNCHER_APPS = "[data-testid='app-launcher-apps']";
-const LAUNCHER_MODULES = "[data-testid='app-launcher-modules']";
 const FAV_EMPTY = "[data-testid='app-launcher-favorites-empty']";
 
-/** The rule-create route — censused decl, host-rendered entity-form pilot. */
-const FAV_ROUTE = "/system/job/job_triggers/create";
+/** The triggers list route — a real nav leaf (`default: true` in the job
+ *  module declaration). Create routes are NOT nav leaves, so a favorited
+ *  create page is an orphan the launcher intentionally never lists. */
+const FAV_ROUTE = "/system/job/job_triggers";
+
+/** A neutral page the suite navigates to before proving launcher-driven
+ *  navigation — asserting URL changes from a page that is already the
+ *  target is vacuous evidence. */
+const AWAY_ROUTE = "/system/job/job_runs";
 
 /** Ensure the star on the current page is NOT favorite (idempotent cleanup). */
 async function ensureUnfavorited(page: import("@playwright/test").Page): Promise<void> {
@@ -108,17 +114,23 @@ test.describe("favorites (user_preferences)", () => {
     await page.reload({ waitUntil: "domcontentloaded" });
     await expect(page.locator(STAR)).toHaveAttribute("aria-pressed", "true");
 
-    // ── Launcher: favorites pseudo-root lists the route. ─────────────────
+    // ── Move away first — launcher navigation evidence is vacuous when the
+    //    favorite IS the current page. ─────────────────────────────────────
+    await page.goto(AWAY_ROUTE, { waitUntil: "domcontentloaded" });
+    await expect(page).toHaveURL(new RegExp(`${AWAY_ROUTE}$`));
+
+    // ── Launcher: Preferiti populates the leaf column in one click — the
+    //    favorited route is directly clickable (2-click contract). ─────────
     await page.locator(LAUNCHER_TRIGGER).click();
     const apps = page.locator(LAUNCHER_APPS);
     await apps.getByRole("option").first().click(); // "Preferiti" is row 1
-    const favList = page.locator(LAUNCHER_MODULES);
-    await expect(favList.getByRole("option").first()).toBeVisible();
-    const favCount = await favList.getByRole("option").count();
-    expect(favCount).toBeGreaterThanOrEqual(1);
+    const favLeaves = page.getByTestId("app-launcher-favorite-leaves");
+    const leaf = favLeaves.getByRole("option").first();
+    await expect(leaf, "the favorited route renders as a directly clickable leaf").toBeVisible({ timeout: WAIT_BUDGET_MS });
+    expect(await favLeaves.getByRole("option").count(), "exactly one favorite leaf — the ephemeral actor starts empty").toBe(1);
 
-    // Activate the favorite → navigates to the favorited route.
-    await favList.getByRole("option").first().click();
+    // Activate the favorite → REAL navigation back to the favorited route.
+    await leaf.click();
     await page.waitForURL((url) => url.pathname === FAV_ROUTE, { timeout: WAIT_BUDGET_MS });
     await expect(page.locator(TITLE)).toBeVisible();
 
