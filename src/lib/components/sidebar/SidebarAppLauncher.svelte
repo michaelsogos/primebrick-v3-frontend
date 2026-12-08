@@ -279,9 +279,25 @@
   $effect(() => {
     void columns;
     if (!open || !panelEl) return;
-    const observer = new ResizeObserver(() => syncColumnGeometry());
+    /* The geometry pass must NEVER run synchronously inside the ResizeObserver
+     * callback: RO delivery iterates within a single frame, and layout writes
+     * flushed inside that loop (cap state, scrollbar-driven width/height
+     * feedback on the observed columns) generate NEW observations that reenter
+     * the same delivery — the browser bails with "ResizeObserver loop completed
+     * with undelivered notifications", surfaced to the user as an unhandled
+     * error. rAF runs BEFORE the RO delivery step in the frame order, so writes
+     * scheduled here can never recurse inside the delivery loop; multiple
+     * deliveries in one frame coalesce into a single pass. */
+    let rafId = 0;
+    const observer = new ResizeObserver(() => {
+      cancelAnimationFrame(rafId);
+      rafId = requestAnimationFrame(() => syncColumnGeometry());
+    });
     for (const col of panelEl.querySelectorAll<HTMLElement>('[data-launcher-col]')) observer.observe(col);
-    return () => observer.disconnect();
+    return () => {
+      cancelAnimationFrame(rafId);
+      observer.disconnect();
+    };
   });
 
   function firstSegment(href: string): string {
