@@ -475,7 +475,8 @@
 		if (!triggerShape || !formObj) return;
 		const data = $form as Record<string, unknown>;
 		const hasSource = typeof data.event_subject === 'string' && data.event_subject.length > 0;
-		if (!hasSource && data.run_as === 'originator') {
+		const userRequired = (targetCallable?.permissions?.length ?? 0) > 0;
+		if ((!hasSource && data.run_as === 'originator') || (userRequired && data.run_as === 'system')) {
 			void form.update((d) => ({ ...d, run_as: 'author' }), { taint: 'untaint' });
 			void tick().then(() => {
 				if ($tainted) ($tainted as Record<string, boolean>)['run_as'] = false;
@@ -857,10 +858,11 @@
 												callablesOptions={census.callablesOptions}
 												{targetCallable}
 												{sourceEmit}
-												disabledBadgeValues={triggerShape &&
-												col.key === 'run_as' &&
-												!($form['event_subject'] as string)?.length
-													? ['originator']
+												disabledBadgeValues={triggerShape && col.key === 'run_as'
+													? [
+															...(!($form['event_subject'] as string)?.length ? ['originator'] : []),
+															...((targetCallable?.permissions?.length ?? 0) > 0 ? ['system'] : []),
+														]
 													: undefined}
 												readonly={collab.isConflicted(placement.key)}
 												disabled={!editing}
