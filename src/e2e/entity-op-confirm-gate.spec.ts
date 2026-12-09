@@ -21,11 +21,11 @@ const DICT_URL = "/crm/settings/customer_link_types";
 const API = "/svc/crm/api/v1/entities/customer_link_type";
 const TRASH_ARROW_UP_ALT1_PATHS = [
   "M11 12v4h4",
-  "M12 20a5 5 0 009-3 4.5 4.5 0 00-4.5-4.5 4.82 4.82 0 00-3.41 1.41L11 16",
+  "M12 20a5 5 0 0 0 9-3 4.5 4.5 0 0 0-4.5-4.5 4.82 4.82 0 0 0-3.41 1.41L11 16",
   "M19 6v3",
   "M3 6h18",
-  "M5 6v14a2 2 0 002 2h1.5",
-  "M8 6V4a2 2 0 012-2h4a2 2 0 012 2v2",
+  "M5 6v14a2 2 0 0 0 2 2h1.5",
+  "M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2",
 ];
 let seq = 0;
 const tmpCode = () => `e2e_gate_${Date.now().toString(36)}_${seq++}`;
