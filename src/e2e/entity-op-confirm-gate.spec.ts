@@ -19,6 +19,14 @@ import { extJsonParse } from '@primebrick/core/ext-json';
 import { WAIT_BUDGET_MS } from "./helpers/wait-budget";
 const DICT_URL = "/crm/settings/customer_link_types";
 const API = "/svc/crm/api/v1/entities/customer_link_type";
+const TRASH_ARROW_UP_ALT1_PATHS = [
+  "M11 12v4h4",
+  "M12 20a5 5 0 009-3 4.5 4.5 0 00-4.5-4.5 4.82 4.82 0 00-3.41 1.41L11 16",
+  "M19 6v3",
+  "M3 6h18",
+  "M5 6v14a2 2 0 002 2h1.5",
+  "M8 6V4a2 2 0 012-2h4a2 2 0 012 2v2",
+];
 let seq = 0;
 const tmpCode = () => `e2e_gate_${Date.now().toString(36)}_${seq++}`;
 const tmpLabel = (code: string) => `crm.entities.customer_link_type.rows.${code}`;
@@ -214,7 +222,11 @@ test.describe("entity-op confirm gate — dict surfaces", () => {
 
     const target = tempRow(page, code);
     await expect(target).toBeVisible();
-    await target.getByTestId("dict-row-restore").click();
+    const rowRestoreCta = target.getByTestId("dict-row-restore");
+    await expect(
+      rowRestoreCta.locator("svg path").evaluateAll((nodes) => nodes.map((n) => n.getAttribute("d"))),
+    ).resolves.toEqual(TRASH_ARROW_UP_ALT1_PATHS);
+    await rowRestoreCta.click();
 
     const dialog = page.getByRole("dialog");
     await expect(dialog).toBeVisible();
@@ -256,6 +268,9 @@ test.describe("entity-op confirm gate — dict surfaces", () => {
     await target.getByRole("checkbox").click();
     const bulkRestoreCta = page.getByTestId("entity-bulk-restore");
     await expect(bulkRestoreCta).toBeVisible();
+    await expect(
+      bulkRestoreCta.locator("svg path").evaluateAll((nodes) => nodes.map((n) => n.getAttribute("d"))),
+    ).resolves.toEqual(TRASH_ARROW_UP_ALT1_PATHS);
     await bulkRestoreCta.click();
 
     const dialog = page.getByRole("dialog");

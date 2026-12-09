@@ -8,19 +8,19 @@ import { DynamicIcon } from "@primebrick/ui";
 // renderer, preview panel) renders this ONE glyph instead of the retired
 // two-icon Trash+ArrowUpFromLine compound.
 const TRASH_RESTORE_PATHS = [
+  "M11 12v4h4",
+  "M12 20a5 5 0 009-3 4.5 4.5 0 00-4.5-4.5 4.82 4.82 0 00-3.41 1.41L11 16",
+  "M19 6v3",
   "M3 6h18",
-  "M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2",
-  "M5 6v14a2 2 0 0 0 2 2h1",
-  "M19 6v14a2 2 0 0 1-2 2h-1",
-  "m9 15 3-3 3 3",
-  "M12 12v10",
+  "M5 6v14a2 2 0 002 2h1.5",
+  "M8 6V4a2 2 0 012-2h4a2 2 0 012 2v2",
 ];
 
 // table-dictionary — the dict-kind default route icon (DEFAULT_ROUTE_ICONS
 // emits it for every dict route without an authored icon; nav leaves
-// inherit it). Authored glyph: table construction, integer column split at x=11
-// (8u code / 10u label — the upstream-remediated T11 anatomy).
-const TABLE_DICTIONARY_PATHS = ["M11 3v18", "M3 9h18", "M3 15h18"];
+// inherit it). Authored glyph: maintainer studio proposal, integer column
+// split at x=9 — decisively separated from plain-table x=12.
+const TABLE_DICTIONARY_PATHS = ["M9 3v18", "M3 9h18", "M3 15h18"];
 
 // folder-box — authored bottom-right composite: exact folder-clock interruption
 // + scan/file cube donor translated (+5,+4.5). These are the same baked path

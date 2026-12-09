@@ -28,7 +28,6 @@
     ChevronUp,
     ChevronDown,
     Info,
-    RotateCcw,
     SlidersHorizontal,
     Trash2,
     Undo2,
@@ -429,7 +428,7 @@
           aria-label={$t('app.common.restore')}
           data-testid="dict-row-restore"
         >
-          <RotateCcw class="size-4" />
+          <DynamicIcon name="trash-arrow-up" class="size-4" />
         </Button>
       {/if}
     {:else if can_delete}
