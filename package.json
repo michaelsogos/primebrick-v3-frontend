@@ -13,7 +13,7 @@
     "vendor:build": "vite build --config vendor/vite.vendor.config.ts",
     "version:auto": "node scripts/version-sync.mjs",
     "i18n:fallback": "node scripts/i18n-fallback.mjs",
-    "prebuild": "node scripts/i18n-fallback.mjs && node scripts/version-sync.mjs && pnpm check:types && pnpm lint && pnpm check:standards && pnpm check:stringify && pnpm extract-docs",
+    "prebuild": "node scripts/i18n-fallback.mjs && node scripts/version-sync.mjs && pnpm check:types && pnpm lint && pnpm check:standards && pnpm check:stringify && pnpm extract-docs && pnpm generate:licenses",
     "build": "pnpm vendor:build && vite build",
     "preview": "vite preview",
     "prepare": "svelte-kit sync || echo .",
@@ -32,7 +32,8 @@
     "test:a11y": "node scripts/axe-audit.mjs",
     "test:a11y:ci": "node scripts/axe-audit.mjs --base-url $PLAYWRIGHT_BASE_URL",
     "extract-docs": "node scripts/extract-component-docs.mjs",
-    "check:types": "svelte-kit sync && svelte-check --tsconfig ./tsconfig.json && tsc -p tsconfig.node.json"
+    "check:types": "svelte-kit sync && svelte-check --tsconfig ./tsconfig.json && tsc -p tsconfig.node.json",
+    "generate:licenses": "bun ../primebrick-v3-sdk/tools/licensing/cli.ts --lockfile ../primebrick-workspace/pnpm-lock.yaml --importer ../primebrick-fe-v3 --artifact fe-browser --browser true --node-modules ../primebrick-workspace/node_modules --out static/licensing"
   },
   "devDependencies": {
     "@axe-core/playwright": "4.14.0",
