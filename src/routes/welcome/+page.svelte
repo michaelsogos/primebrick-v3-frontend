@@ -187,7 +187,9 @@
       } else {
         const errorData = await res.text().then((t) => extJsonParse<RFC7807Error>(t));
         pushNotification({ ...errorData, toast: false });
-        _state.error_message = errorData.detail ?? $t('app.auth.welcome.error.complete_failed');
+        // R18: the wire detail is a constant English anti-enumeration string —
+        // the inline message uses the localized key, the RFC7807 panel carries the raw body.
+        _state.error_message = $t('app.auth.welcome.error.complete_failed');
       }
     } catch {
       _state.error_message = $t('app.auth.welcome.error.network_error');
