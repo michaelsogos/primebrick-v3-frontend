@@ -55,6 +55,12 @@ async function openRunAsOptions(popup: Page) {
   return options;
 }
 
+/** Reveal the disabled partition via the eye-CTA inside the open dropdown. */
+async function revealDisabledOptions(popup: Page) {
+  const eye = popup.locator("[data-testid$=\"-toggle-disabled\"]").first();
+  await eye.click();
+}
+
 test.describe("job_trigger run_as editorial prevention", () => {
   test("IC-1 — user-required target disables `system` (attribute + behavior + reason)", async ({ page, context }) => {
     await loginAsTestAdmin(page);
@@ -63,6 +69,7 @@ test.describe("job_trigger run_as editorial prevention", () => {
       await clickComboOption(popup, "target_subject", /emailsender\.send/i);
 
       const runAsOptions = await openRunAsOptions(popup);
+      await revealDisabledOptions(popup);
       const systemOpt = runAsOptions.filter({ hasText: /system/i }).first();
       await expect(systemOpt).toBeVisible();
       // Editorial contract: the option renders disabled (bits-ui data-disabled)
@@ -97,21 +104,56 @@ test.describe("job_trigger run_as editorial prevention", () => {
     }
   });
 
+  test("reason hint — user-required target: the disabled `system` option carries the explanation as a visible line, no hover", async ({ page, context }) => {
+    await loginAsTestAdmin(page);
+    const popup = await openCreateForm(page, context);
+    try {
+      await clickComboOption(popup, "target_subject", /emailsender.send/i);
+      const runAsOptions = await openRunAsOptions(popup);
+      await revealDisabledOptions(popup);
+      const systemOpt = runAsOptions.filter({ hasText: /system/i }).first();
+      await expect(systemOpt).toBeVisible();
+      await expect(systemOpt).toHaveAttribute("aria-disabled", "true");
+      // End-user contract (ratified 2026-12-10): the WHY is a static hint line
+      // rendered under the option label — visible without any hover or tooltip
+      // interaction, in plain human language, never wire jargon.
+      await expect(systemOpt).toContainText(/requires a user.?s permissions/i);
+    } finally {
+      await popup.close();
+    }
+  });
+
+  test("reason hint — no event_subject: the disabled `originator` option explains it needs an event", async ({ page, context }) => {
+    await loginAsTestAdmin(page);
+    const popup = await openCreateForm(page, context);
+    try {
+      const runAsOptions = await openRunAsOptions(popup);
+      await revealDisabledOptions(popup);
+      // The user-facing label is "User Event" (run_as_labels_clarity patch) —
+      // never the wire name "originator".
+      const originatorOpt = runAsOptions.filter({ hasText: /user event/i }).first();
+      await expect(originatorOpt).toBeVisible();
+      await expect(originatorOpt).toHaveAttribute("aria-disabled", "true");
+      await expect(originatorOpt).toContainText(/only when the trigger is activated by an event/i);
+    } finally {
+      await popup.close();
+    }
+  });
+
   test("IC-2 pin — no event_subject: `originator` is disabled (shipped behavior, regression guard)", async ({ page, context }) => {
     await loginAsTestAdmin(page);
     const popup = await openCreateForm(page, context);
     try {
       const runAsOptions = await openRunAsOptions(popup);
-      const originatorOpt = runAsOptions.filter({ hasText: /originator/i }).first();
-      // End-user truth: originator is NON-SELECTABLE — the control either
-      // partitions it out of the list (hidden) or renders it disabled.
-      // Both are the editorial contract; neither lets the user compose it.
-      const visible = await originatorOpt.isVisible().catch(() => false);
-      if (visible) {
-        await expect(originatorOpt).toHaveAttribute("aria-disabled", "true");
-      } else {
-        expect(await runAsOptions.filter({ hasText: /originator/i }).count()).toBeLessThanOrEqual(1);
-      }
+      await revealDisabledOptions(popup);
+      const originatorOpt = runAsOptions.filter({ hasText: /user event/i }).first();
+      await expect(originatorOpt).toBeVisible();
+      await expect(originatorOpt).toHaveAttribute("aria-disabled", "true");
+      // Behavior teeth — activating the disabled option must NOT bind it.
+      await originatorOpt.click({ force: true });
+      await popup.keyboard.press("Escape");
+      const shell = popup.getByTestId("entity-form-field-run_as");
+      await expect(shell.locator("[role=\"combobox\"]")).not.toContainText(/user event/i);
     } finally {
       await popup.close();
     }
