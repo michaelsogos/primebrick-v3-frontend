@@ -864,6 +864,12 @@
 															...((targetCallable?.permissions?.length ?? 0) > 0 ? ['system'] : []),
 														]
 													: undefined}
+												disabledBadgeReasons={triggerShape && col.key === 'run_as'
+													? {
+														originator: 'job.entities.job_trigger.status.originator_disabled_reason',
+														system: 'job.entities.job_trigger.status.system_disabled_reason',
+													}
+												: undefined}
 												readonly={collab.isConflicted(placement.key)}
 												disabled={!editing}
 												remoteCheck={remoteCheckFor(placement.key)}

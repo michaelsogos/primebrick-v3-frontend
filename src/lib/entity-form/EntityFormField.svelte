@@ -52,6 +52,7 @@
 		targetCallable,
 		sourceEmit,
 		disabledBadgeValues,
+		disabledBadgeReasons,
 		service,
 		translation_key,
 		pending_owner,
@@ -91,6 +92,9 @@
 		targetCallable?: CallableDecl;
 		sourceEmit?: EmitDecl;
 		disabledBadgeValues?: string[];
+		/** Per-value human-language reason (i18n key) for disabled badge options
+		 *  — threaded to the control, rendered as a visible hint line. */
+		disabledBadgeReasons?: Record<string, string>;
 		/** Owning module code — seq-bound controls resolve the module-local
 		 *  builtin registry through it (see FormFieldDispatcher). */
 		service?: string;
@@ -222,6 +226,7 @@ const fieldReadonly = $derived(readonly);
 		{columns}
 		{controlProps}
 		{disabledBadgeValues}
+		{disabledBadgeReasons}
 		disabled={fieldDisabled}
 		readonly={fieldReadonly}
 		{served_record}

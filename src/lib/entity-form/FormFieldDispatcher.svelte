@@ -132,6 +132,11 @@
 		/** Badge-option values the page disables live (closed-vocab option
 		 *  policy — e.g. `user` when a trigger has no event source). */
 		disabledBadgeValues?: string[];
+		/** Per-value human-language reason WHY a badge option is disabled —
+		 *  i18n keys, translated here via $t exactly like the badge labels and
+		 *  rendered by the control as a visible hint line under the greyed
+		 *  option (never a silent grey, never wire jargon). */
+		disabledBadgeReasons?: Record<string, string>;
 		/** Placement-level read-only — white-bg readonly chrome. */
 		readonly?: boolean;
 		/** Surface/dependency-level disabled — muted disabled chrome. */
@@ -190,6 +195,7 @@
 		sourceEmit,
 		controlProps,
 		disabledBadgeValues,
+		disabledBadgeReasons,
 		readonly = false,
 		disabled = false,
 		timezone = $bindable(),
@@ -427,6 +433,7 @@
 					value,
 					label: v.label_text ?? (v.label_key ? $t(v.label_key) : value),
 					color: v.color,
+					...(disabledBadgeReasons?.[value] ? { disabled_reason: $t(disabledBadgeReasons[value]) } : {}),
 				}))
 			: [],
 	);
@@ -1363,6 +1370,9 @@
 		isOptionDisabled={disabledBadgeValues?.length
 			? (raw) => disabledBadgeValues.includes((raw as { value?: string }).value ?? '')
 			: undefined}
+		disabledToggle
+		disabledReasonField="disabled_reason"
+		data-testid={`entity-form-field-${column.key}`}
 		display="badge"
 		{placeholder}
 		disabled={effectiveLocked}
