@@ -214,14 +214,18 @@ screen at `/mcp/consent`:
 
 | Function | Purpose |
 |----------|---------|
-| `parseConsentParams(searchParams)` | Parses OAuth params from the URL query string |
+| `parseConsentParams(searchParams)` | Parses the opaque transaction id plus client/scope display metadata |
 | `parseScopes(scopeString)` | Splits the scope string into `{ name, description }` entries |
-| `buildApproveUrl(params, beBaseUrl)` | Builds the backend authorize URL with `consent_approved=true` |
-| `buildDenyUrl(params)` | Builds the deny redirect URL per RFC 6749 §4.1.2.1 |
+| `buildAuthorizeContinuationUrl(transactionId, beBaseUrl)` | Builds the backend authorize continuation URL after server-side approval |
 
 The consent page checks `/api/v1/auth/me`; if the user is not logged in it
 shows `<LoginForm>` and reloads on success. Otherwise it shows the client
-name and requested scopes, then redirects to the approve or deny URL.
+name and requested scopes. Approve and deny both call the authenticated
+`POST /api/v1/auth/mcp-oauth-consent` endpoint: consent is a server-side
+transaction fact, not a query-string flag. Approval redirects to the BE
+continuation URL; denial uses the RFC 6749 redirect returned by that endpoint.
+The redirect URI, client state and PKCE challenge never enter the consent
+page URL.
 
 ## Form guards
 
