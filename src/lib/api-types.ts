@@ -157,6 +157,23 @@ export type HealthPayload = {
 
 export type IconType = 'url' | 'base64' | 'icon';
 
+export type LicensingState =
+  | 'compliant'
+  | 'compliant-with-obligations'
+  | 'violations'
+  | 'undeclared'
+  | 'invalid-declaration';
+
+/** Boot-time licensing self-declaration carried verbatim on service-registry rows. */
+export type LicensingSummary = {
+  self_license?: string;
+  state: LicensingState;
+  deps_total: number;
+  deps_violations: number;
+  deps_asserted: number;
+  obligations_count: number;
+};
+
 export type ServiceInfo = {
   code: string;
   base_url: string;
@@ -182,6 +199,8 @@ export type ServiceInfo = {
   capabilities?: string[];
   /** Owned PG schemas claimed at `service.register`. */
   schemas?: string[];
+  /** Licensing self-declaration summary; null when the artifact carries no readable manifest. */
+  licensing?: LicensingSummary | null;
   pkg_name?: string;
   is_default?: boolean;
   version?: bigint;

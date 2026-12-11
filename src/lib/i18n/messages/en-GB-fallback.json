@@ -1218,5 +1218,19 @@
   "app.widgets.sequence.sez_sez2": "Section 2",
   "app.widgets.sequence.sez_sez3": "Section 3",
   "app.widgets.sequence.start": "Start",
-  "app.widgets.sequence.step": "Step"
+  "app.widgets.sequence.step": "Step",
+  "app.licensing.title": "Licensing",
+  "app.licensing.self_license": "License",
+  "app.licensing.deps_total": "Dependencies checked",
+  "app.licensing.obligations_count": "Dependencies with obligations",
+  "app.licensing.deps_asserted": "Developer assertions",
+  "app.licensing.deps_violations": "License violations",
+  "app.licensing.no_data_detail": "This service did not publish licensing information.",
+  "app.licensing.state.compliant": "Compliant",
+  "app.licensing.state.compliant_with_obligations": "Compliant with obligations",
+  "app.licensing.state.violations": "Violations",
+  "app.licensing.state.undeclared": "Undeclared",
+  "app.licensing.state.invalid_declaration": "Invalid declaration",
+  "app.licensing.state.no_data": "No licensing data",
+  "app.licensing.state_label": "State"
 }
