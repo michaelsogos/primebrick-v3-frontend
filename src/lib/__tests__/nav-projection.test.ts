@@ -2,6 +2,7 @@ import { describe, it, expect } from 'vitest';
 import {
   projectRootForests,
   compareNavRootEntries,
+  projectHomeLeaf,
 } from '$lib/shell/nav-projection';
 import {
   SYSTEM_SETTINGS_GROUP_ID,
@@ -153,5 +154,74 @@ describe('global_settings clamp — owner folders alpha, Impostazioni Globali la
     const ids = proj.tree.filter(isNavGroup).map((n) => n.id);
     expect(ids[ids.length - 1], 'Impostazioni Globali is the last System folder').toBe(SYSTEM_SETTINGS_GROUP_ID);
     expect(ids[0]).toBe('job');
+  });
+});
+
+describe('projectHomeLeaf — the `/` landing algebra (user-ratified 2026-12-12)', () => {
+  const leafD = (id: string, href: string, extra: Partial<Extract<ModuleNavNode, { href: string }>> = {}): ModuleNavNode =>
+    ({ kind: 'leaf', id, href, label_key: `app.nav.test.${id}`, ...extra }) as ModuleNavNode;
+
+  it('the default:true leaf wins inside the first canonical root — even nested and not first', () => {
+    const crm = mod({
+      id: 'crm',
+      part_of: 'crm',
+      nav: [group('ops', [leafD('a', '/crm/a'), leafD('b', '/crm/b', { default: true })])],
+    });
+    expect(projectHomeLeaf(projectRootForests([crm], labelOf))).toBe('/crm/b');
+  });
+
+  it('business roots win over system — system is always the last resort', () => {
+    const crm = mod({ id: 'crm', part_of: 'crm', nav: [leafD('customers', '/crm/customers', { default: true })] });
+    const settings = mod({ id: 'settings', part_of: 'system', is_reserved: true, nav: [leafD('users', '/system/settings/users', { default: true })] });
+    expect(projectHomeLeaf(projectRootForests([settings, crm], labelOf))).toBe('/crm/customers');
+  });
+
+  it('a system-only install lands on the system default leaf', () => {
+    const settings = mod({ id: 'settings', part_of: 'system', is_reserved: true, nav: [leafD('users', '/system/settings/users', { default: true })] });
+    const job = mod({ id: 'job', part_of: 'system', nav: [leafD('jobs', '/system/job/jobs')] });
+    expect(projectHomeLeaf(projectRootForests([job, settings], labelOf))).toBe('/system/settings/users');
+  });
+
+  it('multiple business roots scan alpha by root id — the first one wins', () => {
+    const wms = mod({ id: 'wms', part_of: 'wms', nav: [leafD('stock', '/wms/stock', { default: true })] });
+    const crm = mod({ id: 'crm', part_of: 'crm', nav: [leafD('customers', '/crm/customers', { default: true })] });
+    expect(projectHomeLeaf(projectRootForests([wms, crm], labelOf))).toBe('/crm/customers');
+  });
+
+  it('a root whose visible forest is empty is skipped — the next canonical root resolves', () => {
+    // `aaa` sorts first but contributes only hidden nav: its visible tree is
+    // empty, so the scan must fall through instead of stranding the landing.
+    const aaa = mod({ id: 'aaa', part_of: 'aaa', nav: [], nav_hidden: [leafD('secret', '/aaa/secret')] });
+    const crm = mod({ id: 'crm', part_of: 'crm', nav: [leafD('customers', '/crm/customers', { default: true })] });
+    expect(projectHomeLeaf(projectRootForests([aaa, crm], labelOf))).toBe('/crm/customers');
+  });
+
+  it('without any default:true the first leaf in canonical tree order wins', () => {
+    const crm = mod({
+      id: 'crm',
+      part_of: 'crm',
+      nav: [group('ops', [leafD('a', '/crm/a')]), leafD('z', '/crm/z')],
+    });
+    // No default anywhere: the canonical order decides — unpinned siblings
+    // sort alpha-by-label (`app.nav.test.ops` < `app.nav.test.z`), so the
+    // group opens first and its first leaf wins. Insertion order is noise.
+    expect(projectHomeLeaf(projectRootForests([crm], labelOf))).toBe('/crm/a');
+  });
+
+  it('the ordering is label-driven, not insertion-driven — a leaf sorting before the group wins first', () => {
+    const crm = mod({
+      id: 'crm',
+      part_of: 'crm',
+      nav: [group('ops', [leafD('a', '/crm/a')]), leafD('b', '/crm/b')],
+    });
+    // `app.nav.test.b` < `app.nav.test.ops` alpha — the sibling leaf precedes
+    // the whole group in the flattened order regardless of insertion.
+    expect(projectHomeLeaf(projectRootForests([crm], labelOf))).toBe('/crm/b');
+  });
+
+  it('nothing navigable anywhere → undefined (the zero-access surface, never a guess)', () => {
+    expect(projectHomeLeaf(projectRootForests([], labelOf))).toBeUndefined();
+    const hiddenOnly = mod({ id: 'crm', part_of: 'crm', nav: [], nav_hidden: [leafD('secret', '/crm/secret')] });
+    expect(projectHomeLeaf(projectRootForests([hiddenOnly], labelOf))).toBeUndefined();
   });
 });

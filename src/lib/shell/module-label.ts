@@ -19,3 +19,20 @@ export function resolveModuleLabel(
 	const resolved = t(module.label_key);
 	return resolved === module.label_key ? (module.name ?? '') : resolved;
 }
+
+/**
+ * Label resolution for nav projection ordering — group/leaf `label_key`s
+ * resolve through `$t`, but OWNER-folder ids carry the declaring module's
+ * label key: an unloaded/missing dictionary must fall back to the registry
+ * display name (never the raw key). Extracted shared seam — the launcher
+ * cascade and the `/` home resolver compose the same ordering algebra and
+ * must resolve labels identically.
+ */
+export function resolveNavLabel(
+	labelKey: string,
+	modules: readonly { name?: string; label_key?: string }[],
+	t: (key: string) => string
+): string {
+	const owner = modules.find((m) => m.label_key === labelKey);
+	return owner ? resolveModuleLabel(owner, t) : t(labelKey);
+}

@@ -657,6 +657,7 @@
   "app.nav.links": "Links",
   "app.nav.list_prefix": "List",
   "app.nav.module": "Module",
+  "app.nav.no_accessible_pages": "No pages are available for your account yet. Contact your administrator to get access.",
   "app.nav.open": "Open navigation",
   "app.nav.root_level": "Application",
   "app.nav.roots.crm": "CRM",

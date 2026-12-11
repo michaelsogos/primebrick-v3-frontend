@@ -28,6 +28,7 @@ import {
   SYSTEM_ROOT,
   SYSTEM_SETTINGS_GROUP_ID,
   SYSTEM_SETTINGS_GROUP_LABEL_KEY,
+  defaultNavLeaf,
   isNavGroup,
   sortNavNodes,
   type ModuleNavNode,
@@ -147,4 +148,22 @@ export function compareNavRootEntries(
   // Parent plan A10: business roots alphabetical BY ROOT ID — the existing
   // deterministic ordering, independent of translation resolution.
   return a.root.localeCompare(b.root);
+}
+
+/**
+ * The `/` landing — the root-scope application of the same default algebra
+ * every nav level already uses (user-ratified 2026-12-12: "c'è sempre un
+ * default per tutti i livelli"). Roots scan in canonical order (business
+ * alpha, System last); the first root whose forest yields a leaf wins, and
+ * inside the forest the resolution is the group go-to semantics verbatim —
+ * `default:true` first, otherwise the first leaf in tree order. Pure over
+ * already-built projections; `undefined` when nothing is navigable at all.
+ */
+export function projectHomeLeaf(projections: readonly RootProjection[]): string | undefined {
+  const ordered = [...projections].sort(compareNavRootEntries);
+  for (const projection of ordered) {
+    const leaf = defaultNavLeaf(projection.tree);
+    if (leaf) return leaf.href;
+  }
+  return undefined;
 }

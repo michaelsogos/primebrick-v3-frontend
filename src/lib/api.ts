@@ -1,5 +1,5 @@
 import { ensureBackendOnlineOrThrow, noteGatewayFailure, probeHealth } from '$lib/backend-availability';
-import { saveRedirectUrl } from '$lib/auth/redirect-cache';
+import { goToLoginPage, saveRedirectUrl } from '$lib/auth/redirect-cache';
 import { sessionExpiredStore } from '$lib/auth/session-expired-store.svelte';
 import { hasLocalSession, isTokenExpired, triggerRefresh } from '$lib/auth/session-check';
 import { userProfileStore } from '$lib/user-profile-store.svelte';
@@ -263,9 +263,12 @@ export async function apiFetch(input: RequestInfo | URL, init?: RequestInit): Pr
     // webauthn/signin too: a legit 401 (e.g. credential no longer registered
     // in the IDP) must reach the caller — enqueueing it would deadlock the
     // session-expired dialog (the dialog waits on the very request being
-    // enqueued → spinner forever, error never shown).
+    // enqueued → spinner forever, error never shown). The welcome/invitation
+    // endpoints are self-contained PUBLIC flows: their 401s are functional
+    // flow errors (bad token, consumed challenge), never session signals —
+    // the caller owns them, exactly like login failures.
     const url = requestUrlString(input);
-    if (url.includes('/api/v1/auth/login') || url.includes('/api/v1/auth/refresh') || url.includes('/api/v1/auth/webauthn/signin')) {
+    if (url.includes('/api/v1/auth/login') || url.includes('/api/v1/auth/refresh') || url.includes('/api/v1/auth/webauthn/signin') || url.includes('/api/v1/auth/welcome/')) {
       // Let the 401 propagate to the caller for proper error handling
       return res;
     }
@@ -277,13 +280,23 @@ export async function apiFetch(input: RequestInfo | URL, init?: RequestInit): Pr
       // Server-side the 401 propagates as the plain failure it is, without
       // noise: the boot-log-quality spec owns the regression signal.
       if (!browser) throw new Error('No local session');
-      // No local session - open session-expired dialog instead of force-redirecting
-      logger.error('[api] No local session, opening session-expired dialog');
-      // Clear in-memory profile so the passkey dialog doesn't render
-      // on top of the session-expired dialog with stale data.
+      // No local session at all — there is NO session to "expire", so the
+      // inline dialog would lie to a first-time visitor and strand every
+      // deep link. The canonical unauthenticated boot path is the login
+      // page itself: hard-navigate with the current URL preserved as the
+      // post-login target (goToLoginPage saves + appends redirect_path).
+      // The login boot state machine covers every case from there — valid
+      // refresh cookie = silent refresh + auto-return, dead cookie = form.
+      // The inline SessionExpiredDialog survives exclusively for the
+      // expired-mirror branch below (mid-work expiry with pending state
+      // worth resuming in place).
+      if (window.location.pathname.startsWith('/login')) return res;
       userProfileStore.clear();
-      saveRedirectUrl(window.location.pathname + window.location.search);
-      return sessionExpiredStore.enqueue(input, nextInit);
+      goToLoginPage();
+      // The document is unloading — the returned promise never settles,
+      // exactly like the dialog enqueue did: callers must not continue
+      // request logic in a page that is being torn down.
+      return new Promise<Response>(() => {});
     }
 
     // Check if token is expired locally

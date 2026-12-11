@@ -90,7 +90,13 @@ interface CapturedSession {
 /** Module-level cache — lives exactly as long as the worker process. */
 const sessionCache = new Map<string, CapturedSession>();
 
-const WORKER_INDEX = Number.parseInt(process.env.TEST_WORKER_INDEX ?? "0", 10) + 1;
+// TEST_PARALLEL_INDEX — the stable worker slot (0..workers-1). NOT
+// TEST_WORKER_INDEX: playwright's own docs state a restarted worker process
+// gets a NEW unique workerIndex, so after any mid-run worker respawn the
+// credential lookup `E2E_ADMIN_W{workerIndex+1}_*` drifts past the minted
+// actors and every later test on that worker dies with empty creds. The
+// parallelIndex slot stays inside the minted range by construction.
+const WORKER_INDEX = Number.parseInt(process.env.TEST_PARALLEL_INDEX ?? process.env.TEST_WORKER_INDEX ?? "0", 10) + 1;
 
 /** Resolve this worker's dedicated ephemeral admin credentials. */
 function resolveWorkerAdminCreds(): { username: string; password: string } {
@@ -149,18 +155,24 @@ async function tryRestoreSession(page: Page, cached: CapturedSession): Promise<b
   // never surfaces an unhandled rejection after the race settles.
   const probe = (wait: Promise<unknown>, tag: string) => wait.then(() => tag).catch(() => null);
   const outcome = await Promise.race([
-    probe(page.getByTestId("sidebar-nav-group-item").first().waitFor({ state: "visible", timeout: WAIT_BUDGET_MS }), "shell"),
+    probe(page.getByTestId("sidebar-profile-menu-trigger").waitFor({ state: "visible", timeout: WAIT_BUDGET_MS }), "shell"),
     probe(page.getByTestId("login-username-input").waitFor({ state: "visible", timeout: WAIT_BUDGET_MS }), "login"),
   ]);
   if (outcome !== "shell") {
     // Diagnostic evidence at the exact validation moment — without this the
     // post-fallback page state hides whether the session was really rejected
     // (boot on /login) or the probe raced wrong (shell actually rendered).
+    // Permanent by design (never a throwaway probe): the DOM snapshot at the
+    // failure moment is what discriminates blank-boot, redirect-in-flight
+    // and error surfaces without re-investigation.
     try {
       const url = page.url();
       const mirrorPresent = await page.evaluate(() => sessionStorage.getItem("user") !== null).catch(() => null);
+      const domSnapshot = await page
+        .evaluate(() => document.body?.innerText?.replace(/\s+/g, " ").slice(0, 500) ?? "")
+        .catch(() => "<unavailable>");
       logger.warn(
-        `[E2E] restore validation outcome=${outcome ?? "timeout"} url=${url} mirror=${mirrorPresent}`,
+        `[E2E] restore validation outcome=${outcome ?? "timeout"} url=${url} mirror=${mirrorPresent} dom="${domSnapshot}"`,
       );
     } catch {
       // best-effort diagnostics only
@@ -193,6 +205,36 @@ export async function loginAsTestAdmin(page: Page): Promise<Page> {
     // Session rejected — wipe and fall through to one real login.
     sessionCache.delete(username);
     logger.warn(`[E2E] cached session for ${username} rejected — falling back to a real UI login`);
+    // Purge the injected state before the fresh login. The restore left its
+    // cookies + mirror inside this very context, and the mirror survives
+    // navigations (sessionStorage persists per tab; the init-script only
+    // sets-if-absent). Left in place, `/login`'s auto-return fast path
+    // (`hasLocalSession() && !isTokenExpired()`) redirects away from the form
+    // whenever the rejection was a false negative — a transient slow boot,
+    // not a dead session — and the fallback could never recover: batch v2
+    // cascade, white `/login`, `login-username-input` forever invisible.
+    // Clearing the cookies kills the silent-refresh path; zeroing the
+    // mirror's expires_at (falsy → isTokenExpired() true unconditionally)
+    // kills the auto-return fast path. The login boot machine then reaches
+    // the form deterministically, and the real login mints a fresh session
+    // either way — correct whether the rejection was true or false.
+    await page.context().clearCookies();
+    await page
+      .evaluate(() => {
+        const raw = sessionStorage.getItem("user");
+        if (!raw) return;
+        try {
+          const mirror = JSON.parse(raw) as Record<string, unknown>;
+          mirror.expires_at = 0;
+          mirror.expiresAt = 0;
+          sessionStorage.setItem("user", JSON.stringify(mirror));
+        } catch {
+          /* best-effort purge */
+        }
+      })
+      .catch(() => {
+        /* best-effort purge */
+      });
   }
 
   await loginAs(page, username, password);
@@ -227,6 +269,23 @@ export async function loginAsTestUser(page: Page): Promise<Page> {
 export async function loginAsCollabAdmin(page: Page): Promise<Page> {
   assertTestActor(E2E_COLLAB_USERNAME);
   return loginAs(page, E2E_COLLAB_USERNAME, E2E_COLLAB_PASSWORD);
+}
+
+/**
+ * Fill + submit the LoginForm on the page the test is ALREADY on — never
+ * navigates. Suites asserting redirect-preservation MUST use this primitive:
+ * a fresh `goto("/login")` would drop the `redirect_path` query param the
+ * unauthenticated deep-link bounce carried.
+ */
+export async function submitLoginFormAsWorkerAdmin(page: Page): Promise<void> {
+  const { username, password } = resolveWorkerAdminCreds();
+  assertTestActor(username);
+  // Wait for the LoginForm to hydrate — the username input is always visible
+  // (form auth is an invariant, not gated by any config flag).
+  await page.getByTestId("login-username-input").waitFor({ state: "visible", timeout: WAIT_BUDGET_MS });
+  await page.getByTestId("login-username-input").fill(username);
+  await page.getByTestId("login-password-input").fill(password);
+  await page.getByTestId("login-submit-button").click();
 }
 
 async function loginAs(page: Page, username: string, password: string): Promise<Page> {

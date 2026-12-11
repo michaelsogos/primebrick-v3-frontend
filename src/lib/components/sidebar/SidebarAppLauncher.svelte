@@ -18,7 +18,7 @@
   import { synthesizeFavoritePairs, type FavoritePair } from '$lib/shell/favorite-nav';
   import { findNavPathForRoute } from '$lib/shell/nav-paths';
   import { shellNav } from '$lib/shell/modules-shell.svelte';
-  import { resolveModuleLabel } from '$lib/shell/module-label';
+  import { resolveModuleLabel, resolveNavLabel } from '$lib/shell/module-label';
   import { userPreferences } from '$lib/composables/useUserPreferences.svelte';
   import type { ModuleInfo } from '$lib/api-types';
   import type { ModuleNavGroup, ModuleNavLink, ModuleNavNode } from '@primebrick/core';
@@ -82,11 +82,10 @@
   }
 
   /** Owner folders carry the declaring module's label key. Resolution must
-   *  use resolveModuleLabel so an unloaded/missing dictionary falls back to
+   *  use resolveNavLabel so an unloaded/missing dictionary falls back to
    *  the registry display name instead of rendering the raw key. */
   function navLabelOf(labelKey: string): string {
-    const owner = shellNav.modules.find((m) => m.label_key === labelKey);
-    return owner ? resolveModuleLabel(owner, $t) : $t(labelKey);
+    return resolveNavLabel(labelKey, shellNav.modules, $t);
   }
 
   const projections = $derived(projectRootForests(shellNav.modules, navLabelOf));
