@@ -93,7 +93,7 @@ test.describe("/system/job/* pages (module-owned)", () => {
     });
 
     await page.goto("/system/job/job_schedules", { waitUntil: "domcontentloaded" });
-    await expect(page.locator("table")).toBeVisible({ timeout: 30000 });
+    await expect(page.locator("table")).toBeVisible();
 
     // Every segmented toolbar group that RENDERS options (view mode,
     // preset, deletion filter when the entity is soft-deletable) has
@@ -196,7 +196,7 @@ test.describe("/system/job/* pages (module-owned)", () => {
     });
 
     await page.goto("/system/job/job_schedules", { waitUntil: "domcontentloaded" });
-    await expect(page.locator("table")).toBeVisible({ timeout: 30000 });
+    await expect(page.locator("table")).toBeVisible();
 
     // The run_stats column is meta-declared (type:"sparkline") — the engine
     // batch-POSTs the row keys; cells render the shared SparklineBars svg.
@@ -224,7 +224,7 @@ test.describe("/system/job/* pages (module-owned)", () => {
         .locator("button:has(svg.lucide-table-2)")
         .first()
         .click();
-      await expect(page.locator("table")).toBeVisible({ timeout: 10000 });
+      await expect(page.locator("table")).toBeVisible();
     }
   });
 
@@ -234,7 +234,7 @@ test.describe("/system/job/* pages (module-owned)", () => {
     for (const route of ["/system/job/job_runs", "/system/job/job_triggers"]) {
       await page.goto(route, { waitUntil: "domcontentloaded" });
       await expect(page.locator(SYSTEM_ERROR_PAGE)).toHaveCount(0);
-      await expect(page.locator("table")).toBeVisible({ timeout: 30000 });
+      await expect(page.locator("table")).toBeVisible();
     }
   });
 
@@ -273,7 +273,7 @@ test.describe("/system/job/* pages (module-owned)", () => {
     // Served contract — the meta declares the defaults the ELT derives
     // its fresh-profile visibleKeys from.
     await page.goto("/system/job/job_triggers", { waitUntil: "domcontentloaded" });
-    await expect(page.locator("table")).toBeVisible({ timeout: 30000 });
+    await expect(page.locator("table")).toBeVisible();
     const flags = await page.request
       .get("/svc/job/api/v1/entities/job_trigger/meta")
       .then((r) => r.text())
@@ -323,7 +323,7 @@ test.describe("/system/job/* pages (module-owned)", () => {
     context,
   }) => {
     await page.goto("/system/job/job_triggers", { waitUntil: "domcontentloaded" });
-    await expect(page.locator("table")).toBeVisible({ timeout: 30000 });
+    await expect(page.locator("table")).toBeVisible();
 
     // create.single is enabled for admins — the New CTA opens a CHILD TAB
     // (navStrategy popup, the platform convention) mounting the
@@ -338,7 +338,7 @@ test.describe("/system/job/* pages (module-owned)", () => {
     await expect(popup).toHaveURL(/\/system\/job\/job_triggers\/create$/);
 
     // Contract: the archetype renders — remote mount must NOT.
-    await expect(popup.getByTestId("entity-form-surface")).toBeVisible({ timeout: 30000 });
+    await expect(popup.getByTestId("entity-form-surface")).toBeVisible();
     await expect(popup.locator(REMOTE_CONTENT)).toHaveCount(0);
     // The 7 declared fields render in declaration order (TRIGGER_FORM
     // page_props.form — no `enabled`: soft-delete IS the disable).
@@ -363,7 +363,7 @@ test.describe("/system/job/* pages (module-owned)", () => {
     page,
   }) => {
     await page.goto("/system/job/job_runs", { waitUntil: "domcontentloaded" });
-    await expect(page.locator("table")).toBeVisible({ timeout: 30000 });
+    await expect(page.locator("table")).toBeVisible();
 
     // Served-meta contract — the physical drop + calculated projections.
     const meta = await page.request
@@ -498,7 +498,7 @@ test.describe("/system/job/* pages (module-owned)", () => {
     });
 
     await page.goto("/system/job/job_runs", { waitUntil: "domcontentloaded" });
-    await expect(page.locator("table")).toBeVisible({ timeout: 30000 });
+    await expect(page.locator("table")).toBeVisible();
 
     // Icon-only group per the toolbar contract — options carry tooltips.
     const preset = page
@@ -581,7 +581,7 @@ test.describe("/system/job/* pages (module-owned)", () => {
     );
 
     await page.goto("/system/job/job_runs", { waitUntil: "domcontentloaded" });
-    await expect(page.locator("table")).toBeVisible({ timeout: 30000 });
+    await expect(page.locator("table")).toBeVisible();
 
     // Scope to failed runs via the outcome preset — every row then carries
     // an error_code badge (the cell wraps it in a button → runDetail).
@@ -687,7 +687,7 @@ test.describe("/system/job/* pages (module-owned)", () => {
     page,
   }) => {
     await page.goto("/system/job/job_runs", { waitUntil: "domcontentloaded" });
-    await expect(page.locator("table")).toBeVisible({ timeout: 30000 });
+    await expect(page.locator("table")).toBeVisible();
 
     // Contract: entities-route.ts declares job_run `auditable: false` —
     // run rows are written by services and are themselves the audit
@@ -773,7 +773,7 @@ test.describe("/system/job/* pages (module-owned)", () => {
     page,
   }) => {
     await page.goto("/system/job/job_triggers", { waitUntil: "domcontentloaded" });
-    await expect(page.locator("table")).toBeVisible({ timeout: 30000 });
+    await expect(page.locator("table")).toBeVisible();
 
     // Contract: entities-route.ts declares job_trigger `auditable: true` —
     // the version-history panel fetches GET /:uuid/audit and keys entries
@@ -838,7 +838,7 @@ test.describe("/system/job/* pages (module-owned)", () => {
     page,
   }) => {
     await page.goto("/system/job/job_triggers", { waitUntil: "domcontentloaded" });
-    await expect(page.locator("table")).toBeVisible({ timeout: 30000 });
+    await expect(page.locator("table")).toBeVisible();
     // Wait for module nav to resolve (scoped to the sidebar — the
     // breadcrumb's module link shares the same href).
     await expect(
@@ -865,7 +865,7 @@ test.describe("/system/job/* pages (module-owned)", () => {
     page,
   }) => {
     await page.goto("/system/job/job_triggers", { waitUntil: "domcontentloaded" });
-    await expect(page.locator("table")).toBeVisible({ timeout: 30000 });
+    await expect(page.locator("table")).toBeVisible();
     // Wait for module nav to load (breadcrumb items come from it).
     await expect(
       page.locator("a[href='/system/job/job_triggers']").first(),
@@ -893,7 +893,7 @@ test.describe("/system/job/* pages (module-owned)", () => {
 
   test("is owned by the job module — not by Settings", async ({ page }) => {
     await page.goto("/system/job/job_schedules", { waitUntil: "domcontentloaded" });
-    await expect(page.locator("table")).toBeVisible({ timeout: 30000 });
+    await expect(page.locator("table")).toBeVisible();
 
     // The app launcher shows the OWNING module (`App / Module`), and its
     // nav contains the self-declared links.
@@ -937,7 +937,7 @@ test.describe("/system/job/* pages (module-owned)", () => {
       .click();
 
     await page.waitForURL("**/system/job/job_triggers", { timeout: 10000 });
-    await expect(page.locator("table")).toBeVisible({ timeout: 30000 });
+    await expect(page.locator("table")).toBeVisible();
   });
 
   test("remote asset failure degrades to an in-content error panel — shell stays", async ({
@@ -989,7 +989,7 @@ test.describe("/system/job/* pages (module-owned)", () => {
     page,
   }) => {
     await page.goto("/system/job/job_schedules", { waitUntil: "domcontentloaded" });
-    await expect(page.locator("table")).toBeVisible({ timeout: 30000 });
+    await expect(page.locator("table")).toBeVisible();
 
     // Every schedule is trigger-owned (trigger_uuid NOT NULL) — `trigger`
     // is the display_field: a calculated ref to `job_trigger` keyed by
@@ -1035,7 +1035,7 @@ test.describe("/system/job/* pages (module-owned)", () => {
     page,
   }) => {
     await page.goto("/system/job/job_schedules", { waitUntil: "domcontentloaded" });
-    await expect(page.locator("table")).toBeVisible({ timeout: 30000 });
+    await expect(page.locator("table")).toBeVisible();
 
     // `created_by` is an audited column — hidden by default, togglable.
     // The DAL resolves `system:<code>` writers through service_registry:
@@ -1072,12 +1072,12 @@ test.describe("/system/job/* pages (module-owned)", () => {
     // must show the census label_key translated in the ACTIVE language,
     // not the English registry wire name. Pin it-IT like every i18n spec.
     await page.goto("/system/job/job_schedules", { waitUntil: "domcontentloaded" });
-    await expect(page.locator("table")).toBeVisible({ timeout: 30000 });
+    await expect(page.locator("table")).toBeVisible();
     const langNow = await page.evaluate(() => sessionStorage.getItem("pb.lang"));
     if (langNow !== "it-IT") {
       await page.evaluate(() => sessionStorage.setItem("pb.lang", "it-IT"));
       await page.reload({ waitUntil: "domcontentloaded" });
-      await expect(page.locator("table")).toBeVisible({ timeout: 30000 });
+      await expect(page.locator("table")).toBeVisible();
     }
 
     await page.getByRole("button", { name: /Columns|Colonne/ }).first().click();
@@ -1099,12 +1099,12 @@ test.describe("/system/job/* pages (module-owned)", () => {
     // self-enrolled service_registry row (code='api', label_key
     // system.api.title) must resolve name + drill like any service.
     await page.goto("/system/job/job_triggers", { waitUntil: "domcontentloaded" });
-    await expect(page.locator("table")).toBeVisible({ timeout: 30000 });
+    await expect(page.locator("table")).toBeVisible();
     const langNow = await page.evaluate(() => sessionStorage.getItem("pb.lang"));
     if (langNow !== "it-IT") {
       await page.evaluate(() => sessionStorage.setItem("pb.lang", "it-IT"));
       await page.reload({ waitUntil: "domcontentloaded" });
-      await expect(page.locator("table")).toBeVisible({ timeout: 30000 });
+      await expect(page.locator("table")).toBeVisible();
     }
 
     await page.getByRole("button", { name: /Columns|Colonne/ }).first().click();
@@ -1152,7 +1152,7 @@ test.describe("/system/job/* pages (module-owned)", () => {
         badResponses.push(`${r.status()} ${r.url()}`);
     });
     await page.goto("/system/job/job_triggers", { waitUntil: "domcontentloaded" });
-    await expect(page.locator("table")).toBeVisible({ timeout: 30000 });
+    await expect(page.locator("table")).toBeVisible();
 
     const searchInput = page.getByTestId("entity-search").locator("input");
     await expect(searchInput).toBeVisible({ timeout: 15000 });
@@ -1162,7 +1162,7 @@ test.describe("/system/job/* pages (module-owned)", () => {
       (r) => r.url().includes("/entities/job_trigger/list") && r.url().includes("search=api"),
       { timeout: 15000 },
     );
-    await expect(page.locator("table")).toBeVisible({ timeout: 15000 });
+    await expect(page.locator("table")).toBeVisible();
     expect(badResponses, `400/5xx on list: ${badResponses.join(" | ")}`).toHaveLength(0);
   });
 
@@ -1170,12 +1170,12 @@ test.describe("/system/job/* pages (module-owned)", () => {
     // `run_stats` (order 80) must sit before `last_run` (82) in the served
     // column order — the sparkline summary precedes the timestamps.
     await page.goto("/system/job/job_triggers", { waitUntil: "domcontentloaded" });
-    await expect(page.locator("table")).toBeVisible({ timeout: 30000 });
+    await expect(page.locator("table")).toBeVisible();
     const langNow = await page.evaluate(() => sessionStorage.getItem("pb.lang"));
     if (langNow !== "it-IT") {
       await page.evaluate(() => sessionStorage.setItem("pb.lang", "it-IT"));
       await page.reload({ waitUntil: "domcontentloaded" });
-      await expect(page.locator("table")).toBeVisible({ timeout: 30000 });
+      await expect(page.locator("table")).toBeVisible();
     }
 
     const headerKeys = await page.locator("thead th").evaluateAll((ths) =>
@@ -1199,7 +1199,7 @@ test.describe("/system/job/* pages (module-owned)", () => {
     page,
   }) => {
     await page.goto("/system/job/job_schedules", { waitUntil: "domcontentloaded" });
-    await expect(page.locator("table")).toBeVisible({ timeout: 30000 });
+    await expect(page.locator("table")).toBeVisible();
 
     // `service_code` is physically retired — the subject carries the
     // namespace (`jobs.schedule.<owner>.*`). No header, no picker entry.

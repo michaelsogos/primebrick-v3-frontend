@@ -17,7 +17,7 @@
     "build": "pnpm vendor:build && vite build",
     "preview": "vite preview",
     "prepare": "svelte-kit sync || echo .",
-    "check": "svelte-kit sync && svelte-check --tsconfig ./tsconfig.json && tsc -p tsconfig.node.json && pnpm check:stringify",
+    "check": "svelte-kit sync && svelte-check --tsconfig ./tsconfig.json && tsc -p tsconfig.node.json && pnpm check:stringify && node scripts/check-e2e-wait-budget.mjs",
     "lint": "node --max-old-space-size=8192 node_modules/eslint/bin/eslint.js . --cache --max-warnings=0",
     "lint:fix": "node --max-old-space-size=8192 node_modules/eslint/bin/eslint.js . --fix",
     "check:standards": "bun ../primebrick-v3-sdk/tools/check-standards.ts src --profile=fe && node scripts/check-i18n-docs.mjs",
@@ -33,7 +33,8 @@
     "test:a11y:ci": "node scripts/axe-audit.mjs --base-url $PLAYWRIGHT_BASE_URL",
     "extract-docs": "node scripts/extract-component-docs.mjs",
     "check:types": "svelte-kit sync && svelte-check --tsconfig ./tsconfig.json && tsc -p tsconfig.node.json",
-    "generate:licenses": "bun ../primebrick-v3-sdk/tools/licensing/cli.ts --lockfile ../primebrick-workspace/pnpm-lock.yaml --importer ../primebrick-fe-v3 --artifact fe-browser --browser true --node-modules ../primebrick-workspace/node_modules --out static/licensing"
+    "generate:licenses": "bun ../primebrick-v3-sdk/tools/licensing/cli.ts --lockfile ../primebrick-workspace/pnpm-lock.yaml --importer ../primebrick-fe-v3 --artifact fe-browser --browser true --node-modules ../primebrick-workspace/node_modules --out static/licensing",
+    "check:e2e-budget": "node scripts/check-e2e-wait-budget.mjs"
   },
   "devDependencies": {
     "@axe-core/playwright": "4.14.0",

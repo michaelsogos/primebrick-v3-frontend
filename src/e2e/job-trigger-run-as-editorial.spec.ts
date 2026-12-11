@@ -30,13 +30,13 @@ test.describe.configure({ mode: "serial" });
 /** Open the job_trigger create archetype in its popup tab. */
 async function openCreateForm(page: Page, context: BrowserContext): Promise<Page> {
   await page.goto("/system/job/job_triggers", { waitUntil: "domcontentloaded" });
-  await expect(page.locator("table")).toBeVisible({ timeout: 30000 });
+  await expect(page.locator("table")).toBeVisible();
   const [popup] = await Promise.all([
     context.waitForEvent("page", { timeout: 15000 }),
     page.getByTestId("entity-create-cta").click(),
   ]);
   await popup.waitForLoadState("domcontentloaded");
-  await expect(popup.getByTestId("entity-form-surface")).toBeVisible({ timeout: 30000 });
+  await expect(popup.getByTestId("entity-form-surface")).toBeVisible();
   return popup;
 }
 

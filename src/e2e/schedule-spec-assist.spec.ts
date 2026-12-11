@@ -26,13 +26,13 @@ test.describe("schedule-spec-input UOM interval builder", () => {
     await loginAsTestAdmin(page);
 
     await page.goto("/system/job/job_triggers", { waitUntil: "domcontentloaded" });
-    await expect(page.locator("table")).toBeVisible({ timeout: 30000 });
+    await expect(page.locator("table")).toBeVisible();
     const [popup] = await Promise.all([
       context.waitForEvent("page", { timeout: 15000 }),
       page.getByTestId("entity-create-cta").click(),
     ]);
     await popup.waitForLoadState("domcontentloaded");
-    await expect(popup.getByTestId("entity-form-surface")).toBeVisible({ timeout: 30000 });
+    await expect(popup.getByTestId("entity-form-surface")).toBeVisible();
 
     // Open the assist popover on the schedule_spec field.
     const specField = popup.getByTestId("entity-form-field-schedule_spec");

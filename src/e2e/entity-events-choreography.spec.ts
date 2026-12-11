@@ -55,13 +55,13 @@ test.describe("entity events choreography — trigger authored in the browser", 
     await loginAsTestAdmin(page);
 
     await page.goto("/system/job/job_triggers", { waitUntil: "domcontentloaded" });
-    await expect(page.locator("table")).toBeVisible({ timeout: 30000 });
+    await expect(page.locator("table")).toBeVisible();
     const [popup] = await Promise.all([
       context.waitForEvent("page", { timeout: 15000 }),
       page.getByTestId("entity-create-cta").click(),
     ]);
     await popup.waitForLoadState("domcontentloaded");
-    await expect(popup.getByTestId("entity-form-surface")).toBeVisible({ timeout: 30000 });
+    await expect(popup.getByTestId("entity-form-surface")).toBeVisible();
 
     await popup.getByTestId("entity-form-field-name").locator("input").fill(TRIG_NAME);
 
@@ -230,7 +230,7 @@ test.describe("entity events choreography — trigger authored in the browser", 
     const postedFilter = typeof postedRaw === "string" ? extJsonParse<unknown>(postedRaw) : postedRaw;
     expect(postedFilter).toEqual([{ field: "event.action", op: "eq", value: "create" }]);
     await popup.waitForEvent("close", { timeout: 15000 });
-    await expect(page.locator("table")).toContainText(TRIG_NAME, { timeout: 15000 });
+    await expect(page.locator("table")).toContainText(TRIG_NAME);
 
     // Resolve uuid+version of the row we just created.
     const listRes = await page.request.get(

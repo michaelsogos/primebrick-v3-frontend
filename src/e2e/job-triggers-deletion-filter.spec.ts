@@ -43,7 +43,7 @@ test.describe("/system/job/job_triggers deletion filter", () => {
     });
 
     await page.goto("/system/job/job_triggers", { waitUntil: "domcontentloaded" });
-    await expect(page.locator("table")).toBeVisible({ timeout: 30000 });
+    await expect(page.locator("table")).toBeVisible();
 
     // Wait for the initial list fetch to land.
     await expect
@@ -131,7 +131,7 @@ test.describe("/system/job/job_triggers deletion filter", () => {
     page,
   }) => {
     await page.goto("/system/job/job_triggers", { waitUntil: "domcontentloaded" });
-    await expect(page.locator("table")).toBeVisible({ timeout: 30000 });
+    await expect(page.locator("table")).toBeVisible();
 
     const menuItem = (nameRe: RegExp) =>
       page.getByRole("menuitem", { name: nameRe });
@@ -312,7 +312,7 @@ test.describe("/system/job/job_triggers deletion filter", () => {
     });
 
     await page.goto("/system/job/job_triggers", { waitUntil: "domcontentloaded" });
-    await expect(page.locator("table")).toBeVisible({ timeout: 30000 });
+    await expect(page.locator("table")).toBeVisible();
     await expect
       .poll(() => excludedTotal, { timeout: 30000 })
       .toBeGreaterThan(0);
