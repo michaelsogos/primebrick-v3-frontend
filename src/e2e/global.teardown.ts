@@ -10,7 +10,8 @@
  */
 import { getBrevoProviderSnapshot, getFakeBrevo } from "./helpers/global-state";
 import { closePool, restoreBrevoProvider } from "./helpers/db";
-import { destroyE2eAdminActor, destroyE2eCollabActor, destroyE2eMfaActor, destroyE2eUserActor } from "./helpers/test-users";
+import { destroyE2eAdminActor, destroyE2eCollabActor, destroyE2eMfaActor, destroyE2eUserActor, destroyE2eWorkerAdminActor } from "./helpers/test-users";
+import { MAX_CONCURRENT_CLIENTS } from "./helpers/parallelism-budget";
 import { createLogger } from '../lib/observability/logger';
 
 const logger = createLogger('global.teardown');
@@ -18,11 +19,19 @@ const logger = createLogger('global.teardown');
 export default async function globalTeardown(): Promise<void> {
   logger.info("[globalTeardown] Cleaning up E2E resources...");
 
+  for (let i = 1; i <= MAX_CONCURRENT_CLIENTS; i++) {
+    try {
+      await destroyE2eWorkerAdminActor(i);
+      logger.info(`[globalTeardown] Ephemeral worker actor w${i} destroyed.`);
+    } catch (e) {
+      logger.warn(`[globalTeardown] Worker actor w${i} cleanup failed:`, e);
+    }
+  }
   try {
     await destroyE2eAdminActor();
-    logger.info("[globalTeardown] Ephemeral E2E test actor destroyed.");
+    logger.info("[globalTeardown] Ephemeral legacy E2E actor destroyed.");
   } catch (e) {
-    logger.warn("[globalTeardown] Test actor cleanup failed:", e);
+    logger.warn("[globalTeardown] Legacy actor cleanup failed:", e);
   }
   try {
     await destroyE2eUserActor();

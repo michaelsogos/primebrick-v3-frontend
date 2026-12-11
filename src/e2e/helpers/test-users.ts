@@ -307,6 +307,21 @@ export function createE2eAdminActor(): Promise<{ username: string; password: str
   return createE2eAdminLikeActor(ACTOR_NAME, ACTOR_DISPLAY, ACTOR_EMAIL, "E2E_ADMIN");
 }
 
+/**
+ * Mint a per-worker admin actor (`e2e_admin_w{n}`) — the shared-worker-session
+ * refactor: each Playwright worker logs in as its OWN actor, so the per-user
+ * rate-limit bucket (5/300s) is structurally unreachable (1-2 logins per actor
+ * per run), while the actors themselves stay ephemeral (teardown-deleted).
+ */
+export function createE2eWorkerAdminActor(index: number): Promise<{ username: string; password: string }> {
+  return createE2eAdminLikeActor(
+    `e2e_admin_w${index}`,
+    `E2E Admin W${index}`,
+    `e2e_admin_w${index}@e2e.local`,
+    `E2E_ADMIN_W${index}`,
+  );
+}
+
 export function createE2eMfaActor(): Promise<{ username: string; password: string }> {
   return createE2eAdminLikeActor(MFA_ACTOR_NAME, MFA_ACTOR_DISPLAY, MFA_ACTOR_EMAIL, "E2E_MFA");
 }
@@ -363,6 +378,10 @@ async function destroyAdminLikeActor(name: string): Promise<void> {
 
 export function destroyE2eAdminActor(): Promise<void> {
   return destroyAdminLikeActor(ACTOR_NAME);
+}
+
+export function destroyE2eWorkerAdminActor(index: number): Promise<void> {
+  return destroyAdminLikeActor(`e2e_admin_w${index}`);
 }
 
 export function destroyE2eMfaActor(): Promise<void> {

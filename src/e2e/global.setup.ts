@@ -22,7 +22,8 @@ import {
   upsertFakeBrevoProvider,
 } from "./helpers/db";
 import { getBrevoProviderSnapshot, setBrevoProviderSnapshot, setFakeBrevo } from "./helpers/global-state";
-import { createE2eAdminActor, createE2eCollabActor, createE2eMfaActor, createE2eUserActor } from "./helpers/test-users";
+import { createE2eAdminActor, createE2eCollabActor, createE2eMfaActor, createE2eUserActor, createE2eWorkerAdminActor } from "./helpers/test-users";
+import { MAX_CONCURRENT_CLIENTS } from "./helpers/parallelism-budget";
 import { createLogger } from '../lib/observability/logger';
 import { assertReachable } from './helpers/reachable';
 
@@ -69,11 +70,23 @@ export default async function globalSetup(): Promise<void> {
     throw new Error(`[globalSetup] Failed to snapshot or upsert fake Brevo provider row: ${err}`, { cause: err });
   }
 
-  // 6. Mint the ephemeral E2E admin actor (random password, destroyed in
-  //    teardown) and publish its credentials to the test workers via env.
+  // 6. Mint the per-worker ephemeral admin actors (random passwords, destroyed
+  //    in teardown) and publish credentials to the test workers via env.
+  //    Shared-worker-session refactor: worker N authenticates as
+  //    `e2e_admin_w{N}` (env E2E_ADMIN_W{N}_*) — one actor per worker keeps the
+  //    per-user auth-public rate-limit bucket structurally unreachable
+  //    (1-2 logins per actor per run vs a 5/300s cap).
   try {
-    const actor = await createE2eAdminActor();
-    logger.info(`[globalSetup] Ephemeral E2E test actor created: ${actor.username}`);
+    for (let i = 1; i <= MAX_CONCURRENT_CLIENTS; i++) {
+      const actor = await createE2eWorkerAdminActor(i);
+      logger.info(`[globalSetup] Ephemeral worker actor created: ${actor.username}`);
+    }
+    // Legacy shared actor — consumed ONLY by the edge-ai project (persistent
+    // human-session browser, manual form logins) and by specs that mutate or
+    // look up the actor by name. Kept so the out-of-scope edge surface never
+    // competes with the chromium workers for the same per-user bucket.
+    const legacy = await createE2eAdminActor();
+    logger.info(`[globalSetup] Ephemeral legacy E2E actor created: ${legacy.username}`);
   } catch (err) {
     const snapshot = getBrevoProviderSnapshot();
     if (snapshot) {
