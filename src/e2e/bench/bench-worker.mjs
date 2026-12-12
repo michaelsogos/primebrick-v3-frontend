@@ -66,19 +66,24 @@ async function run(model, template_kwargs) {
   let out;
   try {
     const genOpts = {
-      max_new_tokens: 400,
+      max_new_tokens: 900,
+      top_k: 20,
       do_sample: true,
       temperature: 0.6,
       top_p: 0.95,
       streamer,
     };
-    if (template_kwargs) genOpts.chat_template_kwargs = template_kwargs;
+    if (template_kwargs) genOpts.chat_template_options = template_kwargs;
     out = await generator(messages, genOpts);
   } catch (e) {
     return post({ type: "error", text: `generation failed: ${e?.message ?? e}` });
   }
   const gen_ms = performance.now() - g0;
-  const full = out?.[0]?.generated_text?.at?.(-1)?.content ?? streamed;
+  const lastMsg = out?.[0]?.generated_text?.at?.(-1);
+  const full = lastMsg?.content ?? streamed;
+  const msgKeys = lastMsg ? Object.keys(lastMsg) : [];
+  const reasoning_field = lastMsg?.reasoning_content ?? lastMsg?.reasoning ?? null;
+  if (typeof full !== 'string') { post({ type: 'log', text: 'content non-string: ' + JSON.stringify(full).slice(0, 200) }); }
   // Widened detection — think-tag variants plus diagnosis capture of the
   // stream head so the artifact shows what format the vendor actually emits.
   const thinking_detected = /<think>[\s\S]*?(<\/think>|$)/i.test(full)
@@ -123,6 +128,9 @@ async function run(model, template_kwargs) {
       tool_call_valid,
       tool_call_name,
       stream_head: streamed.slice(0, 400),
+      message_keys: msgKeys,
+      reasoning_field_len: typeof reasoning_field === 'string' ? reasoning_field.length : 0,
+      reasoning_head: typeof reasoning_field === 'string' ? reasoning_field.slice(0, 300) : null,
       answer_preview: full.slice(-400),
     },
   });
