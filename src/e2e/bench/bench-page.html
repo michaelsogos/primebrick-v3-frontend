@@ -1,0 +1,31 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>primebrick bench — measurement instrument</title>
+<style>
+  body { font-family: system-ui; margin: 24px; background: #0b1220; color: #e2e8f0; }
+  h1 { font-size: 18px; } .row { margin: 6px 0; font-size: 14px; }
+  [data-bench] { display: none; padding: 2px 8px; border-radius: 4px; background: #134e4a; }
+  [data-bench].on { display: inline-block; }
+  #log { margin-top: 16px; font-family: monospace; font-size: 12px; white-space: pre-wrap; color: #94a3b8; max-height: 50vh; overflow: auto; }
+</style>
+<h1>primebrick bench — DeepSeek-R1-Distill-Qwen-1.5B smoke</h1>
+<div class="row">webgpu: <span data-bench="webgpu-yes">available</span><span data-bench="webgpu-no">MISSING</span></div>
+<div class="row">model: <span data-bench="model-ready">ready</span></div>
+<div class="row">generation: <span data-bench="done">done</span></div>
+<div class="row">thinking: <span data-bench="thinking-detected">separated in stream</span></div>
+<div id="log"></div>
+<script type="module">
+  const log = (m) => { document.getElementById("log").textContent += m + "\n"; };
+  const mark = (k) => document.querySelector(`[data-bench='${k}']`)?.classList.add("on");
+  const worker = new Worker("./bench-worker.mjs", { type: "module" });
+  worker.onmessage = (e) => {
+    const m = e.data;
+    if (m.type === "log") log(m.text);
+    if (m.type === "webgpu") mark(m.available ? "webgpu-yes" : "webgpu-no");
+    if (m.type === "model-ready") mark("model-ready");
+    if (m.type === "thinking") mark("thinking-detected");
+    if (m.type === "done") { mark("done"); window.__benchResult = m.result; log("RESULT " + JSON.stringify(m.result)); }
+    if (m.type === "error") { log("ERROR " + m.text); window.__benchError = m.text; }
+  };
+  worker.postMessage({ type: "start" });
+</script>
