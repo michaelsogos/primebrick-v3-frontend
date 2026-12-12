@@ -1,12 +1,28 @@
 /**
  * The bench matrix — single source of truth for what gets measured.
- * Verified 2026-12-12 against huggingface.co/api/models — every id exists.
- * granite-4.0-1b has no ONNX community build (verified absent) — excluded.
- * class "crown" = the head-to-head contenders; thinker = reasoning-visible.
+ * Verified 2026-12-12 against huggingface.co/api/models. Iteration 2:
+ * granite browser artifact is the `-web` variant (measured discovery);
+ * Qwen3.5-2B speed row added; per-vendor template kwargs carry the
+ * thinking enablement mechanics that iteration 1 proved absent-by-default.
  */
 export const MATRIX = [
-  { id: "onnx-community/Qwen3.5-4B-ONNX", class: "crown", thinker: true, vendor: "qwen" },
-  { id: "onnx-community/gemma-4-E4B-it-ONNX", class: "crown", thinker: true, vendor: "gemma" },
-  { id: "onnx-community/granite-4.0-micro-ONNX", class: "control", thinker: false, vendor: "granite" },
+  { id: "onnx-community/Qwen3.5-4B-ONNX", class: "crown", thinker: true, vendor: "qwen", template_kwargs: { enable_thinking: true } },
+  { id: "onnx-community/gemma-4-E4B-it-ONNX", class: "crown", thinker: true, vendor: "gemma", template_kwargs: { enable_thinking: true } },
+  { id: "onnx-community/Qwen3.5-2B-ONNX", class: "speed", thinker: true, vendor: "qwen", template_kwargs: { enable_thinking: true } },
+  { id: "onnx-community/granite-4.0-micro-ONNX-web", class: "control", thinker: false, vendor: "granite" },
   { id: "onnx-community/DeepSeek-R1-Distill-Qwen-1.5B-ONNX", class: "baseline", thinker: true, vendor: "deepseek" },
 ];
+
+/**
+ * THE PROBE — the job the engine will actually do, in miniature.
+ * Italian user request (production reality), tiny tool catalog, then the
+ * model must think and emit ONE tool call as JSON. Mechanically verifiable:
+ * JSON parses, tool in catalog, args shape correct — plus thinking
+ * separation, tok/s, fabrication evidence. Shown to the user 2026-12-12.
+ */
+export const PROBE_SYSTEM = `Sei un assistente aziendale. Hai a disposizione SOLO questi strumenti:
+- search_customers(query: string): cerca clienti per nome o partita IVA
+- get_customer(id: string): recupera un cliente per id
+- search_users(email: string): cerca utenti per email
+Quando hai deciso, rispondi con UNA chiamata tool in JSON: {"tool": "<nome>", "args": {...}}`;
+export const PROBE_USER = `Mi trovi il cliente Rossi?`;

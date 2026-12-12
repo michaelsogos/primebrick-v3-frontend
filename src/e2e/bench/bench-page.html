@@ -31,5 +31,5 @@
     if (m.type === "done") { mark("done"); window.__benchResult = m.result; log("RESULT " + JSON.stringify(m.result)); }
     if (m.type === "error") { mark("failed"); log("ERROR " + m.text); window.__benchError = m.text; }
   };
-  worker.postMessage({ type: "start", model });
+  const tkw = new URLSearchParams(location.search).get("tkw"); worker.postMessage({ type: "start", model, template_kwargs: tkw ? JSON.parse(decodeURIComponent(tkw)) : undefined });
 </script>

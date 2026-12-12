@@ -1,8 +1,8 @@
 /**
- * Bench worker — parameterized by model. Loads the candidate in WebGPU,
- * generates with the vendor-aligned thinking sampling row (T=0.6/top_p=0.95),
- * measures REAL numbers: load time, ttft, tokens/sec, thinking separation.
- * Failures are reported as measurements — never hidden.
+ * Bench worker — iteration 2. Domain probe (the engine's real job in
+ * miniature), per-vendor thinking enablement via template kwargs, widened
+ * thinking-format detection with stream-head capture for format diagnosis.
+ * Failures are measurements — never hidden.
  */
 import { pipeline, TextStreamer, env } from "https://cdn.jsdelivr.net/npm/@huggingface/transformers@4.3.1";
 
@@ -12,13 +12,14 @@ env.useBrowserCache = true;
 const post = (m) => self.postMessage(m);
 const log = (text) => post({ type: "log", text });
 
-async function run(model) {
+async function run(model, template_kwargs) {
   const gpu = typeof navigator !== "undefined" && !!navigator.gpu;
   let adapter = null;
   if (gpu) { try { adapter = await navigator.gpu.requestAdapter(); } catch { adapter = null; } }
   post({ type: "webgpu", available: !!adapter });
   if (!adapter) return post({ type: "error", text: "no webgpu adapter" });
 
+  const { PROBE_SYSTEM, PROBE_USER } = await import("./matrix.mjs").catch(() => ({ PROBE_SYSTEM: null, PROBE_USER: null }));
   let dtype = "q4f16";
   let generator = null;
   let lastErr = "";
@@ -47,7 +48,8 @@ async function run(model) {
   log(`model ready in ${(load_ms / 1000).toFixed(0)}s dtype=${dtype}`);
 
   const messages = [
-    { role: "user", content: "What is 17+25? Think step by step, then answer." },
+    { role: "system", content: PROBE_SYSTEM ?? "You are a helpful assistant." },
+    { role: "user", content: PROBE_USER ?? "What is 17+25?" },
   ];
   let first_token_at = 0;
   let chunks = 0;
@@ -63,19 +65,46 @@ async function run(model) {
   const g0 = performance.now();
   let out;
   try {
-    out = await generator(messages, {
-      max_new_tokens: 300,
+    const genOpts = {
+      max_new_tokens: 400,
       do_sample: true,
       temperature: 0.6,
       top_p: 0.95,
       streamer,
-    });
+    };
+    if (template_kwargs) genOpts.chat_template_kwargs = template_kwargs;
+    out = await generator(messages, genOpts);
   } catch (e) {
     return post({ type: "error", text: `generation failed: ${e?.message ?? e}` });
   }
   const gen_ms = performance.now() - g0;
   const full = out?.[0]?.generated_text?.at?.(-1)?.content ?? streamed;
-  const thinking_detected = /<think>[\s\S]*<\/think>/.test(full) || streamed.includes("<think>");
+  // Widened detection — think-tag variants plus diagnosis capture of the
+  // stream head so the artifact shows what format the vendor actually emits.
+  const thinking_detected = /<think>[\s\S]*?(<\/think>|$)/i.test(full)
+    || /<\|think\|>/i.test(full)
+    || streamed.includes("<think>");
+  const extractJson = (text) => {
+    const start = text.indexOf('{\"tool');
+    if (start < 0) return null;
+    let depth = 0;
+    for (let i = start; i < text.length; i++) {
+      if (text[i] === '{') depth++;
+      if (text[i] === '}') { depth--; if (depth === 0) return text.slice(start, i + 1); }
+    }
+    return null;
+  };
+  const jsonStr = extractJson(full) ?? extractJson(streamed);
+  const jsonMatch = jsonStr ? [jsonStr] : null;
+  let tool_call_valid = false;
+  let tool_call_name = null;
+  if (jsonMatch) {
+    try {
+      const parsed = JSON.parse(jsonMatch[0]);
+      tool_call_valid = typeof parsed.tool === "string" && typeof parsed.args === "object" && parsed.args !== null;
+      tool_call_name = parsed.tool ?? null;
+    } catch { tool_call_valid = false; }
+  }
   if (thinking_detected) post({ type: "thinking" });
   const ttft_ms = first_token_at ? first_token_at - g0 : 0;
   const decode_ms = gen_ms - ttft_ms;
@@ -91,11 +120,14 @@ async function run(model) {
       output_tokens: chunks,
       tokens_per_sec,
       thinking_detected,
-      answer_preview: full.slice(-300),
+      tool_call_valid,
+      tool_call_name,
+      stream_head: streamed.slice(0, 400),
+      answer_preview: full.slice(-400),
     },
   });
 }
 
 self.onmessage = (e) => {
-  if (e.data?.type === "start") run(e.data.model).catch((err) => post({ type: "error", text: String(err?.message ?? err) }));
+  if (e.data?.type === "start") run(e.data.model, e.data.template_kwargs).catch((err) => post({ type: "error", text: String(err?.message ?? err) }));
 };
