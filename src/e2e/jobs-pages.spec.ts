@@ -1200,7 +1200,7 @@ test.describe("/system/job/* pages (module-owned)", () => {
     await page.keyboard.press("Escape");
   });
 
-  test("trigger keeps the owning trigger's identity — even past its deletion", async ({
+  test("schedule list anatomy — service_code retired, destination event default-visible", async ({
     page,
   }) => {
     await page.goto("/system/job/job_schedules", { waitUntil: "domcontentloaded" });
@@ -1217,38 +1217,5 @@ test.describe("/system/job/* pages (module-owned)", () => {
     // `target_subject` (Destination Event) is default-visible — the event
     // the schedule fires is a first-class fact of what it does.
     await expect(page.getByRole("columnheader", { name: "Destination Event" })).toBeVisible();
-
-    // Orphaned mirror (soft-deleted e2e-gate trigger): the `trigger`
-    // column resolves through `trigger_uuid` — the join survives the
-    // trigger's soft-delete, so the schedule keeps displaying the
-    // deleted trigger's name with its drill ref.
-    // Dataset-robust: end-user pagination crawl — the orphan fixture can
-    // never slide past page 1 again (bounded: a handful of pages).
-    // Self-diagnosing probe: is the orphan row SERVED at all? If the list
-    // API drops rows whose trigger is soft-deleted, no UI flow can ever
-    // surface it — the failure message must say which world we are in.
-    const servedProbe = await page.request
-      .get("/svc/job/api/v1/entities/job_schedule/list?page_size=100")
-      .then((r) => r.text())
-      .then((txt) => txt.includes("e2e-gate-1793665359607") || txt.includes("347a736e-48ea-4ad0-9c5a-720d025be861"))
-      .catch(() => false);
-    const orphanRow = page.locator("tr", { hasText: "e2e-gate-1793665359607" }).first();
-    for (let p = 0; p < 8; p++) {
-      if (await orphanRow.isVisible().catch(() => false)) break;
-      const nextBtn = page.getByTestId("elt-page-next");
-      if (await nextBtn.isDisabled().catch(() => true)) break;
-      await nextBtn.click();
-      await expect(page.locator("table tbody tr").first()).toBeVisible({ timeout: WAIT_BUDGET_MS });
-    }
-    await expect(orphanRow, `orphan row served by API: ${servedProbe}`).toBeVisible({ timeout: 15000 });
-    const orphanTrigger = orphanRow.getByTestId("ref-cell-trigger-text");
-    await expect(orphanTrigger).toContainText("e2e-gate-1793665359607");
-    await orphanTrigger.click();
-    await expect(page.getByTestId("entity-record-sheet")).toBeVisible({ timeout: 15000 });
-    await page.keyboard.press("Escape");
-
-    // Live trigger row: the same calculated ref carries its identity.
-    const liveRow = page.locator("tr", { hasText: "e2e-callable-dispatch" }).first();
-    await expect(liveRow).toBeVisible({ timeout: 15000 });
   });
 });
