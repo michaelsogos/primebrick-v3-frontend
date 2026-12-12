@@ -26,5 +26,5 @@ export async function startBenchServer() {
   });
   await new Promise((resolve) => server.listen(0, "127.0.0.1", resolve));
   const port = server.address().port;
-  return { port, close: () => new Promise((r) => server.close(r)) };
+  return { port, close: () => new Promise((r) => { server.closeAllConnections?.(); server.close(r); }) };
 }
