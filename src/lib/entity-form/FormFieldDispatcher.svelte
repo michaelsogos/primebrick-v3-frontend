@@ -1372,7 +1372,7 @@
 			: undefined}
 		disabledToggle
 		disabledReasonField="disabled_reason"
-		data-testid={`entity-form-field-${column.key}`}
+		data-testid={`entity-form-control-${column.key}`}
 		display="badge"
 		{placeholder}
 		disabled={effectiveLocked}
