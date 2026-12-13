@@ -21,8 +21,8 @@ function safeName(value) {
   return value.replace(/[^a-z0-9]+/gi, "_");
 }
 
-async function waitRowOrFailure(page, index, timeout) {
-  const row_wait = page.locator(`[data-quality-row='${index}']`)
+async function waitRowOrFailure(page, model, index, timeout) {
+  const row_wait = page.locator(`[data-quality-row='${safeName(model)}-${index}']`)
     .waitFor({ state: "visible", timeout }).then(() => "row", () => null);
   const failed_wait = page.locator("[data-bench='failed']")
     .waitFor({ state: "visible", timeout }).then(() => "failed", () => null);
@@ -52,6 +52,8 @@ export async function runQualityBattery({ page, server_port, results_dir }) {
       model: matrix_row.id,
       dialect: matrix_row.dialect ?? "",
       def_shape: matrix_row.def_shape ?? "",
+      run_id,
+      models: JSON.stringify(enabled.map((m) => m.id)),
     });
     if (matrix_row.template_kwargs) params.set("tkw", JSON.stringify(matrix_row.template_kwargs));
     if (matrix_row.gen_overrides) params.set("govr", JSON.stringify(matrix_row.gen_overrides));
@@ -60,7 +62,7 @@ export async function runQualityBattery({ page, server_port, results_dir }) {
     let terminal_error = null;
 
     for (let index = 0; index < expected.length; index += 1) {
-      const outcome = await waitRowOrFailure(page, index, index === 0 ? FIRST_CELL_TIMEOUT_MS : CELL_TIMEOUT_MS);
+      const outcome = await waitRowOrFailure(page, matrix_row.id, index, index === 0 ? FIRST_CELL_TIMEOUT_MS : CELL_TIMEOUT_MS);
       if (outcome !== "row") {
         terminal_error = await page.evaluate(() => window.__qualityError) ?? `quality cell ${index} outcome=${outcome}`;
         break;
@@ -129,6 +131,12 @@ export async function runQualityBattery({ page, server_port, results_dir }) {
   };
   const summary_path = join(results_dir, `quality-summary-${run_id}.json`);
   writeFileSync(summary_path, JSON.stringify(summary, null, 2));
+  const operator_table = await page.evaluate(() => window.__qualityOperatorTable ?? {
+    progress_rows: 0,
+    progress_models: [],
+    detail_rows: 0,
+    detail_models: [],
+  });
   const screenshot_path = join(results_dir, `quality-final-${run_id}.png`);
   await page.screenshot({ path: screenshot_path, fullPage: true });
   console.log(`QUALITY SUMMARY: q1_min_viable=${summary.q1_min_viable_models.join(", ") || "none"} → ${summary_path}`);
@@ -137,5 +145,6 @@ export async function runQualityBattery({ page, server_port, results_dir }) {
     records: all_records,
     summary,
     artifact_paths: { rep_paths, summary_path, screenshot_path },
+    operator_table,
   };
 }

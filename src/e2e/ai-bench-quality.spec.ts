@@ -111,7 +111,7 @@ test("quality battery v3 — full-cross dialect×language measurement of batch-1
     TOOL_CATALOG_OPENAI, NATIVE_SYSTEM_PROMPT, NATIVE_SYSTEM_PROMPT_EN,
     QUALITY_SYSTEM_PROMPT_EN, DIALECT_MODES,
     parseQwen35Xml, parseLfm2Pythonic, parseHermesJson, parseGemmaToolCall,
-    toolsForDefShape, evaluateProbeOutput,
+    toolsForDefShape, evaluateProbeOutput, mergeQualityRecords, summarizeModelProgress,
   } = battery as Record<string, unknown>;
 
   expect(QUALITY_LANGS, "v3 measures both platform languages in fixed order").toEqual(QUALITY_LANG_SET);
@@ -198,6 +198,23 @@ test("quality battery v3 — full-cross dialect×language measurement of batch-1
     "a malformed native tool-call attempt must never count as clarification",
   ).toBe(false);
 
+  // Operator-visible progress is tabular and cumulative across every enabled
+  // model (user directive 2026-12-13). These pure contract helpers make the
+  // table behavior fail fast before any multi-GB model load.
+  expect(typeof mergeQualityRecords, "cumulative all-models table merge helper missing").toBe("function");
+  expect(typeof summarizeModelProgress, "all-models progress table aggregation helper missing").toBe("function");
+  const merge_records = mergeQualityRecords as (existing: Array<Record<string, unknown>>, incoming: Array<Record<string, unknown>>) => Array<Record<string, unknown>>;
+  const progress_summary = summarizeModelProgress as (records: Array<Record<string, unknown>>, models: string[], cells_per_model?: number) => Array<Record<string, unknown>>;
+  const qwen_fixture = { model: CROWN_ID, dialect_mode: "native", lang: "it", probe_id: "Q1", rep: 1, pass: true, tokens_per_sec: 18, thinking_tokens: 60 };
+  const gemma_fixture = { model: GEMMA_ID, dialect_mode: "native", lang: "it", probe_id: "Q1", rep: 1, pass: true, tokens_per_sec: 20, thinking_tokens: 100 };
+  const merged_fixture = merge_records([qwen_fixture], [{ ...qwen_fixture, pass: false }, gemma_fixture]);
+  expect(merged_fixture.length, "same cell across a navigation/retry is deduped, never duplicated in the operator table").toBe(2);
+  expect(new Set(merged_fixture.map((r) => r.model)), "the cumulative fixture contains every model").toEqual(new Set([CROWN_ID, GEMMA_ID]));
+  const progress_fixture = progress_summary(merged_fixture, [CROWN_ID, GEMMA_ID], 48);
+  expect(progress_fixture.map((r) => r.model), "progress table rows follow the matrix model order").toEqual([CROWN_ID, GEMMA_ID]);
+  expect(progress_fixture.map((r) => r.cells_completed)).toEqual([1, 1]);
+  expect(progress_fixture.map((r) => r.cells_total)).toEqual([48, 48]);
+
   const enabled = MATRIX.filter((m) => (m as { enabled?: boolean }).enabled !== false);
   expect(enabled.map((m) => m.id), "batch configuration — exactly the ratified v3 batch-1 pair").toEqual([CROWN_ID, GEMMA_ID]);
   for (const row of enabled) {
@@ -232,6 +249,12 @@ test("quality battery v3 — full-cross dialect×language measurement of batch-1
         q1_min_viable_models: string[];
       };
       artifact_paths: { rep_paths: string[]; summary_path: string; screenshot_path: string };
+      operator_table: {
+        progress_rows: number;
+        progress_models: string[];
+        detail_rows: number;
+        detail_models: string[];
+      };
     }>;
   }).runQualityBattery({ page, server_port: server.port, results_dir: RESULTS_DIR });
 
@@ -239,6 +262,14 @@ test("quality battery v3 — full-cross dialect×language measurement of batch-1
   expect(run.records.length, "every enabled model × probe × rep × dialect mode × language must produce a measurement record").toBe(expected_records);
   expect(run.artifact_paths.rep_paths.length, "one JSON artifact per measurement record").toBe(expected_records);
   expect(run.summary.cells.length, "summary covers every model/probe/mode/language cell").toBe(enabled.length * 4 * 2 * 2);
+
+  // The operator sees every model in tables while progress happens — never a
+  // per-model page that erases the previous brain. The final browser readout
+  // is DOM evidence from the visible table, not a recompute from JSON files.
+  expect(run.operator_table.progress_rows, "top progress table contains one row per enabled model").toBe(enabled.length);
+  expect(run.operator_table.progress_models, "top progress table includes every model in matrix order").toEqual(enabled.map((m) => m.id));
+  expect(run.operator_table.detail_rows, "detail table is cumulative across the whole batch").toBe(expected_records);
+  expect([...new Set(run.operator_table.detail_models)].sort(), "detail table rows carry every model").toEqual(enabled.map((m) => m.id).sort());
 
   for (const record of run.records) {
     expect(["native", "foreign"], "every record carries its dialect mode").toContain(record.dialect_mode);

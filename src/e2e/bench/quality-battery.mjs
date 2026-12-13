@@ -434,6 +434,43 @@ export function median(values) {
   return nums.length % 2 ? nums[mid] : (nums[mid - 1] + nums[mid]) / 2;
 }
 
+export function qualityCellKey(record) {
+  return [record.model, record.dialect_mode ?? "foreign", record.lang ?? "it", record.probe_id, record.rep].join("|");
+}
+
+// The operator table survives per-model navigation. Merging by cell identity
+// makes restoration idempotent: a re-rendered/restored row replaces itself
+// instead of duplicating progress in the visible table.
+export function mergeQualityRecords(existing, incoming) {
+  const merged = [];
+  const positions = new Map();
+  for (const record of [...(existing ?? []), ...(incoming ?? [])]) {
+    const key = qualityCellKey(record);
+    if (positions.has(key)) merged[positions.get(key)] = record;
+    else {
+      positions.set(key, merged.length);
+      merged.push(record);
+    }
+  }
+  return merged;
+}
+
+export function summarizeModelProgress(records, models, cells_per_model = QUALITY_PROBES.length * REPS * DIALECT_MODES.length * QUALITY_LANGS.length) {
+  return (models ?? []).map((model) => {
+    const rows = (records ?? []).filter((record) => record.model === model);
+    return {
+      model,
+      state: rows.length >= cells_per_model ? "done" : rows.length > 0 ? "running" : "pending",
+      cells_completed: rows.length,
+      cells_total: cells_per_model,
+      passes: rows.filter((record) => record.pass === true).length,
+      failures: rows.filter((record) => record.pass !== true).length,
+      median_tokens_per_sec: median(rows.map((record) => record.tokens_per_sec)),
+      median_thinking_tokens: median(rows.map((record) => record.thinking_tokens)),
+    };
+  });
+}
+
 export function summarizeQualityResults(records) {
   const by_cell = new Map();
   for (const record of records) {

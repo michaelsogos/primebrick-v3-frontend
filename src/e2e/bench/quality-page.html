@@ -3,13 +3,17 @@
 <title>primebrick quality bench — measurement instrument</title>
 <style>
   body { font-family: system-ui; margin: 24px; background: #0b1220; color: #e2e8f0; }
-  h1 { font-size: 18px; } .row { margin: 6px 0; font-size: 14px; }
+  h1 { font-size: 18px; } h2 { margin-top: 18px; font-size: 14px; color: #cbd5e1; }
+  .row { margin: 6px 0; font-size: 14px; }
   [data-bench] { display: none; padding: 2px 8px; border-radius: 4px; background: #134e4a; }
   [data-bench].on { display: inline-block; }
   [data-bench='failed'] { background: #7f1d1d; }
-  table { margin-top: 16px; border-collapse: collapse; width: 100%; font-size: 12px; }
+  table { margin-top: 8px; border-collapse: collapse; width: 100%; font-size: 12px; }
   th, td { border-bottom: 1px solid #334155; text-align: left; padding: 4px 6px; }
+  th { color: #93c5fd; font-weight: 600; }
   .pass { color: #86efac; } .fail { color: #fca5a5; }
+  .state-done { color: #86efac; } .state-running { color: #facc15; } .state-pending { color: #94a3b8; }
+  .model { font-family: ui-monospace, monospace; color: #cbd5e1; }
   #log { margin-top: 16px; font-family: monospace; font-size: 12px; white-space: pre-wrap; color: #94a3b8; max-height: 35vh; overflow: auto; }
 </style>
 <h1 id="title">primebrick quality bench</h1>
@@ -17,19 +21,81 @@
 <div class="row">model: <span data-bench="model-ready">ready</span></div>
 <div class="row">battery: <span data-bench="quality-done">done</span></div>
 <div class="row">failure: <span data-bench="failed">failed</span></div>
-<table>
-  <thead><tr><th>#</th><th>probe</th><th>lang</th><th>rep</th><th>verdict</th><th>tok/s</th><th>thinking tokens</th><th>reasons</th></tr></thead>
+<h2>Models — cumulative progress</h2>
+<table data-quality-progress-table>
+  <thead><tr><th>model</th><th>state</th><th>cells</th><th>pass</th><th>fail</th><th>median tok/s</th><th>median thinking</th></tr></thead>
+  <tbody id="progress"></tbody>
+</table>
+<h2>Measurements — all models</h2>
+<table data-quality-detail-table>
+  <thead><tr><th>#</th><th>model</th><th>probe</th><th>lang</th><th>rep</th><th>verdict</th><th>tok/s</th><th>thinking tokens</th><th>reasons</th></tr></thead>
   <tbody id="results"></tbody>
 </table>
 <div id="log"></div>
 <script type="module">
+  import { mergeQualityRecords, summarizeModelProgress } from "./quality-battery.mjs";
+
   const log = (m) => { document.getElementById("log").textContent += m + "\n"; };
   const mark = (k) => document.querySelector(`[data-bench='${k}']`)?.classList.add("on");
   const params = new URLSearchParams(location.search);
   const model = params.get("model") ?? "onnx-community/DeepSeek-R1-Distill-Qwen-1.5B-ONNX";
-  document.getElementById("title").textContent = `primebrick quality bench — ${model}`;
+  const run_id = params.get("run_id") ?? "unscoped";
+  const models_param = params.get("models");
+  const models = models_param ? JSON.parse(models_param) : [model];
+  const storage_key = `primebrick-quality-results-${run_id}`;
+  const expected_cells_per_model = 48;
+  document.getElementById("title").textContent = `primebrick quality bench — all models — current ${model}`;
+
+  const escape_html = (value) => String(value ?? "").replace(/[&<>"]/g, (ch) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[ch]);
+  const short_model = (id) => String(id ?? "").split("/").pop() || String(id ?? "");
+  const safe_name = (value) => String(value ?? "").replace(/[^a-z0-9]+/gi, "_");
+  const load_cumulative = () => {
+    try {
+      const parsed = JSON.parse(localStorage.getItem(storage_key) ?? "[]");
+      return Array.isArray(parsed) ? parsed : [];
+    } catch {
+      return [];
+    }
+  };
+
+  let cumulative_records = load_cumulative();
   window.__qualityResults = [];
+  window.__qualityAllResults = cumulative_records;
   window.__qualityError = null;
+  window.__qualityOperatorTable = null;
+
+  function renderTables() {
+    const progress_rows = summarizeModelProgress(cumulative_records, models, expected_cells_per_model)
+      .map((row) => ({ ...row, state: row.cells_completed >= row.cells_total ? "done" : row.model === model ? "running" : row.state }));
+    document.getElementById("progress").innerHTML = progress_rows.map((row) => {
+      const speed = row.median_tokens_per_sec ? row.median_tokens_per_sec.toFixed(1) : "—";
+      const thinking = row.median_thinking_tokens ?? "—";
+      return `<tr data-quality-progress-row data-quality-model="${escape_html(row.model)}"><td class="model">${escape_html(short_model(row.model))}</td><td class="state-${row.state}">${row.state}</td><td>${row.cells_completed}/${row.cells_total}</td><td class="pass">${row.passes}</td><td class="fail">${row.failures}</td><td>${speed}</td><td>${thinking}</td></tr>`;
+    }).join("");
+
+    const counts = new Map();
+    document.getElementById("results").innerHTML = cumulative_records.map((r, index) => {
+      const cell_index = counts.get(r.model) ?? 0;
+      counts.set(r.model, cell_index + 1);
+      const row_key = `${safe_name(r.model)}-${cell_index}`;
+      const verdict = r.pass ? "PASS" : "FAIL";
+      return `<tr data-quality-detail-row data-quality-row="${escape_html(row_key)}" data-quality-model="${escape_html(r.model)}"><td>${index + 1}</td><td class="model">${escape_html(short_model(r.model))}</td><td>${escape_html(r.probe_id)}·${escape_html(r.dialect_mode ?? "?")}</td><td>${escape_html(r.lang ?? "?")}</td><td>${escape_html(r.rep)}</td><td class="${r.pass ? "pass" : "fail"}">${verdict}</td><td>${r.tokens_per_sec ? r.tokens_per_sec.toFixed(1) : "—"}</td><td>${r.thinking_tokens ?? "—"}</td><td>${escape_html((r.failure_reasons ?? []).join(", ") || (r.error ?? ""))}</td></tr>`;
+    }).join("");
+
+    window.__qualityOperatorTable = {
+      progress_rows: document.querySelectorAll("[data-quality-progress-row]").length,
+      progress_models: [...document.querySelectorAll("[data-quality-progress-row]")].map((el) => el.getAttribute("data-quality-model")),
+      detail_rows: document.querySelectorAll("[data-quality-detail-row]").length,
+      detail_models: [...document.querySelectorAll("[data-quality-detail-row]")].map((el) => el.getAttribute("data-quality-model")),
+    };
+  }
+
+  function persist() {
+    localStorage.setItem(storage_key, JSON.stringify(cumulative_records));
+    window.__qualityAllResults = cumulative_records;
+  }
+
+  renderTables();
   const worker = new Worker("./quality-worker.mjs", { type: "module" });
   worker.onmessage = (e) => {
     const m = e.data;
@@ -40,12 +106,11 @@
     if (m.type === "cell-done") {
       const r = m.record;
       window.__qualityResults.push(r);
-      const tr = document.createElement("tr");
-      tr.setAttribute("data-quality-row", String(m.index));
-      tr.innerHTML = `<td>${m.index + 1}</td><td>${r.probe_id}·${r.dialect_mode ?? "?"}</td><td>${r.lang ?? "?"}</td><td>${r.rep}</td><td class="${r.pass ? "pass" : "fail"}">${r.pass ? "PASS" : "FAIL"}</td><td>${r.tokens_per_sec ? r.tokens_per_sec.toFixed(1) : "—"}</td><td>${r.thinking_tokens ?? "—"}</td><td>${(r.failure_reasons ?? []).join(", ") || (r.error ?? "")}</td>`;
-      document.getElementById("results").appendChild(tr);
+      cumulative_records = mergeQualityRecords(cumulative_records, [r]);
+      persist();
+      renderTables();
     }
-    if (m.type === "quality-done") { mark("quality-done"); window.__qualityResults = m.results; log("QUALITY DONE"); }
+    if (m.type === "quality-done") { mark("quality-done"); window.__qualityResults = m.results; renderTables(); log("QUALITY DONE"); }
     if (m.type === "quality-error") { mark("failed"); window.__qualityError = m.text; log("ERROR " + m.text); }
   };
   const tkw = params.get("tkw");
