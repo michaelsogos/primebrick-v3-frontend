@@ -6,6 +6,8 @@
  */
 import { test, expect } from "@playwright/test";
 import { loginAsTestAdmin } from "./helpers/admin-login";
+import { WAIT_BUDGET_MS } from "./helpers/wait-budget";
+import { extJsonParse } from "@primebrick/core/ext-json";
 
 test.use({ actionTimeout: 5000 });
 
@@ -36,10 +38,10 @@ async function openInstalledModules(page: import("@playwright/test").Page) {
   if (!page.url().includes("/system/settings")) {
     await page.goto("/system/settings", { waitUntil: "domcontentloaded" });
   }
-  await page.locator('a[href^="/system/"]').first().waitFor({ state: "visible", timeout: 5000 });
+  await page.locator('a[href^="/system/"]').first().waitFor({ state: "visible", timeout: WAIT_BUDGET_MS });
   await page.getByRole("button", { name: "Versions" }).first().click();
   const installed = page.getByTestId("versions-accordion-installed");
-  await expect(installed).toBeVisible({ timeout: 5000 });
+  await expect(installed).toBeVisible({ timeout: WAIT_BUDGET_MS });
   await installed.getByRole("button").first().click();
   return installed;
 }
@@ -53,23 +55,21 @@ async function expectLicensingDetail(
   expected: { state: string; self_license: string; deps_total: number; obligations_count: number; deps_asserted: number; deps_violations: number },
 ) {
   const detail = page.getByTestId("service-record-licensing");
-  await expect(detail).toBeVisible({ timeout: 5000 });
-  await expect(page.getByTestId("service-record-licensing-state")).toContainText(expected.state, { timeout: 5000 });
-  await expect(page.getByTestId("service-record-licensing-self-license")).toContainText(expected.self_license, { timeout: 5000 });
-  await expect(page.getByTestId("service-record-licensing-deps-total")).toContainText(String(expected.deps_total), { timeout: 5000 });
-  await expect(page.getByTestId("service-record-licensing-obligations")).toContainText(String(expected.obligations_count), { timeout: 5000 });
-  await expect(page.getByTestId("service-record-licensing-asserted")).toContainText(String(expected.deps_asserted), { timeout: 5000 });
-  await expect(page.getByTestId("service-record-licensing-violations")).toContainText(String(expected.deps_violations), { timeout: 5000 });
+  await expect(detail).toBeVisible({ timeout: WAIT_BUDGET_MS });
+  await expect(page.getByTestId("service-record-licensing-state")).toContainText(expected.state, { timeout: WAIT_BUDGET_MS });
+  await expect(page.getByTestId("service-record-licensing-self-license")).toContainText(expected.self_license, { timeout: WAIT_BUDGET_MS });
+  await expect(page.getByTestId("service-record-licensing-deps-total")).toContainText(String(expected.deps_total), { timeout: WAIT_BUDGET_MS });
+  await expect(page.getByTestId("service-record-licensing-obligations")).toContainText(String(expected.obligations_count), { timeout: WAIT_BUDGET_MS });
+  await expect(page.getByTestId("service-record-licensing-asserted")).toContainText(String(expected.deps_asserted), { timeout: WAIT_BUDGET_MS });
+  await expect(page.getByTestId("service-record-licensing-violations")).toContainText(String(expected.deps_violations), { timeout: WAIT_BUDGET_MS });
 }
 
 test("versions panel — service licensing badges and registry detail counts", async ({ page }) => {
   const installed = await openInstalledModules(page);
 
-  const services = await page.evaluate(async () => {
-    const res = await fetch("/api/v1/system/services", { credentials: "include" });
-    if (!res.ok) throw new Error(`services wire failed: ${res.status}`);
-    return (await res.json()).services as WireService[];
-  });
+  const servicesRes = await page.request.get("/api/v1/system/services");
+  if (!servicesRes.ok()) throw new Error(`services wire failed: ${servicesRes.status()}`);
+  const services = (await servicesRes.text().then((t) => extJsonParse<{ services: WireService[] }>(t))).services;
   const ai = services.find((s) => s.code === "ai");
   const emailsender = services.find((s) => s.code === "emailsender");
   const settings = services.find((s) => s.code === "settings");
@@ -78,16 +78,16 @@ test("versions panel — service licensing badges and registry detail counts", a
   expect(settings?.licensing ?? null).toBeNull();
 
   const aiRow = moduleRow(page, "ai");
-  await expect(aiRow).toBeVisible({ timeout: 5000 });
-  await expect(aiRow.getByTestId("versions-installed-licensing-badge")).toContainText("Compliant with obligations", { timeout: 5000 });
+  await expect(aiRow).toBeVisible({ timeout: WAIT_BUDGET_MS });
+  await expect(aiRow.getByTestId("versions-installed-licensing-badge")).toContainText("Compliant with obligations", { timeout: WAIT_BUDGET_MS });
 
   const emailsenderRow = moduleRow(page, "emailsender");
-  await expect(emailsenderRow).toBeVisible({ timeout: 5000 });
-  await expect(emailsenderRow.getByTestId("versions-installed-licensing-badge")).toContainText("Compliant", { timeout: 5000 });
+  await expect(emailsenderRow).toBeVisible({ timeout: WAIT_BUDGET_MS });
+  await expect(emailsenderRow.getByTestId("versions-installed-licensing-badge")).toContainText("Compliant", { timeout: WAIT_BUDGET_MS });
 
   const settingsRow = moduleRow(page, "settings");
-  await expect(settingsRow).toBeVisible({ timeout: 5000 });
-  await expect(settingsRow.getByTestId("versions-installed-licensing-badge")).toContainText("No licensing data", { timeout: 5000 });
+  await expect(settingsRow).toBeVisible({ timeout: WAIT_BUDGET_MS });
+  await expect(settingsRow.getByTestId("versions-installed-licensing-badge")).toContainText("No licensing data", { timeout: WAIT_BUDGET_MS });
 
   await emailsenderRow.evaluate((el) => el.scrollIntoView({ block: "center" }));
   const screenshotPath = test.info().outputPath("versions-panel-licensing-badges.png");
@@ -107,14 +107,14 @@ test("versions panel — service licensing badges and registry detail counts", a
     deps_violations: 0,
   });
   await page.keyboard.press("Escape");
-  await expect(page.getByTestId("service-record-panel")).toHaveCount(0, { timeout: 5000 });
+  await expect(page.getByTestId("service-record-panel")).toHaveCount(0, { timeout: WAIT_BUDGET_MS });
 
-  await expect(installed).toBeVisible({ timeout: 5000 });
+  await expect(installed).toBeVisible({ timeout: WAIT_BUDGET_MS });
   const installedTrigger = installed.getByRole("button").first();
   if ((await installedTrigger.getAttribute("aria-expanded")) !== "true") {
     await installedTrigger.click();
   }
-  await expect(emailsenderRow).toBeVisible({ timeout: 5000 });
+  await expect(emailsenderRow).toBeVisible({ timeout: WAIT_BUDGET_MS });
   await emailsenderRow.click();
   await expectLicensingDetail(page, {
     state: "Compliant",
