@@ -14,7 +14,7 @@
  * Preconditions: same as other auth suites (FE 5173, BE 3001, ephemeral E2E test actors).
  */
 import { test, expect, type Page } from "@playwright/test";
-import { loginAsTestAdmin, E2E_ADMIN_USERNAME, E2E_ADMIN_PASSWORD } from "./helpers/admin-login";
+import { loginAsTestAdminFresh, E2E_ADMIN_USERNAME, E2E_ADMIN_PASSWORD } from "./helpers/admin-login";
 
 import { extJsonStringify, extJsonParse } from '@primebrick/core/ext-json';
 import { WAIT_BUDGET_MS } from "./helpers/wait-budget";
@@ -36,7 +36,7 @@ test.describe.serial("Login boot, redirect & logout", () => {
   test.beforeAll(async ({ browser }) => {
     const context = await browser.newContext();
     page = await context.newPage();
-    await loginAsTestAdmin(page);
+    await loginAsTestAdminFresh(page);
   });
 
   test.afterAll(async () => {
