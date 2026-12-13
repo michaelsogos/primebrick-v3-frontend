@@ -12,6 +12,7 @@
  */
 
 import { apiFetch } from "$lib/api";
+import { readAuthConfigCache, writeAuthConfigCache } from "$lib/auth-config-cache";
 import { extJsonParse } from '$lib/api-ext';
 
 export interface AuthConfigPublic {
@@ -35,9 +36,16 @@ export async function loadAuthConfig(): Promise<void> {
   if (loadStarted) return;
   loadStarted = true;
   try {
+    const cached = readAuthConfigCache();
+    if (cached) {
+      authConfigState.config = cached;
+      return;
+    }
     const resp = await apiFetch("/api/v1/auth/config");
     if (resp.ok) {
-      authConfigState.config = await resp.text().then((t) => extJsonParse<AuthConfigPublic>(t));
+      const config = await resp.text().then((t) => extJsonParse<AuthConfigPublic>(t));
+      authConfigState.config = config;
+      if (config) writeAuthConfigCache(config);
     }
   } catch {
     // Fail closed — config stays null, flags are all false

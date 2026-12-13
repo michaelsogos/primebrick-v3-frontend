@@ -24,6 +24,7 @@ import { flattenNavLeaves } from '@primebrick/core';
 import { PUBLIC_API_ORIGIN } from '$env/static/public';
 import { building, browser } from '$app/environment';
 import { extJsonParse, extJsonStringify } from '$lib/api-ext';
+import { invalidateAuthConfigCache } from "$lib/auth-config-cache";
 import { appendListFilterTerm } from '$lib/entity-list/entity-links';
 import type { FilterCondition } from '$lib/entity-list/types';
 import { getCachedETag, setCachedETag } from '@primebrick/ui/cache';
@@ -781,6 +782,7 @@ export async function updateConfigEntry(
     body: extJsonStringify({ entity: { ...patch, version } }),
   });
   if (!res.ok) throw new Error(`Config entry update failed (${res.status})`);
+  invalidateAuthConfigCache();
 }
 
 export async function bulkUpdateConfigEntries(
@@ -805,6 +807,7 @@ export async function bulkUpdateConfigEntries(
     throw new Error(`Config entries bulk update failed (${res.status})`);
   }
   const data = (await res.text().then((t) => extJsonParse<unknown>(t))) as { success: boolean; updated: number };
+  invalidateAuthConfigCache();
   return data.updated;
 }
 
