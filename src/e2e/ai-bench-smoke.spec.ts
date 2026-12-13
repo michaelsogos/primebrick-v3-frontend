@@ -12,7 +12,7 @@
  * the deliverable — sharpened as evidence arrives, never a throwaway probe.
  */
 import { test, expect, chromium, type BrowserContext, type Page } from "@playwright/test";
-import { startBenchServer, type BenchServer } from "./bench/serve.mjs";
+import { startBenchServer } from "./bench/serve.mjs";
 import { mkdirSync, writeFileSync } from "node:fs";
 
 const PROFILE_DIR = "C:/primebrick-bench/browser-profile";
@@ -23,7 +23,7 @@ const CDP_PORT = 9334; // bench-dedicated — never the dev-stack session (9333)
 // warm runs complete in a couple of minutes. Evidence polling inside.
 test.setTimeout(20 * 60 * 1000);
 
-let server: BenchServer;
+let server: Awaited<ReturnType<typeof startBenchServer>>;
 let context: BrowserContext;
 let page: Page;
 

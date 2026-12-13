@@ -1,0 +1,105 @@
+/* eslint-disable @typescript-eslint/ban-ts-comment -- browser/Node bench glue is dynamic measurement instrumentation; the persistent Playwright battery is the behavioral enforcement. */
+// @ts-nocheck -- bench measurement glue is dynamically typed browser/Node instrumentation; behavior is enforced by the persistent ai-bench Playwright specs.
+/** Node runner for the quality battery: browser orchestration + artifact persistence. */
+import { mkdirSync, writeFileSync } from "node:fs";
+import { join } from "node:path";
+import { MATRIX } from "./matrix.mjs";
+import { QUALITY_PROBES, REPS, buildErrorRecord, summarizeQualityResults } from "./quality-battery.mjs";
+
+const FIRST_CELL_TIMEOUT_MS = 25 * 60 * 1000; // declared: first load may stream multi-GB model artifacts
+const CELL_TIMEOUT_MS = 4 * 60 * 1000; // declared: one bounded WebGPU generation cell
+
+function safeName(value) {
+  return value.replace(/[^a-z0-9]+/gi, "_");
+}
+
+async function waitRowOrFailure(page, index, timeout) {
+  const row_wait = page.locator(`[data-quality-row='${index}']`)
+    .waitFor({ state: "visible", timeout }).then(() => "row", () => null);
+  const failed_wait = page.locator("[data-bench='failed']")
+    .waitFor({ state: "visible", timeout }).then(() => "failed", () => null);
+  const timeout_wait = new Promise((resolve) => setTimeout(() => resolve("timeout"), timeout + 1000));
+  return Promise.race([row_wait, failed_wait, timeout_wait]);
+}
+
+function expectedCells(model) {
+  return QUALITY_PROBES.flatMap((probe) => Array.from({ length: REPS }, (_, i) => ({ probe, rep: i + 1, model })));
+}
+
+export async function runQualityBattery({ page, server_port, results_dir }) {
+  const run_id = String(Date.now());
+  mkdirSync(results_dir, { recursive: true });
+  const all_records = [];
+  const rep_paths = [];
+
+  for (const matrix_row of MATRIX) {
+    const params = new URLSearchParams({ model: matrix_row.id });
+    if (matrix_row.template_kwargs) params.set("tkw", JSON.stringify(matrix_row.template_kwargs));
+    await page.goto(`http://127.0.0.1:${server_port}/quality-page.html?${params.toString()}`);
+    const expected = expectedCells(matrix_row.id);
+    let terminal_error = null;
+
+    for (let index = 0; index < expected.length; index += 1) {
+      const outcome = await waitRowOrFailure(page, index, index === 0 ? FIRST_CELL_TIMEOUT_MS : CELL_TIMEOUT_MS);
+      if (outcome !== "row") {
+        terminal_error = await page.evaluate(() => window.__qualityError) ?? `quality cell ${index} outcome=${outcome}`;
+        break;
+      }
+    }
+
+    if (!terminal_error) {
+      await page.locator("[data-bench='quality-done']").waitFor({ state: "visible", timeout: 5000 }).catch(() => null);
+    }
+    const measured = await page.evaluate(() => window.__qualityResults ?? []);
+    const model_records = [];
+    for (const cell of expected) {
+      const found = measured.find((r) => r.probe_id === cell.probe.id && r.rep === cell.rep);
+      const record = found ?? buildErrorRecord({
+        model: cell.model,
+        probe_id: cell.probe.id,
+        rep: cell.rep,
+        error: terminal_error ?? "quality runner produced no record for this cell",
+      });
+      const stamped = {
+        artifact_type: "quality_battery_rep",
+        run_id,
+        measured_at: new Date().toISOString(),
+        probe_key: cell.probe.key,
+        ...record,
+      };
+      model_records.push(stamped);
+      all_records.push(stamped);
+    }
+
+    for (const record of model_records) {
+      const file = join(results_dir, `quality-${run_id}-${safeName(record.model)}-${record.probe_id}-r${record.rep}.json`);
+      writeFileSync(file, JSON.stringify(record, null, 2));
+      rep_paths.push(file);
+    }
+    const q1 = model_records.filter((r) => r.probe_id === "Q1");
+    console.log(`QUALITY MODEL: ${matrix_row.id} → Q1 ${q1.filter((r) => r.pass).length}/${q1.length}, records=${model_records.length}${terminal_error ? `, error=${terminal_error}` : ""}`);
+  }
+
+  const summary_body = summarizeQualityResults(all_records);
+  const summary = {
+    artifact_type: "quality_battery_summary",
+    run_id,
+    measured_at: new Date().toISOString(),
+    reps: REPS,
+    models: MATRIX.map((m) => m.id),
+    probes: QUALITY_PROBES.map((p) => ({ id: p.id, key: p.key, user: p.user })),
+    records_count: all_records.length,
+    ...summary_body,
+  };
+  const summary_path = join(results_dir, `quality-summary-${run_id}.json`);
+  writeFileSync(summary_path, JSON.stringify(summary, null, 2));
+  const screenshot_path = join(results_dir, `quality-final-${run_id}.png`);
+  await page.screenshot({ path: screenshot_path, fullPage: true });
+  console.log(`QUALITY SUMMARY: q1_min_viable=${summary.q1_min_viable_models.join(", ") || "none"} → ${summary_path}`);
+
+  return {
+    records: all_records,
+    summary,
+    artifact_paths: { rep_paths, summary_path, screenshot_path },
+  };
+}

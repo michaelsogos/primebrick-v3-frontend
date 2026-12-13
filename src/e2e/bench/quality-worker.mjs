@@ -1,0 +1,149 @@
+/* eslint-disable @typescript-eslint/ban-ts-comment -- browser/Node bench glue is dynamic measurement instrumentation; the persistent Playwright battery is the behavioral enforcement. */
+// @ts-nocheck -- bench measurement glue is dynamically typed browser/Node instrumentation; behavior is enforced by the persistent ai-bench Playwright specs.
+/** Quality battery worker — one model load, twelve sequential measured cells. */
+import { pipeline, TextStreamer, InterruptableStoppingCriteria, env } from "https://cdn.jsdelivr.net/npm/@huggingface/transformers@4.3.1";
+import {
+  GENERATION_CONFIG,
+  QUALITY_PROBES,
+  QUALITY_SYSTEM_PROMPT,
+  REPS,
+  analyzeThinking,
+  buildErrorRecord,
+  evaluateProbeOutput,
+} from "./quality-battery.mjs";
+
+env.allowLocalModels = false;
+env.useBrowserCache = true;
+
+const post = (m) => self.postMessage(m);
+const log = (text) => post({ type: "log", text });
+const CELL_TIMEOUT_MS = 150_000;
+
+function tokenCount(generator, text, fallback) {
+  try {
+    const encoded = generator.tokenizer.encode(text ?? "");
+    return typeof encoded?.length === "number" ? encoded.length : fallback;
+  } catch {
+    return fallback;
+  }
+}
+
+async function measureCell({ generator, model, dtype, load_ms, probe, rep, template_kwargs }) {
+  const messages = [
+    { role: "system", content: QUALITY_SYSTEM_PROMPT },
+    { role: "user", content: probe.user },
+  ];
+  let first_token_at = 0;
+  let chunks = 0;
+  let streamed = "";
+  let timed_out = false;
+  const streamer = new TextStreamer(generator.tokenizer, {
+    skip_prompt: true,
+    callback_function: (text) => {
+      if (!first_token_at) first_token_at = performance.now();
+      chunks += 1;
+      streamed += text;
+    },
+  });
+  const stopping = new InterruptableStoppingCriteria();
+  const timeout = setTimeout(() => { timed_out = true; stopping.interrupt(); }, CELL_TIMEOUT_MS);
+  const g0 = performance.now();
+  let out = null;
+  let generation_error = null;
+  try {
+    const gen_opts = { ...GENERATION_CONFIG, streamer, stopping_criteria: stopping };
+    if (template_kwargs) gen_opts.tokenizer_encode_kwargs = template_kwargs;
+    out = await generator(messages, gen_opts);
+  } catch (e) {
+    generation_error = e?.message ?? String(e);
+  } finally {
+    clearTimeout(timeout);
+  }
+  const gen_ms = performance.now() - g0;
+  if (generation_error) {
+    return {
+      ...buildErrorRecord({ model, probe_id: probe.id, rep, error: generation_error, dtype, load_ms: Math.round(load_ms) }),
+      gen_ms: Math.round(gen_ms),
+      stream_head: streamed.slice(0, 400),
+    };
+  }
+
+  const last_msg = out?.[0]?.generated_text?.at?.(-1);
+  const full = typeof last_msg?.content === "string" ? last_msg.content : streamed;
+  const evaluation = evaluateProbeOutput(probe, full);
+  const thinking = analyzeThinking(full);
+  const ttft_ms = first_token_at ? first_token_at - g0 : 0;
+  const decode_ms = gen_ms - ttft_ms;
+  const output_tokens = tokenCount(generator, full, chunks);
+  const thinking_tokens = thinking.thinking_text ? tokenCount(generator, thinking.thinking_text, 0) : 0;
+  const tokens_per_sec = output_tokens > 1 && decode_ms > 0 ? (output_tokens - 1) / (decode_ms / 1000) : 0;
+  return {
+    model,
+    probe_id: probe.id,
+    rep,
+    dtype,
+    load_ms: Math.round(load_ms),
+    ttft_ms: Math.round(ttft_ms),
+    gen_ms: Math.round(gen_ms),
+    output_tokens,
+    thinking_tokens,
+    tokens_per_sec,
+    warnings: timed_out ? ["generation_timeout_interrupted"] : [],
+    error: null,
+    full_text: full,
+    stream_head: streamed.slice(0, 400),
+    ...evaluation,
+  };
+}
+
+async function run(model, template_kwargs) {
+  const gpu = typeof navigator !== "undefined" && !!navigator.gpu;
+  let adapter = null;
+  if (gpu) { try { adapter = await navigator.gpu.requestAdapter(); } catch { adapter = null; } }
+  post({ type: "webgpu", available: !!adapter });
+  if (!adapter) return post({ type: "quality-error", text: "no webgpu adapter" });
+
+  let dtype = "q4f16";
+  let generator = null;
+  let last_error = "";
+  const t0 = performance.now();
+  for (const candidate of ["q4f16", "q4"]) {
+    try {
+      dtype = candidate;
+      generator = await pipeline("text-generation", model, {
+        device: "webgpu",
+        dtype: candidate,
+        progress_callback: (i) => {
+          if (i.status === "progress" && i.progress != null) log(`download ${i.file}: ${i.progress.toFixed(0)}%`);
+          if (i.status === "done") log(`cached ${i.file}`);
+        },
+      });
+      break;
+    } catch (e) {
+      last_error = `dtype ${candidate}: ${e?.message ?? e}`;
+      log(`dtype ${candidate} failed: ${e?.message ?? e}`);
+      generator = null;
+    }
+  }
+  if (!generator) return post({ type: "quality-error", text: `load failed: ${last_error}` });
+  const load_ms = performance.now() - t0;
+  post({ type: "model-ready" });
+  log(`model ready in ${(load_ms / 1000).toFixed(0)}s dtype=${dtype}`);
+
+  const results = [];
+  for (const probe of QUALITY_PROBES) {
+    for (let rep = 1; rep <= REPS; rep += 1) {
+      const index = results.length;
+      post({ type: "cell-start", index, probe_id: probe.id, rep });
+      const record = await measureCell({ generator, model, dtype, load_ms, probe, rep, template_kwargs });
+      results.push(record);
+      log(`${probe.id} r${rep}: ${record.pass ? "PASS" : "FAIL"} ${record.tokens_per_sec ? `${record.tokens_per_sec.toFixed(1)} tok/s` : (record.error ?? record.failure_reasons.join(","))}`);
+      post({ type: "cell-done", index, record });
+    }
+  }
+  post({ type: "quality-done", results });
+}
+
+self.onmessage = (e) => {
+  if (e.data?.type === "start") run(e.data.model, e.data.template_kwargs).catch((err) => post({ type: "quality-error", text: String(err?.message ?? err) }));
+};

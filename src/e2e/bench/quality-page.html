@@ -1,0 +1,53 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>primebrick quality bench — measurement instrument</title>
+<style>
+  body { font-family: system-ui; margin: 24px; background: #0b1220; color: #e2e8f0; }
+  h1 { font-size: 18px; } .row { margin: 6px 0; font-size: 14px; }
+  [data-bench] { display: none; padding: 2px 8px; border-radius: 4px; background: #134e4a; }
+  [data-bench].on { display: inline-block; }
+  [data-bench='failed'] { background: #7f1d1d; }
+  table { margin-top: 16px; border-collapse: collapse; width: 100%; font-size: 12px; }
+  th, td { border-bottom: 1px solid #334155; text-align: left; padding: 4px 6px; }
+  .pass { color: #86efac; } .fail { color: #fca5a5; }
+  #log { margin-top: 16px; font-family: monospace; font-size: 12px; white-space: pre-wrap; color: #94a3b8; max-height: 35vh; overflow: auto; }
+</style>
+<h1 id="title">primebrick quality bench</h1>
+<div class="row">webgpu: <span data-bench="webgpu-yes">available</span><span data-bench="webgpu-no">MISSING</span></div>
+<div class="row">model: <span data-bench="model-ready">ready</span></div>
+<div class="row">battery: <span data-bench="quality-done">done</span></div>
+<div class="row">failure: <span data-bench="failed">failed</span></div>
+<table>
+  <thead><tr><th>#</th><th>probe</th><th>rep</th><th>verdict</th><th>tok/s</th><th>thinking tokens</th><th>reasons</th></tr></thead>
+  <tbody id="results"></tbody>
+</table>
+<div id="log"></div>
+<script type="module">
+  const log = (m) => { document.getElementById("log").textContent += m + "\n"; };
+  const mark = (k) => document.querySelector(`[data-bench='${k}']`)?.classList.add("on");
+  const params = new URLSearchParams(location.search);
+  const model = params.get("model") ?? "onnx-community/DeepSeek-R1-Distill-Qwen-1.5B-ONNX";
+  document.getElementById("title").textContent = `primebrick quality bench — ${model}`;
+  window.__qualityResults = [];
+  window.__qualityError = null;
+  const worker = new Worker("./quality-worker.mjs", { type: "module" });
+  worker.onmessage = (e) => {
+    const m = e.data;
+    if (m.type === "log") log(m.text);
+    if (m.type === "webgpu") mark(m.available ? "webgpu-yes" : "webgpu-no");
+    if (m.type === "model-ready") mark("model-ready");
+    if (m.type === "cell-start") log(`cell ${m.index + 1}/12 start ${m.probe_id} r${m.rep}`);
+    if (m.type === "cell-done") {
+      const r = m.record;
+      window.__qualityResults.push(r);
+      const tr = document.createElement("tr");
+      tr.setAttribute("data-quality-row", String(m.index));
+      tr.innerHTML = `<td>${m.index + 1}</td><td>${r.probe_id}</td><td>${r.rep}</td><td class="${r.pass ? "pass" : "fail"}">${r.pass ? "PASS" : "FAIL"}</td><td>${r.tokens_per_sec ? r.tokens_per_sec.toFixed(1) : "—"}</td><td>${r.thinking_tokens ?? "—"}</td><td>${(r.failure_reasons ?? []).join(", ") || (r.error ?? "")}</td>`;
+      document.getElementById("results").appendChild(tr);
+    }
+    if (m.type === "quality-done") { mark("quality-done"); window.__qualityResults = m.results; log("QUALITY DONE"); }
+    if (m.type === "quality-error") { mark("failed"); window.__qualityError = m.text; log("ERROR " + m.text); }
+  };
+  const tkw = params.get("tkw");
+  worker.postMessage({ type: "start", model, template_kwargs: tkw ? JSON.parse(tkw) : undefined });
+</script>

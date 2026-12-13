@@ -10,7 +10,7 @@
  * detected on at least one thinker, artifacts persisted per model on C:.
  */
 import { test, expect, chromium, type BrowserContext, type Page } from "@playwright/test";
-import { startBenchServer, type BenchServer } from "./bench/serve.mjs";
+import { startBenchServer } from "./bench/serve.mjs";
 import { MATRIX } from "./bench/matrix.mjs";
 import { mkdirSync, writeFileSync } from "node:fs";
 
@@ -22,7 +22,7 @@ const CDP_PORT = 9334;
 // per-model load+generate. Warm runs are a fraction. Evidence polling inside.
 test.setTimeout(70 * 60 * 1000);
 
-let server: BenchServer;
+let server: Awaited<ReturnType<typeof startBenchServer>>;
 let context: BrowserContext;
 let page: Page;
 
