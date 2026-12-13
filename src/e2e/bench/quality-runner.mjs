@@ -4,7 +4,7 @@
 import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { MATRIX } from "./matrix.mjs";
-import { QUALITY_PROBES, REPS, buildErrorRecord, summarizeQualityResults } from "./quality-battery.mjs";
+import { DIALECT_MODES, QUALITY_PROBES, REPS, buildErrorRecord, summarizeQualityResults } from "./quality-battery.mjs";
 
 const FIRST_CELL_TIMEOUT_MS = 25 * 60 * 1000; // declared: first load may stream multi-GB model artifacts
 const CELL_TIMEOUT_MS = 4 * 60 * 1000; // declared: one bounded WebGPU generation cell
@@ -23,7 +23,9 @@ async function waitRowOrFailure(page, index, timeout) {
 }
 
 function expectedCells(model) {
-  return QUALITY_PROBES.flatMap((probe) => Array.from({ length: REPS }, (_, i) => ({ probe, rep: i + 1, model })));
+  return DIALECT_MODES.flatMap((mode) =>
+    QUALITY_PROBES.flatMap((probe) => Array.from({ length: REPS }, (_, i) => ({ probe, rep: i + 1, model, mode }))),
+  );
 }
 
 export async function runQualityBattery({ page, server_port, results_dir }) {
@@ -31,9 +33,10 @@ export async function runQualityBattery({ page, server_port, results_dir }) {
   mkdirSync(results_dir, { recursive: true });
   const all_records = [];
   const rep_paths = [];
+  const enabled = MATRIX.filter((m) => m.enabled !== false);
 
-  for (const matrix_row of MATRIX) {
-    const params = new URLSearchParams({ model: matrix_row.id });
+  for (const matrix_row of enabled) {
+    const params = new URLSearchParams({ model: matrix_row.id, dialect: matrix_row.dialect ?? "" });
     if (matrix_row.template_kwargs) params.set("tkw", JSON.stringify(matrix_row.template_kwargs));
     await page.goto(`http://127.0.0.1:${server_port}/quality-page.html?${params.toString()}`);
     const expected = expectedCells(matrix_row.id);
@@ -53,11 +56,13 @@ export async function runQualityBattery({ page, server_port, results_dir }) {
     const measured = await page.evaluate(() => window.__qualityResults ?? []);
     const model_records = [];
     for (const cell of expected) {
-      const found = measured.find((r) => r.probe_id === cell.probe.id && r.rep === cell.rep);
+      const found = measured.find((r) => r.probe_id === cell.probe.id && r.rep === cell.rep && r.dialect_mode === cell.mode);
       const record = found ?? buildErrorRecord({
         model: cell.model,
         probe_id: cell.probe.id,
         rep: cell.rep,
+        dialect_mode: cell.mode,
+        parse_dialect: cell.mode === "native" ? matrix_row.dialect : null,
         error: terminal_error ?? "quality runner produced no record for this cell",
       });
       const stamped = {
@@ -72,12 +77,15 @@ export async function runQualityBattery({ page, server_port, results_dir }) {
     }
 
     for (const record of model_records) {
-      const file = join(results_dir, `quality-${run_id}-${safeName(record.model)}-${record.probe_id}-r${record.rep}.json`);
+      const file = join(results_dir, `quality-${run_id}-${safeName(record.model)}-${record.probe_id}-r${record.rep}-${record.dialect_mode ?? "foreign"}.json`);
       writeFileSync(file, JSON.stringify(record, null, 2));
       rep_paths.push(file);
     }
-    const q1 = model_records.filter((r) => r.probe_id === "Q1");
-    console.log(`QUALITY MODEL: ${matrix_row.id} → Q1 ${q1.filter((r) => r.pass).length}/${q1.length}, records=${model_records.length}${terminal_error ? `, error=${terminal_error}` : ""}`);
+    const q1line = DIALECT_MODES.map((mode) => {
+      const q1 = model_records.filter((r) => r.probe_id === "Q1" && r.dialect_mode === mode);
+      return `${mode} Q1 ${q1.filter((r) => r.pass).length}/${q1.length}`;
+    }).join(" · ");
+    console.log(`QUALITY MODEL: ${matrix_row.id} → ${q1line}, records=${model_records.length}${terminal_error ? `, error=${terminal_error}` : ""}`);
   }
 
   const summary_body = summarizeQualityResults(all_records);
@@ -86,7 +94,8 @@ export async function runQualityBattery({ page, server_port, results_dir }) {
     run_id,
     measured_at: new Date().toISOString(),
     reps: REPS,
-    models: MATRIX.map((m) => m.id),
+    dialect_modes: DIALECT_MODES,
+    models: enabled.map((m) => m.id),
     probes: QUALITY_PROBES.map((p) => ({ id: p.id, key: p.key, user: p.user })),
     records_count: all_records.length,
     ...summary_body,

@@ -3,10 +3,13 @@
 /** Quality battery worker — one model load, twelve sequential measured cells. */
 import { pipeline, TextStreamer, InterruptableStoppingCriteria, env } from "https://cdn.jsdelivr.net/npm/@huggingface/transformers@4.3.1";
 import {
+  DIALECT_MODES,
   GENERATION_CONFIG,
+  NATIVE_SYSTEM_PROMPT,
   QUALITY_PROBES,
   QUALITY_SYSTEM_PROMPT,
   REPS,
+  TOOL_CATALOG_OPENAI,
   analyzeThinking,
   buildErrorRecord,
   evaluateProbeOutput,
@@ -28,9 +31,9 @@ function tokenCount(generator, text, fallback) {
   }
 }
 
-async function measureCell({ generator, model, dtype, load_ms, probe, rep, template_kwargs }) {
+async function measureCell({ generator, model, dtype, load_ms, probe, rep, template_kwargs, mode, dialect }) {
   const messages = [
-    { role: "system", content: QUALITY_SYSTEM_PROMPT },
+    { role: "system", content: mode === "native" ? NATIVE_SYSTEM_PROMPT : QUALITY_SYSTEM_PROMPT },
     { role: "user", content: probe.user },
   ];
   let first_token_at = 0;
@@ -53,6 +56,7 @@ async function measureCell({ generator, model, dtype, load_ms, probe, rep, templ
   try {
     const gen_opts = { ...GENERATION_CONFIG, streamer, stopping_criteria: stopping };
     if (template_kwargs) gen_opts.tokenizer_encode_kwargs = template_kwargs;
+    if (mode === "native") gen_opts.tools = TOOL_CATALOG_OPENAI;
     out = await generator(messages, gen_opts);
   } catch (e) {
     generation_error = e?.message ?? String(e);
@@ -62,7 +66,7 @@ async function measureCell({ generator, model, dtype, load_ms, probe, rep, templ
   const gen_ms = performance.now() - g0;
   if (generation_error) {
     return {
-      ...buildErrorRecord({ model, probe_id: probe.id, rep, error: generation_error, dtype, load_ms: Math.round(load_ms) }),
+      ...buildErrorRecord({ model, probe_id: probe.id, rep, error: generation_error, dtype, load_ms: Math.round(load_ms), dialect_mode: mode, parse_dialect: mode === "native" ? dialect : null }),
       gen_ms: Math.round(gen_ms),
       stream_head: streamed.slice(0, 400),
     };
@@ -70,7 +74,7 @@ async function measureCell({ generator, model, dtype, load_ms, probe, rep, templ
 
   const last_msg = out?.[0]?.generated_text?.at?.(-1);
   const full = typeof last_msg?.content === "string" ? last_msg.content : streamed;
-  const evaluation = evaluateProbeOutput(probe, full);
+  const evaluation = evaluateProbeOutput(probe, full, { mode, dialect });
   const thinking = analyzeThinking(full);
   const ttft_ms = first_token_at ? first_token_at - g0 : 0;
   const decode_ms = gen_ms - ttft_ms;
@@ -81,6 +85,8 @@ async function measureCell({ generator, model, dtype, load_ms, probe, rep, templ
     model,
     probe_id: probe.id,
     rep,
+    dialect_mode: mode,
+    parse_dialect: mode === "native" ? dialect : null,
     dtype,
     load_ms: Math.round(load_ms),
     ttft_ms: Math.round(ttft_ms),
@@ -96,7 +102,7 @@ async function measureCell({ generator, model, dtype, load_ms, probe, rep, templ
   };
 }
 
-async function run(model, template_kwargs) {
+async function run(model, template_kwargs, dialect) {
   const gpu = typeof navigator !== "undefined" && !!navigator.gpu;
   let adapter = null;
   if (gpu) { try { adapter = await navigator.gpu.requestAdapter(); } catch { adapter = null; } }
@@ -131,19 +137,22 @@ async function run(model, template_kwargs) {
   log(`model ready in ${(load_ms / 1000).toFixed(0)}s dtype=${dtype}`);
 
   const results = [];
-  for (const probe of QUALITY_PROBES) {
-    for (let rep = 1; rep <= REPS; rep += 1) {
-      const index = results.length;
-      post({ type: "cell-start", index, probe_id: probe.id, rep });
-      const record = await measureCell({ generator, model, dtype, load_ms, probe, rep, template_kwargs });
-      results.push(record);
-      log(`${probe.id} r${rep}: ${record.pass ? "PASS" : "FAIL"} ${record.tokens_per_sec ? `${record.tokens_per_sec.toFixed(1)} tok/s` : (record.error ?? record.failure_reasons.join(","))}`);
-      post({ type: "cell-done", index, record });
+  const total = DIALECT_MODES.length * QUALITY_PROBES.length * REPS;
+  for (const mode of DIALECT_MODES) {
+    for (const probe of QUALITY_PROBES) {
+      for (let rep = 1; rep <= REPS; rep += 1) {
+        const index = results.length;
+        post({ type: "cell-start", index, total, probe_id: probe.id, rep, mode });
+        const record = await measureCell({ generator, model, dtype, load_ms, probe, rep, template_kwargs, mode, dialect });
+        results.push(record);
+        log(`${mode} ${probe.id} r${rep}: ${record.pass ? "PASS" : "FAIL"} ${record.tokens_per_sec ? `${record.tokens_per_sec.toFixed(1)} tok/s` : (record.error ?? record.failure_reasons.join(","))}`);
+        post({ type: "cell-done", index, record });
+      }
     }
   }
   post({ type: "quality-done", results });
 }
 
 self.onmessage = (e) => {
-  if (e.data?.type === "start") run(e.data.model, e.data.template_kwargs).catch((err) => post({ type: "quality-error", text: String(err?.message ?? err) }));
+  if (e.data?.type === "start") run(e.data.model, e.data.template_kwargs, e.data.dialect).catch((err) => post({ type: "quality-error", text: String(err?.message ?? err) }));
 };

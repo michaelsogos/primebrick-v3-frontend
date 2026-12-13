@@ -7,12 +7,17 @@
  * Qwen3.5-2B speed row added; per-vendor template kwargs carry the
  * thinking enablement mechanics that iteration 1 proved absent-by-default.
  */
+// v2 dialect-aware matrix (ai-plans Part M/N): every row declares its native
+// output dialect; `enabled` selects the ratified batch — iterative pairs, not
+// monolithic runs. Batch 1 (user-ratified 2026-12-13): crown anchor + the
+// purpose-built tool specialist with the most alien dialect.
 export const MATRIX = [
-  { id: "onnx-community/Qwen3.5-4B-ONNX", class: "crown", thinker: true, vendor: "qwen", template_kwargs: { enable_thinking: true } },
-  { id: "onnx-community/gemma-4-E4B-it-ONNX", class: "crown", thinker: true, vendor: "gemma", template_kwargs: { enable_thinking: true } },
-  { id: "onnx-community/Qwen3.5-2B-ONNX", class: "speed", thinker: true, vendor: "qwen", template_kwargs: { enable_thinking: true } },
-  { id: "onnx-community/granite-4.0-micro-ONNX-web", class: "control", thinker: false, vendor: "granite" },
-  { id: "onnx-community/DeepSeek-R1-Distill-Qwen-1.5B-ONNX", class: "baseline", thinker: true, vendor: "deepseek" },
+  { id: "onnx-community/Qwen3.5-4B-ONNX", class: "crown", thinker: true, vendor: "qwen", dialect: "qwen35_xml", enabled: true, template_kwargs: { enable_thinking: true } },
+  { id: "onnx-community/LFM2-1.2B-Tool-ONNX", class: "specialist", thinker: false, vendor: "lfm", dialect: "lfm2_pythonic", enabled: true },
+  { id: "onnx-community/gemma-4-E4B-it-ONNX", class: "crown", thinker: true, vendor: "gemma", dialect: "hermes_json", enabled: false, template_kwargs: { enable_thinking: true } },
+  { id: "onnx-community/Qwen3.5-2B-ONNX", class: "speed", thinker: true, vendor: "qwen", dialect: "qwen35_xml", enabled: false, template_kwargs: { enable_thinking: true } },
+  { id: "onnx-community/granite-4.0-micro-ONNX-web", class: "control", thinker: false, vendor: "granite", dialect: "hermes_json", enabled: false },
+  { id: "onnx-community/DeepSeek-R1-Distill-Qwen-1.5B-ONNX", class: "baseline", thinker: true, vendor: "deepseek", dialect: "hermes_json", enabled: false },
 ];
 
 /**

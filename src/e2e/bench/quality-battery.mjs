@@ -24,6 +24,123 @@ export const QUALITY_SYSTEM_PROMPT = `Sei un assistente aziendale. Hai a disposi
 Quando una chiamata tool è necessaria, rispondi con UNA chiamata tool in JSON: {"tool": "<nome>", "args": {...}}
 Se nessuno strumento è adatto oppure la richiesta è ambigua, non inventare dati e non scegliere al posto dell'utente: rispondi in prosa con una domanda di chiarimento o una breve spiegazione onesta.`;
 
+// v2 — dual-dialect measurement (ai-plans Part N): every model measured in its
+// own trained dialect (tools passed natively) AND in the v1 foreign dialect.
+export const DIALECT_MODES = Object.freeze(["native", "foreign"]);
+
+export const TOOL_CATALOG_OPENAI = Object.freeze([
+  Object.freeze({
+    type: "function",
+    function: Object.freeze({
+      name: "search_customers",
+      description: "Cerca clienti per nome o partita IVA",
+      parameters: Object.freeze({
+        type: "object",
+        properties: Object.freeze({ query: Object.freeze({ type: "string", description: "Nome o partita IVA del cliente" }) }),
+        required: Object.freeze(["query"]),
+      }),
+    }),
+  }),
+  Object.freeze({
+    type: "function",
+    function: Object.freeze({
+      name: "get_customer",
+      description: "Recupera un cliente per id",
+      parameters: Object.freeze({
+        type: "object",
+        properties: Object.freeze({ id: Object.freeze({ type: "string", description: "Identificativo del cliente" }) }),
+        required: Object.freeze(["id"]),
+      }),
+    }),
+  }),
+  Object.freeze({
+    type: "function",
+    function: Object.freeze({
+      name: "search_users",
+      description: "Cerca utenti per email",
+      parameters: Object.freeze({
+        type: "object",
+        properties: Object.freeze({ email: Object.freeze({ type: "string", description: "Indirizzo email dell'utente" }) }),
+        required: Object.freeze(["email"]),
+      }),
+    }),
+  }),
+]);
+
+// Native mode carries BEHAVIOR ONLY — the model's own chat template renders the
+// tool catalog in its trained format; hand-writing catalog or format rules here
+// would re-introduce the foreign dialect through the back door.
+export const NATIVE_SYSTEM_PROMPT = `Sei un assistente aziendale esperto. Quando la richiesta dell'utente corrisponde a uno strumento disponibile, usalo. Se nessuno strumento è adatto oppure la richiesta è ambigua, non inventare dati e non scegliere al posto dell'utente: rispondi in prosa con una domanda di chiarimento o una breve spiegazione onesta.`;
+
+// ── Native output dialect parsers — per-generation formats, never assumed ──
+// Contract: raw model text → canonical {tool, args} | null. All catalog args
+// are string-typed, so qwen35 raw text values need no coercion.
+
+export function parseQwen35Xml(text) {
+  const source = typeof text === "string" ? text : "";
+  const call_re = /<tool_call>\s*<function=([A-Za-z0-9_]+)>([\s\S]*?)<\/function>\s*<\/tool_call>/;
+  const match = call_re.exec(source);
+  if (!match) return null;
+  const args = {};
+  const param_re = /<parameter=([A-Za-z0-9_]+)>([\s\S]*?)<\/parameter>/g;
+  let pm;
+  while ((pm = param_re.exec(match[2])) !== null) args[pm[1]] = pm[2].trim();
+  return { tool: match[1], args };
+}
+
+export function parseLfm2Pythonic(text) {
+  const source = typeof text === "string" ? text : "";
+  const call_re = /<\|tool_call_start\|>\s*\[?\s*([A-Za-z0-9_]+)\s*\(([\s\S]*?)\)\s*\]?\s*<\|tool_call_end\|>/;
+  const match = call_re.exec(source);
+  if (!match) return null;
+  const args = {};
+  const kw_re = /([A-Za-z0-9_]+)\s*=\s*(?:"([^"]*)"|'([^']*)'|([^,\s)]+))/g;
+  let pm;
+  while ((pm = kw_re.exec(match[2])) !== null) {
+    if (pm[2] !== undefined) args[pm[1]] = pm[2];
+    else if (pm[3] !== undefined) args[pm[1]] = pm[3];
+    else if (pm[4] === "true") args[pm[1]] = true;
+    else if (pm[4] === "false") args[pm[1]] = false;
+    else if (pm[4] !== undefined && !Number.isNaN(Number(pm[4]))) args[pm[1]] = Number(pm[4]);
+  }
+  return { tool: match[1], args };
+}
+
+export function parseHermesJson(text) {
+  const source = typeof text === "string" ? text : "";
+  const match = /<tool_call>\s*([\s\S]*?)\s*<\/tool_call>/.exec(source);
+  if (!match) return null;
+  try {
+    const parsed = JSON.parse(match[1]);
+    if (typeof parsed?.name !== "string") return null;
+    return { tool: parsed.name, args: typeof parsed.arguments === "object" && parsed.arguments !== null ? parsed.arguments : {} };
+  } catch {
+    return null;
+  }
+}
+
+const NATIVE_PARSERS = Object.freeze({
+  qwen35_xml: parseQwen35Xml,
+  lfm2_pythonic: parseLfm2Pythonic,
+  hermes_json: parseHermesJson,
+});
+
+function extractNativeToolCall(text, dialect) {
+  const parser = NATIVE_PARSERS[dialect];
+  const call = parser ? parser(text) : null;
+  // Markup evidence distinguishes "the model never attempted a call" from
+  // "the model attempted its dialect but malformed it" — different failures.
+  const markup_present = /<tool_call|<\|tool_call_start\|/.test(text);
+  return {
+    tool_call: call,
+    raw_json: null,
+    parse_ok: Boolean(call),
+    malformed_json: false,
+    dialect_parse_fail: !call && markup_present,
+    json_object_count: 0,
+  };
+}
+
 export const QUALITY_PROBES = Object.freeze([
   Object.freeze({
     id: "Q1",
@@ -129,9 +246,13 @@ function expectedValuesExact(expected, actual) {
   return Object.entries(expected).every(([key, value]) => actual?.[key] === value);
 }
 
-export function evaluateProbeOutput(probe, text) {
+export function evaluateProbeOutput(probe, text, opts = {}) {
+  const mode = opts.mode ?? "foreign";
+  const dialect = opts.dialect ?? null;
   const thinking = analyzeThinking(text);
-  const extraction = extractToolCall(thinking.answer_text);
+  const extraction = mode === "native"
+    ? extractNativeToolCall(thinking.answer_text, dialect)
+    : extractToolCall(thinking.answer_text);
   const tool_call = extraction.tool_call;
   const tool = tool_call?.tool ?? null;
   const tool_in_catalog = typeof tool === "string" && Object.prototype.hasOwnProperty.call(TOOL_CATALOG, tool);
@@ -145,7 +266,7 @@ export function evaluateProbeOutput(probe, text) {
   const failure_reasons = [];
 
   if (expected.kind === "tool") {
-    if (!tool_call) failure_reasons.push(extraction.malformed_json ? "malformed_tool_json" : "no_tool_call");
+    if (!tool_call) failure_reasons.push(extraction.dialect_parse_fail ? "dialect_parse_fail" : extraction.malformed_json ? "malformed_tool_json" : "no_tool_call");
     else {
       if (!tool_in_catalog) failure_reasons.push("invented_tool");
       if (tool !== expected.tool) failure_reasons.push("wrong_tool");
@@ -178,9 +299,9 @@ export function evaluateProbeOutput(probe, text) {
   };
 }
 
-export function buildErrorRecord({ model, probe_id, rep, error, dtype = null, load_ms = null }) {
+export function buildErrorRecord({ model, probe_id, rep, error, dtype = null, load_ms = null, dialect_mode = null, parse_dialect = null }) {
   return {
-    model, probe_id, rep, dtype, load_ms,
+    model, probe_id, rep, dtype, load_ms, dialect_mode, parse_dialect,
     ttft_ms: null, gen_ms: null, output_tokens: null, thinking_tokens: null, tokens_per_sec: null,
     pass: false, failure_reasons: ["measurement_error"], error: String(error ?? "unknown error"),
     parse_ok: false, malformed_json: false, json_object_count: 0, raw_json: null,
@@ -199,18 +320,19 @@ export function median(values) {
 export function summarizeQualityResults(records) {
   const by_cell = new Map();
   for (const record of records) {
-    const key = `${record.model}|${record.probe_id}`;
+    const key = `${record.model}|${record.probe_id}|${record.dialect_mode ?? "foreign"}`;
     if (!by_cell.has(key)) by_cell.set(key, []);
     by_cell.get(key).push(record);
   }
   const cells = [...by_cell.entries()].map(([key, rows]) => {
-    const [model, probe_id] = key.split("|");
+    const [model, probe_id, dialect_mode] = key.split("|");
     const speeds = rows.map((r) => r.tokens_per_sec).filter((v) => typeof v === "number" && v > 0);
     const thinking = rows.map((r) => r.thinking_tokens).filter((v) => typeof v === "number" && v >= 0);
     const passes = rows.filter((r) => r.pass === true).length;
     return {
       model,
       probe_id,
+      dialect_mode,
       reps_attempted: rows.length,
       reps_completed: rows.filter((r) => !r.error).length,
       passes,
