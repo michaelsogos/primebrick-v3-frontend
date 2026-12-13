@@ -15,7 +15,7 @@ import {
 } from "./quality-battery.mjs";
 
 const FIRST_CELL_TIMEOUT_MS = 25 * 60 * 1000; // declared: first load may stream multi-GB model artifacts
-const CELL_TIMEOUT_MS = 4 * 60 * 1000; // declared: one bounded WebGPU generation cell
+const CELL_TIMEOUT_MS = 6 * 60 * 1000; // declared: one bounded cell — first generation (150s cap) + optional Part Q correction turn (150s cap) + margin
 
 function safeName(value) {
   return value.replace(/[^a-z0-9]+/gi, "_");
@@ -136,6 +136,8 @@ export async function runQualityBattery({ page, server_port, results_dir }) {
     progress_models: [],
     detail_rows: 0,
     detail_models: [],
+    progress_columns: [],
+    detail_columns: [],
   });
   const screenshot_path = join(results_dir, `quality-final-${run_id}.png`);
   await page.screenshot({ path: screenshot_path, fullPage: true });

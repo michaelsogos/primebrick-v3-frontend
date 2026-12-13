@@ -419,7 +419,7 @@ export function evaluateProbeOutput(probe, text, opts = {}) {
 export function buildErrorRecord({ model, probe_id, rep, error, dtype = null, load_ms = null, dialect_mode = null, parse_dialect = null, lang = null, gen_overrides = null, generation_config = null }) {
   return {
     model, probe_id, rep, dtype, load_ms, dialect_mode, parse_dialect, lang, gen_overrides, generation_config,
-    ttft_ms: null, gen_ms: null, output_tokens: null, thinking_tokens: null, tokens_per_sec: null,
+    ttft_ms: null, gen_ms: null, total_gen_ms: null, correction: null, output_tokens: null, thinking_tokens: null, tokens_per_sec: null,
     pass: false, failure_reasons: ["measurement_error"], error: String(error ?? "unknown error"),
     parse_ok: false, malformed_json: false, json_object_count: 0, raw_json: null,
     tool_call: null, tool_call_name: null, tool_in_catalog: false, args_exact: false, args_values_exact: false,
@@ -465,10 +465,33 @@ export function summarizeModelProgress(records, models, cells_per_model = QUALIT
       cells_total: cells_per_model,
       passes: rows.filter((record) => record.pass === true).length,
       failures: rows.filter((record) => record.pass !== true).length,
+      fixes: rows.filter((record) => record.pass !== true && record.correction?.pass === true).length,
       median_tokens_per_sec: median(rows.map((record) => record.tokens_per_sec)),
       median_thinking_tokens: median(rows.map((record) => record.thinking_tokens)),
+      median_ttft_ms: median(rows.map((record) => record.ttft_ms)),
+      median_total_gen_ms: median(rows.map((record) => record.total_gen_ms ?? record.gen_ms)),
     };
   });
+}
+
+// Part Q — self-correction contract. The corrective messages are fixed,
+// mechanical, and identical for every model: they carry format feedback only,
+// never anything about the expected answer. Spec fixtures pin them verbatim.
+export const CORRECTION_PROMPTS = Object.freeze({
+  it: "La chiamata tool che hai appena emesso non è valida: il formato è malformato e non può essere interpretato. Rispondi SOLO con la chiamata tool corretta, nel formato richiesto, senza alcun testo aggiuntivo.",
+  en: "The tool call you just emitted is invalid: the format is malformed and cannot be parsed. Reply ONLY with the corrected tool call, in the required format, with no additional text.",
+});
+
+// Correction trigger (Part Q.3): only tool-kind probes (Q1/Q4 — where a tool
+// call IS the correct answer) and only parse-level failures. Semantic probes
+// (Q2 abstain/Q3 clarify) and semantic failures are excluded by construction:
+// correcting them would coach the expected behavior and contaminate the measure.
+export function shouldAttemptCorrection(probe, evaluation) {
+  if (!probe || !evaluation || evaluation.pass === true) return false;
+  if (probe?.expectation?.kind !== "tool" && probe?.id !== "Q1" && probe?.id !== "Q4") return false;
+  if (probe?.expectation?.kind !== "tool") return false;
+  const reasons = evaluation.failure_reasons ?? [];
+  return reasons.includes("dialect_parse_fail") || reasons.includes("malformed_tool_json");
 }
 
 export function summarizeQualityResults(records) {
@@ -483,6 +506,7 @@ export function summarizeQualityResults(records) {
     const speeds = rows.map((r) => r.tokens_per_sec).filter((v) => typeof v === "number" && v > 0);
     const thinking = rows.map((r) => r.thinking_tokens).filter((v) => typeof v === "number" && v >= 0);
     const passes = rows.filter((r) => r.pass === true).length;
+    const corrections = rows.map((r) => r.correction).filter((c) => c != null);
     return {
       model,
       probe_id,
@@ -495,6 +519,10 @@ export function summarizeQualityResults(records) {
       median_tokens_per_sec: median(speeds),
       tokens_per_sec_spread: speeds.length ? Math.max(...speeds) - Math.min(...speeds) : null,
       median_thinking_tokens: median(thinking),
+      corrections_attempted: corrections.length,
+      corrections_passed: corrections.filter((c) => c.pass === true).length,
+      median_ttft_ms: median(rows.map((r) => r.ttft_ms)),
+      median_total_gen_ms: median(rows.map((r) => r.total_gen_ms ?? r.gen_ms)),
       failure_reasons: [...new Set(rows.flatMap((r) => r.failure_reasons ?? []))].sort(),
     };
   }).sort((a, b) => `${a.model}|${a.probe_id}|${a.dialect_mode}|${a.lang}`.localeCompare(`${b.model}|${b.probe_id}|${b.dialect_mode}|${b.lang}`));

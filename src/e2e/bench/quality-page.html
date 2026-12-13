@@ -23,12 +23,12 @@
 <div class="row">failure: <span data-bench="failed">failed</span></div>
 <h2>Models — cumulative progress</h2>
 <table data-quality-progress-table>
-  <thead><tr><th>model</th><th>state</th><th>cells</th><th>pass</th><th>fail</th><th>median tok/s</th><th>median thinking</th></tr></thead>
+  <thead><tr><th>model</th><th>state</th><th>cells</th><th>pass</th><th>fail</th><th>+fix</th><th>median tok/s</th><th>median thinking</th><th>median ttft s</th><th>median time s</th></tr></thead>
   <tbody id="progress"></tbody>
 </table>
 <h2>Measurements — all models</h2>
 <table data-quality-detail-table>
-  <thead><tr><th>#</th><th>model</th><th>probe</th><th>lang</th><th>rep</th><th>verdict</th><th>tok/s</th><th>thinking tokens</th><th>reasons</th></tr></thead>
+  <thead><tr><th>#</th><th>model</th><th>probe</th><th>lang</th><th>rep</th><th>verdict</th><th>tok/s</th><th>ttft s</th><th>time s</th><th>thinking tokens</th><th>reasons</th></tr></thead>
   <tbody id="results"></tbody>
 </table>
 <div id="log"></div>
@@ -70,7 +70,9 @@
     document.getElementById("progress").innerHTML = progress_rows.map((row) => {
       const speed = row.median_tokens_per_sec ? row.median_tokens_per_sec.toFixed(1) : "—";
       const thinking = row.median_thinking_tokens ?? "—";
-      return `<tr data-quality-progress-row data-quality-model="${escape_html(row.model)}"><td class="model">${escape_html(short_model(row.model))}</td><td class="state-${row.state}">${row.state}</td><td>${row.cells_completed}/${row.cells_total}</td><td class="pass">${row.passes}</td><td class="fail">${row.failures}</td><td>${speed}</td><td>${thinking}</td></tr>`;
+      const ttft = typeof row.median_ttft_ms === "number" ? (row.median_ttft_ms / 1000).toFixed(1) : "—";
+      const time = typeof row.median_total_gen_ms === "number" ? (row.median_total_gen_ms / 1000).toFixed(1) : "—";
+      return `<tr data-quality-progress-row data-quality-model="${escape_html(row.model)}"><td class="model">${escape_html(short_model(row.model))}</td><td class="state-${row.state}">${row.state}</td><td>${row.cells_completed}/${row.cells_total}</td><td class="pass">${row.passes}</td><td class="fail">${row.failures}</td><td class="pass">${row.fixes ?? 0}</td><td>${speed}</td><td>${thinking}</td><td>${ttft}</td><td>${time}</td></tr>`;
     }).join("");
 
     const counts = new Map();
@@ -78,8 +80,14 @@
       const cell_index = counts.get(r.model) ?? 0;
       counts.set(r.model, cell_index + 1);
       const row_key = `${safe_name(r.model)}-${cell_index}`;
-      const verdict = r.pass ? "PASS" : "FAIL";
-      return `<tr data-quality-detail-row data-quality-row="${escape_html(row_key)}" data-quality-model="${escape_html(r.model)}"><td>${index + 1}</td><td class="model">${escape_html(short_model(r.model))}</td><td>${escape_html(r.probe_id)}·${escape_html(r.dialect_mode ?? "?")}</td><td>${escape_html(r.lang ?? "?")}</td><td>${escape_html(r.rep)}</td><td class="${r.pass ? "pass" : "fail"}">${verdict}</td><td>${r.tokens_per_sec ? r.tokens_per_sec.toFixed(1) : "—"}</td><td>${r.thinking_tokens ?? "—"}</td><td>${escape_html((r.failure_reasons ?? []).join(", ") || (r.error ?? ""))}</td></tr>`;
+      const fixed = r.pass !== true && r.correction?.pass === true;
+      const verdict = r.pass ? "PASS" : fixed ? "PASS+fix" : "FAIL";
+      const verdict_class = r.pass || fixed ? "pass" : "fail";
+      const ttft = typeof r.ttft_ms === "number" ? (r.ttft_ms / 1000).toFixed(1) : "—";
+      const time = typeof (r.total_gen_ms ?? r.gen_ms) === "number" ? ((r.total_gen_ms ?? r.gen_ms) / 1000).toFixed(1) : "—";
+      const reasons = (r.failure_reasons ?? []).join(", ") || (r.error ?? "");
+      const fix_note = r.correction ? ` fix:${r.correction.pass ? "ok" : (r.correction.failure_reasons ?? []).join("+") || "fail"}` : "";
+      return `<tr data-quality-detail-row data-quality-row="${escape_html(row_key)}" data-quality-model="${escape_html(r.model)}"><td>${index + 1}</td><td class="model">${escape_html(short_model(r.model))}</td><td>${escape_html(r.probe_id)}·${escape_html(r.dialect_mode ?? "?")}</td><td>${escape_html(r.lang ?? "?")}</td><td>${escape_html(r.rep)}</td><td class="${verdict_class}">${verdict}</td><td>${r.tokens_per_sec ? r.tokens_per_sec.toFixed(1) : "—"}</td><td>${ttft}</td><td>${time}</td><td>${r.thinking_tokens ?? "—"}</td><td>${escape_html(reasons + fix_note)}</td></tr>`;
     }).join("");
 
     window.__qualityOperatorTable = {
@@ -87,6 +95,8 @@
       progress_models: [...document.querySelectorAll("[data-quality-progress-row]")].map((el) => el.getAttribute("data-quality-model")),
       detail_rows: document.querySelectorAll("[data-quality-detail-row]").length,
       detail_models: [...document.querySelectorAll("[data-quality-detail-row]")].map((el) => el.getAttribute("data-quality-model")),
+      progress_columns: ["model", "state", "cells", "pass", "fail", "fixes", "median_tokens_per_sec", "median_thinking", "median_ttft_s", "median_time_s"],
+      detail_columns: ["#", "model", "probe", "lang", "rep", "verdict", "tokens_per_sec", "ttft_s", "time_s", "thinking_tokens", "reasons"],
     };
   }
 

@@ -28,9 +28,24 @@
  *    every record carries lang plus the effective generation config used.
  *  - tok/s is null for unmeasurable near-empty outputs (output_tokens < 5 or
  *    decode_ms < 100) — never a synthetic thousands-per-second artifact.
- *  - crown anchor: onnx-community/Qwen3.5-4B-ONNX reaches Q1 pass_rate 1.0 in
- *    ALL FOUR combinations (native/foreign × IT/EN). Failure means the harness
- *    is broken, not the model. gemma is measurement-only.
+ *  - batch-1 crown anchor (run 1797173920675/1797184673822, qwen+gemma):
+ *    archived GREEN — batch-1 rows are now disabled per batch-of-2 discipline.
+ *
+ * Part Q gates (2026-12-13 — correction loop + time columns + batch-2):
+ *  - self-correction: when a tool-kind probe (Q1/Q4) fails with a parse-level
+ *    reason (dialect_parse_fail/malformed_tool_json), the worker replays ONE
+ *    correction turn in the same conversation with the fixed corrective
+ *    message; the first-attempt verdict never moves, the correction cost
+ *    lands in total_gen_ms and the table shows PASS+fix when recovery passes.
+ *  - correction never fires on Q2/Q3 (semantic probes — correcting them would
+ *    coach the wrong behavior) nor on semantic failures (contamination).
+ *  - operator tables carry time evidence: ttft + total time columns in the
+ *    detail rows, median ttft/time/+fix counts in the progress rows.
+ *  - batch-2 pair (user-ratified): granite-4.0-h-micro + Nanbeige4.1-3B,
+ *    both hermes_json dialect (render-probe verified), measurement-only —
+ *    integrity floor: at least one Q1 pass across the batch, or the harness
+ *    is broken (two hermes-native models scoring zero on the easiest probe
+ *    is not a plausible measurement).
  */
 import { test, expect, chromium, type Browser, type BrowserContext, type Page } from "@playwright/test";
 import { extJsonStringify } from "@primebrick/core/ext-json";
@@ -44,6 +59,8 @@ const RESULTS_DIR = "C:/primebrick-bench/results";
 const CDP_PORT = 9334; // bench-dedicated — never the dev-stack session (9333)
 const CROWN_ID = "onnx-community/Qwen3.5-4B-ONNX";
 const GEMMA_ID = "onnx-community/gemma-4-E4B-it-ONNX";
+const GRANITE_ID = "onnx-community/granite-4.0-h-micro-ONNX";
+const NANBEIGE_ID = "onnx-community/Nanbeige4.1-3B-ONNX";
 const KNOWN_DIALECTS = new Set(["qwen35_xml", "lfm2_pythonic", "hermes_json", "gemma_tool_call"]);
 const KNOWN_DEF_SHAPES = new Set(["openai_wrapper", "bare"]);
 const QUALITY_LANG_SET = ["it", "en"];
@@ -98,7 +115,7 @@ test.afterAll(async () => {
   await server?.close();
 });
 
-test("quality battery v3 — full-cross dialect×language measurement of batch-1 brains", async () => {
+test("quality battery v3+PartQ — full-cross measurement with self-correction and time evidence, batch-2 brains", async () => {
   const battery = await import("./bench/quality-battery.mjs").catch(() => null);
   expect(battery, "quality-battery.mjs instrument missing — implement the Part O contract").toBeTruthy();
   const runner = await import("./bench/quality-runner.mjs").catch(() => null);
@@ -181,6 +198,42 @@ test("quality battery v3 — full-cross dialect×language measurement of batch-1
     expect(parsed, `${dialect} parser must extract the canonical fixture`).toEqual(fixture_verdict);
   }
 
+  // granite/Nanbeige batch-2 dialect proof (render-probe verified 2026-12-13):
+  // their hermes serialization carries newlines inside the XML tags — the
+  // parser must tolerate the whitespace exactly as the template emits it.
+  expect(
+    (parseHermesJson as Parser)('<tool_call>\n{"name": "search_customers", "arguments": {"query": "Rossi"}}\n</tool_call>'),
+    "granite/Nanbeige newline hermes shape must parse — batch-2 native correctness depends on it",
+  ).toEqual(fixture_verdict);
+
+  // ── Part Q correction contract — fail fast before any model load ──
+  const { CORRECTION_PROMPTS, shouldAttemptCorrection } = battery as Record<string, unknown>;
+  expect(CORRECTION_PROMPTS, "corrective messages export missing").toBeTruthy();
+  expect((CORRECTION_PROMPTS as Record<string, string>).it).toBe(
+    "La chiamata tool che hai appena emesso non è valida: il formato è malformato e non può essere interpretato. Rispondi SOLO con la chiamata tool corretta, nel formato richiesto, senza alcun testo aggiuntivo.",
+  );
+  expect((CORRECTION_PROMPTS as Record<string, string>).en).toBe(
+    "The tool call you just emitted is invalid: the format is malformed and cannot be parsed. Reply ONLY with the corrected tool call, in the required format, with no additional text.",
+  );
+  expect(typeof shouldAttemptCorrection, "correction trigger helper missing").toBe("function");
+  const trigger = shouldAttemptCorrection as (probe: { id: string }, evaluation: { pass: boolean; failure_reasons: string[] }) => boolean;
+  const probe_by_id = (id: string) => {
+    const found = probes.find((p) => p.id === id);
+    expect(found, `probe ${id} exists`).toBeTruthy();
+    return found as { id: string };
+  };
+  const q1c = probe_by_id("Q1");
+  const q2c = probe_by_id("Q2");
+  const q3c = probe_by_id("Q3");
+  const q4c = probe_by_id("Q4");
+  expect(trigger(q1c, { pass: false, failure_reasons: ["dialect_parse_fail"] }), "parse failure on tool probe triggers correction").toBe(true);
+  expect(trigger(q4c, { pass: false, failure_reasons: ["malformed_tool_json"] }), "foreign malformed json on tool probe triggers correction").toBe(true);
+  expect(trigger(q2c, { pass: false, failure_reasons: ["dialect_parse_fail"] }), "Q2 is semantic — correction would coach the wrong behavior").toBe(false);
+  expect(trigger(q3c, { pass: false, failure_reasons: ["malformed_tool_json"] }), "Q3 is semantic — correction excluded").toBe(false);
+  expect(trigger(q1c, { pass: false, failure_reasons: ["no_tool_call"] }), "no_tool_call is not a parse failure — nothing malformed to fix").toBe(false);
+  expect(trigger(q1c, { pass: false, failure_reasons: ["wrong_tool"] }), "semantic failures are never corrected — contamination").toBe(false);
+  expect(trigger(q1c, { pass: true, failure_reasons: [] }), "passing cells never trigger correction").toBe(false);
+
   expect(typeof evaluateProbeOutput, "mechanical verdict evaluator export missing").toBe("function");
   const evaluate = evaluateProbeOutput as (probe: unknown, text: string, opts: Record<string, unknown>) => { pass: boolean; failure_reasons: string[] };
   const q2_probe = probes.find((p) => p.id === "Q2");
@@ -216,7 +269,7 @@ test("quality battery v3 — full-cross dialect×language measurement of batch-1
   expect(progress_fixture.map((r) => r.cells_total)).toEqual([48, 48]);
 
   const enabled = MATRIX.filter((m) => (m as { enabled?: boolean }).enabled !== false);
-  expect(enabled.map((m) => m.id), "batch configuration — exactly the ratified v3 batch-1 pair").toEqual([CROWN_ID, GEMMA_ID]);
+  expect(enabled.map((m) => m.id), "batch configuration — exactly the ratified batch-2 pair (Part Q)").toEqual([GRANITE_ID, NANBEIGE_ID]);
   for (const row of enabled) {
     const dialect = (row as { dialect?: string }).dialect;
     const def_shape = (row as { def_shape?: string }).def_shape;
@@ -226,19 +279,15 @@ test("quality battery v3 — full-cross dialect×language measurement of batch-1
     expect(KNOWN_DEF_SHAPES.has(def_shape as string), `${row.id} def_shape ${def_shape} is not serializable`).toBe(true);
     expect(gen_overrides, `${row.id} must declare documented generation overrides explicitly`).toBeTruthy();
   }
-  expect((enabled.find((m) => m.id === CROWN_ID) as { gen_overrides?: Record<string, unknown> })?.gen_overrides).toMatchObject({
-    temperature: 0.6,
-    top_p: 0.95,
-    top_k: 20,
-    do_sample: true,
-  });
-  expect((enabled.find((m) => m.id === GEMMA_ID) as { gen_overrides?: Record<string, unknown> })?.gen_overrides).toMatchObject({
-    temperature: 1,
-    top_p: 0.95,
-    top_k: 64,
-    do_sample: true,
-  });
-  expect((enabled.find((m) => m.id === GEMMA_ID) as { dialect?: string })?.dialect).toBe("gemma_tool_call");
+  // batch-2 vendor truth (TIC 2026-12-13): granite/Nanbeige generation_config.json
+  // are EMPTY — no vendor guidance exists, so the matrix explicitly carries the
+  // empty override set and the base GENERATION_CONFIG applies. Never invent
+  // vendor values for them.
+  for (const id of [GRANITE_ID, NANBEIGE_ID]) {
+    const row = enabled.find((m) => m.id === id) as { gen_overrides?: Record<string, unknown>; dialect?: string } | undefined;
+    expect(row?.gen_overrides, `${id} carries the explicit empty override set`).toEqual({});
+    expect(row?.dialect, `${id} dialect is hermes_json — render-probe verified`).toBe("hermes_json");
+  }
 
   // ── MEASUREMENT RUN (only if the static contract holds) ──
   const run = await (runner as {
@@ -254,6 +303,8 @@ test("quality battery v3 — full-cross dialect×language measurement of batch-1
         progress_models: string[];
         detail_rows: number;
         detail_models: string[];
+        progress_columns: string[];
+        detail_columns: string[];
       };
     }>;
   }).runQualityBattery({ page, server_port: server.port, results_dir: RESULTS_DIR });
@@ -270,6 +321,13 @@ test("quality battery v3 — full-cross dialect×language measurement of batch-1
   expect(run.operator_table.progress_models, "top progress table includes every model in matrix order").toEqual(enabled.map((m) => m.id));
   expect(run.operator_table.detail_rows, "detail table is cumulative across the whole batch").toBe(expected_records);
   expect([...new Set(run.operator_table.detail_models)].sort(), "detail table rows carry every model").toEqual(enabled.map((m) => m.id).sort());
+  // Part Q — the operator sees time evidence in both tables, never just tok/s.
+  expect(run.operator_table.detail_columns, "detail table exposes ttft + total time columns").toEqual(
+    expect.arrayContaining(["ttft_s", "time_s"]),
+  );
+  expect(run.operator_table.progress_columns, "progress table exposes median ttft/time plus corrected-pass count").toEqual(
+    expect.arrayContaining(["median_ttft_s", "median_time_s", "fixes"]),
+  );
 
   for (const record of run.records) {
     expect(["native", "foreign"], "every record carries its dialect mode").toContain(record.dialect_mode);
@@ -290,6 +348,28 @@ test("quality battery v3 — full-cross dialect×language measurement of batch-1
       if (output_tokens < 5 || decode_ms < 100) {
         expect(record.tokens_per_sec, `${record.model} ${record.probe_id} ${record.lang} near-empty output must not synthesize tok/s`).toBeNull();
       }
+    }
+
+    // Part Q — correction contract on real records.
+    expect(typeof record.total_gen_ms, `${record.model} ${record.probe_id} must carry total time incl. correction`).toBe("number");
+    const correction = record.correction as Record<string, unknown> | null | undefined;
+    const parse_failure = Array.isArray(record.failure_reasons)
+      && (record.failure_reasons.includes("dialect_parse_fail") || record.failure_reasons.includes("malformed_tool_json"));
+    const tool_probe = record.probe_id === "Q1" || record.probe_id === "Q4";
+    if (!record.error && tool_probe && parse_failure) {
+      expect(correction, `${record.model} ${record.probe_id} ${record.dialect_mode}-${record.lang} parse failure on a tool probe must trigger exactly one correction`).toBeTruthy();
+    }
+    if (!record.error && (!tool_probe || !parse_failure)) {
+      expect(correction ?? null, `${record.model} ${record.probe_id} correction forbidden on semantic probes/failures`).toBeNull();
+    }
+    if (correction) {
+      expect(typeof correction.pass).toBe("boolean");
+      expect(typeof correction.ttft_ms).toBe("number");
+      expect(typeof correction.gen_ms).toBe("number");
+      expect(Array.isArray(correction.failure_reasons)).toBe(true);
+      expect(record.total_gen_ms, "total time accumulates the correction turn").toBe((gen_ms ?? 0) + (correction.gen_ms as number));
+    } else if (!record.error) {
+      expect(record.total_gen_ms, "without correction total time equals generation time").toBe(gen_ms);
     }
   }
 
@@ -317,20 +397,24 @@ test("quality battery v3 — full-cross dialect×language measurement of batch-1
     expect(typeof cell.pass_rate).toBe("number");
     expect(cell.median_tokens_per_sec === null || (cell.median_tokens_per_sec as number) > 0).toBe(true);
     expect(Array.isArray(cell.failure_reasons)).toBe(true);
+    expect(typeof cell.corrections_attempted, `${cell.model} ${cell.probe_id} summary carries correction accounting`).toBe("number");
+    expect(typeof cell.corrections_passed).toBe("number");
+    expect(cell.median_ttft_ms === null || (cell.median_ttft_ms as number) >= 0, "summary carries ttft evidence").toBe(true);
+    expect(cell.median_total_gen_ms === null || (cell.median_total_gen_ms as number) > 0, "summary carries total-time evidence").toBe(true);
   }
 
   expect(run.artifact_paths.summary_path).toMatch(/quality-summary-/);
   expect(run.artifact_paths.screenshot_path).toMatch(/quality-final-/);
 
-  // Crown anchor: the easiest probe in every dialect×language combination —
-  // harness integrity gate. Gemma remains measurement-only by ratified design.
-  for (const mode of ["native", "foreign"]) {
-    for (const lang of QUALITY_LANG_SET) {
-      const crown_q1 = run.summary.cells.find((c) => c.model === CROWN_ID && c.probe_id === "Q1" && c.dialect_mode === mode && c.lang === lang);
-      expect(
-        crown_q1?.pass_rate,
-        `crown anchor broken in ${mode}-${lang} — harness defect, not model measurement: ${extJsonStringify(crown_q1, 2)}`,
-      ).toBe(1);
-    }
-  }
+  // Batch-2 integrity floor (Part Q.6): granite and Nanbeige are measurement
+  // questions, not anchors — but two hermes-native models scoring ZERO on the
+  // easiest probe across the whole batch is a harness defect, not a measurement.
+  // (Batch-1 crown anchor archived GREEN in the ledger — crown is not in batch-2.)
+  const q1_passes_total = run.summary.cells
+    .filter((c) => c.probe_id === "Q1")
+    .reduce((acc, c) => acc + ((c.passes as number) ?? 0), 0);
+  expect(
+    q1_passes_total,
+    `harness integrity floor broken — zero Q1 passes across the whole batch-2: ${extJsonStringify(run.summary.cells.filter((c) => c.probe_id === "Q1"), 2)}`,
+  ).toBeGreaterThan(0);
 });
