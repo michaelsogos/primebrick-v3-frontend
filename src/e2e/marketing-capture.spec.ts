@@ -145,7 +145,7 @@ test.describe.serial("marketing capture — real UI proof frames", () => {
     await page.goto('/system/settings', { waitUntil: 'domcontentloaded' });
     await page.waitForTimeout(2500);
     const versionsBtn = page.getByRole('button', { name: 'Versions' }).first();
-    await versionsBtn.click({ timeout: 8000 });
+    await versionsBtn.click({ timeout: WAIT_BUDGET_MS });
     await page.waitForTimeout(2500);
     // expand Installed Modules — the licensing badges live inside
     const installed = page.getByText('Installed Modules').first();

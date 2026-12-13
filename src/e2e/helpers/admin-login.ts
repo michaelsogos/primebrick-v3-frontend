@@ -33,6 +33,7 @@
  * actor if a suite ever needs one.)
  */
 import type { BrowserContext, Page } from "@playwright/test";
+import { extJsonParse, extJsonStringify } from "@primebrick/core/ext-json";
 import { WAIT_BUDGET_MS } from "./wait-budget";
 import { createLogger } from "../../lib/observability/logger";
 
@@ -108,8 +109,12 @@ function resolveWorkerAdminCreds(): { username: string; password: string } {
 /** Parse the mirror's expires_at into epoch ms — accepts epoch seconds or ISO. */
 function parseExpiresAtMs(mirror: string): number | null {
   try {
-    const parsed = JSON.parse(mirror) as { expires_at?: unknown };
+    const parsed = extJsonParse<{ expires_at?: unknown }>(mirror);
     const raw = parsed.expires_at;
+    // ext-json revives EVERY integer as native bigint (contract, core
+    // ext-json.ts) — epoch seconds included. Handle it before the number
+    // branch or session reuse silently disables itself.
+    if (typeof raw === "bigint") return Number(raw) * 1000;
     if (typeof raw === "number" && Number.isFinite(raw)) return raw * 1000;
     if (typeof raw === "string") {
       const asNum = Number(raw);
@@ -219,22 +224,23 @@ export async function loginAsTestAdmin(page: Page): Promise<Page> {
     // the form deterministically, and the real login mints a fresh session
     // either way — correct whether the rejection was true or false.
     await page.context().clearCookies();
-    await page
-      .evaluate(() => {
-        const raw = sessionStorage.getItem("user");
-        if (!raw) return;
-        try {
-          const mirror = JSON.parse(raw) as Record<string, unknown>;
-          mirror.expires_at = 0;
-          mirror.expiresAt = 0;
-          sessionStorage.setItem("user", JSON.stringify(mirror));
-        } catch {
-          /* best-effort purge */
-        }
-      })
-      .catch(() => {
-        /* best-effort purge */
-      });
+    // extJson round-trip node-side: the app writes the mirror with
+    // extJsonStringify (user-profile-store), so the purge must speak the
+    // same encoding — and browser-context evaluate cannot import it.
+    try {
+      const rawMirror = await page.evaluate(() => sessionStorage.getItem("user"));
+      if (rawMirror) {
+        const mirror = extJsonParse<Record<string, unknown>>(rawMirror);
+        mirror.expires_at = 0;
+        mirror.expiresAt = 0;
+        const serialized = extJsonStringify(mirror);
+        await page.evaluate((value) => {
+          sessionStorage.setItem("user", value);
+        }, serialized);
+      }
+    } catch {
+      /* best-effort purge */
+    }
   }
 
   await loginAs(page, username, password);

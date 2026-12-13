@@ -23,6 +23,7 @@
  */
 import { test, expect, type Page, type BrowserContext } from "@playwright/test";
 import { loginAsTestAdmin } from "./helpers/admin-login";
+import { WAIT_BUDGET_MS } from "./helpers/wait-budget";
 
 test.use({ actionTimeout: 5000 });
 test.describe.configure({ mode: "serial" });
@@ -32,7 +33,7 @@ async function openCreateForm(page: Page, context: BrowserContext): Promise<Page
   await page.goto("/system/job/job_triggers", { waitUntil: "domcontentloaded" });
   await expect(page.locator("table")).toBeVisible();
   const [popup] = await Promise.all([
-    context.waitForEvent("page", { timeout: 15000 }),
+    context.waitForEvent("page", { timeout: WAIT_BUDGET_MS }),
     page.getByTestId("entity-create-cta").click(),
   ]);
   await popup.waitForLoadState("domcontentloaded");
