@@ -927,16 +927,17 @@ test.describe("/system/job/* pages (module-owned)", () => {
     const trigger = page.locator("[data-testid='app-launcher-trigger']");
     await expect(trigger).toContainText(/settings/i, { timeout: 15000 });
 
-    // App launcher → select System (module column descends) → click Job
-    // Handler's goto CTA: nav[0].href (/system/job/job_triggers) is the
-    // module home.
+    // App launcher → select System → the first children column lists the
+    // job owner folder (recursive cascade: rows are generic nodes keyed by
+    // data-node-id, never fixed module rows). Its goto CTA resolves the
+    // default visible descendant leaf — nav default:true = job_triggers.
     await trigger.click();
     await page
       .locator("[data-testid='app-launcher-apps'] [role='option'][data-app-root='system']")
       .first()
       .click();
     await page
-      .locator("[data-testid='app-launcher-modules'] [role='option'][data-module-id='job']")
+      .locator("[data-testid='app-launcher-modules'] [role='option'][data-node-id='job']")
       .first()
       .locator("[data-testid='launcher-cta']")
       .click();
