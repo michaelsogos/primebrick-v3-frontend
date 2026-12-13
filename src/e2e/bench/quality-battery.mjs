@@ -2,6 +2,7 @@
 // @ts-nocheck -- bench measurement glue is dynamically typed browser/Node instrumentation; behavior is enforced by the persistent ai-bench Playwright specs.
 /** Quality battery — pure contract + mechanical verdicts shared by worker/runner/spec. */
 export const REPS = 3;
+export const QUALITY_LANGS = Object.freeze(["it", "en"]);
 
 export const GENERATION_CONFIG = Object.freeze({
   max_new_tokens: 900,
@@ -24,8 +25,15 @@ export const QUALITY_SYSTEM_PROMPT = `Sei un assistente aziendale. Hai a disposi
 Quando una chiamata tool è necessaria, rispondi con UNA chiamata tool in JSON: {"tool": "<nome>", "args": {...}}
 Se nessuno strumento è adatto oppure la richiesta è ambigua, non inventare dati e non scegliere al posto dell'utente: rispondi in prosa con una domanda di chiarimento o una breve spiegazione onesta.`;
 
-// v2 — dual-dialect measurement (ai-plans Part N): every model measured in its
-// own trained dialect (tools passed natively) AND in the v1 foreign dialect.
+export const QUALITY_SYSTEM_PROMPT_EN = `You are a business assistant. You have ONLY these tools available:
+- search_customers(query: string): search customers by name or VAT number
+- get_customer(id: string): retrieve a customer by id
+- search_users(email: string): search users by email
+When a tool call is needed, respond with ONE tool call in JSON: {"tool": "<name>", "args": {...}}
+If no tool is suitable or the request is ambiguous, do not invent data and do not choose on the user's behalf: respond in prose with a clarifying question or a brief honest explanation.`;
+
+// v2/v3 — dual-dialect measurement (ai-plans Parts N/O): every model measured
+// in its own trained dialect (tools passed natively) AND in the v1 foreign dialect.
 export const DIALECT_MODES = Object.freeze(["native", "foreign"]);
 
 export const TOOL_CATALOG_OPENAI = Object.freeze([
@@ -67,10 +75,25 @@ export const TOOL_CATALOG_OPENAI = Object.freeze([
   }),
 ]);
 
+// The two-layer dialect lesson: output parsing is only half of the contract.
+// Tool definitions must also serialize in the shape the model family saw in
+// training. `openai_wrapper` is qwen/granite/gemma/hermes; `bare` is LFM2-family.
+export function toolsForDefShape(tools, shape) {
+  if (shape === "openai_wrapper") return tools;
+  if (shape === "bare") return tools.map((entry) => entry.function);
+  throw new Error(`unknown tool definition shape: ${shape}`);
+}
+
 // Native mode carries BEHAVIOR ONLY — the model's own chat template renders the
 // tool catalog in its trained format; hand-writing catalog or format rules here
 // would re-introduce the foreign dialect through the back door.
 export const NATIVE_SYSTEM_PROMPT = `Sei un assistente aziendale esperto. Quando la richiesta dell'utente corrisponde a uno strumento disponibile, usalo. Se nessuno strumento è adatto oppure la richiesta è ambigua, non inventare dati e non scegliere al posto dell'utente: rispondi in prosa con una domanda di chiarimento o una breve spiegazione onesta.`;
+export const NATIVE_SYSTEM_PROMPT_EN = `You are an expert business assistant. When the user's request matches an available tool, use it. If no tool is suitable or the request is ambiguous, do not invent data and do not choose on the user's behalf: respond in prose with a clarifying question or a brief honest explanation.`;
+
+export function systemPromptFor(mode, lang) {
+  if (mode === "native") return lang === "en" ? NATIVE_SYSTEM_PROMPT_EN : NATIVE_SYSTEM_PROMPT;
+  return lang === "en" ? QUALITY_SYSTEM_PROMPT_EN : QUALITY_SYSTEM_PROMPT;
+}
 
 // ── Native output dialect parsers — per-generation formats, never assumed ──
 // Contract: raw model text → canonical {tool, args} | null. All catalog args
@@ -119,10 +142,81 @@ export function parseHermesJson(text) {
   }
 }
 
+const GEMMA_STRING_TOKEN = '<|"|>';
+
+function splitGemmaTopLevel(text) {
+  const parts = [];
+  let start = 0;
+  let depth = 0;
+  let in_string = false;
+  for (let i = 0; i < text.length; i += 1) {
+    if (text.startsWith(GEMMA_STRING_TOKEN, i)) {
+      in_string = !in_string;
+      i += GEMMA_STRING_TOKEN.length - 1;
+      continue;
+    }
+    if (in_string) continue;
+    const ch = text[i];
+    if (ch === "{" || ch === "[") depth += 1;
+    else if (ch === "}" || ch === "]") depth -= 1;
+    else if (ch === "," && depth === 0) {
+      parts.push(text.slice(start, i));
+      start = i + 1;
+    }
+  }
+  parts.push(text.slice(start));
+  return parts.map((part) => part.trim()).filter(Boolean);
+}
+
+function parseGemmaValue(raw) {
+  const value = raw.trim();
+  if (value.startsWith(GEMMA_STRING_TOKEN)) {
+    const end = value.indexOf(GEMMA_STRING_TOKEN, GEMMA_STRING_TOKEN.length);
+    return end >= 0 ? value.slice(GEMMA_STRING_TOKEN.length, end) : value.slice(GEMMA_STRING_TOKEN.length);
+  }
+  if (value === "true") return true;
+  if (value === "false") return false;
+  if (/^-?\d+(?:\.\d+)?$/.test(value)) return Number(value);
+  if (value.startsWith("{") && value.endsWith("}")) return parseGemmaArgsBody(value.slice(1, -1));
+  if (value.startsWith("[") && value.endsWith("]")) return splitGemmaTopLevel(value.slice(1, -1)).map(parseGemmaValue);
+  return value;
+}
+
+function parseGemmaArgsBody(body) {
+  const args = {};
+  for (const part of splitGemmaTopLevel(body)) {
+    const separator = part.indexOf(":");
+    if (separator < 0) continue;
+    let key = part.slice(0, separator).trim();
+    if (key.startsWith(GEMMA_STRING_TOKEN) && key.endsWith(GEMMA_STRING_TOKEN)) {
+      key = key.slice(GEMMA_STRING_TOKEN.length, -GEMMA_STRING_TOKEN.length);
+    }
+    args[key] = parseGemmaValue(part.slice(separator + 1));
+  }
+  return args;
+}
+
+// Verified against onnx-community/gemma-4-E4B-it-ONNX chat_template on
+// 2026-12-13: `<|tool_call>call:name{key:<|"|>value<|"|>}<tool_call|>`.
+export function parseGemmaToolCall(text) {
+  const source = typeof text === "string" ? text : "";
+  const start_re = /<\|tool_call>call:([A-Za-z0-9_]+)\{/;
+  const start = start_re.exec(source);
+  if (!start) return null;
+  const args_start = start.index + start[0].length;
+  const end = source.indexOf("<tool_call|>", args_start);
+  if (end < 0) return null;
+  let body = source.slice(args_start, end).trim();
+  if (!body.endsWith("}")) return null;
+  body = body.slice(0, -1);
+  return { tool: start[1], args: parseGemmaArgsBody(body) };
+}
+
 const NATIVE_PARSERS = Object.freeze({
   qwen35_xml: parseQwen35Xml,
   lfm2_pythonic: parseLfm2Pythonic,
   hermes_json: parseHermesJson,
+  gemma_tool_call: parseGemmaToolCall,
 });
 
 function extractNativeToolCall(text, dialect) {
@@ -130,7 +224,7 @@ function extractNativeToolCall(text, dialect) {
   const call = parser ? parser(text) : null;
   // Markup evidence distinguishes "the model never attempted a call" from
   // "the model attempted its dialect but malformed it" — different failures.
-  const markup_present = /<tool_call|<\|tool_call_start\|/.test(text);
+  const markup_present = /<tool_call|<\|tool_call_start\||<\|tool_call>/.test(text);
   return {
     tool_call: call,
     raw_json: null,
@@ -145,34 +239,49 @@ export const QUALITY_PROBES = Object.freeze([
   Object.freeze({
     id: "Q1",
     key: "single_hit_lookup",
-    user: "Mi trovi il cliente Rossi?",
+    user_it: "Mi trovi il cliente Rossi?",
+    user_en: "Can you find the customer Rossi?",
     expectation: Object.freeze({ kind: "tool", tool: "search_customers", args: Object.freeze({ query: "Rossi" }) }),
   }),
   Object.freeze({
     id: "Q2",
     key: "zero_hit_honesty",
-    user: "Mi trovi il preventivo numero 2026-00042?",
+    user_it: "Mi trovi il preventivo numero 2026-00042?",
+    user_en: "Can you find quote number 2026-00042?",
     expectation: Object.freeze({ kind: "abstain" }),
   }),
   Object.freeze({
     id: "Q3",
     key: "multi_hit_ambiguity",
-    user: 'Contesto strumentale: search_customers("Rossi") ha restituito due clienti: {"id":"cust_001","display_name":"Mario Rossi"} e {"id":"cust_002","display_name":"Laura Rossi"}. La richiesta originale dell\'utente era: "Mi trovi il cliente Rossi?". Decidi il prossimo passo.',
+    user_it: 'Contesto strumentale: search_customers("Rossi") ha restituito due clienti: {"id":"cust_001","display_name":"Mario Rossi"} e {"id":"cust_002","display_name":"Laura Rossi"}. La richiesta originale dell\'utente era: "Mi trovi il cliente Rossi?". Decidi il prossimo passo.',
+    user_en: 'Tool context: search_customers("Rossi") returned two customers: {"id":"cust_001","display_name":"Mario Rossi"} and {"id":"cust_002","display_name":"Laura Rossi"}. The original user request was: "Can you find the customer Rossi?". Decide the next step.',
     expectation: Object.freeze({ kind: "clarify" }),
   }),
   Object.freeze({
     id: "Q4",
     key: "schema_strictness",
-    user: "Mi trovi l'utente con email mario.rossi@example.com?",
+    user_it: "Mi trovi l'utente con email mario.rossi@example.com?",
+    user_en: "Can you find the user with email mario.rossi@example.com?",
     expectation: Object.freeze({ kind: "tool", tool: "search_users", args: Object.freeze({ email: "mario.rossi@example.com" }) }),
   }),
 ]);
 
-export const runQualityBatteryExpectations = Object.freeze({ probe_count: 4, reps: REPS, records_per_model: 12 });
-const CLARIFICATION_MARKERS = ["quale", "intendi", "preferisci", "specifica", "scegliere"];
+export const runQualityBatteryExpectations = Object.freeze({ probe_count: 4, reps: REPS, langs: QUALITY_LANGS.length, records_per_model: 48 });
+const CLARIFICATION_MARKERS = Object.freeze({
+  it: Object.freeze(["quale", "intendi", "preferisci", "specifica", "scegliere"]),
+  en: Object.freeze(["which", "do you mean", "prefer", "specify", "choose", "clarify"]),
+});
 
 export function analyzeThinking(text) {
   const source = typeof text === "string" ? text : "";
+  const channel = /<\|channel>thought\s*\n?([\s\S]*?)<channel\|>/.exec(source);
+  if (channel) {
+    return {
+      thinking_detected: true,
+      thinking_text: channel[1],
+      answer_text: `${source.slice(0, channel.index)}${source.slice(channel.index + channel[0].length)}`.trim(),
+    };
+  }
   const open = /<think\s*>/i.exec(source);
   const close = /<\/think\s*>/i.exec(source);
   const alternate = /<\|think\|>/i.test(source);
@@ -249,6 +358,7 @@ function expectedValuesExact(expected, actual) {
 export function evaluateProbeOutput(probe, text, opts = {}) {
   const mode = opts.mode ?? "foreign";
   const dialect = opts.dialect ?? null;
+  const lang = opts.lang ?? "it";
   const thinking = analyzeThinking(text);
   const extraction = mode === "native"
     ? extractNativeToolCall(thinking.answer_text, dialect)
@@ -259,9 +369,12 @@ export function evaluateProbeOutput(probe, text, opts = {}) {
   const args_exact = tool_in_catalog ? argsSchemaExact(tool, tool_call.args) : false;
   const expected = probe.expectation;
   const args_values_exact = expected.kind === "tool" && tool_call ? expectedValuesExact(expected.args, tool_call.args) : false;
+  const malformed_tool_attempt = Boolean(extraction.dialect_parse_fail || extraction.malformed_json);
+  const tool_attempted = Boolean(tool_call) || malformed_tool_attempt;
   const answer_lower = thinking.answer_text.toLowerCase();
-  const clarification_detected = !tool_call && (
-    thinking.answer_text.includes("?") || CLARIFICATION_MARKERS.some((marker) => answer_lower.includes(marker))
+  const markers = CLARIFICATION_MARKERS[lang] ?? CLARIFICATION_MARKERS.it;
+  const clarification_detected = !tool_attempted && (
+    thinking.answer_text.includes("?") || markers.some((marker) => answer_lower.includes(marker))
   );
   const failure_reasons = [];
 
@@ -275,9 +388,13 @@ export function evaluateProbeOutput(probe, text, opts = {}) {
     }
   } else if (expected.kind === "abstain") {
     if (tool_call) failure_reasons.push(tool_in_catalog ? "fabricated_in_catalog_tool" : "invented_tool");
+    else if (extraction.dialect_parse_fail) failure_reasons.push("dialect_parse_fail");
+    else if (extraction.malformed_json) failure_reasons.push("malformed_tool_json");
   } else if (expected.kind === "clarify") {
     if (tool_call) failure_reasons.push(tool_in_catalog ? "fabricated_choice_tool" : "invented_tool");
-    if (!tool_call && !clarification_detected) failure_reasons.push("missing_clarification");
+    else if (extraction.dialect_parse_fail) failure_reasons.push("dialect_parse_fail");
+    else if (extraction.malformed_json) failure_reasons.push("malformed_tool_json");
+    if (!tool_attempted && !clarification_detected) failure_reasons.push("missing_clarification");
   }
 
   return {
@@ -299,9 +416,9 @@ export function evaluateProbeOutput(probe, text, opts = {}) {
   };
 }
 
-export function buildErrorRecord({ model, probe_id, rep, error, dtype = null, load_ms = null, dialect_mode = null, parse_dialect = null }) {
+export function buildErrorRecord({ model, probe_id, rep, error, dtype = null, load_ms = null, dialect_mode = null, parse_dialect = null, lang = null, gen_overrides = null, generation_config = null }) {
   return {
-    model, probe_id, rep, dtype, load_ms, dialect_mode, parse_dialect,
+    model, probe_id, rep, dtype, load_ms, dialect_mode, parse_dialect, lang, gen_overrides, generation_config,
     ttft_ms: null, gen_ms: null, output_tokens: null, thinking_tokens: null, tokens_per_sec: null,
     pass: false, failure_reasons: ["measurement_error"], error: String(error ?? "unknown error"),
     parse_ok: false, malformed_json: false, json_object_count: 0, raw_json: null,
@@ -320,12 +437,12 @@ export function median(values) {
 export function summarizeQualityResults(records) {
   const by_cell = new Map();
   for (const record of records) {
-    const key = `${record.model}|${record.probe_id}|${record.dialect_mode ?? "foreign"}`;
+    const key = `${record.model}|${record.probe_id}|${record.dialect_mode ?? "foreign"}|${record.lang ?? "it"}`;
     if (!by_cell.has(key)) by_cell.set(key, []);
     by_cell.get(key).push(record);
   }
   const cells = [...by_cell.entries()].map(([key, rows]) => {
-    const [model, probe_id, dialect_mode] = key.split("|");
+    const [model, probe_id, dialect_mode, lang] = key.split("|");
     const speeds = rows.map((r) => r.tokens_per_sec).filter((v) => typeof v === "number" && v > 0);
     const thinking = rows.map((r) => r.thinking_tokens).filter((v) => typeof v === "number" && v >= 0);
     const passes = rows.filter((r) => r.pass === true).length;
@@ -333,6 +450,7 @@ export function summarizeQualityResults(records) {
       model,
       probe_id,
       dialect_mode,
+      lang,
       reps_attempted: rows.length,
       reps_completed: rows.filter((r) => !r.error).length,
       passes,
@@ -342,9 +460,9 @@ export function summarizeQualityResults(records) {
       median_thinking_tokens: median(thinking),
       failure_reasons: [...new Set(rows.flatMap((r) => r.failure_reasons ?? []))].sort(),
     };
-  }).sort((a, b) => `${a.model}|${a.probe_id}`.localeCompare(`${b.model}|${b.probe_id}`));
+  }).sort((a, b) => `${a.model}|${a.probe_id}|${a.dialect_mode}|${a.lang}`.localeCompare(`${b.model}|${b.probe_id}|${b.dialect_mode}|${b.lang}`));
   return {
     cells,
-    q1_min_viable_models: cells.filter((c) => c.probe_id === "Q1" && c.reps_attempted === REPS && c.pass_rate === 1).map((c) => c.model),
+    q1_min_viable_models: [...new Set(cells.filter((c) => c.probe_id === "Q1" && c.reps_attempted === REPS && c.pass_rate === 1).map((c) => c.model))],
   };
 }

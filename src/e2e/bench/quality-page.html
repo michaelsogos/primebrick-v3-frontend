@@ -18,7 +18,7 @@
 <div class="row">battery: <span data-bench="quality-done">done</span></div>
 <div class="row">failure: <span data-bench="failed">failed</span></div>
 <table>
-  <thead><tr><th>#</th><th>probe</th><th>rep</th><th>verdict</th><th>tok/s</th><th>thinking tokens</th><th>reasons</th></tr></thead>
+  <thead><tr><th>#</th><th>probe</th><th>lang</th><th>rep</th><th>verdict</th><th>tok/s</th><th>thinking tokens</th><th>reasons</th></tr></thead>
   <tbody id="results"></tbody>
 </table>
 <div id="log"></div>
@@ -36,18 +36,26 @@
     if (m.type === "log") log(m.text);
     if (m.type === "webgpu") mark(m.available ? "webgpu-yes" : "webgpu-no");
     if (m.type === "model-ready") mark("model-ready");
-    if (m.type === "cell-start") log(`cell ${m.index + 1}/${m.total ?? 24} start ${m.mode ?? ""} ${m.probe_id} r${m.rep}`);
+    if (m.type === "cell-start") log(`cell ${m.index + 1}/${m.total ?? 48} start ${m.mode ?? ""}-${m.lang ?? ""} ${m.probe_id} r${m.rep}`);
     if (m.type === "cell-done") {
       const r = m.record;
       window.__qualityResults.push(r);
       const tr = document.createElement("tr");
       tr.setAttribute("data-quality-row", String(m.index));
-      tr.innerHTML = `<td>${m.index + 1}</td><td>${r.probe_id}·${r.dialect_mode ?? "?"}</td><td>${r.rep}</td><td class="${r.pass ? "pass" : "fail"}">${r.pass ? "PASS" : "FAIL"}</td><td>${r.tokens_per_sec ? r.tokens_per_sec.toFixed(1) : "—"}</td><td>${r.thinking_tokens ?? "—"}</td><td>${(r.failure_reasons ?? []).join(", ") || (r.error ?? "")}</td>`;
+      tr.innerHTML = `<td>${m.index + 1}</td><td>${r.probe_id}·${r.dialect_mode ?? "?"}</td><td>${r.lang ?? "?"}</td><td>${r.rep}</td><td class="${r.pass ? "pass" : "fail"}">${r.pass ? "PASS" : "FAIL"}</td><td>${r.tokens_per_sec ? r.tokens_per_sec.toFixed(1) : "—"}</td><td>${r.thinking_tokens ?? "—"}</td><td>${(r.failure_reasons ?? []).join(", ") || (r.error ?? "")}</td>`;
       document.getElementById("results").appendChild(tr);
     }
     if (m.type === "quality-done") { mark("quality-done"); window.__qualityResults = m.results; log("QUALITY DONE"); }
     if (m.type === "quality-error") { mark("failed"); window.__qualityError = m.text; log("ERROR " + m.text); }
   };
   const tkw = params.get("tkw");
-  worker.postMessage({ type: "start", model, template_kwargs: tkw ? JSON.parse(tkw) : undefined, dialect: params.get("dialect") ?? undefined });
+  const govr = params.get("govr");
+  worker.postMessage({
+    type: "start",
+    model,
+    template_kwargs: tkw ? JSON.parse(tkw) : undefined,
+    dialect: params.get("dialect") ?? undefined,
+    def_shape: params.get("def_shape") ?? undefined,
+    gen_overrides: govr ? JSON.parse(govr) : undefined,
+  });
 </script>

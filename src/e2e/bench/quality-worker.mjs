@@ -1,18 +1,19 @@
 /* eslint-disable @typescript-eslint/ban-ts-comment -- browser/Node bench glue is dynamic measurement instrumentation; the persistent Playwright battery is the behavioral enforcement. */
 // @ts-nocheck -- bench measurement glue is dynamically typed browser/Node instrumentation; behavior is enforced by the persistent ai-bench Playwright specs.
-/** Quality battery worker — one model load, twelve sequential measured cells. */
+/** Quality battery worker — one model load, 48 sequential measured full-cross cells. */
 import { pipeline, TextStreamer, InterruptableStoppingCriteria, env } from "https://cdn.jsdelivr.net/npm/@huggingface/transformers@4.3.1";
 import {
   DIALECT_MODES,
   GENERATION_CONFIG,
-  NATIVE_SYSTEM_PROMPT,
+  QUALITY_LANGS,
   QUALITY_PROBES,
-  QUALITY_SYSTEM_PROMPT,
   REPS,
   TOOL_CATALOG_OPENAI,
   analyzeThinking,
   buildErrorRecord,
   evaluateProbeOutput,
+  systemPromptFor,
+  toolsForDefShape,
 } from "./quality-battery.mjs";
 
 env.allowLocalModels = false;
@@ -31,10 +32,11 @@ function tokenCount(generator, text, fallback) {
   }
 }
 
-async function measureCell({ generator, model, dtype, load_ms, probe, rep, template_kwargs, mode, dialect }) {
+async function measureCell({ generator, model, dtype, load_ms, probe, rep, template_kwargs, mode, dialect, lang, def_shape, gen_overrides }) {
+  const generation_config = { ...GENERATION_CONFIG, ...(gen_overrides ?? {}) };
   const messages = [
-    { role: "system", content: mode === "native" ? NATIVE_SYSTEM_PROMPT : QUALITY_SYSTEM_PROMPT },
-    { role: "user", content: probe.user },
+    { role: "system", content: systemPromptFor(mode, lang) },
+    { role: "user", content: probe[`user_${lang}`] },
   ];
   let first_token_at = 0;
   let chunks = 0;
@@ -42,6 +44,9 @@ async function measureCell({ generator, model, dtype, load_ms, probe, rep, templ
   let timed_out = false;
   const streamer = new TextStreamer(generator.tokenizer, {
     skip_prompt: true,
+    // Native dialect control tokens ARE the measurement target. The pipeline's
+    // final decode strips special tokens unconditionally; the raw stream must not.
+    skip_special_tokens: false,
     callback_function: (text) => {
       if (!first_token_at) first_token_at = performance.now();
       chunks += 1;
@@ -54,9 +59,9 @@ async function measureCell({ generator, model, dtype, load_ms, probe, rep, templ
   let out = null;
   let generation_error = null;
   try {
-    const gen_opts = { ...GENERATION_CONFIG, streamer, stopping_criteria: stopping };
+    const gen_opts = { ...generation_config, streamer, stopping_criteria: stopping };
     if (template_kwargs) gen_opts.tokenizer_encode_kwargs = template_kwargs;
-    if (mode === "native") gen_opts.tools = TOOL_CATALOG_OPENAI;
+    if (mode === "native") gen_opts.tools = toolsForDefShape(TOOL_CATALOG_OPENAI, def_shape ?? "openai_wrapper");
     out = await generator(messages, gen_opts);
   } catch (e) {
     generation_error = e?.message ?? String(e);
@@ -66,27 +71,37 @@ async function measureCell({ generator, model, dtype, load_ms, probe, rep, templ
   const gen_ms = performance.now() - g0;
   if (generation_error) {
     return {
-      ...buildErrorRecord({ model, probe_id: probe.id, rep, error: generation_error, dtype, load_ms: Math.round(load_ms), dialect_mode: mode, parse_dialect: mode === "native" ? dialect : null }),
+      ...buildErrorRecord({
+        model, probe_id: probe.id, rep, error: generation_error, dtype, load_ms: Math.round(load_ms),
+        dialect_mode: mode, parse_dialect: mode === "native" ? dialect : null, lang,
+        gen_overrides: gen_overrides ?? {}, generation_config,
+      }),
       gen_ms: Math.round(gen_ms),
       stream_head: streamed.slice(0, 400),
     };
   }
 
   const last_msg = out?.[0]?.generated_text?.at?.(-1);
-  const full = typeof last_msg?.content === "string" ? last_msg.content : streamed;
-  const evaluation = evaluateProbeOutput(probe, full, { mode, dialect });
+  const pipeline_text = typeof last_msg?.content === "string" ? last_msg.content : "";
+  // `streamed` is the raw generated text including dialect control tokens;
+  // pipeline_text is the compatibility fallback when streaming produced nothing.
+  const full = streamed || pipeline_text;
+  const evaluation = evaluateProbeOutput(probe, full, { mode, dialect, lang });
   const thinking = analyzeThinking(full);
   const ttft_ms = first_token_at ? first_token_at - g0 : 0;
   const decode_ms = gen_ms - ttft_ms;
   const output_tokens = tokenCount(generator, full, chunks);
   const thinking_tokens = thinking.thinking_text ? tokenCount(generator, thinking.thinking_text, 0) : 0;
-  const tokens_per_sec = output_tokens > 1 && decode_ms > 0 ? (output_tokens - 1) / (decode_ms / 1000) : 0;
+  const tokens_per_sec = output_tokens >= 5 && decode_ms >= 100 ? (output_tokens - 1) / (decode_ms / 1000) : null;
   return {
     model,
     probe_id: probe.id,
     rep,
     dialect_mode: mode,
     parse_dialect: mode === "native" ? dialect : null,
+    lang,
+    gen_overrides: gen_overrides ?? {},
+    generation_config,
     dtype,
     load_ms: Math.round(load_ms),
     ttft_ms: Math.round(ttft_ms),
@@ -102,7 +117,7 @@ async function measureCell({ generator, model, dtype, load_ms, probe, rep, templ
   };
 }
 
-async function run(model, template_kwargs, dialect) {
+async function run(model, template_kwargs, dialect, def_shape, gen_overrides) {
   const gpu = typeof navigator !== "undefined" && !!navigator.gpu;
   let adapter = null;
   if (gpu) { try { adapter = await navigator.gpu.requestAdapter(); } catch { adapter = null; } }
@@ -137,16 +152,18 @@ async function run(model, template_kwargs, dialect) {
   log(`model ready in ${(load_ms / 1000).toFixed(0)}s dtype=${dtype}`);
 
   const results = [];
-  const total = DIALECT_MODES.length * QUALITY_PROBES.length * REPS;
+  const total = DIALECT_MODES.length * QUALITY_LANGS.length * QUALITY_PROBES.length * REPS;
   for (const mode of DIALECT_MODES) {
-    for (const probe of QUALITY_PROBES) {
-      for (let rep = 1; rep <= REPS; rep += 1) {
-        const index = results.length;
-        post({ type: "cell-start", index, total, probe_id: probe.id, rep, mode });
-        const record = await measureCell({ generator, model, dtype, load_ms, probe, rep, template_kwargs, mode, dialect });
-        results.push(record);
-        log(`${mode} ${probe.id} r${rep}: ${record.pass ? "PASS" : "FAIL"} ${record.tokens_per_sec ? `${record.tokens_per_sec.toFixed(1)} tok/s` : (record.error ?? record.failure_reasons.join(","))}`);
-        post({ type: "cell-done", index, record });
+    for (const lang of QUALITY_LANGS) {
+      for (const probe of QUALITY_PROBES) {
+        for (let rep = 1; rep <= REPS; rep += 1) {
+          const index = results.length;
+          post({ type: "cell-start", index, total, probe_id: probe.id, rep, mode, lang });
+          const record = await measureCell({ generator, model, dtype, load_ms, probe, rep, template_kwargs, mode, dialect, lang, def_shape, gen_overrides });
+          results.push(record);
+          log(`${mode}-${lang} ${probe.id} r${rep}: ${record.pass ? "PASS" : "FAIL"} ${record.tokens_per_sec ? `${record.tokens_per_sec.toFixed(1)} tok/s` : (record.error ?? record.failure_reasons.join(","))}`);
+          post({ type: "cell-done", index, record });
+        }
       }
     }
   }
@@ -154,5 +171,8 @@ async function run(model, template_kwargs, dialect) {
 }
 
 self.onmessage = (e) => {
-  if (e.data?.type === "start") run(e.data.model, e.data.template_kwargs, e.data.dialect).catch((err) => post({ type: "quality-error", text: String(err?.message ?? err) }));
+  if (e.data?.type === "start") {
+    run(e.data.model, e.data.template_kwargs, e.data.dialect, e.data.def_shape, e.data.gen_overrides)
+      .catch((err) => post({ type: "quality-error", text: String(err?.message ?? err) }));
+  }
 };

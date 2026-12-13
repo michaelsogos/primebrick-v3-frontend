@@ -6,18 +6,77 @@
  * granite browser artifact is the `-web` variant (measured discovery);
  * Qwen3.5-2B speed row added; per-vendor template kwargs carry the
  * thinking enablement mechanics that iteration 1 proved absent-by-default.
+ *
+ * v3 full-cross matrix (ai-plans Part O): every row declares the two layers of
+ * dialect correctness — output parser (`dialect`) and tool-definition
+ * serialization (`def_shape`) — plus documented generation overrides. Batch 1
+ * (user-ratified 2026-12-13): crown anchor + gemma-4-E4B. LFM2 remains present
+ * only as the bare-shape mechanism fixture; it is excluded by the language rule.
  */
-// v2 dialect-aware matrix (ai-plans Part M/N): every row declares its native
-// output dialect; `enabled` selects the ratified batch — iterative pairs, not
-// monolithic runs. Batch 1 (user-ratified 2026-12-13): crown anchor + the
-// purpose-built tool specialist with the most alien dialect.
 export const MATRIX = [
-  { id: "onnx-community/Qwen3.5-4B-ONNX", class: "crown", thinker: true, vendor: "qwen", dialect: "qwen35_xml", enabled: true, template_kwargs: { enable_thinking: true } },
-  { id: "onnx-community/LFM2-1.2B-Tool-ONNX", class: "specialist", thinker: false, vendor: "lfm", dialect: "lfm2_pythonic", enabled: true },
-  { id: "onnx-community/gemma-4-E4B-it-ONNX", class: "crown", thinker: true, vendor: "gemma", dialect: "hermes_json", enabled: false, template_kwargs: { enable_thinking: true } },
-  { id: "onnx-community/Qwen3.5-2B-ONNX", class: "speed", thinker: true, vendor: "qwen", dialect: "qwen35_xml", enabled: false, template_kwargs: { enable_thinking: true } },
-  { id: "onnx-community/granite-4.0-micro-ONNX-web", class: "control", thinker: false, vendor: "granite", dialect: "hermes_json", enabled: false },
-  { id: "onnx-community/DeepSeek-R1-Distill-Qwen-1.5B-ONNX", class: "baseline", thinker: true, vendor: "deepseek", dialect: "hermes_json", enabled: false },
+  {
+    id: "onnx-community/Qwen3.5-4B-ONNX",
+    class: "crown",
+    thinker: true,
+    vendor: "qwen",
+    dialect: "qwen35_xml",
+    def_shape: "openai_wrapper",
+    enabled: true,
+    template_kwargs: { enable_thinking: true },
+    gen_overrides: { temperature: 0.6, top_p: 0.95, top_k: 20, do_sample: true },
+  },
+  {
+    id: "onnx-community/gemma-4-E4B-it-ONNX",
+    class: "crown",
+    thinker: true,
+    vendor: "gemma",
+    dialect: "gemma_tool_call",
+    def_shape: "openai_wrapper",
+    enabled: true,
+    template_kwargs: { enable_thinking: true },
+    gen_overrides: { temperature: 1, top_p: 0.95, top_k: 64, do_sample: true },
+  },
+  {
+    id: "onnx-community/LFM2-1.2B-Tool-ONNX",
+    class: "specialist",
+    thinker: false,
+    vendor: "lfm",
+    dialect: "lfm2_pythonic",
+    def_shape: "bare",
+    enabled: false,
+    gen_overrides: { temperature: 0, do_sample: false },
+  },
+  {
+    id: "onnx-community/Qwen3.5-2B-ONNX",
+    class: "speed",
+    thinker: true,
+    vendor: "qwen",
+    dialect: "qwen35_xml",
+    def_shape: "openai_wrapper",
+    enabled: false,
+    template_kwargs: { enable_thinking: true },
+    gen_overrides: { temperature: 0.6, top_p: 0.95, top_k: 20, do_sample: true },
+  },
+  {
+    id: "onnx-community/granite-4.0-micro-ONNX-web",
+    class: "control",
+    thinker: false,
+    vendor: "granite",
+    dialect: "hermes_json",
+    def_shape: "openai_wrapper",
+    enabled: false,
+    gen_overrides: {},
+  },
+  {
+    id: "onnx-community/DeepSeek-R1-Distill-Qwen-1.5B-ONNX",
+    class: "baseline",
+    thinker: true,
+    vendor: "deepseek",
+    dialect: "hermes_json",
+    def_shape: "openai_wrapper",
+    enabled: false,
+    gen_overrides: {},
+  },
 ];
 
 /**

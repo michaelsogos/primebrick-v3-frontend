@@ -10,6 +10,7 @@
  * detected on at least one thinker, artifacts persisted per model on C:.
  */
 import { test, expect, chromium, type BrowserContext, type Page } from "@playwright/test";
+import { extJsonStringify } from "@primebrick/core/ext-json";
 import { startBenchServer } from "./bench/serve.mjs";
 import { MATRIX } from "./bench/matrix.mjs";
 import { mkdirSync, writeFileSync } from "node:fs";
@@ -17,6 +18,7 @@ import { mkdirSync, writeFileSync } from "node:fs";
 const PROFILE_DIR = "C:/primebrick-bench/browser-profile";
 const RESULTS_DIR = "C:/primebrick-bench/results";
 const CDP_PORT = 9334;
+const MODEL_MEASUREMENT_LONG_POLL_MS = 25 * 60 * 1000; // declared: multi-GB model download/load + one measured generation
 
 // Worst case: ~9GB of first-run downloads at residential bandwidth, plus
 // per-model load+generate. Warm runs are a fraction. Evidence polling inside.
@@ -56,8 +58,8 @@ test("matrix — every candidate measured with one instrument", async () => {
     const failed = page.locator("[data-bench='failed']");
     // Poll either terminal state — evidence, never blind sleeps.
     const outcome = await Promise.race([
-      done.waitFor({ state: "visible", timeout: 25 * 60 * 1000 }).then(() => "done" as const),
-      failed.waitFor({ state: "visible", timeout: 25 * 60 * 1000 }).then(() => "failed" as const),
+      done.waitFor({ state: "visible", timeout: MODEL_MEASUREMENT_LONG_POLL_MS }).then(() => "done" as const),
+      failed.waitFor({ state: "visible", timeout: MODEL_MEASUREMENT_LONG_POLL_MS }).then(() => "failed" as const),
     ]).catch(() => "timeout" as const);
     const result = await page.evaluate(() => (window as unknown as { __benchResult?: BenchResult; __benchError?: string }).__benchResult);
     const error = await page.evaluate(() => (window as unknown as { __benchError?: string }).__benchError);
@@ -65,7 +67,7 @@ test("matrix — every candidate measured with one instrument", async () => {
     results.push(entry);
     writeFileSync(
       `${RESULTS_DIR}/matrix-${m.id.replace(/[^a-z0-9]+/gi, "_")}-${Date.now()}.json`,
-      JSON.stringify({ ...entry, measured_at: new Date().toISOString() }, null, 2),
+      extJsonStringify({ ...entry, measured_at: new Date().toISOString() }, 2),
     );
     console.log(`MATRIX ROW: ${m.id} → ${entry.error ? "FAIL: " + entry.error.slice(0, 120) : `tok/s=${entry.tokens_per_sec?.toFixed(1)} ttft=${entry.ttft_ms}ms thinking=${entry.thinking_detected} dtype=${entry.dtype}`}`);
   }
@@ -77,5 +79,5 @@ test("matrix — every candidate measured with one instrument", async () => {
   expect(validCrowns.length).toBe(2); // both crown contenders measured valid
   const thinkers = results.filter((r) => MATRIX.find((m) => m.id === r.model)?.thinker);
   expect(thinkers.some((r) => r.thinking_detected === true)).toBe(true);
-  writeFileSync(`${RESULTS_DIR}/matrix-summary-${Date.now()}.json`, JSON.stringify(results, null, 2));
+  writeFileSync(`${RESULTS_DIR}/matrix-summary-${Date.now()}.json`, extJsonStringify(results, 2));
 });

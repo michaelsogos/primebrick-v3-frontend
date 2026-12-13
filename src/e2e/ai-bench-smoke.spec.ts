@@ -12,12 +12,16 @@
  * the deliverable — sharpened as evidence arrives, never a throwaway probe.
  */
 import { test, expect, chromium, type BrowserContext, type Page } from "@playwright/test";
+import { extJsonStringify } from "@primebrick/core/ext-json";
 import { startBenchServer } from "./bench/serve.mjs";
+import { WAIT_BUDGET_MS } from "./helpers/wait-budget";
 import { mkdirSync, writeFileSync } from "node:fs";
 
 const PROFILE_DIR = "C:/primebrick-bench/browser-profile";
 const RESULTS_DIR = "C:/primebrick-bench/results";
 const CDP_PORT = 9334; // bench-dedicated — never the dev-stack session (9333)
+const MODEL_LOAD_LONG_POLL_MS = 18 * 60 * 1000; // declared: first-run multi-GB model download/load
+const GENERATION_LONG_POLL_MS = 5 * 60 * 1000; // declared: one bounded WebGPU generation
 
 // First run downloads ~1.3GB of model — the deadline is generous on purpose;
 // warm runs complete in a couple of minutes. Evidence polling inside.
@@ -49,16 +53,16 @@ test("bench smoke — DeepSeek-1.5B measured end-to-end in WebGPU", async () => 
   await page.goto(`http://127.0.0.1:${server.port}/bench-page.html`);
 
   // 1. WebGPU adapter present in the measurement browser
-  await expect(page.locator("[data-bench='webgpu-yes']")).toBeVisible({ timeout: 15000 });
+  await expect(page.locator("[data-bench='webgpu-yes']")).toBeVisible({ timeout: WAIT_BUDGET_MS });
 
   // 2. Model load completes (download progress visible en route)
-  await expect(page.locator("[data-bench='model-ready']")).toBeVisible({ timeout: 18 * 60 * 1000 });
+  await expect(page.locator("[data-bench='model-ready']")).toBeVisible({ timeout: MODEL_LOAD_LONG_POLL_MS });
 
   // 3. Generation completes with measured numbers on screen
-  await expect(page.locator("[data-bench='done']")).toBeVisible({ timeout: 5 * 60 * 1000 });
+  await expect(page.locator("[data-bench='done']")).toBeVisible({ timeout: GENERATION_LONG_POLL_MS });
 
   // 4. The output visibly separated thinking from answer — the spec feature
-  await expect(page.locator("[data-bench='thinking-detected']")).toBeVisible({ timeout: 5000 });
+  await expect(page.locator("[data-bench='thinking-detected']")).toBeVisible({ timeout: WAIT_BUDGET_MS });
 
   // 5. Measurements are real positive numbers, and the report artifact lands on C:
   const result = await page.evaluate(() => (window as unknown as { __benchResult: unknown }).__benchResult);
@@ -72,6 +76,6 @@ test("bench smoke — DeepSeek-1.5B measured end-to-end in WebGPU", async () => 
   expect(r.output_tokens).toBeGreaterThan(0);
   expect(r.thinking_detected).toBe(true);
   const out = `${RESULTS_DIR}/bench-${r.model.replace(/[^a-z0-9]+/gi, "_")}-${Date.now()}.json`;
-  writeFileSync(out, JSON.stringify({ ...r, measured_at: new Date().toISOString() }, null, 2));
+  writeFileSync(out, extJsonStringify({ ...r, measured_at: new Date().toISOString() }, 2));
   console.log(`BENCH RESULT: tok/s=${r.tokens_per_sec.toFixed(1)} ttft=${r.ttft_ms}ms load=${(r.load_ms / 1000).toFixed(0)}s dtype=${r.dtype} → ${out}`);
 });

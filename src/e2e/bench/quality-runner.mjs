@@ -4,7 +4,15 @@
 import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { MATRIX } from "./matrix.mjs";
-import { DIALECT_MODES, QUALITY_PROBES, REPS, buildErrorRecord, summarizeQualityResults } from "./quality-battery.mjs";
+import {
+  DIALECT_MODES,
+  GENERATION_CONFIG,
+  QUALITY_LANGS,
+  QUALITY_PROBES,
+  REPS,
+  buildErrorRecord,
+  summarizeQualityResults,
+} from "./quality-battery.mjs";
 
 const FIRST_CELL_TIMEOUT_MS = 25 * 60 * 1000; // declared: first load may stream multi-GB model artifacts
 const CELL_TIMEOUT_MS = 4 * 60 * 1000; // declared: one bounded WebGPU generation cell
@@ -24,7 +32,11 @@ async function waitRowOrFailure(page, index, timeout) {
 
 function expectedCells(model) {
   return DIALECT_MODES.flatMap((mode) =>
-    QUALITY_PROBES.flatMap((probe) => Array.from({ length: REPS }, (_, i) => ({ probe, rep: i + 1, model, mode }))),
+    QUALITY_LANGS.flatMap((lang) =>
+      QUALITY_PROBES.flatMap((probe) =>
+        Array.from({ length: REPS }, (_, i) => ({ probe, rep: i + 1, model, mode, lang })),
+      ),
+    ),
   );
 }
 
@@ -36,8 +48,13 @@ export async function runQualityBattery({ page, server_port, results_dir }) {
   const enabled = MATRIX.filter((m) => m.enabled !== false);
 
   for (const matrix_row of enabled) {
-    const params = new URLSearchParams({ model: matrix_row.id, dialect: matrix_row.dialect ?? "" });
+    const params = new URLSearchParams({
+      model: matrix_row.id,
+      dialect: matrix_row.dialect ?? "",
+      def_shape: matrix_row.def_shape ?? "",
+    });
     if (matrix_row.template_kwargs) params.set("tkw", JSON.stringify(matrix_row.template_kwargs));
+    if (matrix_row.gen_overrides) params.set("govr", JSON.stringify(matrix_row.gen_overrides));
     await page.goto(`http://127.0.0.1:${server_port}/quality-page.html?${params.toString()}`);
     const expected = expectedCells(matrix_row.id);
     let terminal_error = null;
@@ -55,14 +72,20 @@ export async function runQualityBattery({ page, server_port, results_dir }) {
     }
     const measured = await page.evaluate(() => window.__qualityResults ?? []);
     const model_records = [];
+    const generation_config = { ...GENERATION_CONFIG, ...(matrix_row.gen_overrides ?? {}) };
     for (const cell of expected) {
-      const found = measured.find((r) => r.probe_id === cell.probe.id && r.rep === cell.rep && r.dialect_mode === cell.mode);
+      const found = measured.find((r) =>
+        r.probe_id === cell.probe.id && r.rep === cell.rep && r.dialect_mode === cell.mode && r.lang === cell.lang,
+      );
       const record = found ?? buildErrorRecord({
         model: cell.model,
         probe_id: cell.probe.id,
         rep: cell.rep,
         dialect_mode: cell.mode,
         parse_dialect: cell.mode === "native" ? matrix_row.dialect : null,
+        lang: cell.lang,
+        gen_overrides: matrix_row.gen_overrides ?? {},
+        generation_config,
         error: terminal_error ?? "quality runner produced no record for this cell",
       });
       const stamped = {
@@ -77,14 +100,17 @@ export async function runQualityBattery({ page, server_port, results_dir }) {
     }
 
     for (const record of model_records) {
-      const file = join(results_dir, `quality-${run_id}-${safeName(record.model)}-${record.probe_id}-r${record.rep}-${record.dialect_mode ?? "foreign"}.json`);
+      const file = join(
+        results_dir,
+        `quality-${run_id}-${safeName(record.model)}-${record.probe_id}-r${record.rep}-${record.dialect_mode ?? "foreign"}-${record.lang ?? "it"}.json`,
+      );
       writeFileSync(file, JSON.stringify(record, null, 2));
       rep_paths.push(file);
     }
-    const q1line = DIALECT_MODES.map((mode) => {
-      const q1 = model_records.filter((r) => r.probe_id === "Q1" && r.dialect_mode === mode);
-      return `${mode} Q1 ${q1.filter((r) => r.pass).length}/${q1.length}`;
-    }).join(" · ");
+    const q1line = DIALECT_MODES.flatMap((mode) => QUALITY_LANGS.map((lang) => {
+      const q1 = model_records.filter((r) => r.probe_id === "Q1" && r.dialect_mode === mode && r.lang === lang);
+      return `${mode}-${lang} Q1 ${q1.filter((r) => r.pass).length}/${q1.length}`;
+    })).join(" · ");
     console.log(`QUALITY MODEL: ${matrix_row.id} → ${q1line}, records=${model_records.length}${terminal_error ? `, error=${terminal_error}` : ""}`);
   }
 
@@ -95,8 +121,9 @@ export async function runQualityBattery({ page, server_port, results_dir }) {
     measured_at: new Date().toISOString(),
     reps: REPS,
     dialect_modes: DIALECT_MODES,
+    languages: QUALITY_LANGS,
     models: enabled.map((m) => m.id),
-    probes: QUALITY_PROBES.map((p) => ({ id: p.id, key: p.key, user: p.user })),
+    probes: QUALITY_PROBES.map((p) => ({ id: p.id, key: p.key, user_it: p.user_it, user_en: p.user_en })),
     records_count: all_records.length,
     ...summary_body,
   };
