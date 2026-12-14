@@ -103,6 +103,20 @@ test('remote page mounts ai-pages.js content on /system/ai', async ({ page }) =>
   await expect(page.getByTestId('remote-page-content')).toBeVisible({ timeout: 30_000 });
 });
 
+test('ai console renders the catalog and opens the cerebellum sheet from the user CTA', async ({ page }) => {
+  const pageErrors: string[] = [];
+  page.on('pageerror', (error) => pageErrors.push(String(error)));
+
+  await expect(page.getByTestId('remote-page-content')).toBeVisible({ timeout: 30_000 });
+  await expect(page.locator('[data-testid^="ai-model-row-"]').first()).toBeVisible({ timeout: WAIT_BUDGET_MS });
+
+  await page.getByTestId('ai-cerebellum-create-cta').click();
+  await expect(page.getByTestId('ai-cerebellum-panel')).toBeVisible({ timeout: 30_000 });
+  expect(pageErrors, 'the real console flow must not emit unhandled page errors').toEqual([]);
+
+  await closeSheet(page);
+});
+
 test('ai.modelCache remote sheet mounts ModelCacheSection', async ({ page }) => {
   await openRemoteSheet(page, 'ai.modelCache', { active_model_id: null, model_ranks: {} });
   const mount = page.getByTestId('remote-sheet-mount');
