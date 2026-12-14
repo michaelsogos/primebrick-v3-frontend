@@ -1,7 +1,7 @@
 /* eslint-disable @typescript-eslint/ban-ts-comment -- browser/Node bench glue is dynamic measurement instrumentation; the persistent Playwright battery is the behavioral enforcement. */
 // @ts-nocheck -- bench measurement glue is dynamically typed browser/Node instrumentation; behavior is enforced by the persistent ai-bench Playwright specs.
 /** Quality battery worker v4 — one row load, arms × langs × probes × reps measured cells. */
-import { pipeline, TextStreamer, InterruptableStoppingCriteria, env } from "https://cdn.jsdelivr.net/npm/@huggingface/transformers@4.3.1";
+import { pipeline, TextStreamer, InterruptableStoppingCriteria, env, DynamicCache, Tensor } from "https://cdn.jsdelivr.net/npm/@huggingface/transformers@4.3.1";
 // Vendored Apache-2.0 artifact — shares the exact transformers@4.3.1 module
 // instance with this worker (single CDN URL → single instance, no identity drift).
 import { StructuredOutputProcessor } from "./vendor/transformers-structured-output-4.3.2.mjs";
@@ -18,6 +18,7 @@ import {
   evaluateProbeOutput,
   phiToolsForInjection,
   shouldAttemptCorrection,
+  splitPromptAtBoundary,
   systemPromptFor,
   toolsForDefShape,
 } from "./quality-battery.mjs";
@@ -46,22 +47,21 @@ function tokenCount(generator, text, fallback) {
 //      template ignores it) — injection already happened inside the messages.
 //  R/C — universal: tools NEVER pass to the template; the frozen universal
 //      prompt carries them. C adds the constraint processor.
-async function generateOnce({ generator, messages, generation_config, template_kwargs, arm, def_shape }) {
+// Low-level generation on explicit token ids — the single path used by warm
+// cells (KV-reuse) and cold turns (corrections, cache-invariant fallback).
+// ttft is measured on the first streamed token; when a cache rides, ttft is
+// the warm metric by construction (Part Y contract).
+async function generateTokens({ model, tokenizer, input_ids, attention_mask, past, generation_config, arm }) {
   let first_token_at = 0;
   let chunks = 0;
   let streamed = "";
   let timed_out = false;
-  // The constraint processor is STATEFUL across generation steps by design
-  // (it tracks incremental decode position) — one instance per generation,
-  // never shared across cells or correction turns, or the machine state
-  // poisons every mask after the first generation.
+  // The constraint processor is STATEFUL and single-use — one per generation.
   const processor = arm === "C"
-    ? new StructuredOutputProcessor(generator.tokenizer, { type: "json_schema", json_schema: CONSTRAINT_SCHEMA })
+    ? new StructuredOutputProcessor(tokenizer, { type: "json_schema", json_schema: CONSTRAINT_SCHEMA })
     : null;
-  const streamer = new TextStreamer(generator.tokenizer, {
+  const streamer = new TextStreamer(tokenizer, {
     skip_prompt: true,
-    // Native dialect control tokens ARE the measurement target. The pipeline's
-    // final decode strips special tokens unconditionally; the raw stream must not.
     skip_special_tokens: false,
     callback_function: (text) => {
       if (!first_token_at) first_token_at = performance.now();
@@ -72,28 +72,37 @@ async function generateOnce({ generator, messages, generation_config, template_k
   const stopping = new InterruptableStoppingCriteria();
   const timeout = setTimeout(() => { timed_out = true; stopping.interrupt(); }, CELL_TIMEOUT_MS);
   const g0 = performance.now();
-  let out = null;
   let generation_error = null;
+  let sequences = null;
   try {
-    const gen_opts = { ...generation_config, streamer, stopping_criteria: stopping };
-    if (template_kwargs) gen_opts.tokenizer_encode_kwargs = template_kwargs;
-    if (arm === "N" && def_shape !== "phi_flat") gen_opts.tools = toolsForDefShape(TOOL_CATALOG_OPENAI, def_shape ?? "openai_wrapper");
-    if (arm === "C" && processor) gen_opts.logits_processor = processor;
-    out = await generator(messages, gen_opts);
+    sequences = await model.generate({
+      inputs: input_ids,
+      attention_mask,
+      ...(past ? { past_key_values: past } : {}),
+      ...generation_config,
+      streamer,
+      stopping_criteria: stopping,
+      ...(processor ? { logits_processor: processor } : {}),
+    });
   } catch (e) {
     generation_error = e?.message ?? String(e);
   } finally {
     clearTimeout(timeout);
   }
   const gen_ms = performance.now() - g0;
-  const last_msg = out?.[0]?.generated_text?.at?.(-1);
-  const pipeline_text = typeof last_msg?.content === "string" ? last_msg.content : "";
-  // `streamed` is the raw generated text including dialect control tokens;
-  // pipeline_text is the compatibility fallback when streaming produced nothing.
-  const full = streamed || pipeline_text;
+  // Fallback when streaming produced nothing: decode the generated suffix of
+  // the returned sequences (they echo the input ids).
+  let full = streamed;
+  if (!full && sequences) {
+    try {
+      const raw = sequences.tolist();
+      const seq = (Array.isArray(raw[0]) ? raw[0] : raw).map(Number);
+      full = tokenizer.decode(seq.slice(input_ids.dims.at(-1)), { skip_special_tokens: false });
+    } catch { full = ""; }
+  }
   const ttft_ms = first_token_at ? first_token_at - g0 : 0;
   const decode_ms = gen_ms - ttft_ms;
-  const output_tokens = tokenCount(generator, full, chunks);
+  const output_tokens = tokenCount({ tokenizer }, full, chunks);
   return {
     error: generation_error,
     full,
@@ -105,6 +114,31 @@ async function generateOnce({ generator, messages, generation_config, template_k
     tokens_per_sec: output_tokens >= 5 && decode_ms >= 100 ? (output_tokens - 1) / (decode_ms / 1000) : null,
     timed_out,
   };
+}
+
+function toI64(ids) {
+  return new Tensor("int64", BigInt64Array.from(ids.map((x) => BigInt(x))), [1, ids.length]);
+}
+function onesMask(n) {
+  return new Tensor("int64", BigInt64Array.from({ length: n }, () => 1n), [1, n]);
+}
+function encode(tokenizer, text) {
+  const encoded = tokenizer.encode(text, { add_special_tokens: false });
+  const flat = Array.isArray(encoded?.[0]) ? encoded[0] : encoded;
+  return Array.from(flat, Number);
+}
+
+// Render the exact prompt text through the model family's own chat template —
+// the same canonical machinery the pipeline applies internally. Tools/template
+// kwargs ride the template exactly as the dialect requires (arm-dependent).
+function renderPrompt(tokenizer, messages, template_kwargs, arm, def_shape) {
+  const opts = {
+    tokenize: false,
+    add_generation_prompt: true,
+    ...(template_kwargs ?? {}),
+  };
+  if (arm === "N" && def_shape !== "phi_flat") opts.tools = toolsForDefShape(TOOL_CATALOG_OPENAI, def_shape ?? "openai_wrapper");
+  return tokenizer.apply_chat_template(messages, opts);
 }
 
 function messagesFor({ arm, lang, probe, def_shape }) {
@@ -119,10 +153,39 @@ function messagesFor({ arm, lang, probe, def_shape }) {
   ];
 }
 
-async function measureCell({ generator, model, dtype, load_ms, probe, rep, template_kwargs, arm, dialect, lang, def_shape, gen_overrides }) {
+async function measureCell({ generator, model, dtype, load_ms, probe, rep, template_kwargs, arm, dialect, lang, def_shape, gen_overrides, cache }) {
   const generation_config = { ...GENERATION_CONFIG, ...(gen_overrides ?? {}) };
+  const tokenizer = generator.tokenizer;
   const messages = messagesFor({ arm, lang, probe, def_shape });
-  const attempt = await generateOnce({ generator, messages, generation_config, template_kwargs, arm, def_shape });
+  const user_content = probe[`user_${lang}`];
+  const rendered = renderPrompt(tokenizer, messages, template_kwargs, arm, def_shape);
+  const parts = splitPromptAtBoundary(rendered, user_content);
+
+  let attempt;
+  let prefill_mode = "cold";
+  if (cache && parts && parts.prefix === cache.prefix_text) {
+    // Warm path — suffix-only generation over the shared KV cache. A FRESH
+    // DynamicCache wrapper per generation over the immutable prefill entries:
+    // concat allocates new tensors, the originals are never mutated in place.
+    const suffix_ids = encode(tokenizer, parts.suffix);
+    const input_ids = toI64(suffix_ids);
+    attempt = await generateTokens({
+      model: generator.model, tokenizer, input_ids,
+      attention_mask: onesMask(suffix_ids.length + cache.past_len),
+      past: new DynamicCache({ ...cache.entries }),
+      generation_config, arm,
+    });
+    prefill_mode = "warm";
+  } else {
+    // Cold fallback — full-prompt generation. Surfaced loudly in artifacts:
+    // the spec gate fails the run if a non-error record is not warm.
+    const ids = encode(tokenizer, rendered);
+    attempt = await generateTokens({
+      model: generator.model, tokenizer, input_ids: toI64(ids),
+      attention_mask: onesMask(ids.length),
+      past: null, generation_config, arm,
+    });
+  }
   const { gen_ms, streamed, timed_out } = attempt;
   const generation_error = attempt.error;
   if (generation_error) {
@@ -136,6 +199,8 @@ async function measureCell({ generator, model, dtype, load_ms, probe, rep, templ
       total_gen_ms: Math.round(gen_ms),
       correction: null,
       stream_head: streamed.slice(0, 400),
+      prefill_mode,
+      shared_prefill_ms: Math.round(cache?.prefill_ms ?? 0),
     };
   }
 
@@ -145,9 +210,8 @@ async function measureCell({ generator, model, dtype, load_ms, probe, rep, templ
   const { ttft_ms, output_tokens, tokens_per_sec } = attempt;
   const thinking_tokens = thinking.thinking_text ? tokenCount(generator, thinking.thinking_text, 0) : 0;
 
-  // Part Q — self-correction: exactly one extra turn, only when the trigger
-  // contract allows it (tool-kind probe + parse-level failure). Arm C never
-  // triggers: parse failures are structurally impossible under constraint.
+  // Part Q — self-correction: exactly one extra turn, cold by construction
+  // (the conversation grew past the shared prefix — never cached).
   let correction = null;
   if (arm !== "C" && shouldAttemptCorrection(probe, evaluation)) {
     const correction_messages = [
@@ -155,7 +219,13 @@ async function measureCell({ generator, model, dtype, load_ms, probe, rep, templ
       { role: "assistant", content: full },
       { role: "user", content: CORRECTION_PROMPTS[lang] ?? CORRECTION_PROMPTS.it },
     ];
-    const fix = await generateOnce({ generator, messages: correction_messages, generation_config, template_kwargs, arm, def_shape });
+    const corr_rendered = renderPrompt(tokenizer, correction_messages, template_kwargs, arm, def_shape);
+    const corr_ids = encode(tokenizer, corr_rendered);
+    const fix = await generateTokens({
+      model: generator.model, tokenizer, input_ids: toI64(corr_ids),
+      attention_mask: onesMask(corr_ids.length),
+      past: null, generation_config, arm,
+    });
     if (fix.error) {
       correction = { pass: false, error: fix.error, ttft_ms: Math.round(fix.ttft_ms), gen_ms: Math.round(fix.gen_ms), output_tokens: 0, tokens_per_sec: null, failure_reasons: ["correction_generation_error"], tool_call_name: null, full_text: fix.full };
     } else {
@@ -197,8 +267,43 @@ async function measureCell({ generator, model, dtype, load_ms, probe, rep, templ
     error: null,
     full_text: full,
     stream_head: streamed.slice(0, 400),
+    prefill_mode,
+    shared_prefill_ms: Math.round(cache?.prefill_ms ?? 0),
     ...evaluation,
   };
+}
+
+// Build the shared KV cache for one (arm, lang) group: render the canonical
+// prompt of the first probe, split at the user content, verify the tokenize-
+// split invariant bit-exactly, prefill once, capture the flat KV entries
+// renamed past_key_values.N.* — the exact input naming the ONNX graph expects.
+async function buildSharedCache({ generator, template_kwargs, arm, lang, def_shape, probe }) {
+  const tokenizer = generator.tokenizer;
+  const messages = messagesFor({ arm, lang, probe, def_shape });
+  const user_content = probe[`user_${lang}`];
+  const rendered = renderPrompt(tokenizer, messages, template_kwargs, arm, def_shape);
+  const parts = splitPromptAtBoundary(rendered, user_content);
+  if (!parts) return { error: "split boundary missing — chat template does not embed the user content verbatim" };
+  const ids_full = encode(tokenizer, rendered);
+  const ids_pre = encode(tokenizer, parts.prefix);
+  const ids_suf = encode(tokenizer, parts.suffix);
+  const invariant = ids_pre.length + ids_suf.length === ids_full.length
+    && ids_pre.every((v, i) => v === ids_full[i])
+    && ids_suf.every((v, i) => v === ids_full[ids_pre.length + i]);
+  if (!invariant) return { error: "tokenize-split invariant broken at the user-turn boundary — family tokenizer merges across the split" };
+  const t0 = performance.now();
+  const out = await generator.model({
+    input_ids: toI64(ids_pre),
+    attention_mask: onesMask(ids_pre.length),
+    use_cache: true,
+  });
+  const prefill_ms = performance.now() - t0;
+  const entries = {};
+  for (const [k, v] of Object.entries(out)) {
+    if (k.startsWith("present.")) entries[`past_key_values.${k.slice("present.".length)}`] = v;
+  }
+  if (!Object.keys(entries).length) return { error: "prefill produced no KV entries — model does not expose use_cache outputs" };
+  return { prefix_text: parts.prefix, entries, past_len: ids_pre.length, prefill_ms };
 }
 
 async function run(row, skip_cells) {
@@ -259,6 +364,20 @@ async function run(row, skip_cells) {
   const total = row_arms.length * QUALITY_LANGS.length * QUALITY_PROBES.length * REPS;
   for (const arm of row_arms) {
     for (const lang of QUALITY_LANGS) {
+      // Shared KV cache lifecycle — one prefill per (arm, lang) group, reused
+      // by every probe × rep inside it. Build failure degrades to cold cells
+      // (spec prefill gate fails the run loudly — enforcement, never silent).
+      let cache = null;
+      const first_pending = QUALITY_PROBES.find((probe) => ![...Array(REPS)].every((_, i) => skip.has(`${arm}|${lang}|${probe.id}|${i + 1}`)));
+      if (first_pending) {
+        cache = await buildSharedCache({ generator, template_kwargs, arm, lang, def_shape, probe: first_pending });
+        if (cache?.error) {
+          log(`shared cache build failed for ${arm}-${lang}: ${cache.error} — cells degrade cold`);
+          cache = null;
+        } else {
+          log(`shared cache ready ${arm}-${lang}: prefill ${(cache.prefill_ms / 1000).toFixed(1)}s for ${cache.past_len} tokens`);
+        }
+      }
       for (const probe of QUALITY_PROBES) {
         for (let rep = 1; rep <= REPS; rep += 1) {
           const index = results.length;
@@ -270,10 +389,16 @@ async function run(row, skip_cells) {
             continue;
           }
           post({ type: "cell-start", index, total, probe_id: probe.id, rep, arm, lang });
-          const record = await measureCell({ generator, model: bench_id, dtype, load_ms, probe, rep, template_kwargs, arm, dialect, lang, def_shape, gen_overrides });
+          const record = await measureCell({ generator, model: bench_id, dtype, load_ms, probe, rep, template_kwargs, arm, dialect, lang, def_shape, gen_overrides, cache });
           results.push(record);
           log(`${arm}-${lang} ${probe.id} r${rep}: ${record.pass ? "PASS" : "FAIL"} ${record.tokens_per_sec ? `${record.tokens_per_sec.toFixed(1)} tok/s` : (record.error ?? record.failure_reasons.join(","))}`);
           post({ type: "cell-done", index, total, record });
+        }
+      }
+      // VRAM hygiene — release the shared KV tensors after the group closes.
+      if (cache?.entries) {
+        for (const tensor of Object.values(cache.entries)) {
+          try { tensor?.dispose?.(); } catch { /* disposal best-effort */ }
         }
       }
     }

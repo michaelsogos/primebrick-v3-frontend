@@ -118,6 +118,7 @@ test(`quality battery v4 — full factorial arms × thinking, marathon batch ${B
     parseQwen35Xml, parseLfm2Pythonic, parseHermesJson, parseGemmaToolCall, parseFunctionGemmaCall, parseLlamaJson,
     parsePhiFunctools, parseActionContract, stripTrailingControlTokens,
     toolsForDefShape, phiToolsForInjection, evaluateProbeOutput, mergeQualityRecords, summarizeModelProgress,
+    PREFILL_MODE, splitPromptAtBoundary,
   } = battery as Record<string, unknown>;
 
   expect(QUALITY_LANGS, "v4 measures both platform languages in fixed order").toEqual(QUALITY_LANG_SET);
@@ -194,6 +195,30 @@ test(`quality battery v4 — full factorial arms × thinking, marathon batch ${B
   expect(Object.keys(args_schema?.properties ?? {}).sort(), "args carries exactly the catalog parameter names").toEqual(["email", "id", "query"]);
   for (const param of Object.values(args_schema?.properties ?? {})) {
     expect(param.type, "every catalog parameter is string-typed").toBe("string");
+  }
+
+  // ── KV prefix-reuse contract (Part Y — user decision 2026-12-14, option 2) ──
+  // Shared megaprompt is prefilled ONCE per (row × arm × lang); per-cell warm
+  // generation reuses the KV cache. TIC probe evidence (plan Part Y): teacher-
+  // forced logits cold vs warm bit-exact (maxAbsDiff 0.000e+0, vocab 151936) —
+  // same conditional distribution, never an approximation. ttft becomes a warm
+  // metric: cost comparability vs cold batches 1-3 is consciously broken for
+  // the cost columns only; quality semantics are invariant.
+  expect(PREFILL_MODE, "prefill mode frozen — warm KV reuse is the v4 contract").toBe("warm");
+  const split = splitPromptAtBoundary as (full: string, boundary: string) => { prefix: string; suffix: string } | null;
+  expect(typeof split, "splitPromptAtBoundary export missing").toBe("function");
+  // Fixture: split at the chat-template user-turn boundary must reconstruct the
+  // full prompt verbatim — token-atomic boundary is verified at runtime per row,
+  // but string-exactness is the static precondition.
+  {
+    const full = "<|im_start|>system\nBODY<|im_end|>\n<|im_start|>user\nPROBE<|im_end|>\n<|im_start|>assistant\n";
+    const boundary = "<|im_start|>user\n";
+    const parts = split(full, boundary);
+    expect(parts, "boundary present — split must succeed").toBeTruthy();
+    expect((parts?.prefix ?? "") + (parts?.suffix ?? ""), "prefix+suffix reconstruct the full prompt verbatim").toBe(full);
+    expect(parts?.prefix.endsWith("<|im_end|>\n"), "prefix ends before the user turn").toBe(true);
+    expect(parts?.suffix.startsWith("<|im_start|>user\n"), "suffix starts exactly at the user turn").toBe(true);
+    expect(split("no boundary here", boundary), "missing boundary — refuse the split, never guess").toBeNull();
   }
 
   // Dialect parser fixtures — every parser verified on its canonical emission.
@@ -396,6 +421,10 @@ test(`quality battery v4 — full factorial arms × thinking, marathon batch ${B
       if (output_tokens < 5 || decode_ms < 100) {
         expect(record.tokens_per_sec, `${String(record.model)} near-empty output must not synthesize tok/s`).toBeNull();
       }
+    }
+    if (!record.error) {
+      expect(record.prefill_mode, `${String(record.model)} ${String(record.probe_id)} prefill_mode recorded`).toBe("warm");
+      expect(typeof record.shared_prefill_ms, "shared prefill cost recorded per cell — honest amortized accounting").toBe("number");
     }
     // Arm-C structural guarantee — the whole point of the constrained arm.
     if (record.arm === "C" && !record.error) {

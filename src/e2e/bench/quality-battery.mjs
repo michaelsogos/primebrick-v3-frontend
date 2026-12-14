@@ -726,3 +726,24 @@ export function summarizeQualityResults(records) {
     q1_min_viable_models: [...new Set(cells.filter((c) => c.probe_id === "Q1" && c.reps_attempted === REPS && c.pass_rate === 1).map((c) => c.model))],
   };
 }
+
+// ── KV prefix-reuse contract (Part Y — user decision 2026-12-14, option 2) ──
+// The shared megaprompt is prefilled ONCE per (row × arm × lang); per-cell
+// generation reuses the KV cache. TIC probe evidence (plan Part Y): teacher-
+// forced logits cold vs warm BIT-EXACT (maxAbsDiff 0.000e+0 over 151936-token
+// vocab) — identical conditional distribution, never an approximation.
+export const PREFILL_MODE = "warm";
+
+// splitPromptAtBoundary(full, boundary) — structural split of a rendered chat
+// prompt at the first occurrence of `boundary` (the per-cell user content).
+// Returns null when the boundary is absent — never guess, never partial-split.
+// Token-atomicity of the split point is verified at runtime per (arm, lang):
+// tokenize(prefix) ++ tokenize(suffix) must equal tokenize(full) verbatim,
+// or the cell group falls back cold and the run fails the prefill gate loudly.
+export function splitPromptAtBoundary(full, boundary) {
+  if (typeof full !== "string" || typeof boundary !== "string" || boundary.length === 0) return null;
+  const at = full.indexOf(boundary);
+  if (at < 0) return null;
+  return { prefix: full.slice(0, at), suffix: full.slice(at) };
+}
+
