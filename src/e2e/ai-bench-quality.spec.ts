@@ -271,12 +271,10 @@ test(`quality battery v4 — full factorial arms × thinking, marathon batch ${B
   expect(strip('{"a":1}<|im_end|><|endoftext|>'), "multiple trailing control tokens stripped").toBe('{"a":1}');
   expect(strip('{"a":1}<end_of_turn>'), "gemma end-of-turn stripped").toBe('{"a":1}');
   // gemma literal <eos> — batch-3 anomaly 2026-12-15: real artifact raw was
-  // perfectly valid JSON followed by "
-<eos>"; the control-token vocabulary
+  // perfectly valid JSON followed by "\n<eos>"; the control-token vocabulary
   // must cover it (every production consumer strips it at decode time).
   expect(strip('{"a":1}<eos>'), "gemma literal eos stripped").toBe('{"a":1}');
-  expect(strip('{"a":1}
-<eos>'), "newline-interleaved literal eos stripped — the exact batch-3 artifact shape").toBe('{"a":1}');
+  expect(strip('{"a":1}\n<eos>'), "newline-interleaved literal eos stripped — the exact batch-3 artifact shape").toBe('{"a":1}');
   expect(strip('{"a":1}<eos><eos>'), "multiple literal eos stripped").toBe('{"a":1}');
   expect(strip('{"a":1}<eos>  '), "literal eos with trailing whitespace stripped").toBe('{"a":1}');
   expect(strip('{"a":1}<eos>x'), "non-terminal eos is content — never stripped").toBe('{"a":1}<eos>x');
