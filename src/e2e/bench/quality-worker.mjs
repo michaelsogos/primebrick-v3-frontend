@@ -163,15 +163,18 @@ async function measureCell({ generator, model, dtype, load_ms, probe, rep, templ
 
   let attempt;
   let prefill_mode = "cold";
+  const ids = encode(tokenizer, rendered);
   if (cache && parts && parts.prefix === cache.prefix_text) {
-    // Warm path — suffix-only generation over the shared CPU cache snapshot.
-    // Fresh DynamicCache wrapper per generation: decode-step concatenation only
-    // replaces keys inside the wrapper, the shared CPU entries are immutable.
-    const suffix_ids = encode(tokenizer, parts.suffix);
-    const input_ids = toI64(suffix_ids);
+    // Warm path — full input ids over the shared CPU cache snapshot. The
+    // library's own prepare_inputs_for_generation slices the cached prefix
+    // off per model class (plain decoders and qwen-VL hybrids slice
+    // differently — node-probed 2026-12-15: warm==cold token-for-token on
+    // Qwen3.5 hybrid). Fresh DynamicCache wrapper per generation: decode-step
+    // concatenation only replaces keys inside the wrapper, the shared CPU
+    // entries are immutable.
     attempt = await generateTokens({
-      model: generator.model, tokenizer, input_ids,
-      attention_mask: onesMask(suffix_ids.length + cache.past_len),
+      model: generator.model, tokenizer, input_ids: toI64(ids),
+      attention_mask: onesMask(ids.length),
       past: new DynamicCache({ ...cache.entries }),
       generation_config, arm,
     });
@@ -179,7 +182,6 @@ async function measureCell({ generator, model, dtype, load_ms, probe, rep, templ
   } else {
     // Cold fallback — full-prompt generation. Surfaced loudly in artifacts:
     // the spec gate fails the run if a non-error record is not warm.
-    const ids = encode(tokenizer, rendered);
     attempt = await generateTokens({
       model: generator.model, tokenizer, input_ids: toI64(ids),
       attention_mask: onesMask(ids.length),
@@ -298,9 +300,21 @@ async function buildSharedCache({ generator, template_kwargs, arm, lang, def_sha
     use_cache: true,
   });
   const prefill_ms = performance.now() - t0;
+  // Capture ALL cache state families — plain attention KV plus hybrid
+  // conv/recurrent/ssm states (qwen3.5 is 18 linear-attention + 6 attention
+  // layers; missing past_conv/past_recurrent inputs crash the decoder).
+  // Renaming chain verbatim from transformers.js getPastKeyValues — the
+  // specific replacements must precede the generic one.
+  const renameCacheKey = (name) => name
+    .replace("present_ssm", "past_ssm")
+    .replace("present_conv", "past_conv")
+    .replace("present_recurrent", "past_recurrent")
+    .replace("present_compressor", "past_compressor")
+    .replace("present_indexer", "past_indexer")
+    .replace("present", "past_key_values");
   const gpu_entries = {};
   for (const [k, v] of Object.entries(out)) {
-    if (k.startsWith("present.")) gpu_entries[`past_key_values.${k.slice("present.".length)}`] = v;
+    if (k.startsWith("present")) gpu_entries[renameCacheKey(k)] = v;
   }
   if (!Object.keys(gpu_entries).length) return { error: "prefill produced no KV entries — model does not expose use_cache outputs" };
   // WebGPU-critical (browser-probed 2026-12-15): the cache snapshot MUST be
@@ -354,6 +368,22 @@ async function run(row, skip_cells) {
   }
   if (!generator) return post({ type: "quality-error", text: `load failed: ${last_error}` });
   const load_ms = performance.now() - t0;
+
+  // Upstream-bug workaround (node-probed 2026-12-15, transformers.js 4.3.1):
+  // qwen-VL prepare_inputs_for_generation injects pixel_values=null whenever a
+  // cache exists. pick() copies nulls, so the multimodal forward misdetects a
+  // modality input and invokes encode_image on warm multi-token first steps —
+  // crashing on text-only exports that have no vision_encoder session. Null
+  // pixel_values carries zero information for text-only generation; stripping
+  // it restores correct modality detection. No-op for non-VL model classes.
+  {
+    const m = generator.model;
+    const orig_forward = m.forward.bind(m);
+    m.forward = function (inputs) {
+      if (inputs && inputs.pixel_values == null && "pixel_values" in inputs) delete inputs.pixel_values;
+      return orig_forward(inputs);
+    };
+  }
 
   // Arm-C constraint machinery — built once per row, never per cell. The
   // warmup precomputes tokenizer structures so the first constrained cell
