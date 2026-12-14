@@ -117,6 +117,32 @@ test('ai console renders the catalog and opens the cerebellum sheet from the use
   await closeSheet(page);
 });
 
+test('cerebellum sheet: the user selects assistant and model through combobox popovers inside the sheet', async ({ page }) => {
+  // End-user overlay contract inside a remote sheet: the combobox popover
+  // must be visible AND clickable above the sheet surface — selection lands
+  // on the trigger and unlocks the dependent dtype field. Fixture props are
+  // plain serializable data; the sheet chrome is the real host engine.
+  const models = [
+    { model_id: 'e2e/overlay-model', name: 'E2E Overlay Model', dtype: 'q4f16', rank: 1 },
+  ];
+  const assistants = [{ key: 'e2e_overlay', name: 'app.smart.guide.ai.cerebellum_name' }];
+
+  await openRemoteSheet(page, 'ai.cerebellum', { models, assistants, rows: [] });
+  await expect(page.getByTestId('ai-cerebellum-panel')).toBeVisible({ timeout: 30_000 });
+
+  await page.getByTestId('ai-cerebellum-assistant').click();
+  const assistantPopover = page.locator('[data-slot="popover-content"]:visible').last();
+  await assistantPopover.locator('[data-slot="command-item"]').first().click();
+
+  await page.getByTestId('ai-cerebellum-model').click();
+  const modelPopover = page.locator('[data-slot="popover-content"]:visible').last();
+  await modelPopover.locator('[data-slot="command-item"]').first().click();
+  await expect(page.getByTestId('ai-cerebellum-model')).toContainText('E2E Overlay Model', { timeout: WAIT_BUDGET_MS });
+  await expect(page.getByTestId('ai-cerebellum-dtype')).toBeVisible({ timeout: WAIT_BUDGET_MS });
+
+  await closeSheet(page);
+});
+
 test('ai.modelCache remote sheet mounts ModelCacheSection', async ({ page }) => {
   await openRemoteSheet(page, 'ai.modelCache', { active_model_id: null, model_ranks: {} });
   const mount = page.getByTestId('remote-sheet-mount');
