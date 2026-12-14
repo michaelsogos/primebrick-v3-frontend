@@ -15,13 +15,34 @@
  */
 export const MATRIX = [
   {
+    id: "onnx-community/Qwen3.5-2B-ONNX",
+    class: "speed",
+    thinker: true, // same template family as 0.8B/4B — enable_thinking supported (TIC render probe 2026-12-14)
+    vendor: "qwen",
+    dialect: "qwen35_xml",
+    def_shape: "openai_wrapper",
+    enabled: true,
+    template_kwargs: { enable_thinking: true },
+    gen_overrides: { temperature: 0.6, top_p: 0.95, top_k: 20, do_sample: true }, // vendor generation_config.json verbatim
+  },
+  {
+    id: "onnx-community/Llama-3.2-3B-Instruct-ONNX",
+    class: "candidate",
+    thinker: false, // zero think refs in template (TIC render probe 2026-12-14)
+    vendor: "llama",
+    dialect: "llama_json",
+    def_shape: "openai_wrapper",
+    enabled: true,
+    gen_overrides: { temperature: 0.6, top_p: 0.9, do_sample: true }, // vendor generation_config.json verbatim — no top_k vendor-side, base key applies
+  },
+  {
     id: "onnx-community/Qwen3-4B-Instruct-2507-ONNX",
     class: "experiment",
     thinker: false, // zero think refs in template — no thinking exists at all (TIC render probe 2026-12-14)
     vendor: "qwen",
     dialect: "hermes_json",
     def_shape: "openai_wrapper",
-    enabled: true,
+    enabled: false, // batch-4 closed GREEN (run 1797210819824) — batch-of-2 discipline
     gen_overrides: { temperature: 0.7, top_p: 0.8, top_k: 20, do_sample: true }, // vendor generation_config.json verbatim — different from qwen3.5, never normalized
   },
   {
@@ -31,7 +52,7 @@ export const MATRIX = [
     vendor: "qwen",
     dialect: "hermes_json",
     def_shape: "openai_wrapper",
-    enabled: true,
+    enabled: false, // batch-4 closed GREEN — batch-of-2 discipline
     gen_overrides: { temperature: 0.6, top_p: 0.95, top_k: 20, do_sample: true }, // vendor generation_config.json verbatim
   },
   {

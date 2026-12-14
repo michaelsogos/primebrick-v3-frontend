@@ -238,12 +238,40 @@ export function parseFunctionGemmaCall(text) {
   return { tool: match[1], args };
 }
 
+// llama-3.2 native output dialect (verbatim template evidence 2026-12-14):
+// the template instructs `Respond in the format {"name": function name,
+// "parameters": dictionary of argument name and its value}` — bare JSON, no
+// envelope. Distinct keys from the foreign dialect (tool/args) — never conflate.
+export function parseLlamaJson(text) {
+  const source = typeof text === "string" ? text : "";
+  const start = source.indexOf("{");
+  if (start < 0) return null;
+  let depth = 0;
+  let end = -1;
+  for (let i = start; i < source.length; i++) {
+    if (source[i] === "{") depth++;
+    else if (source[i] === "}") {
+      depth--;
+      if (depth === 0) { end = i; break; }
+    }
+  }
+  if (end < 0) return null;
+  try {
+    const parsed = JSON.parse(source.slice(start, end + 1));
+    if (typeof parsed?.name !== "string" || typeof parsed?.parameters !== "object" || parsed.parameters == null) return null;
+    return { tool: parsed.name, args: parsed.parameters };
+  } catch {
+    return null;
+  }
+}
+
 const NATIVE_PARSERS = Object.freeze({
   qwen35_xml: parseQwen35Xml,
   lfm2_pythonic: parseLfm2Pythonic,
   hermes_json: parseHermesJson,
   gemma_tool_call: parseGemmaToolCall,
   functiongemma_call: parseFunctionGemmaCall,
+  llama_json: parseLlamaJson,
 });
 
 function extractNativeToolCall(text, dialect) {

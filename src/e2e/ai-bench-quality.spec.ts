@@ -59,9 +59,9 @@ const RESULTS_DIR = "C:/primebrick-bench/results";
 const CDP_PORT = 9334; // bench-dedicated — never the dev-stack session (9333)
 const CROWN_ID = "onnx-community/Qwen3.5-4B-ONNX";
 const GEMMA_ID = "onnx-community/gemma-4-E4B-it-ONNX";
-const INSTRUCT2507_ID = "onnx-community/Qwen3-4B-Instruct-2507-ONNX";
-const THINKING2507_ID = "onnx-community/Qwen3-4B-Thinking-2507-ONNX";
-const KNOWN_DIALECTS = new Set(["qwen35_xml", "lfm2_pythonic", "hermes_json", "gemma_tool_call", "functiongemma_call"]);
+const QWEN2B_ID = "onnx-community/Qwen3.5-2B-ONNX";
+const LLAMA3B_ID = "onnx-community/Llama-3.2-3B-Instruct-ONNX";
+const KNOWN_DIALECTS = new Set(["qwen35_xml", "lfm2_pythonic", "hermes_json", "gemma_tool_call", "functiongemma_call", "llama_json"]);
 const KNOWN_DEF_SHAPES = new Set(["openai_wrapper", "bare"]);
 const QUALITY_LANG_SET = ["it", "en"];
 
@@ -115,7 +115,7 @@ test.afterAll(async () => {
   await server?.close();
 });
 
-test("quality battery v3+PartQ — full-cross measurement with self-correction and time evidence, batch-4 thinking experiment", async () => {
+test("quality battery v3+PartQ — full-cross measurement with self-correction and time evidence, batch-5 llama family gap", async () => {
   const battery = await import("./bench/quality-battery.mjs").catch(() => null);
   expect(battery, "quality-battery.mjs instrument missing — implement the Part O contract").toBeTruthy();
   const runner = await import("./bench/quality-runner.mjs").catch(() => null);
@@ -127,7 +127,7 @@ test("quality battery v3+PartQ — full-cross measurement with self-correction a
     QUALITY_PROBES, QUALITY_LANGS, REPS, GENERATION_CONFIG,
     TOOL_CATALOG_OPENAI, NATIVE_SYSTEM_PROMPT, NATIVE_SYSTEM_PROMPT_EN,
     QUALITY_SYSTEM_PROMPT_EN, DIALECT_MODES,
-    parseQwen35Xml, parseLfm2Pythonic, parseHermesJson, parseGemmaToolCall, parseFunctionGemmaCall,
+    parseQwen35Xml, parseLfm2Pythonic, parseHermesJson, parseGemmaToolCall, parseFunctionGemmaCall, parseLlamaJson,
     toolsForDefShape, evaluateProbeOutput, mergeQualityRecords, summarizeModelProgress,
   } = battery as Record<string, unknown>;
 
@@ -192,6 +192,7 @@ test("quality battery v3+PartQ — full-cross measurement with self-correction a
     ["hermes_json", parseHermesJson as Parser, '<tool_call>{"name":"search_customers","arguments":{"query":"Rossi"}}</tool_call>'],
     ["gemma_tool_call", parseGemmaToolCall as Parser, '<|tool_call>call:search_customers{query:<|"|>Rossi<|"|>}<tool_call|>'],
     ["functiongemma_call", parseFunctionGemmaCall as Parser, '<start_function_call>call:search_customers{query:<escape>Rossi<escape>}<end_function_call>'],
+    ["llama_json", parseLlamaJson as Parser, '{"name": "search_customers", "parameters": {"query": "Rossi"}}'],
   ];
   for (const [dialect, parser, fixture] of fixtures) {
     expect(typeof parser, `${dialect} parser export missing`).toBe("function");
@@ -270,7 +271,7 @@ test("quality battery v3+PartQ — full-cross measurement with self-correction a
   expect(progress_fixture.map((r) => r.cells_total)).toEqual([48, 48]);
 
   const enabled = MATRIX.filter((m) => (m as { enabled?: boolean }).enabled !== false);
-  expect(enabled.map((m) => m.id), "batch configuration — exactly the ratified batch-4 thinking-experiment pair (Part S, user directive 2026-12-14)").toEqual([INSTRUCT2507_ID, THINKING2507_ID]);
+  expect(enabled.map((m) => m.id), "batch configuration — exactly the ratified batch-5 pair (Part T, user directive 2026-12-14)").toEqual([QWEN2B_ID, LLAMA3B_ID]);
   for (const row of enabled) {
     const dialect = (row as { dialect?: string }).dialect;
     const def_shape = (row as { def_shape?: string }).def_shape;
@@ -280,20 +281,18 @@ test("quality battery v3+PartQ — full-cross measurement with self-correction a
     expect(KNOWN_DEF_SHAPES.has(def_shape as string), `${row.id} def_shape ${def_shape} is not serializable`).toBe(true);
     expect(gen_overrides, `${row.id} must declare documented generation overrides explicitly`).toBeTruthy();
   }
-  // batch-4 vendor truth (TIC render probes 2026-12-14 — never guessed): the
-  // 2507 pair is the controlled thinking experiment — same body, same hermes
-  // dialect, same size. Instruct has ZERO think refs in template (no thinking
-  // exists); Thinking pre-opens <think> unconditionally (always-on, no switch).
-  // Neither template has enable_thinking — template_kwargs must not be invented.
-  // Vendor generation configs DIFFER between the two rows — never normalized.
-  const instruct_row = enabled.find((m) => m.id === INSTRUCT2507_ID) as { gen_overrides?: Record<string, unknown>; dialect?: string; template_kwargs?: Record<string, unknown> } | undefined;
-  expect(instruct_row?.gen_overrides, "Instruct-2507 vendor generation config verbatim — 0.7/0.8 differs from qwen3.5, vendor-documented").toEqual({ temperature: 0.7, top_p: 0.8, top_k: 20, do_sample: true });
-  expect(instruct_row?.dialect, "Instruct-2507 dialect is hermes_json — render-probe verified").toBe("hermes_json");
-  expect(instruct_row?.template_kwargs, "Instruct-2507 has no thinking switch — never invented").toBeUndefined();
-  const thinking_row = enabled.find((m) => m.id === THINKING2507_ID) as { gen_overrides?: Record<string, unknown>; dialect?: string; template_kwargs?: Record<string, unknown> } | undefined;
-  expect(thinking_row?.gen_overrides, "Thinking-2507 vendor generation config verbatim").toEqual({ temperature: 0.6, top_p: 0.95, top_k: 20, do_sample: true });
-  expect(thinking_row?.dialect, "Thinking-2507 dialect is hermes_json — render-probe verified").toBe("hermes_json");
-  expect(thinking_row?.template_kwargs, "Thinking-2507 thinks intrinsically — no kwarg exists or is needed").toBeUndefined();
+  // batch-5 vendor truth (TIC render probes 2026-12-14 — never guessed):
+  // Qwen3.5-2B is byte-identical family mechanics to its 0.8B/4B siblings;
+  // llama-3.2 emits bare JSON {"name", "parameters"} per its own template
+  // instructions — never the foreign tool/args shape — and its vendor
+  // generation config carries no top_k.
+  const qwen2b_row = enabled.find((m) => m.id === QWEN2B_ID) as { gen_overrides?: Record<string, unknown>; dialect?: string; template_kwargs?: Record<string, unknown> } | undefined;
+  expect(qwen2b_row?.gen_overrides, "Qwen3.5-2B vendor generation config verbatim").toEqual({ temperature: 0.6, top_p: 0.95, top_k: 20, do_sample: true });
+  expect(qwen2b_row?.dialect, "Qwen3.5-2B dialect is qwen35_xml — family-verified").toBe("qwen35_xml");
+  expect(qwen2b_row?.template_kwargs, "Qwen3.5-2B supports enable_thinking like its siblings").toEqual({ enable_thinking: true });
+  const llama_row = enabled.find((m) => m.id === LLAMA3B_ID) as { gen_overrides?: Record<string, unknown>; dialect?: string } | undefined;
+  expect(llama_row?.gen_overrides, "llama-3.2 vendor config verbatim — no top_k exists vendor-side, never invented").toEqual({ temperature: 0.6, top_p: 0.9, do_sample: true });
+  expect(llama_row?.dialect, "llama dialect is its bare-json name/parameters shape — template-verbatim evidence").toBe("llama_json");
 
   // ── MEASUREMENT RUN (only if the static contract holds) ──
   const run = await (runner as {
@@ -421,7 +420,7 @@ test("quality battery v3+PartQ — full-cross measurement with self-correction a
     .reduce((acc, c) => acc + ((c.passes as number) ?? 0), 0);
   expect(
     q1_passes_total,
-    `harness integrity floor broken — zero Q1 passes across the whole batch-4: ${extJsonStringify(run.summary.cells.filter((c) => c.probe_id === "Q1"), 2)}`,
+    `harness integrity floor broken — zero Q1 passes across the whole batch-5: ${extJsonStringify(run.summary.cells.filter((c) => c.probe_id === "Q1"), 2)}`,
   ).toBeGreaterThan(0);
 
   // Run-validity gate (batch-3 anomaly 2026-12-13 — user directive "rifare il
