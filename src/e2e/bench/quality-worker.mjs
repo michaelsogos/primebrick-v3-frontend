@@ -164,9 +164,9 @@ async function measureCell({ generator, model, dtype, load_ms, probe, rep, templ
   let attempt;
   let prefill_mode = "cold";
   if (cache && parts && parts.prefix === cache.prefix_text) {
-    // Warm path — suffix-only generation over the shared KV cache. A FRESH
-    // DynamicCache wrapper per generation over the immutable prefill entries:
-    // concat allocates new tensors, the originals are never mutated in place.
+    // Warm path — suffix-only generation over the shared CPU cache snapshot.
+    // Fresh DynamicCache wrapper per generation: decode-step concatenation only
+    // replaces keys inside the wrapper, the shared CPU entries are immutable.
     const suffix_ids = encode(tokenizer, parts.suffix);
     const input_ids = toI64(suffix_ids);
     attempt = await generateTokens({
@@ -298,11 +298,27 @@ async function buildSharedCache({ generator, template_kwargs, arm, lang, def_sha
     use_cache: true,
   });
   const prefill_ms = performance.now() - t0;
-  const entries = {};
+  const gpu_entries = {};
   for (const [k, v] of Object.entries(out)) {
-    if (k.startsWith("present.")) entries[`past_key_values.${k.slice("present.".length)}`] = v;
+    if (k.startsWith("present.")) gpu_entries[`past_key_values.${k.slice("present.".length)}`] = v;
   }
-  if (!Object.keys(entries).length) return { error: "prefill produced no KV entries — model does not expose use_cache outputs" };
+  if (!Object.keys(gpu_entries).length) return { error: "prefill produced no KV entries — model does not expose use_cache outputs" };
+  // WebGPU-critical (browser-probed 2026-12-15): the cache snapshot MUST be
+  // pure CPU tensors. GPU-buffer tensors get disposed by DynamicCache.update()
+  // on the first generation's decode loop — every later generation then feeds
+  // dead tensors ("The tensor is disposed" / "invalid data location: none").
+  // CPU tensors are never disposed by update() and ORT re-uploads them
+  // internally per generation — immutable, safely shareable across the group.
+  const entries = {};
+  for (const [k, v] of Object.entries(gpu_entries)) {
+    try {
+      const data = await v.ort_tensor.getData();
+      entries[k] = new Tensor(v.type, data, [...v.dims]);
+    } catch (e) {
+      return { error: `KV snapshot download failed: ${e?.message ?? e}` };
+    }
+    try { v.dispose?.(); } catch { /* best-effort gpu release */ }
+  }
   return { prefix_text: parts.prefix, entries, past_len: ids_pre.length, prefill_ms };
 }
 
