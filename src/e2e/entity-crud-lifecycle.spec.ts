@@ -493,7 +493,16 @@ test.describe("entity CRUD over the wire", () => {
       await modelPopover.locator('[data-slot="command-input"]').fill(writeModelId);
       await modelPopover.locator('[data-slot="command-item"]').first().click();
       await expect(page.getByTestId("ai-cerebellum-model")).toContainText(writeModel.name, { timeout: WAIT_BUDGET_MS });
-      await expect(page.getByTestId("ai-cerebellum-dtype")).toContainText(writeDtype, { timeout: WAIT_BUDGET_MS });
+      // Arch-correct cascade (user-ratified 2026-12-14): dtype is a DELIBERATE
+      // user selection — the dependent field enables once the pivot model is
+      // picked, its options scoped to the model's catalog variants. No silent
+      // auto-population: the dtype is part of the row's unique identity.
+      const dtypeTrigger = page.getByTestId("ai-cerebellum-dtype");
+      await expect(dtypeTrigger).toBeVisible({ timeout: WAIT_BUDGET_MS });
+      await dtypeTrigger.click();
+      const dtypePopover = page.locator('[data-slot="popover-content"]:visible').last();
+      await dtypePopover.locator('[data-slot="command-item"]').filter({ hasText: writeDtype }).first().click();
+      await expect(dtypeTrigger).toContainText(writeDtype, { timeout: WAIT_BUDGET_MS });
       await expect(page.getByTestId("ai-cerebellum-save")).toBeEnabled({ timeout: WAIT_BUDGET_MS });
 
       const postCapture = page.waitForResponse(
