@@ -378,16 +378,16 @@ function extractNativeToolCall(text, dialect) {
 }
 
 // The production-consumption view of generated text: terminal control tokens
-// (<|im_end|>, <|eot_id|>, <|endoftext|>, <end_of_turn>, ...) are generation
+// (<|im_end|>, <|eot_id|>, <|endoftext|>, <end_of_turn>, <eos>, ...) are generation
 // framing that every real consumer strips at decode time — never content.
 // Iterative because whitespace and control tokens interleave at the tail.
 export function stripTrailingControlTokens(text) {
   let out = typeof text === "string" ? text : "";
   for (;;) {
-    const next = out.replace(/(?:<\|[^|]*\|>|<end_of_turn>)?\s*$/, (m) => {
+    const next = out.replace(/(?:<\|[^|]*\|>|<end_of_turn>|<eos>)?\s*$/, (m) => {
       const trimmed = m.trim();
       if (trimmed === "") return "";
-      if (/^<\|[^|]*\|>$/.test(trimmed) || trimmed === "<end_of_turn>") return "";
+      if (/^<\|[^|]*\|>$/.test(trimmed) || trimmed === "<end_of_turn>" || trimmed === "<eos>") return "";
       return m;
     });
     if (next === out) {
