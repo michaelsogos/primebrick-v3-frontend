@@ -15,13 +15,33 @@
  */
 export const MATRIX = [
   {
+    id: "onnx-community/Qwen3-4B-Instruct-2507-ONNX",
+    class: "experiment",
+    thinker: false, // zero think refs in template — no thinking exists at all (TIC render probe 2026-12-14)
+    vendor: "qwen",
+    dialect: "hermes_json",
+    def_shape: "openai_wrapper",
+    enabled: true,
+    gen_overrides: { temperature: 0.7, top_p: 0.8, top_k: 20, do_sample: true }, // vendor generation_config.json verbatim — different from qwen3.5, never normalized
+  },
+  {
+    id: "onnx-community/Qwen3-4B-Thinking-2507-ONNX",
+    class: "experiment",
+    thinker: true, // intrinsic always-on — template pre-opens <think> unconditionally, no switch exists (TIC render probe 2026-12-14)
+    vendor: "qwen",
+    dialect: "hermes_json",
+    def_shape: "openai_wrapper",
+    enabled: true,
+    gen_overrides: { temperature: 0.6, top_p: 0.95, top_k: 20, do_sample: true }, // vendor generation_config.json verbatim
+  },
+  {
     id: "onnx-community/Qwen3.5-0.8B-ONNX",
     class: "floor",
     thinker: true, // template supports enable_thinking like its 4B sibling (TIC render probe 2026-12-13)
     vendor: "qwen",
     dialect: "qwen35_xml",
     def_shape: "openai_wrapper",
-    enabled: true,
+    enabled: false, // batch-3 closed GREEN (run 1797205807998) — batch-of-2 discipline
     template_kwargs: { enable_thinking: true },
     gen_overrides: { temperature: 0.6, top_p: 0.95, top_k: 20, do_sample: true }, // vendor generation_config.json verbatim
   },
@@ -32,7 +52,7 @@ export const MATRIX = [
     vendor: "functiongemma",
     dialect: "functiongemma_call",
     def_shape: "openai_wrapper",
-    enabled: true,
+    enabled: false, // batch-3 closed GREEN — batch-of-2 discipline
     gen_overrides: { top_p: 0.95, top_k: 64, do_sample: true }, // vendor generation_config.json verbatim — NO temperature key exists, never invented
   },
   {
