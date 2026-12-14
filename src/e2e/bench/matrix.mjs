@@ -1,176 +1,268 @@
 /* eslint-disable @typescript-eslint/ban-ts-comment -- browser/Node bench glue is dynamic measurement instrumentation; the persistent Playwright battery is the behavioral enforcement. */
 // @ts-nocheck -- bench measurement glue is dynamically typed browser/Node instrumentation; behavior is enforced by the persistent ai-bench Playwright specs.
 /**
- * The bench matrix — single source of truth for what gets measured.
- * Verified 2026-12-12 against huggingface.co/api/models. Iteration 2:
- * granite browser artifact is the `-web` variant (measured discovery);
- * Qwen3.5-2B speed row added; per-vendor template kwargs carry the
- * thinking enablement mechanics that iteration 1 proved absent-by-default.
+ * The bench matrix v4 — single source of truth for what gets measured.
+ * Part U redesign (ai-plans/ai-definitiva-cerebellum.md, user directive
+ * 2026-12-15): full factorial — 3 output-contract arms × thinking axis ×
+ * IT/EN × 4 probes × 3 reps. Every row declares: bench_id (unique row label,
+ * artifact-safe), hf_id (the HuggingFace model), batch (marathon pairing —
+ * rows sharing hf_id pair in one batch for cache reuse), thinking mode,
+ * arms list, output dialect, definition shape, vendor generation overrides
+ * (verbatim from each repo's generation_config.json — never normalized,
+ * never invented).
  *
- * v3 full-cross matrix (ai-plans Part O): every row declares the two layers of
- * dialect correctness — output parser (`dialect`) and tool-definition
- * serialization (`def_shape`) — plus documented generation overrides. Batch 1
- * (user-ratified 2026-12-13): crown anchor + gemma-4-E4B. LFM2 remains present
- * only as the bare-shape mechanism fixture; it is excluded by the language rule.
+ * Thinking semantics:
+ *  - "on"/"off": toggle rows — same body measured both ways; enable_thinking
+ *    kwarg verified render-probe per family. think rows run arms N,R only
+ *    (constraint kills thinking structurally — npm engine applies from the
+ *    first generated token); nothink rows run all three arms.
+ *  - "intrinsic": thinking always-on, no switch exists — full arms.
+ *  - "never": no thinking machinery exists — full arms.
+ *
+ * Row count: 20 rows / 10 batches. Cell math: think rows 2 arms × 24 = 48,
+ * full rows 3 arms × 24 = 72. Marathon total 1296 cells.
  */
 export const MATRIX = [
+  // ── batch 1 — the controlled same-body experiment + harness burn-in ──
   {
-    id: "onnx-community/Qwen3.5-2B-ONNX",
-    class: "speed",
-    thinker: true, // same template family as 0.8B/4B — enable_thinking supported (TIC render probe 2026-12-14)
-    vendor: "qwen",
-    dialect: "qwen35_xml",
+    bench_id: "qwen3-4b-orig-think",
+    hf_id: "onnx-community/Qwen3-4B-ONNX",
+    batch: 1,
+    thinking: "on",
+    arms: ["N", "R"],
+    dialect: "hermes_json",
     def_shape: "openai_wrapper",
-    enabled: true,
     template_kwargs: { enable_thinking: true },
     gen_overrides: { temperature: 0.6, top_p: 0.95, top_k: 20, do_sample: true }, // vendor generation_config.json verbatim
-  },
-  {
-    id: "onnx-community/Llama-3.2-3B-Instruct-ONNX",
-    class: "candidate",
-    thinker: false, // zero think refs in template (TIC render probe 2026-12-14)
-    vendor: "llama",
-    dialect: "llama_json",
-    def_shape: "openai_wrapper",
-    enabled: true,
-    gen_overrides: { temperature: 0.6, top_p: 0.9, do_sample: true }, // vendor generation_config.json verbatim — no top_k vendor-side, base key applies
-  },
-  {
-    id: "onnx-community/Qwen3-4B-Instruct-2507-ONNX",
     class: "experiment",
-    thinker: false, // zero think refs in template — no thinking exists at all (TIC render probe 2026-12-14)
-    vendor: "qwen",
+  },
+  {
+    bench_id: "qwen3-4b-orig-nothink",
+    hf_id: "onnx-community/Qwen3-4B-ONNX",
+    batch: 1,
+    thinking: "off",
+    arms: ["N", "R", "C"],
     dialect: "hermes_json",
     def_shape: "openai_wrapper",
-    enabled: false, // batch-4 closed GREEN (run 1797210819824) — batch-of-2 discipline
-    gen_overrides: { temperature: 0.7, top_p: 0.8, top_k: 20, do_sample: true }, // vendor generation_config.json verbatim — different from qwen3.5, never normalized
-  },
-  {
-    id: "onnx-community/Qwen3-4B-Thinking-2507-ONNX",
+    template_kwargs: { enable_thinking: false },
+    gen_overrides: { temperature: 0.6, top_p: 0.95, top_k: 20, do_sample: true }, // vendor verbatim — the ONNX repo carries one config, never the docs' non-thinking suggestion
     class: "experiment",
-    thinker: true, // intrinsic always-on — template pre-opens <think> unconditionally, no switch exists (TIC render probe 2026-12-14)
-    vendor: "qwen",
-    dialect: "hermes_json",
-    def_shape: "openai_wrapper",
-    enabled: false, // batch-4 closed GREEN — batch-of-2 discipline
-    gen_overrides: { temperature: 0.6, top_p: 0.95, top_k: 20, do_sample: true }, // vendor generation_config.json verbatim
   },
+  // ── batch 2 — crown re-measurement, toggle ──
   {
-    id: "onnx-community/Qwen3.5-0.8B-ONNX",
-    class: "floor",
-    thinker: true, // template supports enable_thinking like its 4B sibling (TIC render probe 2026-12-13)
-    vendor: "qwen",
+    bench_id: "qwen35-4b-think",
+    hf_id: "onnx-community/Qwen3.5-4B-ONNX",
+    batch: 2,
+    thinking: "on",
+    arms: ["N", "R"],
     dialect: "qwen35_xml",
     def_shape: "openai_wrapper",
-    enabled: false, // batch-3 closed GREEN (run 1797205807998) — batch-of-2 discipline
-    template_kwargs: { enable_thinking: true },
-    gen_overrides: { temperature: 0.6, top_p: 0.95, top_k: 20, do_sample: true }, // vendor generation_config.json verbatim
-  },
-  {
-    id: "onnx-community/functiongemma-270m-it-ONNX",
-    class: "floor",
-    thinker: false, // zero think refs in template (TIC render probe 2026-12-13)
-    vendor: "functiongemma",
-    dialect: "functiongemma_call",
-    def_shape: "openai_wrapper",
-    enabled: false, // batch-3 closed GREEN — batch-of-2 discipline
-    gen_overrides: { top_p: 0.95, top_k: 64, do_sample: true }, // vendor generation_config.json verbatim — NO temperature key exists, never invented
-  },
-  {
-    id: "onnx-community/granite-4.0-h-micro-ONNX",
-    class: "speed",
-    thinker: false, // template has zero think refs — no thinking support (TIC render probe 2026-12-13)
-    vendor: "granite",
-    dialect: "hermes_json",
-    def_shape: "openai_wrapper",
-    enabled: false, // batch-2 closed GREEN (run 1797193647719) — batch-of-2 discipline
-    gen_overrides: {}, // generation_config.json EMPTY — no vendor guidance exists, base config applies
-  },
-  {
-    id: "onnx-community/Nanbeige4.1-3B-ONNX",
-    class: "candidate",
-    thinker: true, // intrinsic — no enable_thinking kwarg exists in the template; thinks or not by training
-    vendor: "nanbeige",
-    dialect: "hermes_json",
-    def_shape: "openai_wrapper",
-    enabled: false, // batch-2 closed GREEN — batch-of-2 discipline
-    gen_overrides: {}, // generation_config.json EMPTY — same matrix convention as granite
-  },
-  {
-    id: "onnx-community/Qwen3.5-4B-ONNX",
-    class: "crown",
-    thinker: true,
-    vendor: "qwen",
-    dialect: "qwen35_xml",
-    def_shape: "openai_wrapper",
-    enabled: false, // batch-1 closed GREEN (runs 1797173920675/1797184673822) — batch-of-2 discipline
     template_kwargs: { enable_thinking: true },
     gen_overrides: { temperature: 0.6, top_p: 0.95, top_k: 20, do_sample: true },
+    class: "crown",
   },
   {
-    id: "onnx-community/gemma-4-E4B-it-ONNX",
+    bench_id: "qwen35-4b-nothink",
+    hf_id: "onnx-community/Qwen3.5-4B-ONNX",
+    batch: 2,
+    thinking: "off",
+    arms: ["N", "R", "C"],
+    dialect: "qwen35_xml",
+    def_shape: "openai_wrapper",
+    template_kwargs: { enable_thinking: false },
+    gen_overrides: { temperature: 0.6, top_p: 0.95, top_k: 20, do_sample: true },
     class: "crown",
-    thinker: true,
-    vendor: "gemma",
+  },
+  // ── batch 3 — gemma crown, toggle ──
+  {
+    bench_id: "gemma-4-e4b-think",
+    hf_id: "onnx-community/gemma-4-E4B-it-ONNX",
+    batch: 3,
+    thinking: "on",
+    arms: ["N", "R"],
     dialect: "gemma_tool_call",
     def_shape: "openai_wrapper",
-    enabled: false, // batch-1 closed GREEN — batch-of-2 discipline
     template_kwargs: { enable_thinking: true },
     gen_overrides: { temperature: 1, top_p: 0.95, top_k: 64, do_sample: true },
+    class: "crown",
   },
   {
-    id: "onnx-community/LFM2-1.2B-Tool-ONNX",
-    class: "specialist",
-    thinker: false,
-    vendor: "lfm",
-    dialect: "lfm2_pythonic",
-    def_shape: "bare",
-    enabled: false,
-    gen_overrides: { temperature: 0, do_sample: false },
+    bench_id: "gemma-4-e4b-nothink",
+    hf_id: "onnx-community/gemma-4-E4B-it-ONNX",
+    batch: 3,
+    thinking: "off",
+    arms: ["N", "R", "C"],
+    dialect: "gemma_tool_call",
+    def_shape: "openai_wrapper",
+    template_kwargs: { enable_thinking: false },
+    gen_overrides: { temperature: 1, top_p: 0.95, top_k: 64, do_sample: true },
+    class: "crown",
+  },
+  // ── batch 4 — the missing gemma sibling, toggle ──
+  {
+    bench_id: "gemma-4-e2b-think",
+    hf_id: "onnx-community/gemma-4-E2B-it-ONNX",
+    batch: 4,
+    thinking: "on",
+    arms: ["N", "R"],
+    dialect: "gemma_tool_call",
+    def_shape: "openai_wrapper",
+    template_kwargs: { enable_thinking: true },
+    gen_overrides: { temperature: 1, top_p: 0.95, top_k: 64, do_sample: true },
+    class: "candidate",
   },
   {
-    id: "onnx-community/Qwen3.5-2B-ONNX",
-    class: "speed",
-    thinker: true,
-    vendor: "qwen",
+    bench_id: "gemma-4-e2b-nothink",
+    hf_id: "onnx-community/gemma-4-E2B-it-ONNX",
+    batch: 4,
+    thinking: "off",
+    arms: ["N", "R", "C"],
+    dialect: "gemma_tool_call",
+    def_shape: "openai_wrapper",
+    template_kwargs: { enable_thinking: false },
+    gen_overrides: { temperature: 1, top_p: 0.95, top_k: 64, do_sample: true },
+    class: "candidate",
+  },
+  // ── batch 5 — qwen3.5 mid, toggle ──
+  {
+    bench_id: "qwen35-2b-think",
+    hf_id: "onnx-community/Qwen3.5-2B-ONNX",
+    batch: 5,
+    thinking: "on",
+    arms: ["N", "R"],
     dialect: "qwen35_xml",
     def_shape: "openai_wrapper",
-    enabled: false,
     template_kwargs: { enable_thinking: true },
     gen_overrides: { temperature: 0.6, top_p: 0.95, top_k: 20, do_sample: true },
+    class: "speed",
   },
   {
-    id: "onnx-community/granite-4.0-micro-ONNX-web",
-    class: "control",
-    thinker: false,
-    vendor: "granite",
-    dialect: "hermes_json",
+    bench_id: "qwen35-2b-nothink",
+    hf_id: "onnx-community/Qwen3.5-2B-ONNX",
+    batch: 5,
+    thinking: "off",
+    arms: ["N", "R", "C"],
+    dialect: "qwen35_xml",
     def_shape: "openai_wrapper",
-    enabled: false,
-    gen_overrides: {},
+    template_kwargs: { enable_thinking: false },
+    gen_overrides: { temperature: 0.6, top_p: 0.95, top_k: 20, do_sample: true },
+    class: "speed",
+  },
+  // ── batch 6 — qwen3.5 floor, toggle ──
+  {
+    bench_id: "qwen35-0.8b-think",
+    hf_id: "onnx-community/Qwen3.5-0.8B-ONNX",
+    batch: 6,
+    thinking: "on",
+    arms: ["N", "R"],
+    dialect: "qwen35_xml",
+    def_shape: "openai_wrapper",
+    template_kwargs: { enable_thinking: true },
+    gen_overrides: { temperature: 0.6, top_p: 0.95, top_k: 20, do_sample: true },
+    class: "floor",
   },
   {
-    id: "onnx-community/DeepSeek-R1-Distill-Qwen-1.5B-ONNX",
-    class: "baseline",
-    thinker: true,
-    vendor: "deepseek",
+    bench_id: "qwen35-0.8b-nothink",
+    hf_id: "onnx-community/Qwen3.5-0.8B-ONNX",
+    batch: 6,
+    thinking: "off",
+    arms: ["N", "R", "C"],
+    dialect: "qwen35_xml",
+    def_shape: "openai_wrapper",
+    template_kwargs: { enable_thinking: false },
+    gen_overrides: { temperature: 0.6, top_p: 0.95, top_k: 20, do_sample: true },
+    class: "floor",
+  },
+  // ── batch 7 — the 2507 pair re-measurement (cross-body control, v4 arms) ──
+  {
+    bench_id: "qwen3-4b-instruct-2507",
+    hf_id: "onnx-community/Qwen3-4B-Instruct-2507-ONNX",
+    batch: 7,
+    thinking: "never", // zero think refs in template — no thinking exists at all
+    arms: ["N", "R", "C"],
     dialect: "hermes_json",
     def_shape: "openai_wrapper",
-    enabled: false,
-    gen_overrides: {},
+    gen_overrides: { temperature: 0.7, top_p: 0.8, top_k: 20, do_sample: true }, // vendor verbatim — differs from qwen3.5, never normalized
+    class: "experiment",
+  },
+  {
+    bench_id: "qwen3-4b-thinking-2507",
+    hf_id: "onnx-community/Qwen3-4B-Thinking-2507-ONNX",
+    batch: 7,
+    thinking: "intrinsic", // template pre-opens <think> unconditionally — no switch exists
+    arms: ["N", "R", "C"],
+    dialect: "hermes_json",
+    def_shape: "openai_wrapper",
+    gen_overrides: { temperature: 0.6, top_p: 0.95, top_k: 20, do_sample: true },
+    class: "experiment",
+  },
+  // ── batch 8 — fast families re-measurement ──
+  {
+    bench_id: "nanbeige41-3b",
+    hf_id: "onnx-community/Nanbeige4.1-3B-ONNX",
+    batch: 8,
+    thinking: "intrinsic", // no enable_thinking kwarg exists — thinks or not by training
+    arms: ["N", "R", "C"],
+    dialect: "hermes_json",
+    def_shape: "openai_wrapper",
+    gen_overrides: {}, // generation_config.json EMPTY — no vendor guidance, base config applies
+    class: "candidate",
+  },
+  {
+    bench_id: "granite-4h-micro",
+    hf_id: "onnx-community/granite-4.0-h-micro-ONNX",
+    batch: 8,
+    thinking: "never", // zero think refs in template
+    arms: ["N", "R", "C"],
+    dialect: "hermes_json",
+    def_shape: "openai_wrapper",
+    gen_overrides: {}, // generation_config.json EMPTY — same convention
+    class: "speed",
+  },
+  // ── batch 9 — speed-record + the phi investment ──
+  {
+    bench_id: "llama-32-3b",
+    hf_id: "onnx-community/Llama-3.2-3B-Instruct-ONNX",
+    batch: 9,
+    thinking: "never", // zero think refs in template
+    arms: ["N", "R", "C"],
+    dialect: "llama_json",
+    def_shape: "openai_wrapper",
+    gen_overrides: { temperature: 0.6, top_p: 0.9, do_sample: true }, // vendor verbatim — no top_k exists vendor-side
+    class: "speed",
+  },
+  {
+    bench_id: "phi-4-mini",
+    hf_id: "onnx-community/Phi-4-mini-instruct-web-q4f16",
+    batch: 9,
+    thinking: "never", // zero think refs in template
+    arms: ["N", "R", "C"],
+    dialect: "phi_functools",
+    def_shape: "phi_flat", // tools inject as a JSON string inside the system message — template ignores the tools kwarg entirely (render-probe verified 2026-12-15)
+    gen_overrides: {}, // generation_config.json carries zero sampling guidance — base config applies
+    class: "candidate",
+  },
+  // ── batch 10 — floor pair ──
+  {
+    bench_id: "qwen25-15b",
+    hf_id: "onnx-community/Qwen2.5-1.5B-Instruct",
+    batch: 10,
+    thinking: "never", // pre-reasoning generation — no thinking machinery exists
+    arms: ["N", "R", "C"],
+    dialect: "hermes_json",
+    def_shape: "openai_wrapper",
+    gen_overrides: { repetition_penalty: 1.1, temperature: 0.7, top_p: 0.8, top_k: 20, do_sample: true }, // vendor verbatim — repetition_penalty is part of the vendor contract
+    class: "candidate",
+  },
+  {
+    bench_id: "functiongemma-270m",
+    hf_id: "onnx-community/functiongemma-270m-it-ONNX",
+    batch: 10,
+    thinking: "never",
+    arms: ["N", "R", "C"],
+    dialect: "functiongemma_call",
+    def_shape: "openai_wrapper",
+    gen_overrides: { top_p: 0.95, top_k: 64, do_sample: true }, // vendor verbatim — NO temperature key exists, never invented
+    class: "floor",
   },
 ];
-
-/**
- * THE PROBE — the job the engine will actually do, in miniature.
- * Italian user request (production reality), tiny tool catalog, then the
- * model must think and emit ONE tool call as JSON. Mechanically verifiable:
- * JSON parses, tool in catalog, args shape correct — plus thinking
- * separation, tok/s, fabrication evidence. Shown to the user 2026-12-12.
- */
-export const PROBE_SYSTEM = `Sei un assistente aziendale. Hai a disposizione SOLO questi strumenti:
-- search_customers(query: string): cerca clienti per nome o partita IVA
-- get_customer(id: string): recupera un cliente per id
-- search_users(email: string): cerca utenti per email
-Quando hai deciso, rispondi con UNA chiamata tool in JSON: {"tool": "<nome>", "args": {...}}`;
-export const PROBE_USER = `Mi trovi il cliente Rossi?`;

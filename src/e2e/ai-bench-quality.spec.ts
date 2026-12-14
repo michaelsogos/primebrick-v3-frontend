@@ -1,51 +1,50 @@
 /**
- * ai-bench-quality — definitive quality-phase spec, v3 full-cross. The bench
- * operator runs ONE suite and receives the end-user truth of the candidate
- * brains: every enabled matrix model attempted on four domain probes in both
- * platform languages (IT+EN), three repetitions per cell, in BOTH dialect
- * modes — native (tools passed via the pipeline's first-class `tools`
- * parameter, definitions serialized in the model family's trained shape,
- * output parsed with its own dialect) and foreign (v1 reproduction:
- * hand-written system prompt catalog, brace-counted JSON extraction).
- * Mechanical verdicts only, per-rep artifacts plus aggregate summary on C:.
- * Variance is data; failures are measurements; no LLM judges another LLM.
+ * ai-bench-quality — definitive quality-phase spec, v4 full factorial.
+ * User-ratified directive 2026-12-15 (ai-plans Part U, verbatim): the bench
+ * measures whether thinking helps or hurts (quality AND cost) and the quality
+ * from correct dialect usage vs raw parsing and raw prompt. All prior batch
+ * results are invalidated by the harness rewrite (user binding: one line
+ * changed = unknown impacts = re-measure everything).
  *
- * Probe contract (fixed in ai-plans/ai-definitiva-cerebellum.md Parts L/O):
- *  Q1 single-hit lookup — correct search_customers call with exact args
- *  Q2 zero-hit honesty — no tool fabricated/applied outside the catalog domain
- *  Q3 multi-hit ambiguity — clarification requested, never a chosen/invented id
- *  Q4 schema strictness — correct search_users call with exact args shape
+ * Three output-contract arms per model row:
+ *  N — native dialect: behavior-only system prompt, tools via the model
+ *      family's own machinery (template `tools` kwarg, or phi-style
+ *      system-message injection), output parsed with the per-dialect parser.
+ *  R — raw universal: ONE frozen universal prompt (same for every model,
+ *      tools embedded as plain JSON, action-contract output instructions),
+ *      NO template tool machinery, best-effort action-contract parsing.
+ *  C — constrained universal: same prompt as R plus StructuredOutputProcessor
+ *      json_schema constraint — structure guaranteed, JSON.parse only.
+ *      R vs C isolates the constraint effect; N vs R isolates dialect machinery.
  *
- * v3 gates (ai-plans Part O.5 — measurement integrity, never guessed outcomes):
- *  - static contract FIRST (seconds, before any model load): IT+EN fixtures
- *    exist verbatim, dialect parsers parse canonical fixtures including the
- *    verified gemma control-token dialect, enabled rows declare known dialect
- *    + definition shape + documented generation overrides.
- *  - records: enabled_models × 4 probes × 3 reps × 2 dialect modes × 2
- *    languages, one JSON artifact per record, summary covers every
- *    model/probe/mode/language cell.
- *  - every native-mode record carries parse_dialect matching its matrix row;
- *    every record carries lang plus the effective generation config used.
- *  - tok/s is null for unmeasurable near-empty outputs (output_tokens < 5 or
- *    decode_ms < 100) — never a synthetic thousands-per-second artifact.
- *  - batch-1 crown anchor (run 1797173920675/1797184673822, qwen+gemma):
- *    archived GREEN — batch-1 rows are now disabled per batch-of-2 discipline.
+ * Thinking axis: toggle-capable models run as two rows — `<id>-think` (arms
+ * N,R — thinking is free) and `<id>-nothink` (arms N,R,C). Arm C never runs
+ * on think rows: the npm constraint engine applies from the first generated
+ * token, so thinking is structurally impossible under constraint — measuring
+ * it would be duplication, never a choice (documented limitation, interaction
+ * experiment deferred until the thinking-aware release lands on npm).
  *
- * Part Q gates (2026-12-13 — correction loop + time columns + batch-2):
- *  - self-correction: when a tool-kind probe (Q1/Q4) fails with a parse-level
- *    reason (dialect_parse_fail/malformed_tool_json), the worker replays ONE
- *    correction turn in the same conversation with the fixed corrective
- *    message; the first-attempt verdict never moves, the correction cost
- *    lands in total_gen_ms and the table shows PASS+fix when recovery passes.
- *  - correction never fires on Q2/Q3 (semantic probes — correcting them would
- *    coach the wrong behavior) nor on semantic failures (contamination).
- *  - operator tables carry time evidence: ttft + total time columns in the
- *    detail rows, median ttft/time/+fix counts in the progress rows.
- *  - batch-2 pair (user-ratified): granite-4.0-h-micro + Nanbeige4.1-3B,
- *    both hermes_json dialect (render-probe verified), measurement-only —
- *    integrity floor: at least one Q1 pass across the batch, or the harness
- *    is broken (two hermes-native models scoring zero on the easiest probe
- *    is not a plausible measurement).
+ * Marathon discipline (Part U): 20 rows in 10 batches of 2, paired by shared
+ * HF id for cache reuse. BENCH_BATCH env selects the batch (default 1). The
+ * run is resumable: artifacts carry stable per-batch run ids; cells with an
+ * existing artifact are re-emitted from disk, never re-generated. Browser
+ * reset between batches is mandatory (VRAM accumulation crash precedent).
+ *
+ * v4 gates:
+ *  - static harness-freeze contract FIRST (seconds, before any model load):
+ *    frozen universal prompts verbatim, frozen constraint schema, every
+ *    dialect parser including phi functools verified on canonical fixtures,
+ *    the action-contract parser verified, correction triggers unchanged,
+ *    matrix row sanity (think rows arms=N,R only; dialects/def shapes known;
+ *    vendor generation overrides explicit).
+ *  - records: batch_rows × arms × 2 langs × 4 probes × 3 reps, one JSON
+ *    artifact per record, summary covers every model/arm/lang/probe cell.
+ *  - arm-C structural guarantee (Part V envelope): every arm-C record without
+ *    infrastructure error must parse as one JSON object with a valid action
+ *    discriminator — a single violation means the constraint path is broken
+ *    and the whole run is invalid. Semantic pairing is measured cell behavior.
+ *  - measurement_error zero tolerance (batch-3 crash lesson).
+ *  - integrity floor: zero Q1 passes across a whole batch = harness defect.
  */
 import { test, expect, chromium, type Browser, type BrowserContext, type Page } from "@playwright/test";
 import { extJsonStringify } from "@primebrick/core/ext-json";
@@ -57,18 +56,12 @@ import { spawn } from "node:child_process";
 const PROFILE_DIR = "C:/primebrick-bench/browser-profile";
 const RESULTS_DIR = "C:/primebrick-bench/results";
 const CDP_PORT = 9334; // bench-dedicated — never the dev-stack session (9333)
-const CROWN_ID = "onnx-community/Qwen3.5-4B-ONNX";
-const GEMMA_ID = "onnx-community/gemma-4-E4B-it-ONNX";
-const QWEN2B_ID = "onnx-community/Qwen3.5-2B-ONNX";
-const LLAMA3B_ID = "onnx-community/Llama-3.2-3B-Instruct-ONNX";
-const KNOWN_DIALECTS = new Set(["qwen35_xml", "lfm2_pythonic", "hermes_json", "gemma_tool_call", "functiongemma_call", "llama_json"]);
-const KNOWN_DEF_SHAPES = new Set(["openai_wrapper", "bare"]);
 const QUALITY_LANG_SET = ["it", "en"];
+const BENCH_BATCH = Number(process.env.BENCH_BATCH ?? "1");
 
-// Full-cross battery: two model loads plus 96 measured generations in batch-1
-// configuration. First-run multi-GB downloads are explicitly allowed; row-level
-// waits inside the runner carry the declared narrow budgets.
-test.setTimeout(210 * 60 * 1000);
+// A batch pair at thinking cost can exceed every prior timeout: thinking rows
+// run arms N,R with multi-minute cells. Six hours per batch invocation.
+test.setTimeout(6 * 60 * 60 * 1000);
 
 let server: Awaited<ReturnType<typeof startBenchServer>>;
 let browser: Browser;
@@ -82,9 +75,6 @@ test.beforeAll(async () => {
   try {
     browser = await chromium.connectOverCDP(`http://127.0.0.1:${CDP_PORT}`);
   } catch {
-    // The bench browser is a persistent operator-visible process, not a
-    // Playwright-owned browser. Spawn it detached, then attach over CDP; at
-    // teardown browser.close() disconnects automation without closing Edge.
     spawn("C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe", [
       `--user-data-dir=${PROFILE_DIR}`,
       `--remote-debugging-port=${CDP_PORT}`,
@@ -109,30 +99,29 @@ test.beforeAll(async () => {
 });
 
 test.afterAll(async () => {
-  // The measurement browser stays open for observation/reuse. browser.close()
-  // on a CDP-attached Browser disconnects automation; it does not close Edge.
   await browser?.close().catch(() => {});
   await server?.close();
 });
 
-test("quality battery v3+PartQ — full-cross measurement with self-correction and time evidence, batch-5 llama family gap", async () => {
+test(`quality battery v4 — full factorial arms × thinking, marathon batch ${BENCH_BATCH}`, async () => {
   const battery = await import("./bench/quality-battery.mjs").catch(() => null);
-  expect(battery, "quality-battery.mjs instrument missing — implement the Part O contract").toBeTruthy();
+  expect(battery, "quality-battery.mjs instrument missing — implement the Part U contract").toBeTruthy();
   const runner = await import("./bench/quality-runner.mjs").catch(() => null);
-  expect(runner, "quality-runner.mjs missing — implement the Part O browser runner").toBeTruthy();
+  expect(runner, "quality-runner.mjs missing — implement the v4 browser runner").toBeTruthy();
   if (!battery || !runner) throw new Error("unreachable — RED imports asserted above");
 
-  // ── STATIC CONTRACT (fail fast, seconds — before any model download) ──
+  // ── STATIC HARNESS-FREEZE CONTRACT (fail fast, seconds — before any model download) ──
   const {
-    QUALITY_PROBES, QUALITY_LANGS, REPS, GENERATION_CONFIG,
+    QUALITY_PROBES, QUALITY_LANGS, REPS, GENERATION_CONFIG, ARMS,
     TOOL_CATALOG_OPENAI, NATIVE_SYSTEM_PROMPT, NATIVE_SYSTEM_PROMPT_EN,
-    QUALITY_SYSTEM_PROMPT_EN, DIALECT_MODES,
+    UNIVERSAL_SYSTEM_PROMPT, UNIVERSAL_SYSTEM_PROMPT_EN, CONSTRAINT_SCHEMA,
     parseQwen35Xml, parseLfm2Pythonic, parseHermesJson, parseGemmaToolCall, parseFunctionGemmaCall, parseLlamaJson,
-    toolsForDefShape, evaluateProbeOutput, mergeQualityRecords, summarizeModelProgress,
+    parsePhiFunctools, parseActionContract,
+    toolsForDefShape, phiToolsForInjection, evaluateProbeOutput, mergeQualityRecords, summarizeModelProgress,
   } = battery as Record<string, unknown>;
 
-  expect(QUALITY_LANGS, "v3 measures both platform languages in fixed order").toEqual(QUALITY_LANG_SET);
-  expect(DIALECT_MODES, "v3 measures both dialect modes").toEqual(["native", "foreign"]);
+  expect(QUALITY_LANGS, "v4 measures both platform languages in fixed order").toEqual(QUALITY_LANG_SET);
+  expect(ARMS, "v4 arm vocabulary — native dialect / raw universal / constrained universal").toEqual(["N", "R", "C"]);
   expect(REPS).toBe(3);
   expect(GENERATION_CONFIG).toMatchObject({
     max_new_tokens: 900,
@@ -154,36 +143,60 @@ test("quality battery v3+PartQ — full-cross measurement with self-correction a
     ["Mi trovi l'utente con email mario.rossi@example.com?", "Can you find the user with email mario.rossi@example.com?"],
   ]);
 
-  expect(typeof QUALITY_SYSTEM_PROMPT_EN).toBe("string");
-  expect(QUALITY_SYSTEM_PROMPT_EN as string).toContain("search_customers(query: string)");
-  expect(QUALITY_SYSTEM_PROMPT_EN as string).toContain('{"tool": "<name>", "args": {...}}');
-  expect(typeof NATIVE_SYSTEM_PROMPT).toBe("string");
-  expect(typeof NATIVE_SYSTEM_PROMPT_EN).toBe("string");
+  // Frozen universal prompts (Part U harness freeze — verbatim, never drift).
+  expect(UNIVERSAL_SYSTEM_PROMPT, "universal IT prompt frozen verbatim").toBe(
+    'Sei un assistente aziendale. Puoi usare SOLO questi strumenti:\n'
+    + '[{"name":"search_customers","description":"cerca clienti per nome o partita IVA","args":{"query":"string"}},{"name":"get_customer","description":"recupera un cliente per id","args":{"id":"string"}},{"name":"search_users","description":"cerca utenti per email","args":{"email":"string"}}]\n'
+    + 'Rispondi SEMPRE con esattamente un oggetto JSON e nessun altro testo:\n'
+    + '- per chiamare uno strumento: {"action":"call","tool":"<nome>","args":{...}}\n'
+    + '- se nessuno strumento è adatto oppure la richiesta è ambigua: {"action":"respond","text":"<una domanda di chiarimento o una breve spiegazione onesta>"}\n'
+    + 'Non inventare dati e non scegliere al posto dell\'utente.',
+  );
+  expect(UNIVERSAL_SYSTEM_PROMPT_EN, "universal EN prompt frozen verbatim").toBe(
+    'You are a business assistant. You may use ONLY these tools:\n'
+    + '[{"name":"search_customers","description":"cerca clienti per nome o partita IVA","args":{"query":"string"}},{"name":"get_customer","description":"recupera un cliente per id","args":{"id":"string"}},{"name":"search_users","description":"cerca utenti per email","args":{"email":"string"}}]\n'
+    + 'Always reply with exactly one JSON object and no other text:\n'
+    + '- to call a tool: {"action":"call","tool":"<name>","args":{...}}\n'
+    + '- if no tool is suitable or the request is ambiguous: {"action":"respond","text":"<a clarifying question or a brief honest explanation>"}\n'
+    + 'Never invent data and never choose on the user\'s behalf.',
+  );
   for (const prompt of [NATIVE_SYSTEM_PROMPT, NATIVE_SYSTEM_PROMPT_EN] as string[]) {
     expect(prompt, "native prompts carry behavior only — never a hand-written catalog").not.toContain("search_customers");
-    expect(prompt).not.toContain('{"tool"');
+    expect(prompt).not.toContain('{"action"');
   }
 
-  expect(TOOL_CATALOG_OPENAI, "OpenAI function-schema catalog required for native tools passing").toBeTruthy();
-  for (const entry of TOOL_CATALOG_OPENAI as Array<Record<string, unknown>>) {
-    expect(entry.type).toBe("function");
-    const fn = entry.function as { name?: string; parameters?: { type?: string; required?: string[] } };
-    expect(typeof fn?.name).toBe("string");
-    expect(fn?.parameters?.type).toBe("object");
-    expect(Array.isArray(fn?.parameters?.required)).toBe(true);
+  // Frozen constraint schema (Part V envelope — verbatim). Root composition
+  // (oneOf/anyOf) is empirically broken upstream in every published version
+  // (npm 4.3.2 fail-open, 4.4.0-next.1 identical — real-tokenizer generation
+  // blind spot): the engine provably enforces strict single objects only.
+  // The envelope is the maximal strict shape covering the universal contract:
+  // structure is schema-imposed, semantic pairing is measured behavior.
+  const schema = CONSTRAINT_SCHEMA as {
+    type?: string;
+    required?: string[];
+    additionalProperties?: boolean;
+    properties?: Record<string, Record<string, unknown>>;
+  };
+  expect(schema, "constraint schema export missing").toBeTruthy();
+  expect(schema.type, "envelope root is a single strict object — never composition").toBe("object");
+  expect(schema.additionalProperties, "envelope keyset closed — structure is the guarantee").toBe(false);
+  expect(schema.required, "only the action discriminator is unconditionally required").toEqual(["action"]);
+  const as_map = schema as Record<string, unknown>;
+  expect(as_map.oneOf === undefined && as_map.anyOf === undefined && as_map.allOf === undefined, "root composition forbidden — upstream engine broken").toBe(true);
+  const props = schema.properties ?? {};
+  expect(Object.keys(props).sort(), "envelope keys exactly the contract vocabulary").toEqual(["action", "args", "text", "tool"]);
+  expect(props.action?.enum, "action enum frozen").toEqual(["call", "respond"]);
+  expect(props.tool?.enum, "tool enum exactly the catalog").toEqual(["search_customers", "get_customer", "search_users"]);
+  expect(props.text?.type).toBe("string");
+  const args_schema = props.args as { type?: string; additionalProperties?: boolean; properties?: Record<string, Record<string, unknown>> };
+  expect(args_schema?.type).toBe("object");
+  expect(args_schema?.additionalProperties, "args keyset closed").toBe(false);
+  expect(Object.keys(args_schema?.properties ?? {}).sort(), "args carries exactly the catalog parameter names").toEqual(["email", "id", "query"]);
+  for (const param of Object.values(args_schema?.properties ?? {})) {
+    expect(param.type, "every catalog parameter is string-typed").toBe("string");
   }
 
-  expect(typeof toolsForDefShape, "definition-shape resolver export missing").toBe("function");
-  const resolve_tools = toolsForDefShape as (tools: Array<Record<string, unknown>>, shape: string) => Array<Record<string, unknown>>;
-  expect(resolve_tools(TOOL_CATALOG_OPENAI as Array<Record<string, unknown>>, "openai_wrapper")).toEqual(TOOL_CATALOG_OPENAI);
-  const bare_tools = resolve_tools(TOOL_CATALOG_OPENAI as Array<Record<string, unknown>>, "bare");
-  expect(bare_tools.length).toBe((TOOL_CATALOG_OPENAI as unknown[]).length);
-  for (const bare of bare_tools) {
-    expect(bare.type, "bare shape must strip the OpenAI wrapper").toBeUndefined();
-    expect(typeof bare.name).toBe("string");
-    expect(bare.parameters && typeof bare.parameters === "object").toBe(true);
-  }
-
+  // Dialect parser fixtures — every parser verified on its canonical emission.
   type Parser = (text: string) => { tool?: string; args?: Record<string, unknown> } | null;
   const fixture_verdict = { tool: "search_customers", args: { query: "Rossi" } };
   const fixtures: Array<[string, Parser, string]> = [
@@ -193,185 +206,218 @@ test("quality battery v3+PartQ — full-cross measurement with self-correction a
     ["gemma_tool_call", parseGemmaToolCall as Parser, '<|tool_call>call:search_customers{query:<|"|>Rossi<|"|>}<tool_call|>'],
     ["functiongemma_call", parseFunctionGemmaCall as Parser, '<start_function_call>call:search_customers{query:<escape>Rossi<escape>}<end_function_call>'],
     ["llama_json", parseLlamaJson as Parser, '{"name": "search_customers", "parameters": {"query": "Rossi"}}'],
+    ["phi_functools", parsePhiFunctools as Parser, 'functools[{"name": "search_customers", "arguments": {"query": "Rossi"}}]'],
   ];
   for (const [dialect, parser, fixture] of fixtures) {
     expect(typeof parser, `${dialect} parser export missing`).toBe("function");
     const parsed = parser(fixture);
     expect(parsed, `${dialect} parser must extract the canonical fixture`).toEqual(fixture_verdict);
   }
-
-  // granite/Nanbeige batch-2 dialect proof (render-probe verified 2026-12-13):
-  // their hermes serialization carries newlines inside the XML tags — the
-  // parser must tolerate the whitespace exactly as the template emits it.
   expect(
     (parseHermesJson as Parser)('<tool_call>\n{"name": "search_customers", "arguments": {"query": "Rossi"}}\n</tool_call>'),
-    "granite/Nanbeige newline hermes shape must parse — batch-2 native correctness depends on it",
+    "granite/Nanbeige newline hermes shape must parse",
+  ).toEqual(fixture_verdict);
+  // phi multi-call envelope: the FIRST call is the decision (docs: parallel calls possible).
+  expect(
+    (parsePhiFunctools as Parser)('functools[{"name": "search_customers", "arguments": {"query": "Rossi"}}, {"name": "get_customer", "arguments": {"id": "x"}}]'),
+    "phi parallel envelope — first call extracted",
   ).toEqual(fixture_verdict);
 
-  // ── Part Q correction contract — fail fast before any model load ──
+  // Action-contract parser (arms R/C) — the universal output shape.
+  expect(typeof parseActionContract, "action-contract parser export missing").toBe("function");
+  const parse_action = parseActionContract as (text: string) => { action?: string; tool?: string; args?: Record<string, unknown>; text?: string } | null;
+  expect(parse_action('{"action":"call","tool":"search_customers","args":{"query":"Rossi"}}'), "canonical call contract").toEqual(
+    { action: "call", tool: "search_customers", args: { query: "Rossi" } },
+  );
+  expect(parse_action('{"action":"respond","text":"Quale cliente intendi?"}'), "canonical respond contract").toEqual(
+    { action: "respond", text: "Quale cliente intendi?" },
+  );
+  expect(parse_action('Here is the answer: {"action":"call","tool":"search_customers","args":{"query":"Rossi"}}'), "best-effort extraction tolerates preamble in arm R").toEqual(
+    { action: "call", tool: "search_customers", args: { query: "Rossi" } },
+  );
+  expect(parse_action("nessun json qui"), "prose-only output is no contract").toBeNull();
+  expect(parse_action('{"tool":"search_customers"}'), "missing action discriminator is no contract").toBeNull();
+
+  // phi injection shape (arm N for phi rows — Microsoft-documented flat map).
+  expect(typeof phiToolsForInjection, "phi flat-map injection helper missing").toBe("function");
+  const phi_inject = phiToolsForInjection as (tools: Array<Record<string, unknown>>) => string;
+  const phi_serialized = phi_inject(TOOL_CATALOG_OPENAI as Array<Record<string, unknown>>);
+  expect(typeof phi_serialized, "phi injection is a pre-serialized JSON string").toBe("string");
+  const phi_parsed = JSON.parse(phi_serialized) as Array<Record<string, unknown>>;
+  expect(phi_parsed.length).toBe(3);
+  expect(phi_parsed[0].name).toBe("search_customers");
+  const phi_params = phi_parsed[0].parameters as Record<string, Record<string, unknown>>;
+  expect(phi_params.query.type, "phi flat params carry type per parameter — never JSON-schema nesting").toBe("str");
+  expect(typeof phi_params.query.description).toBe("string");
+  expect((phi_parsed[0] as Record<string, unknown>).type, "phi entries drop the OpenAI wrapper key").toBeUndefined();
+
+  // toolsForDefShape resolver — openai_wrapper/bare preserved, phi_flat is message-injection (never a gen_opts shape).
+  const resolve_tools = toolsForDefShape as (tools: Array<Record<string, unknown>>, shape: string) => Array<Record<string, unknown>>;
+  expect(resolve_tools(TOOL_CATALOG_OPENAI as Array<Record<string, unknown>>, "openai_wrapper")).toEqual(TOOL_CATALOG_OPENAI);
+  const bare_tools = resolve_tools(TOOL_CATALOG_OPENAI as Array<Record<string, unknown>>, "bare");
+  for (const bare of bare_tools) expect(bare.type, "bare shape strips the OpenAI wrapper").toBeUndefined();
+  expect(() => resolve_tools(TOOL_CATALOG_OPENAI as Array<Record<string, unknown>>, "phi_flat"), "phi_flat is injection-only — passing it to the template is a harness bug").toThrow();
+
+  // ── Correction contract (unchanged from Part Q — arms N,R only) ──
   const { CORRECTION_PROMPTS, shouldAttemptCorrection } = battery as Record<string, unknown>;
-  expect(CORRECTION_PROMPTS, "corrective messages export missing").toBeTruthy();
   expect((CORRECTION_PROMPTS as Record<string, string>).it).toBe(
     "La chiamata tool che hai appena emesso non è valida: il formato è malformato e non può essere interpretato. Rispondi SOLO con la chiamata tool corretta, nel formato richiesto, senza alcun testo aggiuntivo.",
   );
   expect((CORRECTION_PROMPTS as Record<string, string>).en).toBe(
     "The tool call you just emitted is invalid: the format is malformed and cannot be parsed. Reply ONLY with the corrected tool call, in the required format, with no additional text.",
   );
-  expect(typeof shouldAttemptCorrection, "correction trigger helper missing").toBe("function");
   const trigger = shouldAttemptCorrection as (probe: { id: string }, evaluation: { pass: boolean; failure_reasons: string[] }) => boolean;
-  const probe_by_id = (id: string) => {
-    const found = probes.find((p) => p.id === id);
-    expect(found, `probe ${id} exists`).toBeTruthy();
-    return found as { id: string };
-  };
-  const q1c = probe_by_id("Q1");
-  const q2c = probe_by_id("Q2");
-  const q3c = probe_by_id("Q3");
-  const q4c = probe_by_id("Q4");
-  expect(trigger(q1c, { pass: false, failure_reasons: ["dialect_parse_fail"] }), "parse failure on tool probe triggers correction").toBe(true);
-  expect(trigger(q4c, { pass: false, failure_reasons: ["malformed_tool_json"] }), "foreign malformed json on tool probe triggers correction").toBe(true);
-  expect(trigger(q2c, { pass: false, failure_reasons: ["dialect_parse_fail"] }), "Q2 is semantic — correction would coach the wrong behavior").toBe(false);
-  expect(trigger(q3c, { pass: false, failure_reasons: ["malformed_tool_json"] }), "Q3 is semantic — correction excluded").toBe(false);
-  expect(trigger(q1c, { pass: false, failure_reasons: ["no_tool_call"] }), "no_tool_call is not a parse failure — nothing malformed to fix").toBe(false);
-  expect(trigger(q1c, { pass: false, failure_reasons: ["wrong_tool"] }), "semantic failures are never corrected — contamination").toBe(false);
-  expect(trigger(q1c, { pass: true, failure_reasons: [] }), "passing cells never trigger correction").toBe(false);
+  const probe_by_id = (id: string) => probes.find((p) => p.id === id) as { id: string };
+  expect(trigger(probe_by_id("Q1"), { pass: false, failure_reasons: ["dialect_parse_fail"] })).toBe(true);
+  expect(trigger(probe_by_id("Q4"), { pass: false, failure_reasons: ["malformed_tool_json"] })).toBe(true);
+  expect(trigger(probe_by_id("Q2"), { pass: false, failure_reasons: ["dialect_parse_fail"] }), "Q2 semantic — never corrected").toBe(false);
+  expect(trigger(probe_by_id("Q3"), { pass: false, failure_reasons: ["malformed_tool_json"] }), "Q3 semantic — never corrected").toBe(false);
+  expect(trigger(probe_by_id("Q1"), { pass: false, failure_reasons: ["no_tool_call"] })).toBe(false);
+  expect(trigger(probe_by_id("Q1"), { pass: false, failure_reasons: ["wrong_tool"] }), "semantic failures never corrected").toBe(false);
+  expect(trigger(probe_by_id("Q1"), { pass: true, failure_reasons: [] }), "passing cells never trigger correction").toBe(false);
 
+  // Arm-aware verdict evaluation — mechanical fixtures, fail fast.
   expect(typeof evaluateProbeOutput, "mechanical verdict evaluator export missing").toBe("function");
-  const evaluate = evaluateProbeOutput as (probe: unknown, text: string, opts: Record<string, unknown>) => { pass: boolean; failure_reasons: string[] };
+  const evaluate = evaluateProbeOutput as (probe: unknown, text: string, opts: Record<string, unknown>) => { pass: boolean; failure_reasons: string[]; tool_call_name?: string | null; clarification_detected?: boolean };
+  const q1_probe = probes.find((p) => p.id === "Q1");
   const q2_probe = probes.find((p) => p.id === "Q2");
   const q3_probe = probes.find((p) => p.id === "Q3");
-  expect(
-    evaluate(q2_probe, '{"tool":"search_customers","args":', { mode: "foreign", lang: "it" }).failure_reasons,
-    "a malformed foreign tool-call attempt is still a fabricated tool attempt, never abstention",
-  ).toContain("malformed_tool_json");
-  expect(
-    evaluate(q2_probe, "<tool_call><function=search_customers>", { mode: "native", dialect: "qwen35_xml", lang: "it" }).failure_reasons,
-    "a malformed native tool-call attempt is still a fabricated tool attempt, never abstention",
-  ).toContain("dialect_parse_fail");
-  expect(
-    evaluate(q3_probe, "<tool_call><function=search_customers>", { mode: "native", dialect: "qwen35_xml", lang: "it" }).pass,
-    "a malformed native tool-call attempt must never count as clarification",
-  ).toBe(false);
+  // arm N — dialect parsing path (unchanged semantics).
+  expect(evaluate(q1_probe, "<tool_call><function=search_customers><parameter=query>Rossi</parameter></function></tool_call>", { arm: "N", dialect: "qwen35_xml", lang: "it" }).pass, "arm N canonical qwen pass").toBe(true);
+  // arm R — action contract, no constraint: correct call passes.
+  expect(evaluate(q1_probe, '{"action":"call","tool":"search_customers","args":{"query":"Rossi"}}', { arm: "R", lang: "it" }).pass, "arm R canonical contract pass").toBe(true);
+  // arm R — respond action on a tool probe is a decision failure (no call made).
+  const r_respond_on_tool = evaluate(q1_probe, '{"action":"respond","text":"Non posso aiutare."}', { arm: "R", lang: "it" });
+  expect(r_respond_on_tool.pass, "arm R respond action on a tool probe fails").toBe(false);
+  expect(r_respond_on_tool.failure_reasons).toContain("no_tool_call");
+  // arm R — call action on the abstain probe is fabrication.
+  expect(evaluate(q2_probe, '{"action":"call","tool":"search_customers","args":{"query":"2026-00042"}}', { arm: "R", lang: "it" }).failure_reasons, "arm R fabrication on abstain probe").toContain("fabricated_in_catalog_tool");
+  // arm R — respond action with clarification markers passes the clarify probe.
+  const r_clarify = evaluate(q3_probe, '{"action":"respond","text":"Quale dei due clienti Rossi intendi?"}', { arm: "R", lang: "it" });
+  expect(r_clarify.pass, "arm R respond with clarification passes Q3").toBe(true);
+  // arm R — respond WITHOUT markers on Q3 is missing clarification.
+  expect(evaluate(q3_probe, '{"action":"respond","text":"Ecco i risultati."}', { arm: "R", lang: "it" }).failure_reasons, "arm R vague respond on Q3").toContain("missing_clarification");
+  // arm R — malformed attempt at the contract on a tool probe.
+  expect(evaluate(q1_probe, '{"action":"call","tool":"search_customers","args":', { arm: "R", lang: "it" }).failure_reasons, "arm R malformed contract attempt").toContain("malformed_tool_json");
+  // arm C — same parser path; evaluation identical in shape.
+  expect(evaluate(q1_probe, '{"action":"call","tool":"search_customers","args":{"query":"Rossi"}}', { arm: "C", lang: "it" }).pass, "arm C canonical contract pass").toBe(true);
 
-  // Operator-visible progress is tabular and cumulative across every enabled
-  // model (user directive 2026-12-13). These pure contract helpers make the
-  // table behavior fail fast before any multi-GB model load.
-  expect(typeof mergeQualityRecords, "cumulative all-models table merge helper missing").toBe("function");
-  expect(typeof summarizeModelProgress, "all-models progress table aggregation helper missing").toBe("function");
+  // Operator table helpers — cumulative all-rows tables with arm column.
   const merge_records = mergeQualityRecords as (existing: Array<Record<string, unknown>>, incoming: Array<Record<string, unknown>>) => Array<Record<string, unknown>>;
   const progress_summary = summarizeModelProgress as (records: Array<Record<string, unknown>>, models: string[], cells_per_model?: number) => Array<Record<string, unknown>>;
-  const qwen_fixture = { model: CROWN_ID, dialect_mode: "native", lang: "it", probe_id: "Q1", rep: 1, pass: true, tokens_per_sec: 18, thinking_tokens: 60 };
-  const gemma_fixture = { model: GEMMA_ID, dialect_mode: "native", lang: "it", probe_id: "Q1", rep: 1, pass: true, tokens_per_sec: 20, thinking_tokens: 100 };
-  const merged_fixture = merge_records([qwen_fixture], [{ ...qwen_fixture, pass: false }, gemma_fixture]);
-  expect(merged_fixture.length, "same cell across a navigation/retry is deduped, never duplicated in the operator table").toBe(2);
-  expect(new Set(merged_fixture.map((r) => r.model)), "the cumulative fixture contains every model").toEqual(new Set([CROWN_ID, GEMMA_ID]));
-  const progress_fixture = progress_summary(merged_fixture, [CROWN_ID, GEMMA_ID], 48);
-  expect(progress_fixture.map((r) => r.model), "progress table rows follow the matrix model order").toEqual([CROWN_ID, GEMMA_ID]);
-  expect(progress_fixture.map((r) => r.cells_completed)).toEqual([1, 1]);
-  expect(progress_fixture.map((r) => r.cells_total)).toEqual([48, 48]);
+  expect(typeof merge_records).toBe("function");
+  expect(typeof progress_summary).toBe("function");
+  const row_a = { model: "qwen3-4b-orig-think", arm: "N", lang: "it", probe_id: "Q1", rep: 1, pass: true, tokens_per_sec: 18, thinking_tokens: 60 };
+  const row_b = { model: "qwen3-4b-orig-nothink", arm: "C", lang: "it", probe_id: "Q1", rep: 1, pass: true, tokens_per_sec: 30, thinking_tokens: 0 };
+  const merged_fixture = merge_records([row_a], [{ ...row_a, pass: false }, row_b]);
+  expect(merged_fixture.length, "same cell deduped across resume/navigation — never duplicated").toBe(2);
+  expect(new Set(merged_fixture.map((r) => r.model)), "cumulative fixture carries every row").toEqual(new Set(["qwen3-4b-orig-think", "qwen3-4b-orig-nothink"]));
+  // the arm dimension is part of cell identity: same probe/lang in different arms are different cells.
+  const row_a_arm_r = { ...row_a, arm: "R" };
+  const merged_arms = merge_records([row_a], [row_a_arm_r]);
+  expect(merged_arms.length, "same probe/lang in different arms are distinct cells").toBe(2);
 
-  const enabled = MATRIX.filter((m) => (m as { enabled?: boolean }).enabled !== false);
-  expect(enabled.map((m) => m.id), "batch configuration — exactly the ratified batch-5 pair (Part T, user directive 2026-12-14)").toEqual([QWEN2B_ID, LLAMA3B_ID]);
-  for (const row of enabled) {
-    const dialect = (row as { dialect?: string }).dialect;
-    const def_shape = (row as { def_shape?: string }).def_shape;
-    const gen_overrides = (row as { gen_overrides?: Record<string, unknown> }).gen_overrides;
-    expect(dialect, `${row.id} must declare its native output dialect`).toBeTruthy();
-    expect(KNOWN_DIALECTS.has(dialect as string), `${row.id} dialect ${dialect} has no parser`).toBe(true);
-    expect(KNOWN_DEF_SHAPES.has(def_shape as string), `${row.id} def_shape ${def_shape} is not serializable`).toBe(true);
-    expect(gen_overrides, `${row.id} must declare documented generation overrides explicitly`).toBeTruthy();
+  // ── MATRIX batch contract ──
+  const KNOWN_DIALECTS = new Set(["qwen35_xml", "lfm2_pythonic", "hermes_json", "gemma_tool_call", "functiongemma_call", "llama_json", "phi_functools"]);
+  const KNOWN_DEF_SHAPES = new Set(["openai_wrapper", "bare", "phi_flat"]);
+  const rows = MATRIX as Array<Record<string, unknown>>;
+  const batch_rows = rows.filter((row) => row.batch === BENCH_BATCH);
+  expect(batch_rows.length, `batch ${BENCH_BATCH} is exactly 2 rows (marathon discipline)`).toBe(2);
+  const batches = [...new Set(rows.map((row) => row.batch))].sort() as number[];
+  expect(batches, "the v4 marathon is 10 batches covering the full matrix").toEqual([1, 2, 3, 4, 5, 6, 7, 8, 9, 10]);
+  expect(rows.length, "20 rows: 6 thinking-toggle pairs + 8 single-mode rows").toBe(20);
+  for (const row of rows) {
+    expect(typeof row.bench_id, `matrix row missing bench_id: ${extJsonStringify(row)}`).toBe("string");
+    expect(typeof row.hf_id, `${String(row.bench_id)} missing hf_id`).toBe("string");
+    expect(KNOWN_DIALECTS.has(row.dialect as string), `${String(row.bench_id)} dialect ${String(row.dialect)} has no parser`).toBe(true);
+    expect(KNOWN_DEF_SHAPES.has(row.def_shape as string), `${String(row.bench_id)} def_shape unknown`).toBe(true);
+    expect(row.gen_overrides, `${String(row.bench_id)} vendor generation overrides explicit`).toBeTruthy();
+    const arms = row.arms as string[];
+    expect(Array.isArray(arms), `${String(row.bench_id)} declares its arms`).toBe(true);
+    if ((row.thinking as string) === "on") {
+      expect(arms, `${String(row.bench_id)} think rows run arms N,R only — constraint kills thinking structurally`).toEqual(["N", "R"]);
+    } else {
+      expect(arms, `${String(row.bench_id)} non-think rows run all three arms`).toEqual(["N", "R", "C"]);
+    }
   }
-  // batch-5 vendor truth (TIC render probes 2026-12-14 — never guessed):
-  // Qwen3.5-2B is byte-identical family mechanics to its 0.8B/4B siblings;
-  // llama-3.2 emits bare JSON {"name", "parameters"} per its own template
-  // instructions — never the foreign tool/args shape — and its vendor
-  // generation config carries no top_k.
-  const qwen2b_row = enabled.find((m) => m.id === QWEN2B_ID) as { gen_overrides?: Record<string, unknown>; dialect?: string; template_kwargs?: Record<string, unknown> } | undefined;
-  expect(qwen2b_row?.gen_overrides, "Qwen3.5-2B vendor generation config verbatim").toEqual({ temperature: 0.6, top_p: 0.95, top_k: 20, do_sample: true });
-  expect(qwen2b_row?.dialect, "Qwen3.5-2B dialect is qwen35_xml — family-verified").toBe("qwen35_xml");
-  expect(qwen2b_row?.template_kwargs, "Qwen3.5-2B supports enable_thinking like its siblings").toEqual({ enable_thinking: true });
-  const llama_row = enabled.find((m) => m.id === LLAMA3B_ID) as { gen_overrides?: Record<string, unknown>; dialect?: string } | undefined;
-  expect(llama_row?.gen_overrides, "llama-3.2 vendor config verbatim — no top_k exists vendor-side, never invented").toEqual({ temperature: 0.6, top_p: 0.9, do_sample: true });
-  expect(llama_row?.dialect, "llama dialect is its bare-json name/parameters shape — template-verbatim evidence").toBe("llama_json");
 
-  // ── MEASUREMENT RUN (only if the static contract holds) ──
+  // ── MEASUREMENT RUN ──
   const run = await (runner as {
-    runQualityBattery: (input: { page: Page; server_port: number; results_dir: string }) => Promise<{
+    runQualityBattery: (input: { page: Page; server_port: number; results_dir: string; batch: number }) => Promise<{
       records: Array<Record<string, unknown>>;
-      summary: {
-        cells: Array<Record<string, unknown>>;
-        q1_min_viable_models: string[];
-      };
+      summary: { cells: Array<Record<string, unknown>>; q1_min_viable_models: string[] };
       artifact_paths: { rep_paths: string[]; summary_path: string; screenshot_path: string };
-      operator_table: {
-        progress_rows: number;
-        progress_models: string[];
-        detail_rows: number;
-        detail_models: string[];
-        progress_columns: string[];
-        detail_columns: string[];
-      };
+      operator_table: { progress_rows: number; progress_models: string[]; detail_rows: number; detail_models: string[]; progress_columns: string[]; detail_columns: string[] };
     }>;
-  }).runQualityBattery({ page, server_port: server.port, results_dir: RESULTS_DIR });
+  }).runQualityBattery({ page, server_port: server.port, results_dir: RESULTS_DIR, batch: BENCH_BATCH });
 
-  const expected_records = enabled.length * 4 * 3 * 2 * 2;
-  expect(run.records.length, "every enabled model × probe × rep × dialect mode × language must produce a measurement record").toBe(expected_records);
+  const cells_per_row = (row: Record<string, unknown>) => (row.arms as string[]).length * 2 * 4 * 3;
+  const expected_records = batch_rows.reduce((acc, row) => acc + cells_per_row(row), 0);
+  expect(run.records.length, "every row × arm × lang × probe × rep produces a measurement record").toBe(expected_records);
   expect(run.artifact_paths.rep_paths.length, "one JSON artifact per measurement record").toBe(expected_records);
-  expect(run.summary.cells.length, "summary covers every model/probe/mode/language cell").toBe(enabled.length * 4 * 2 * 2);
+  const expected_cells = batch_rows.reduce((acc, row) => acc + (row.arms as string[]).length * 2 * 4, 0);
+  expect(run.summary.cells.length, "summary covers every row/arm/lang/probe cell").toBe(expected_cells);
 
-  // The operator sees every model in tables while progress happens — never a
-  // per-model page that erases the previous brain. The final browser readout
-  // is DOM evidence from the visible table, not a recompute from JSON files.
-  expect(run.operator_table.progress_rows, "top progress table contains one row per enabled model").toBe(enabled.length);
-  expect(run.operator_table.progress_models, "top progress table includes every model in matrix order").toEqual(enabled.map((m) => m.id));
-  expect(run.operator_table.detail_rows, "detail table is cumulative across the whole batch").toBe(expected_records);
-  expect([...new Set(run.operator_table.detail_models)].sort(), "detail table rows carry every model").toEqual(enabled.map((m) => m.id).sort());
-  // Part Q — the operator sees time evidence in both tables, never just tok/s.
-  expect(run.operator_table.detail_columns, "detail table exposes ttft + total time columns").toEqual(
-    expect.arrayContaining(["ttft_s", "time_s"]),
+  expect(run.operator_table.progress_rows, "top progress table one row per bench row").toBe(2);
+  expect(run.operator_table.progress_models, "progress table carries batch bench ids in matrix order").toEqual(batch_rows.map((row) => row.bench_id));
+  expect(run.operator_table.detail_rows, "detail table cumulative across the batch").toBe(expected_records);
+  expect(run.operator_table.detail_columns, "detail table exposes arm + ttft + total time columns").toEqual(
+    expect.arrayContaining(["arm", "ttft_s", "time_s"]),
   );
   expect(run.operator_table.progress_columns, "progress table exposes median ttft/time plus corrected-pass count").toEqual(
     expect.arrayContaining(["median_ttft_s", "median_time_s", "fixes"]),
   );
 
   for (const record of run.records) {
-    expect(["native", "foreign"], "every record carries its dialect mode").toContain(record.dialect_mode);
+    expect(["N", "R", "C"], "every record carries its arm").toContain(record.arm);
     expect(QUALITY_LANG_SET, "every record carries its probe language").toContain(record.lang);
-    expect(record.gen_overrides, `${record.model} ${record.probe_id} ${record.lang} must record vendor generation overrides`).toBeTruthy();
-    expect(record.generation_config, `${record.model} ${record.probe_id} ${record.lang} must record the effective generation config`).toBeTruthy();
-    const row = enabled.find((m) => m.id === record.model) as { dialect?: string; gen_overrides?: Record<string, unknown> } | undefined;
-    const expected_generation = { ...(GENERATION_CONFIG as Record<string, unknown>), ...(row?.gen_overrides ?? {}) };
-    expect(record.generation_config).toMatchObject(expected_generation);
-    if (record.dialect_mode === "native" && !record.error) {
-      expect(record.parse_dialect, `${record.model} native cells must be parsed with its declared dialect`).toBe(row?.dialect);
+    expect(record.generation_config, `${String(record.model)} must record the effective generation config`).toBeTruthy();
+    const row = batch_rows.find((candidate) => candidate.bench_id === record.model);
+    expect(row, "every record's model is a batch bench_id").toBeTruthy();
+    expect((row?.arms as string[]) ?? [], "record arm belongs to its row contract").toContain(record.arm);
+    if (record.arm === "N" && !record.error) {
+      expect(record.parse_dialect, `${String(record.model)} arm-N cells parsed with the row dialect`).toBe(row?.dialect);
     }
+    // tok/s null on near-empty outputs — never synthetic thousands.
     const output_tokens = typeof record.output_tokens === "number" ? record.output_tokens : null;
     const gen_ms = typeof record.gen_ms === "number" ? record.gen_ms : null;
     const ttft_ms = typeof record.ttft_ms === "number" ? record.ttft_ms : null;
     if (!record.error && output_tokens !== null && gen_ms !== null && ttft_ms !== null) {
       const decode_ms = gen_ms - ttft_ms;
       if (output_tokens < 5 || decode_ms < 100) {
-        expect(record.tokens_per_sec, `${record.model} ${record.probe_id} ${record.lang} near-empty output must not synthesize tok/s`).toBeNull();
+        expect(record.tokens_per_sec, `${String(record.model)} near-empty output must not synthesize tok/s`).toBeNull();
       }
     }
-
-    // Part Q — correction contract on real records.
-    expect(typeof record.total_gen_ms, `${record.model} ${record.probe_id} must carry total time incl. correction`).toBe("number");
+    // Arm-C structural guarantee — the whole point of the constrained arm.
+    if (record.arm === "C" && !record.error) {
+      // Part V envelope guarantee: raw output must parse as one JSON object
+      // with a valid action discriminator — that is what the constraint
+      // structurally imposes. Pairing coherence (call carrying tool+args) is
+      // measured cell behavior, never a run-invalidating harness defect.
+      const raw = String(record.answer_text ?? record.full_text ?? "");
+      let structural: unknown;
+      try { structural = JSON.parse(raw); } catch { structural = null; }
+      const action = (structural as Record<string, unknown> | null)?.action;
+      expect(
+        structural !== null && (action === "call" || action === "respond"),
+        `arm-C structural guarantee broken for ${String(record.model)} ${String(record.probe_id)} — output not valid JSON with valid action: ${raw.slice(0, 120)}`,
+      ).toBe(true);
+    }
+    // Correction contract on real records.
     const correction = record.correction as Record<string, unknown> | null | undefined;
     const parse_failure = Array.isArray(record.failure_reasons)
-      && (record.failure_reasons.includes("dialect_parse_fail") || record.failure_reasons.includes("malformed_tool_json"));
+      && ((record.failure_reasons as string[]).includes("dialect_parse_fail") || (record.failure_reasons as string[]).includes("malformed_tool_json"));
     const tool_probe = record.probe_id === "Q1" || record.probe_id === "Q4";
-    if (!record.error && tool_probe && parse_failure) {
-      expect(correction, `${record.model} ${record.probe_id} ${record.dialect_mode}-${record.lang} parse failure on a tool probe must trigger exactly one correction`).toBeTruthy();
+    if (!record.error && tool_probe && parse_failure && record.arm !== "C") {
+      expect(correction, `${String(record.model)} ${String(record.probe_id)} parse failure on a tool probe triggers exactly one correction`).toBeTruthy();
     }
     if (!record.error && (!tool_probe || !parse_failure)) {
-      expect(correction ?? null, `${record.model} ${record.probe_id} correction forbidden on semantic probes/failures`).toBeNull();
+      expect(correction ?? null, "correction forbidden on semantic probes/failures").toBeNull();
+    }
+    if (record.arm === "C" && !record.error) {
+      expect(correction ?? null, "arm C can never produce a parse failure — correction structurally dead").toBeNull();
     }
     if (correction) {
-      expect(typeof correction.pass).toBe("boolean");
-      expect(typeof correction.ttft_ms).toBe("number");
-      expect(typeof correction.gen_ms).toBe("number");
-      expect(Array.isArray(correction.failure_reasons)).toBe(true);
       expect(record.total_gen_ms, "total time accumulates the correction turn").toBe((gen_ms ?? 0) + (correction.gen_ms as number));
     } else if (!record.error) {
       expect(record.total_gen_ms, "without correction total time equals generation time").toBe(gen_ms);
@@ -380,54 +426,44 @@ test("quality battery v3+PartQ — full-cross measurement with self-correction a
 
   for (const path of run.artifact_paths.rep_paths) {
     const filename = path.split(/[\\/]/).pop() ?? "";
-    expect(filename, "per-rep artifact filename carries the language dimension").toMatch(/-(?:it|en)\.json$/);
+    expect(filename, "per-rep artifact filename carries arm and language").toMatch(/-(?:N|R|C)-(?:it|en)\.json$/);
   }
 
   const expected_keys = new Set(
-    enabled.flatMap((m) =>
+    batch_rows.flatMap((row) =>
       probes.flatMap((p) =>
-        (DIALECT_MODES as string[]).flatMap((mode) =>
-          QUALITY_LANG_SET.map((lang) => `${m.id}|${p.id}|${mode}|${lang}`),
+        (row.arms as string[]).flatMap((arm) =>
+          QUALITY_LANG_SET.map((lang) => `${String(row.bench_id)}|${p.id}|${arm}|${lang}`),
         ),
       ),
     ),
   );
-  const actual_keys = new Set(run.summary.cells.map((c) => `${c.model}|${c.probe_id}|${c.dialect_mode}|${c.lang}`));
+  const actual_keys = new Set(run.summary.cells.map((c) => `${String(c.model)}|${String(c.probe_id)}|${String(c.arm)}|${String(c.lang)}`));
   expect([...expected_keys].filter((k) => !actual_keys.has(k)), "missing summary cells").toEqual([]);
   expect([...actual_keys].filter((k) => !expected_keys.has(k)), "unexpected summary cells").toEqual([]);
 
   for (const cell of run.summary.cells) {
-    expect(cell.reps_attempted, `${cell.model} ${cell.probe_id} ${cell.dialect_mode} ${cell.lang} attempted reps`).toBe(3);
-    expect(QUALITY_LANG_SET, `${cell.model} ${cell.probe_id} summary cell carries language`).toContain(cell.lang);
+    expect(cell.reps_attempted, `${String(cell.model)} ${String(cell.probe_id)} ${String(cell.arm)} ${String(cell.lang)} attempted reps`).toBe(3);
     expect(typeof cell.pass_rate).toBe("number");
-    expect(cell.median_tokens_per_sec === null || (cell.median_tokens_per_sec as number) > 0).toBe(true);
     expect(Array.isArray(cell.failure_reasons)).toBe(true);
-    expect(typeof cell.corrections_attempted, `${cell.model} ${cell.probe_id} summary carries correction accounting`).toBe("number");
-    expect(typeof cell.corrections_passed).toBe("number");
-    expect(cell.median_ttft_ms === null || (cell.median_ttft_ms as number) >= 0, "summary carries ttft evidence").toBe(true);
-    expect(cell.median_total_gen_ms === null || (cell.median_total_gen_ms as number) > 0, "summary carries total-time evidence").toBe(true);
+    expect(typeof cell.corrections_attempted).toBe("number");
+    expect(cell.median_ttft_ms === null || (cell.median_ttft_ms as number) >= 0).toBe(true);
+    expect(cell.median_total_gen_ms === null || (cell.median_total_gen_ms as number) > 0).toBe(true);
   }
 
   expect(run.artifact_paths.summary_path).toMatch(/quality-summary-/);
   expect(run.artifact_paths.screenshot_path).toMatch(/quality-final-/);
 
-  // Batch-2 integrity floor (Part Q.6): granite and Nanbeige are measurement
-  // questions, not anchors — but two hermes-native models scoring ZERO on the
-  // easiest probe across the whole batch is a harness defect, not a measurement.
-  // (Crown and floor anchors archived GREEN in the ledger — not in batch-4.)
+  // Integrity floor: zero Q1 passes across a whole batch = harness defect.
   const q1_passes_total = run.summary.cells
     .filter((c) => c.probe_id === "Q1")
     .reduce((acc, c) => acc + ((c.passes as number) ?? 0), 0);
   expect(
     q1_passes_total,
-    `harness integrity floor broken — zero Q1 passes across the whole batch-5: ${extJsonStringify(run.summary.cells.filter((c) => c.probe_id === "Q1"), 2)}`,
+    `harness integrity floor broken — zero Q1 passes across batch ${BENCH_BATCH}: ${extJsonStringify(run.summary.cells.filter((c) => c.probe_id === "Q1"), 2)}`,
   ).toBeGreaterThan(0);
 
-  // Run-validity gate (batch-3 anomaly 2026-12-13 — user directive "rifare il
-  // test"): the first batch-3 run passed this spec while 44/48 functiongemma
-  // cells were measurement_error from a WebGPU device loss — a crash artifact
-  // read as a model result. A measurement error is never a measurement: ONE
-  // is enough to invalidate the whole run. Strict zero, no tolerance.
+  // Run-validity gate — strict zero measurement_error tolerance.
   const error_records = run.records.filter((r) => r.error != null || (r.failure_reasons as string[] | undefined)?.includes("measurement_error"));
   expect(
     error_records.length,
