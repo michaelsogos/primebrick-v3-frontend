@@ -212,11 +212,38 @@ export function parseGemmaToolCall(text) {
   return { tool: start[1], args: parseGemmaArgsBody(body) };
 }
 
+// functiongemma-270m native output dialect (render-probe verified 2026-12-13):
+// `<start_function_call>call:NAME{key:<escape>value<escape>,...}<end_function_call>`.
+// The `<escape>` token is the string delimiter per gemma.ai formatting docs;
+// the template serializes declarations with the same delimiter, so the model's
+// emissions mirror it. Numbers/booleans may appear bare — coerce like lfm2.
+export function parseFunctionGemmaCall(text) {
+  const source = typeof text === "string" ? text : "";
+  const match = /<start_function_call>\s*call:([A-Za-z0-9_]+)\s*\{([\s\S]*?)\}\s*<end_function_call>/.exec(source);
+  if (!match) return null;
+  const args = {};
+  const body = match[2];
+  const kv_re = /([A-Za-z0-9_]+)\s*:\s*(<escape>[\s\S]*?<escape>|"[^"]*"|'[^']*'|[^,}]+)\s*(?:,|$)/g;
+  let pm;
+  while ((pm = kv_re.exec(body)) !== null) {
+    let v = pm[2];
+    const esc = /^<escape>([\s\S]*?)<escape>$/.exec(v);
+    if (esc) v = esc[1];
+    else if ((v.startsWith('"') && v.endsWith('"')) || (v.startsWith("'") && v.endsWith("'"))) v = v.slice(1, -1);
+    else if (v === "true") v = true;
+    else if (v === "false") v = false;
+    else if (v !== "" && !Number.isNaN(Number(v))) v = Number(v);
+    args[pm[1]] = v;
+  }
+  return { tool: match[1], args };
+}
+
 const NATIVE_PARSERS = Object.freeze({
   qwen35_xml: parseQwen35Xml,
   lfm2_pythonic: parseLfm2Pythonic,
   hermes_json: parseHermesJson,
   gemma_tool_call: parseGemmaToolCall,
+  functiongemma_call: parseFunctionGemmaCall,
 });
 
 function extractNativeToolCall(text, dialect) {

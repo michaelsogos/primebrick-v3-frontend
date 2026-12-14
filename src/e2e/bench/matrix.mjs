@@ -15,13 +15,34 @@
  */
 export const MATRIX = [
   {
+    id: "onnx-community/Qwen3.5-0.8B-ONNX",
+    class: "floor",
+    thinker: true, // template supports enable_thinking like its 4B sibling (TIC render probe 2026-12-13)
+    vendor: "qwen",
+    dialect: "qwen35_xml",
+    def_shape: "openai_wrapper",
+    enabled: true,
+    template_kwargs: { enable_thinking: true },
+    gen_overrides: { temperature: 0.6, top_p: 0.95, top_k: 20, do_sample: true }, // vendor generation_config.json verbatim
+  },
+  {
+    id: "onnx-community/functiongemma-270m-it-ONNX",
+    class: "floor",
+    thinker: false, // zero think refs in template (TIC render probe 2026-12-13)
+    vendor: "functiongemma",
+    dialect: "functiongemma_call",
+    def_shape: "openai_wrapper",
+    enabled: true,
+    gen_overrides: { top_p: 0.95, top_k: 64, do_sample: true }, // vendor generation_config.json verbatim — NO temperature key exists, never invented
+  },
+  {
     id: "onnx-community/granite-4.0-h-micro-ONNX",
     class: "speed",
     thinker: false, // template has zero think refs — no thinking support (TIC render probe 2026-12-13)
     vendor: "granite",
     dialect: "hermes_json",
     def_shape: "openai_wrapper",
-    enabled: true,
+    enabled: false, // batch-2 closed GREEN (run 1797193647719) — batch-of-2 discipline
     gen_overrides: {}, // generation_config.json EMPTY — no vendor guidance exists, base config applies
   },
   {
@@ -31,7 +52,7 @@ export const MATRIX = [
     vendor: "nanbeige",
     dialect: "hermes_json",
     def_shape: "openai_wrapper",
-    enabled: true,
+    enabled: false, // batch-2 closed GREEN — batch-of-2 discipline
     gen_overrides: {}, // generation_config.json EMPTY — same matrix convention as granite
   },
   {

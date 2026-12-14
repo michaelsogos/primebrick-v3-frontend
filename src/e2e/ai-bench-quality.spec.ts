@@ -59,9 +59,9 @@ const RESULTS_DIR = "C:/primebrick-bench/results";
 const CDP_PORT = 9334; // bench-dedicated — never the dev-stack session (9333)
 const CROWN_ID = "onnx-community/Qwen3.5-4B-ONNX";
 const GEMMA_ID = "onnx-community/gemma-4-E4B-it-ONNX";
-const GRANITE_ID = "onnx-community/granite-4.0-h-micro-ONNX";
-const NANBEIGE_ID = "onnx-community/Nanbeige4.1-3B-ONNX";
-const KNOWN_DIALECTS = new Set(["qwen35_xml", "lfm2_pythonic", "hermes_json", "gemma_tool_call"]);
+const QWEN08_ID = "onnx-community/Qwen3.5-0.8B-ONNX";
+const FUNCTIONGEMMA_ID = "onnx-community/functiongemma-270m-it-ONNX";
+const KNOWN_DIALECTS = new Set(["qwen35_xml", "lfm2_pythonic", "hermes_json", "gemma_tool_call", "functiongemma_call"]);
 const KNOWN_DEF_SHAPES = new Set(["openai_wrapper", "bare"]);
 const QUALITY_LANG_SET = ["it", "en"];
 
@@ -115,7 +115,7 @@ test.afterAll(async () => {
   await server?.close();
 });
 
-test("quality battery v3+PartQ — full-cross measurement with self-correction and time evidence, batch-2 brains", async () => {
+test("quality battery v3+PartQ — full-cross measurement with self-correction and time evidence, batch-3 floor test", async () => {
   const battery = await import("./bench/quality-battery.mjs").catch(() => null);
   expect(battery, "quality-battery.mjs instrument missing — implement the Part O contract").toBeTruthy();
   const runner = await import("./bench/quality-runner.mjs").catch(() => null);
@@ -127,7 +127,7 @@ test("quality battery v3+PartQ — full-cross measurement with self-correction a
     QUALITY_PROBES, QUALITY_LANGS, REPS, GENERATION_CONFIG,
     TOOL_CATALOG_OPENAI, NATIVE_SYSTEM_PROMPT, NATIVE_SYSTEM_PROMPT_EN,
     QUALITY_SYSTEM_PROMPT_EN, DIALECT_MODES,
-    parseQwen35Xml, parseLfm2Pythonic, parseHermesJson, parseGemmaToolCall,
+    parseQwen35Xml, parseLfm2Pythonic, parseHermesJson, parseGemmaToolCall, parseFunctionGemmaCall,
     toolsForDefShape, evaluateProbeOutput, mergeQualityRecords, summarizeModelProgress,
   } = battery as Record<string, unknown>;
 
@@ -191,6 +191,7 @@ test("quality battery v3+PartQ — full-cross measurement with self-correction a
     ["lfm2_pythonic", parseLfm2Pythonic as Parser, '<|tool_call_start|>[search_customers(query="Rossi")]<|tool_call_end|>'],
     ["hermes_json", parseHermesJson as Parser, '<tool_call>{"name":"search_customers","arguments":{"query":"Rossi"}}</tool_call>'],
     ["gemma_tool_call", parseGemmaToolCall as Parser, '<|tool_call>call:search_customers{query:<|"|>Rossi<|"|>}<tool_call|>'],
+    ["functiongemma_call", parseFunctionGemmaCall as Parser, '<start_function_call>call:search_customers{query:<escape>Rossi<escape>}<end_function_call>'],
   ];
   for (const [dialect, parser, fixture] of fixtures) {
     expect(typeof parser, `${dialect} parser export missing`).toBe("function");
@@ -269,7 +270,7 @@ test("quality battery v3+PartQ — full-cross measurement with self-correction a
   expect(progress_fixture.map((r) => r.cells_total)).toEqual([48, 48]);
 
   const enabled = MATRIX.filter((m) => (m as { enabled?: boolean }).enabled !== false);
-  expect(enabled.map((m) => m.id), "batch configuration — exactly the ratified batch-2 pair (Part Q)").toEqual([GRANITE_ID, NANBEIGE_ID]);
+  expect(enabled.map((m) => m.id), "batch configuration — exactly the ratified batch-3 floor-test pair (Part R, user queue 2026-12-13)").toEqual([QWEN08_ID, FUNCTIONGEMMA_ID]);
   for (const row of enabled) {
     const dialect = (row as { dialect?: string }).dialect;
     const def_shape = (row as { def_shape?: string }).def_shape;
@@ -279,15 +280,18 @@ test("quality battery v3+PartQ — full-cross measurement with self-correction a
     expect(KNOWN_DEF_SHAPES.has(def_shape as string), `${row.id} def_shape ${def_shape} is not serializable`).toBe(true);
     expect(gen_overrides, `${row.id} must declare documented generation overrides explicitly`).toBeTruthy();
   }
-  // batch-2 vendor truth (TIC 2026-12-13): granite/Nanbeige generation_config.json
-  // are EMPTY — no vendor guidance exists, so the matrix explicitly carries the
-  // empty override set and the base GENERATION_CONFIG applies. Never invent
-  // vendor values for them.
-  for (const id of [GRANITE_ID, NANBEIGE_ID]) {
-    const row = enabled.find((m) => m.id === id) as { gen_overrides?: Record<string, unknown>; dialect?: string } | undefined;
-    expect(row?.gen_overrides, `${id} carries the explicit empty override set`).toEqual({});
-    expect(row?.dialect, `${id} dialect is hermes_json — render-probe verified`).toBe("hermes_json");
-  }
+  // batch-3 vendor truth (TIC render probes 2026-12-13 — never guessed):
+  // Qwen3.5-0.8B carries the same vendor generation config as its 4B sibling
+  // and the same qwen35_xml dialect; functiongemma-270m has NO temperature key
+  // in its vendor generation_config.json — the matrix must not invent one —
+  // and its dialect is the bespoke control-token functiongemma_call shape.
+  const qwen08_row = enabled.find((m) => m.id === QWEN08_ID) as { gen_overrides?: Record<string, unknown>; dialect?: string; template_kwargs?: Record<string, unknown> } | undefined;
+  expect(qwen08_row?.gen_overrides, "Qwen3.5-0.8B vendor generation config verbatim (TIC: generation_config.json)").toEqual({ temperature: 0.6, top_p: 0.95, top_k: 20, do_sample: true });
+  expect(qwen08_row?.dialect, "Qwen3.5-0.8B dialect is qwen35_xml — same family as 4B, render-probe verified").toBe("qwen35_xml");
+  expect(qwen08_row?.template_kwargs, "Qwen3.5-0.8B template supports enable_thinking like its 4B sibling").toEqual({ enable_thinking: true });
+  const fg_row = enabled.find((m) => m.id === FUNCTIONGEMMA_ID) as { gen_overrides?: Record<string, unknown>; dialect?: string } | undefined;
+  expect(fg_row?.gen_overrides, "functiongemma vendor config verbatim — temperature key does not exist vendor-side, never invented").toEqual({ top_p: 0.95, top_k: 64, do_sample: true });
+  expect(fg_row?.dialect, "functiongemma dialect is its bespoke control-token shape — never assumed gemma-4 compatible").toBe("functiongemma_call");
 
   // ── MEASUREMENT RUN (only if the static contract holds) ──
   const run = await (runner as {
@@ -415,6 +419,17 @@ test("quality battery v3+PartQ — full-cross measurement with self-correction a
     .reduce((acc, c) => acc + ((c.passes as number) ?? 0), 0);
   expect(
     q1_passes_total,
-    `harness integrity floor broken — zero Q1 passes across the whole batch-2: ${extJsonStringify(run.summary.cells.filter((c) => c.probe_id === "Q1"), 2)}`,
+    `harness integrity floor broken — zero Q1 passes across the whole batch-3: ${extJsonStringify(run.summary.cells.filter((c) => c.probe_id === "Q1"), 2)}`,
   ).toBeGreaterThan(0);
+
+  // Run-validity gate (batch-3 anomaly 2026-12-13 — user directive "rifare il
+  // test"): the first batch-3 run passed this spec while 44/48 functiongemma
+  // cells were measurement_error from a WebGPU device loss — a crash artifact
+  // read as a model result. A measurement error is never a measurement: ONE
+  // is enough to invalidate the whole run. Strict zero, no tolerance.
+  const error_records = run.records.filter((r) => r.error != null || (r.failure_reasons as string[] | undefined)?.includes("measurement_error"));
+  expect(
+    error_records.length,
+    `run INVALID — ${error_records.length} measurement_error records (infrastructure failure, not model evidence): ${extJsonStringify(error_records.slice(0, 3).map((r) => ({ model: r.model, probe: r.probe_id, error: String(r.error ?? "").slice(0, 160) })), 2)}`,
+  ).toBe(0);
 });
