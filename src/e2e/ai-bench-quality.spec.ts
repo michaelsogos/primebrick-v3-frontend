@@ -116,7 +116,7 @@ test(`quality battery v4 — full factorial arms × thinking, marathon batch ${B
     TOOL_CATALOG_OPENAI, NATIVE_SYSTEM_PROMPT, NATIVE_SYSTEM_PROMPT_EN,
     UNIVERSAL_SYSTEM_PROMPT, UNIVERSAL_SYSTEM_PROMPT_EN, CONSTRAINT_SCHEMA,
     parseQwen35Xml, parseLfm2Pythonic, parseHermesJson, parseGemmaToolCall, parseFunctionGemmaCall, parseLlamaJson,
-    parsePhiFunctools, parseActionContract,
+    parsePhiFunctools, parseActionContract, stripTrailingControlTokens,
     toolsForDefShape, phiToolsForInjection, evaluateProbeOutput, mergeQualityRecords, summarizeModelProgress,
   } = battery as Record<string, unknown>;
 
@@ -238,6 +238,15 @@ test(`quality battery v4 — full factorial arms × thinking, marathon batch ${B
   expect(parse_action("nessun json qui"), "prose-only output is no contract").toBeNull();
   expect(parse_action('{"tool":"search_customers"}'), "missing action discriminator is no contract").toBeNull();
 
+  // Consumption-view strip — terminal control tokens are generation framing,
+  // never content (every production consumer decodes with skip_special_tokens).
+  const strip = stripTrailingControlTokens as (text: string) => string;
+  expect(strip('{"a":1}<|im_end|>'), "trailing eos stripped").toBe('{"a":1}');
+  expect(strip('{"a":1}  <|im_end|>  '), "whitespace-interleaved eos stripped").toBe('{"a":1}');
+  expect(strip('{"a":1}<|im_end|><|endoftext|>'), "multiple trailing control tokens stripped").toBe('{"a":1}');
+  expect(strip('{"a":1}<end_of_turn>'), "gemma end-of-turn stripped").toBe('{"a":1}');
+  expect(strip('<tool_call>x</tool_call><|im_end|>'), "dialect mid-text survives — only trailing stripped").toBe('<tool_call>x</tool_call>');
+
   // phi injection shape (arm N for phi rows — Microsoft-documented flat map).
   expect(typeof phiToolsForInjection, "phi flat-map injection helper missing").toBe("function");
   const phi_inject = phiToolsForInjection as (tools: Array<Record<string, unknown>>) => string;
@@ -323,7 +332,7 @@ test(`quality battery v4 — full factorial arms × thinking, marathon batch ${B
   const rows = MATRIX as Array<Record<string, unknown>>;
   const batch_rows = rows.filter((row) => row.batch === BENCH_BATCH);
   expect(batch_rows.length, `batch ${BENCH_BATCH} is exactly 2 rows (marathon discipline)`).toBe(2);
-  const batches = [...new Set(rows.map((row) => row.batch))].sort() as number[];
+  const batches = [...new Set(rows.map((row) => row.batch))].sort((a, b) => (a as number) - (b as number)) as number[];
   expect(batches, "the v4 marathon is 10 batches covering the full matrix").toEqual([1, 2, 3, 4, 5, 6, 7, 8, 9, 10]);
   expect(rows.length, "20 rows: 6 thinking-toggle pairs + 8 single-mode rows").toBe(20);
   for (const row of rows) {
@@ -394,7 +403,7 @@ test(`quality battery v4 — full factorial arms × thinking, marathon batch ${B
       // with a valid action discriminator — that is what the constraint
       // structurally imposes. Pairing coherence (call carrying tool+args) is
       // measured cell behavior, never a run-invalidating harness defect.
-      const raw = String(record.answer_text ?? record.full_text ?? "");
+      const raw = (stripTrailingControlTokens as (t: string) => string)(String(record.answer_text ?? record.full_text ?? ""));
       let structural: unknown;
       try { structural = JSON.parse(raw); } catch { structural = null; }
       const action = (structural as Record<string, unknown> | null)?.action;

@@ -377,6 +377,27 @@ function extractNativeToolCall(text, dialect) {
   };
 }
 
+// The production-consumption view of generated text: terminal control tokens
+// (<|im_end|>, <|eot_id|>, <|endoftext|>, <end_of_turn>, ...) are generation
+// framing that every real consumer strips at decode time — never content.
+// Iterative because whitespace and control tokens interleave at the tail.
+export function stripTrailingControlTokens(text) {
+  let out = typeof text === "string" ? text : "";
+  for (;;) {
+    const next = out.replace(/(?:<\|[^|]*\|>|<end_of_turn>)?\s*$/, (m) => {
+      const trimmed = m.trim();
+      if (trimmed === "") return "";
+      if (/^<\|[^|]*\|>$/.test(trimmed) || trimmed === "<end_of_turn>") return "";
+      return m;
+    });
+    if (next === out) {
+      const final = out.replace(/\s+$/, "");
+      return final === out ? out : final;
+    }
+    out = next;
+  }
+}
+
 // ── Action-contract extraction (arms R/C) ──
 // The universal contract: exactly one JSON object with an `action`
 // discriminator. Best-effort extraction tolerates preamble/prose around the
