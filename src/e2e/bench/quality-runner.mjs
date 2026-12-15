@@ -196,9 +196,10 @@ export async function runQualityBattery({ page, server_port, results_dir, batch 
       };
       model_records.push(stamped);
       all_records.push(stamped);
-      // Accumulate the batch-wide display truth — only real measurements, never
-      // error fills (an invalid cell is invisible evidence, not a table row).
-      if (stamped.error == null) batch_display_records.push(stamped);
+      // Accumulate the batch-wide display truth — error rows are terminal
+      // evidence and must stay visible to the operator (spec: detail_rows ==
+      // batch total, zero-tolerance gate decides pass/fail separately).
+      batch_display_records.push(stamped);
     }
 
     // Persist only freshly measured cells — resume artifacts already exist.
