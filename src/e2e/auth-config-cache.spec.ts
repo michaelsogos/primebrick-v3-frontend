@@ -72,13 +72,16 @@ test.describe.serial("auth/config client cache", () => {
     await expect(page.getByTestId("login-username-input")).toBeVisible({ timeout: WAIT_BUDGET_MS });
     const primed = hits.count();
 
-    await page.evaluate((k) => {
-      const raw = localStorage.getItem(k);
-      if (!raw) return;
-      const parsed = JSON.parse(raw);
+    // ext-json round-trip node-side: localStorage is browser-context, but
+    // the mirror is written by the app with extJsonStringify — parse/stringify
+    // in node with the same codec, pass strings across the evaluate boundary.
+    const mirrorRaw = await page.evaluate((k) => localStorage.getItem(k), CACHE_KEY);
+    if (mirrorRaw) {
+      const parsed = extJsonParse<Record<string, unknown>>(mirrorRaw);
       parsed.cached_at = Date.now() - 97 * 60 * 60 * 1000; // 97h — beyond the 96h TTL
-      localStorage.setItem(k, JSON.stringify(parsed));
-    }, CACHE_KEY);
+      const mirrorSerialized = extJsonStringify(parsed);
+      await page.evaluate(([k, v]) => localStorage.setItem(k, v), [CACHE_KEY, mirrorSerialized]);
+    }
 
     await page.reload({ waitUntil: "domcontentloaded" });
     await expect(page.getByTestId("login-username-input")).toBeVisible({ timeout: WAIT_BUDGET_MS });

@@ -47,7 +47,7 @@
  *  - integrity floor: zero Q1 passes across a whole batch = harness defect.
  */
 import { test, expect, chromium, type Browser, type BrowserContext, type Page } from "@playwright/test";
-import { extJsonStringify } from "@primebrick/core/ext-json";
+import { extJsonParse, extJsonStringify } from "@primebrick/core/ext-json";
 import { startBenchServer } from "./bench/serve.mjs";
 import { MATRIX } from "./bench/matrix.mjs";
 import { mkdirSync } from "node:fs";
@@ -363,7 +363,7 @@ test(`quality battery v4 — full factorial arms × thinking, marathon batch ${B
   const phi_inject = phiToolsForInjection as (tools: Array<Record<string, unknown>>) => string;
   const phi_serialized = phi_inject(TOOL_CATALOG_OPENAI as Array<Record<string, unknown>>);
   expect(typeof phi_serialized, "phi injection is a pre-serialized JSON string").toBe("string");
-  const phi_parsed = JSON.parse(phi_serialized) as Array<Record<string, unknown>>;
+  const phi_parsed = extJsonParse<Array<Record<string, unknown>>>(phi_serialized);
   expect(phi_parsed.length).toBe(3);
   expect(phi_parsed[0].name).toBe("search_customers");
   const phi_params = phi_parsed[0].parameters as Record<string, Record<string, unknown>>;
@@ -520,7 +520,7 @@ test(`quality battery v4 — full factorial arms × thinking, marathon batch ${B
       // measured cell behavior, never a run-invalidating harness defect.
       const raw = (stripTrailingControlTokens as (t: string) => string)(String(record.answer_text ?? record.full_text ?? ""));
       let structural: unknown;
-      try { structural = JSON.parse(raw); } catch { structural = null; }
+      try { structural = extJsonParse(raw); } catch { structural = null; }
       const action = (structural as Record<string, unknown> | null)?.action;
       expect(
         structural !== null && (action === "call" || action === "respond"),

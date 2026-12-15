@@ -26,7 +26,7 @@ import { getPool } from "./helpers/db";
 import { e2eUuidV7 } from "./helpers/uuid";
 import { WAIT_BUDGET_MS } from "./helpers/wait-budget";
 
-import { extJsonParse } from '@primebrick/core/ext-json';
+import { extJsonParse, extJsonStringify } from '@primebrick/core/ext-json';
 const BASE = "/api/v1/entities";
 // customer is crm-service-owned — reachable only through the /svc/<service>
 // gateway prefix, not the BE-owned /api/v1/entities root.
@@ -458,7 +458,7 @@ test.describe("entity CRUD over the wire", () => {
             .slice(-40),
         );
         throw new Error(
-          `remote AI console did not mount; browser evidence=${browserEvidence.join(" | ") || "none"}; resources=${JSON.stringify(resources)}`,
+          `remote AI console did not mount; browser evidence=${browserEvidence.join(" | ") || "none"}; resources=${extJsonStringify(resources)}`,
           { cause: error },
         );
       }
@@ -468,7 +468,7 @@ test.describe("entity CRUD over the wire", () => {
         await expect.poll(() => consoleData.catalog && consoleData.cerebellum, { timeout: WAIT_BUDGET_MS }).toBe(true);
       } catch (error) {
         throw new Error(
-          `AI console data did not load; flags=${JSON.stringify(consoleData)}; ai responses=${aiResponses.join(" | ") || "none"}; browser evidence=${browserEvidence.join(" | ") || "none"}`,
+          `AI console data did not load; flags=${extJsonStringify(consoleData)}; ai responses=${aiResponses.join(" | ") || "none"}; browser evidence=${browserEvidence.join(" | ") || "none"}`,
           { cause: error },
         );
       }
@@ -523,7 +523,7 @@ test.describe("entity CRUD over the wire", () => {
       );
       expect(rows.rows.length).toBe(1);
       const row = rows.rows[0];
-      const evidence = JSON.stringify(row);
+      const evidence = extJsonStringify(row);
       expect(row.model_id, `DB row after console save: ${evidence}`).toBe(writeModelId);
       expect(row.dtype, `DB row after console save: ${evidence}`).toBe(writeDtype);
     } finally {
