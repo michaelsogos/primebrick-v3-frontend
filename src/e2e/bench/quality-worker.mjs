@@ -30,6 +30,37 @@ const post = (m) => self.postMessage(m);
 const log = (text) => post({ type: "log", text });
 const CELL_TIMEOUT_MS = 150_000;
 
+const DTYPE_SUFFIX = { q4: "_q4", q4f16: "_q4f16", fp16: "_fp16" };
+
+// Verbatim port of the production loader's repo inspection
+// (src/lib/ai/ai-worker.ts inspectRepoFiles) — the live assistant loads
+// multi-chunk external-data models by counting the shards per onnx file
+// from the HF repo file list and passing explicit per-file chunk counts.
+async function inspectRepoFiles(repo_id, dtype) {
+  const empty = { external_data: null, model_file_name: null };
+  try {
+    const res = await fetch(`https://huggingface.co/api/models/${repo_id}`);
+    if (!res.ok) return empty;
+    const { siblings } = await res.json();
+    const names = new Set((siblings ?? []).map((f) => f.rfilename));
+    const map = {};
+    for (const name of names) {
+      const m = /^onnx\/(.+\.onnx)_data(?:_\d+)?$/.exec(name);
+      if (m) map[m[1]] = (map[m[1]] ?? 0) + 1;
+    }
+    const suffix = DTYPE_SUFFIX[dtype] ?? "";
+    let model_file_name = null;
+    if (!names.has(`onnx/model${suffix}.onnx`)) {
+      for (const base of ["decoder_model_merged", "decoder_model"]) {
+        if (names.has(`onnx/${base}${suffix}.onnx`)) { model_file_name = base; break; }
+      }
+    }
+    return { external_data: Object.keys(map).length > 0 ? map : null, model_file_name };
+  } catch {
+    return empty;
+  }
+}
+
 function tokenCount(generator, text, fallback) {
   try {
     const encoded = generator.tokenizer.encode(text ?? "");
@@ -351,9 +382,17 @@ async function run(row, skip_cells) {
   for (const candidate of ["q4f16", "q4"]) {
     try {
       dtype = candidate;
+      // Production-proven loading logic (src/lib/ai/ai-worker.ts — the live
+      // assistant loads multi-chunk external-data models this way): inspect
+      // the HF repo file list and pass use_external_data_format as an explicit
+      // per-file record plus model_file_name fallback, never relying on
+      // in-repo config resolution.
+      const { external_data, model_file_name } = await inspectRepoFiles(hf_id, candidate);
       generator = await pipeline("text-generation", hf_id, {
         device: "webgpu",
         dtype: candidate,
+        ...(external_data ? { use_external_data_format: external_data } : {}),
+        ...(model_file_name ? { model_file_name } : {}),
         progress_callback: (i) => {
           if (i.status === "progress" && i.progress != null) log(`download ${i.file}: ${i.progress.toFixed(0)}%`);
           if (i.status === "done") log(`cached ${i.file}`);

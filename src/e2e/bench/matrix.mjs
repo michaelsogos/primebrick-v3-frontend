@@ -233,7 +233,7 @@ export const MATRIX = [
   },
   {
     bench_id: "phi-4-mini",
-    hf_id: "onnx-community/Phi-4-mini-instruct-web-q4f16",
+    hf_id: "webgpu/Phi-4-mini-instruct-ONNX-GQA",
     batch: 9,
     thinking: "never", // zero think refs in template
     arms: ["N", "R", "C"],

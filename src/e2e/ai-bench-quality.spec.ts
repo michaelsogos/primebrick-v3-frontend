@@ -51,7 +51,7 @@ import { extJsonStringify } from "@primebrick/core/ext-json";
 import { startBenchServer } from "./bench/serve.mjs";
 import { MATRIX } from "./bench/matrix.mjs";
 import { mkdirSync } from "node:fs";
-import { spawn } from "node:child_process";
+import { spawn, spawnSync } from "node:child_process";
 
 const PROFILE_DIR = "C:/primebrick-bench/browser-profile";
 const RESULTS_DIR = "C:/primebrick-bench/results";
@@ -88,7 +88,20 @@ async function resetBenchBrowserProcess() {
     } catch {}
     const closed_deadline = Date.now() + 10_000;
     while (await benchBrowserListening()) {
-      if (Date.now() > closed_deadline) throw new Error("bench browser did not exit before measurement reset");
+      if (Date.now() > closed_deadline) {
+        // CDP close() only disconnects when Edge was spawned detached outside
+        // Playwright — force-kill the bench-profile processes instead. The
+        // harness is Windows-only by construction (hardcoded msedge path).
+        spawnSync("powershell.exe", [
+          "-NoProfile", "-Command",
+          `Get-CimInstance Win32_Process | Where-Object { $_.Name -eq "msedge.exe" -and $_.CommandLine -match "primebrick-bench" } | ForEach-Object { Stop-Process -Id $_.ProcessId -Force }`,
+        ], { stdio: "ignore" });
+        const kill_deadline = Date.now() + 10_000;
+        while (await benchBrowserListening()) {
+          if (Date.now() > kill_deadline) throw new Error("bench browser did not exit before measurement reset");
+          await new Promise((r) => setTimeout(r, 500));
+        }
+      }
       await new Promise((r) => setTimeout(r, 500));
     }
   }
