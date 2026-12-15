@@ -19,6 +19,7 @@
   import { CircleCheckBig } from '@primebrick/ui/vendor/lucide'
   import { AlertCircle } from '@primebrick/ui/vendor/lucide'
   import { TriangleAlert } from '@primebrick/ui/vendor/lucide';
+  import { ShieldLock } from '@primebrick/ui/vendor/lucide';
   import { Copy } from '@primebrick/ui/vendor/lucide';
   import { Button } from '@primebrick/ui';
   import { Badge } from '@primebrick/ui';
@@ -302,7 +303,8 @@
     oldColorValue?: string,
     isJson?: boolean,
     jsonValue?: unknown,
-    oldJsonValue?: unknown
+    oldJsonValue?: unknown,
+    isSecuredMasked?: boolean
   }> {
     const descriptions: Array<{
       field: string,
@@ -322,7 +324,8 @@
       oldColorValue?: string,
       isJson?: boolean,
       jsonValue?: unknown,
-      oldJsonValue?: unknown
+      oldJsonValue?: unknown,
+      isSecuredMasked?: boolean
     }> = [];
 
     for (const [field, change] of Object.entries(delta)) {
@@ -333,12 +336,31 @@
         // Fallback to entity-specific fields translation if versionHistory field doesn't exist
         fieldLabel = $t(`${entities_ns}.entities.${i18nEntity}.fields.${field}`) || field;
       }
+
+      // Check if this is a badge or color field using column metadata
+      const column = columns.find((c) => c.key === field);
+
+      // FLE tri-state (user binding 2026-12-15 — same uniform doctrine as
+      // the ELT cell): a secured column whose change object carries NO keys
+      // was stripped by the BE wire guard — the viewer lacks the read leaf.
+      // Render the FACT of change (the field label) with the locked shield,
+      // never values, never blank, never the raw object. Values present =
+      // the grant held and the key is alive — they fall through and render
+      // normally ("if I can see the data, I want to see it"). The erased
+      // state is physically unreachable until piece-9 shredding exists.
+      if (column?.secured === true && Object.keys(change).length === 0) {
+        descriptions.push({
+          field: fieldLabel,
+          operator: '',
+          isSecuredMasked: true
+        });
+        continue;
+      }
+
       // Use display_name for audit fields if available, otherwise use raw value
       const oldValue = change.old_display_name || change.from || change.old;
       const newValue = change.new_display_name || change.to || change.new;
 
-      // Check if this is a badge or color field using column metadata
-      const column = columns.find((c) => c.key === field);
       const badgeValues = column?.type === 'badge' && column.badge ? column.badge.values : undefined;
       const isBadge = !!badgeValues;
       const isColor = column?.type === 'color';
@@ -599,10 +621,29 @@
                     {#if expandedEntries.has(entry.uuid)}
                       <div class="space-y-2">
                         {#each descriptions as desc (desc)}
-                          {@const delta = desc as {field: string, operator: string, toOperator?: string, oldValue?: string, newValue?: string, isBadge?: boolean, badgeColor?: string, badgeLabelText?: string, badgeLabelKey?: string, oldBadgeColor?: string, oldBadgeLabelText?: string, oldBadgeLabelKey?: string, isColor?: boolean, colorValue?: string, oldColorValue?: string, isJson?: boolean, jsonValue?: unknown, oldJsonValue?: unknown}}
+                          {@const delta = desc as {field: string, operator: string, toOperator?: string, oldValue?: string, newValue?: string, isBadge?: boolean, badgeColor?: string, badgeLabelText?: string, badgeLabelKey?: string, oldBadgeColor?: string, oldBadgeLabelText?: string, oldBadgeLabelKey?: string, isColor?: boolean, colorValue?: string, oldColorValue?: string, isJson?: boolean, jsonValue?: unknown, oldJsonValue?: unknown, isSecuredMasked?: boolean}}
                           <div class="p-2 bg-muted/30 rounded-md border">
                             <div class="text-xs flex flex-wrap items-center gap-1">
                               <span class="font-bold text-foreground">{delta.field}</span>
+                              {#if delta.isSecuredMasked}
+                                <!-- Masked secured field — same uniform doctrine as
+                                     the ELT cell and the detail form: the shield-lock in
+                                     warning color is the ONLY rendering, the fact of
+                                     change is the field label itself, never values. -->
+                                <Tooltip.Root>
+                                  <Tooltip.Trigger>
+                                    <span
+                                      class="inline-flex items-center"
+                                      data-testid="secured-field-shield"
+                                    >
+                                      <ShieldLock class="size-4 shrink-0 text-warning" />
+                                    </span>
+                                  </Tooltip.Trigger>
+                                  <Tooltip.Content>
+                                    <p>{$t('system.entities.list.secured_field')}</p>
+                                  </Tooltip.Content>
+                                </Tooltip.Root>
+                              {/if}
                               {#if delta.operator}
                                 <span class="text-primary">{delta.operator}</span>
                               {/if}
