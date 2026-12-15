@@ -231,17 +231,6 @@ export const MATRIX = [
     gen_overrides: { temperature: 0.6, top_p: 0.9, do_sample: true }, // vendor verbatim — no top_k exists vendor-side
     class: "speed",
   },
-  {
-    bench_id: "phi-4-mini",
-    hf_id: "webgpu/Phi-4-mini-instruct-ONNX-GQA",
-    batch: 9,
-    thinking: "never", // zero think refs in template
-    arms: ["N", "R", "C"],
-    dialect: "phi_functools",
-    def_shape: "phi_flat", // tools inject as a JSON string inside the system message — template ignores the tools kwarg entirely (render-probe verified 2026-12-15)
-    gen_overrides: {}, // generation_config.json carries zero sampling guidance — base config applies
-    class: "candidate",
-  },
   // ── batch 10 — floor pair ──
   {
     bench_id: "qwen25-15b",
