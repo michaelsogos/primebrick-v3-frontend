@@ -208,17 +208,6 @@ export const MATRIX = [
     gen_overrides: {}, // generation_config.json EMPTY — no vendor guidance, base config applies
     class: "candidate",
   },
-  {
-    bench_id: "granite-4h-micro",
-    hf_id: "onnx-community/granite-4.0-h-micro-ONNX",
-    batch: 8,
-    thinking: "never", // zero think refs in template
-    arms: ["N", "R", "C"],
-    dialect: "hermes_json",
-    def_shape: "openai_wrapper",
-    gen_overrides: {}, // generation_config.json EMPTY — same convention
-    class: "speed",
-  },
   // ── batch 9 — speed-record + the phi investment ──
   {
     bench_id: "llama-32-3b",
@@ -232,17 +221,6 @@ export const MATRIX = [
     class: "speed",
   },
   // ── batch 10 — floor pair ──
-  {
-    bench_id: "qwen25-15b",
-    hf_id: "onnx-community/Qwen2.5-1.5B-Instruct",
-    batch: 10,
-    thinking: "never", // pre-reasoning generation — no thinking machinery exists
-    arms: ["N", "R", "C"],
-    dialect: "hermes_json",
-    def_shape: "openai_wrapper",
-    gen_overrides: { repetition_penalty: 1.1, temperature: 0.7, top_p: 0.8, top_k: 20, do_sample: true }, // vendor verbatim — repetition_penalty is part of the vendor contract
-    class: "candidate",
-  },
   {
     bench_id: "functiongemma-270m",
     hf_id: "onnx-community/functiongemma-270m-it-ONNX",

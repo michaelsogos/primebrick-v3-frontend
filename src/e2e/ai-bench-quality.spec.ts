@@ -442,10 +442,10 @@ test(`quality battery v4 — full factorial arms × thinking, marathon batch ${B
   const KNOWN_DEF_SHAPES = new Set(["openai_wrapper", "bare", "phi_flat"]);
   const rows = MATRIX as Array<Record<string, unknown>>;
   const batch_rows = rows.filter((row) => row.batch === BENCH_BATCH);
-  expect(batch_rows.length, `batch ${BENCH_BATCH} row count matches the post-phi matrix (batch 9 single, others paired)`).toBe(BENCH_BATCH === 9 ? 1 : 2);
+  expect(batch_rows.length, `batch ${BENCH_BATCH} row count matches the post-phi matrix (batch 9 single, others paired)`).toBe(BENCH_BATCH >= 8 ? 1 : 2);
   const batches = [...new Set(rows.map((row) => row.batch))].sort((a, b) => (a as number) - (b as number)) as number[];
   expect(batches, "the v4 marathon is 10 batches covering the full matrix").toEqual([1, 2, 3, 4, 5, 6, 7, 8, 9, 10]);
-  expect(rows.length, "19 rows: 6 thinking-toggle pairs + 7 single-mode rows (phi-4-mini archived 2026-12-15, user decision)").toBe(19);
+  expect(rows.length, "17 rows: 6 thinking-toggle pairs + 5 single-mode rows (phi/granite-h/qwen25 archived 2026-12-15, user decisions)").toBe(17);
   for (const row of rows) {
     expect(typeof row.bench_id, `matrix row missing bench_id: ${extJsonStringify(row)}`).toBe("string");
     expect(typeof row.hf_id, `${String(row.bench_id)} missing hf_id`).toBe("string");
