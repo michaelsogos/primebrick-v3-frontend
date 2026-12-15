@@ -19,7 +19,7 @@
   import { CircleCheckBig } from '@primebrick/ui/vendor/lucide'
   import { AlertCircle } from '@primebrick/ui/vendor/lucide'
   import { TriangleAlert } from '@primebrick/ui/vendor/lucide';
-  import { ShieldLock } from '@primebrick/ui/vendor/lucide';
+  import { ShieldLock, ShieldExclamationPoint } from '@primebrick/ui/vendor/lucide';
   import { Copy } from '@primebrick/ui/vendor/lucide';
   import { Button } from '@primebrick/ui';
   import { Badge } from '@primebrick/ui';
@@ -304,7 +304,8 @@
     isJson?: boolean,
     jsonValue?: unknown,
     oldJsonValue?: unknown,
-    isSecuredMasked?: boolean
+    isSecuredMasked?: boolean,
+    isWriteOnlyMasked?: boolean
   }> {
     const descriptions: Array<{
       field: string,
@@ -325,7 +326,8 @@
       isJson?: boolean,
       jsonValue?: unknown,
       oldJsonValue?: unknown,
-      isSecuredMasked?: boolean
+      isSecuredMasked?: boolean,
+    isWriteOnlyMasked?: boolean
     }> = [];
 
     for (const [field, change] of Object.entries(delta)) {
@@ -348,6 +350,20 @@
       // the grant held and the key is alive — they fall through and render
       // normally ("if I can see the data, I want to see it"). The erased
       // state is physically unreachable until piece-9 shredding exists.
+      // writeMode:"only" single-state (arch-object-storage lane, ratified):
+      // a never-readable column has no legitimate viewer EVER — no grant can
+      // exist — so the masked rendering is unconditional (values never even
+      // persist in the delta at-rest). Checked BEFORE secured: write-only is
+      // the stronger lifecycle and wins the icon when both facts hold.
+      if (column?.write_only === true) {
+        descriptions.push({
+          field: fieldLabel,
+          operator: '',
+          isWriteOnlyMasked: true
+        });
+        continue;
+      }
+
       if (column?.secured === true && Object.keys(change).length === 0) {
         descriptions.push({
           field: fieldLabel,
@@ -621,10 +637,30 @@
                     {#if expandedEntries.has(entry.uuid)}
                       <div class="space-y-2">
                         {#each descriptions as desc (desc)}
-                          {@const delta = desc as {field: string, operator: string, toOperator?: string, oldValue?: string, newValue?: string, isBadge?: boolean, badgeColor?: string, badgeLabelText?: string, badgeLabelKey?: string, oldBadgeColor?: string, oldBadgeLabelText?: string, oldBadgeLabelKey?: string, isColor?: boolean, colorValue?: string, oldColorValue?: string, isJson?: boolean, jsonValue?: unknown, oldJsonValue?: unknown, isSecuredMasked?: boolean}}
+                          {@const delta = desc as {field: string, operator: string, toOperator?: string, oldValue?: string, newValue?: string, isBadge?: boolean, badgeColor?: string, badgeLabelText?: string, badgeLabelKey?: string, oldBadgeColor?: string, oldBadgeLabelText?: string, oldBadgeLabelKey?: string, isColor?: boolean, colorValue?: string, oldColorValue?: string, isJson?: boolean, jsonValue?: unknown, oldJsonValue?: unknown, isSecuredMasked?: boolean,
+    isWriteOnlyMasked?: boolean}}
                           <div class="p-2 bg-muted/30 rounded-md border">
                             <div class="text-xs flex flex-wrap items-center gap-1">
                               <span class="font-bold text-foreground">{delta.field}</span>
+                              {#if delta.isWriteOnlyMasked}
+                                <!-- Write-only field — single-state: never readable
+                                     by anyone ever, the shield-exclamation-point is
+                                     the ONLY rendering, parallel to but distinct
+                                     from the grant-gated secured lock. -->
+                                <Tooltip.Root>
+                                  <Tooltip.Trigger>
+                                    <span
+                                      class="inline-flex items-center"
+                                      data-testid="write-only-field-shield"
+                                    >
+                                      <ShieldExclamationPoint class="size-4 shrink-0 text-warning" />
+                                    </span>
+                                  </Tooltip.Trigger>
+                                  <Tooltip.Content>
+                                    <p>{$t('system.entities.list.write_only_field')}</p>
+                                  </Tooltip.Content>
+                                </Tooltip.Root>
+                              {/if}
                               {#if delta.isSecuredMasked}
                                 <!-- Masked secured field — same uniform doctrine as
                                      the ELT cell and the detail form: the shield-lock in
