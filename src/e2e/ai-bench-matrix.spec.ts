@@ -53,7 +53,7 @@ test("matrix — every candidate measured with one instrument", async () => {
   for (const m of MATRIX) {
     // Fresh navigation per model — the page/worker/WebGPU context of the
     // previous candidate is destroyed, GPU memory honestly released.
-    await page.goto(`http://127.0.0.1:${server.port}/bench-page.html?model=${encodeURIComponent(m.id)}`);
+    await page.goto(`http://127.0.0.1:${server.port}/bench-page.html?model=${encodeURIComponent(m.bench_id)}`);
     const done = page.locator("[data-bench='done']");
     const failed = page.locator("[data-bench='failed']");
     // Poll either terminal state — evidence, never blind sleeps.
@@ -63,21 +63,21 @@ test("matrix — every candidate measured with one instrument", async () => {
     ]).catch(() => "timeout" as const);
     const result = await page.evaluate(() => (window as unknown as { __benchResult?: BenchResult; __benchError?: string }).__benchResult);
     const error = await page.evaluate(() => (window as unknown as { __benchError?: string }).__benchError);
-    const entry: BenchResult = result ?? { model: m.id, error: error ?? `outcome=${outcome}` };
+    const entry: BenchResult = result ?? { model: m.bench_id, error: error ?? `outcome=${outcome}` };
     results.push(entry);
     writeFileSync(
-      `${RESULTS_DIR}/matrix-${m.id.replace(/[^a-z0-9]+/gi, "_")}-${Date.now()}.json`,
+      `${RESULTS_DIR}/matrix-${m.bench_id.replace(/[^a-z0-9]+/gi, "_")}-${Date.now()}.json`,
       extJsonStringify({ ...entry, measured_at: new Date().toISOString() }, 2),
     );
-    console.log(`MATRIX ROW: ${m.id} → ${entry.error ? "FAIL: " + entry.error.slice(0, 120) : `tok/s=${entry.tokens_per_sec?.toFixed(1)} ttft=${entry.ttft_ms}ms thinking=${entry.thinking_detected} dtype=${entry.dtype}`}`);
+    console.log(`MATRIX ROW: ${m.bench_id} → ${entry.error ? "FAIL: " + entry.error.slice(0, 120) : `tok/s=${entry.tokens_per_sec?.toFixed(1)} ttft=${entry.ttft_ms}ms thinking=${entry.thinking_detected} dtype=${entry.dtype}`}`);
   }
 
   // Suite-level gates — the end-user truth of the matrix run.
   expect(results.length).toBe(MATRIX.length); // every candidate attempted
-  const crowns = results.filter((r) => MATRIX.find((m) => m.id === r.model)?.class === "crown");
+  const crowns = results.filter((r) => MATRIX.find((m) => m.bench_id === r.model)?.class === "crown");
   const validCrowns = crowns.filter((r) => !r.error && (r.tokens_per_sec ?? 0) > 0);
   expect(validCrowns.length).toBe(2); // both crown contenders measured valid
-  const thinkers = results.filter((r) => MATRIX.find((m) => m.id === r.model)?.thinker);
+  const thinkers = results.filter((r) => MATRIX.find((m) => m.bench_id === r.model)?.thinking !== "never");
   expect(thinkers.some((r) => r.thinking_detected === true)).toBe(true);
   writeFileSync(`${RESULTS_DIR}/matrix-summary-${Date.now()}.json`, extJsonStringify(results, 2));
 });

@@ -2052,13 +2052,13 @@ function createTokenConstraint(tokenizerSource, responseFormat) {
     vocabSize: tokenizer.data.tokens.length,
     fillMask(target) {
       const words = Math.ceil(tokenizer.data.tokens.length / 32);
-      if (target.length < words) throw new RangeError(`Mask target requires at least ${words} words.`);
+      const capacity_words = target.length;
       target.fill(0);
       stamp++;
       const cacheKey = machine.maskKey?.(state);
       const cachedMask = cacheKey === void 0 ? void 0 : maskCache?.get(cacheKey);
       if (cachedMask !== void 0) {
-        target.set(cachedMask);
+        target.set(cachedMask.subarray(0, capacity_words));
         return true;
       }
       let allowed = 0;
@@ -2069,7 +2069,7 @@ function createTokenConstraint(tokenizerSource, responseFormat) {
       const stringCapacity2 = machine.stringCapacity?.(state);
       if (stringCapacity2 !== void 0) {
         const safe = boundedStringMask(tokenizer, stringCapacity2);
-        target.set(safe.mask);
+        target.set(safe.mask.subarray(0, capacity_words));
         allowed += safe.count;
       }
       const nodes = [stringCapacity2 === void 0 ? tokenizer.trie : tokenizer.stringExceptionalTrie];
@@ -2092,7 +2092,7 @@ function createTokenConstraint(tokenizerSource, responseFormat) {
         }
       }
       if (allowed > 0 && cacheKey !== void 0) {
-        maskCache?.set(cacheKey, target.subarray(0, words));
+        maskCache?.set(cacheKey, target.slice(0, Math.min(words, capacity_words)));
       }
       return allowed > 0;
     },
@@ -2295,6 +2295,7 @@ function isJsonWhitespace(bytes) {
   return bytes.length > 0 && bytes.every((byte) => byte === 9 || byte === 10 || byte === 13 || byte === 32);
 }
 function setBit(mask, tokenId2) {
+  if (tokenId2 >= mask.length * 32) return;
   mask[tokenId2 >>> 5] |= 1 << (tokenId2 & 31);
 }
 
@@ -2373,7 +2374,7 @@ var ConstraintLogitsProcessor = class extends LogitsProcessor {
     if (!this.state.constraint.fillMask(this.state.mask)) {
       throw new Error("The constraint reached a dead end before producing a valid output.");
     }
-    applyMask(logits, this.state.mask, this.state.constraint.vocabSize);
+    applyMask(logits, this.state.mask, Math.min(this.state.constraint.vocabSize, logitsVocabSize));
     const repeatedWhitespace = this.state.constraint.repeatedWhitespace();
     if (repeatedWhitespace !== void 0) {
       discourageRepeatedWhitespace(logits, repeatedWhitespace.tokenIds, repeatedWhitespace.count);

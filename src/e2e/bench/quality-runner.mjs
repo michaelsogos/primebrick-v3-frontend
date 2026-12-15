@@ -17,6 +17,10 @@ const FIRST_CELL_TIMEOUT_MS = 25 * 60 * 1000; // declared: first load may stream
 const CELL_TIMEOUT_MS = 6 * 60 * 1000; // declared: one bounded cell — first generation (150s cap) + optional correction turn (150s cap) + margin
 const POLL_MS = 5000;
 
+export function qualityWatchdogBudgetMs(progress) {
+  return progress === 0 ? FIRST_CELL_TIMEOUT_MS : CELL_TIMEOUT_MS;
+}
+
 function safeName(value) {
   return value.replace(/[^a-z0-9]+/gi, "_");
 }
@@ -146,7 +150,7 @@ export async function runQualityBattery({ page, server_port, results_dir, batch 
         last_progress_at = Date.now();
       }
       if (state.done && state.progress >= state.total && state.total > 0) break;
-      const budget = last_progress < 0 ? FIRST_CELL_TIMEOUT_MS : CELL_TIMEOUT_MS;
+      const budget = qualityWatchdogBudgetMs(Math.max(state.progress, 0));
       if (Date.now() - last_progress_at > budget) {
         terminal_error = `quality row stalled — no cell progress for ${Math.round((Date.now() - last_progress_at) / 1000)}s (progress ${last_progress}/${state.total})`;
         break;

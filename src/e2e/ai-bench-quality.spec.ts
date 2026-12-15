@@ -68,31 +68,54 @@ let browser: Browser;
 let context: BrowserContext;
 let page: Page;
 
+async function benchBrowserListening() {
+  try {
+    const response = await fetch(`http://127.0.0.1:${CDP_PORT}/json/version`);
+    return response.ok;
+  } catch {
+    return false;
+  }
+}
+
+async function resetBenchBrowserProcess() {
+  // The browser process is reset between batch invocations while its dedicated
+  // on-disk profile/cache survives. Stale pages/workers otherwise keep GPU and
+  // Cache API state across independent measurements.
+  if (await benchBrowserListening()) {
+    try {
+      const existing = await chromium.connectOverCDP(`http://127.0.0.1:${CDP_PORT}`);
+      await existing.close().catch(() => {});
+    } catch {}
+    const closed_deadline = Date.now() + 10_000;
+    while (await benchBrowserListening()) {
+      if (Date.now() > closed_deadline) throw new Error("bench browser did not exit before measurement reset");
+      await new Promise((r) => setTimeout(r, 500));
+    }
+  }
+  spawn("C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe", [
+    `--user-data-dir=${PROFILE_DIR}`,
+    `--remote-debugging-port=${CDP_PORT}`,
+    "--no-first-run",
+    "--hide-crash-restore-bubble",
+    "--disable-session-crashed-bubble",
+  ], { detached: true, stdio: "ignore" }).unref();
+  const deadline = Date.now() + 30_000;
+  for (;;) {
+    try {
+      browser = await chromium.connectOverCDP(`http://127.0.0.1:${CDP_PORT}`);
+      return;
+    } catch (e) {
+      if (Date.now() > deadline) throw e;
+      await new Promise((r) => setTimeout(r, 1000));
+    }
+  }
+}
+
 test.beforeAll(async () => {
   server = await startBenchServer();
   mkdirSync(PROFILE_DIR, { recursive: true });
   mkdirSync(RESULTS_DIR, { recursive: true });
-  try {
-    browser = await chromium.connectOverCDP(`http://127.0.0.1:${CDP_PORT}`);
-  } catch {
-    spawn("C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe", [
-      `--user-data-dir=${PROFILE_DIR}`,
-      `--remote-debugging-port=${CDP_PORT}`,
-      "--no-first-run",
-      "--hide-crash-restore-bubble",
-      "--disable-session-crashed-bubble",
-    ], { detached: true, stdio: "ignore" }).unref();
-    const deadline = Date.now() + 30_000;
-    for (;;) {
-      try {
-        browser = await chromium.connectOverCDP(`http://127.0.0.1:${CDP_PORT}`);
-        break;
-      } catch (e) {
-        if (Date.now() > deadline) throw e;
-        await new Promise((r) => setTimeout(r, 1000));
-      }
-    }
-  }
+  await resetBenchBrowserProcess();
   context = browser.contexts()[0] ?? await browser.newContext();
   page = await context.newPage();
   await page.bringToFront();
@@ -109,6 +132,48 @@ test(`quality battery v4 — full factorial arms × thinking, marathon batch ${B
   const runner = await import("./bench/quality-runner.mjs").catch(() => null);
   expect(runner, "quality-runner.mjs missing — implement the v4 browser runner").toBeTruthy();
   if (!battery || !runner) throw new Error("unreachable — RED imports asserted above");
+
+  // ── INFRASTRUCTURE RESUME CONTRACT (fail fast before any model download) ──
+  // End-user result encoded here: a marathon row may spend its declared first-load
+  // budget downloading multi-GB artifacts, the bench origin reuses completed Cache
+  // API entries across retries, and the constrained arm does not die on tokenizer
+  // vocabularies that carry special tokens beyond the model logits width.
+  const serve = await import("./bench/serve.mjs") as Record<string, unknown>;
+  expect(typeof serve.BENCH_SERVER_PORT, "bench server uses a stable declared port so Cache API survives retries").toBe("number");
+  expect(server.port, "running bench server binds the stable declared port").toBe(serve.BENCH_SERVER_PORT);
+
+  const watchdog_budget = (runner as Record<string, unknown>).qualityWatchdogBudgetMs as undefined | ((progress: number) => number);
+  expect(typeof watchdog_budget, "runner exposes its declared watchdog budget policy").toBe("function");
+  expect(watchdog_budget?.(0), "zero completed cells is still first-load time, never steady-state cell time").toBe(25 * 60 * 1000);
+  expect(watchdog_budget?.(1), "after the first completed cell the bounded per-cell budget applies").toBe(6 * 60 * 1000);
+
+  await page.goto(`http://127.0.0.1:${server.port}/quality-page.html?run_id=infra-fixture`);
+  const constraint_probe = await page.evaluate(async () => {
+    const transformers_url = "https://cdn.jsdelivr.net/npm/@huggingface/transformers@4.3.1";
+    const transformers = await import(/* @vite-ignore */ transformers_url) as Record<string, any>;
+    const vendor_url = "./vendor/transformers-structured-output-4.3.2.mjs";
+    const battery_url = "./quality-battery.mjs";
+    const vendor = await import(/* @vite-ignore */ vendor_url) as Record<string, any>;
+    const battery_module = await import(/* @vite-ignore */ battery_url) as Record<string, any>;
+    const bytes = (text: string) => Array.from(new TextEncoder().encode(text));
+    const tokens = Array.from({ length: 33 }, (_, index) => bytes(index === 2 ? "{" : "x"));
+    tokens[0] = bytes("<pad>");
+    tokens[1] = bytes("<eos>");
+    tokens[32] = bytes("<image_soft_token>");
+    const tokenizer = { tokens, eosTokenId: 1, specialTokenIds: [0, 1, 32] };
+    try {
+      const processor = new vendor.StructuredOutputProcessor(tokenizer, { type: "json_schema", json_schema: battery_module.CONSTRAINT_SCHEMA });
+      const logits = new transformers.Tensor("float32", new Float32Array(32), [1, 32]);
+      processor([[]], logits);
+      const data = Array.from(logits.data as Float32Array);
+      return { error: null, token2_finite: Number.isFinite(data[2]), token3_finite: Number.isFinite(data[3]) };
+    } catch (error) {
+      return { error: error instanceof Error ? error.message : String(error), token2_finite: null, token3_finite: null };
+    }
+  });
+  expect(constraint_probe.error, "constraint processor tolerates tokenizer special tokens beyond logits width").toBeNull();
+  expect(constraint_probe.token2_finite, "the schema-valid opening token remains allowed").toBe(true);
+  expect(constraint_probe.token3_finite, "schema-invalid tokens are still masked").toBe(false);
 
   // ── STATIC HARNESS-FREEZE CONTRACT (fail fast, seconds — before any model download) ──
   const {
