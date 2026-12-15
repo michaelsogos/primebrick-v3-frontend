@@ -58,6 +58,10 @@ export const E2E_MFA_PASSWORD = process.env.E2E_MFA_PASSWORD ?? "";
 // because a same-user save is filtered as a self-change (changed_by === me).
 export const E2E_COLLAB_USERNAME = process.env.E2E_COLLAB_USERNAME ?? "";
 export const E2E_COLLAB_PASSWORD = process.env.E2E_COLLAB_PASSWORD ?? "";
+// NOTE: the fieldsecurity-suite actor (`e2e_fle_user`) deliberately has NO
+// module-level constants here — it is minted inside the spec's own worker
+// (beforeAll), so load-time constants would freeze empty. `loginAsFleUser`
+// reads `E2E_FLE_USERNAME`/`E2E_FLE_PASSWORD` from process.env at call time.
 
 /** Guard: refuses to authenticate as a reserved dev identity in tests. */
 function assertTestActor(username: string): void {
@@ -275,6 +279,22 @@ export async function loginAsTestUser(page: Page): Promise<Page> {
 export async function loginAsCollabAdmin(page: Page): Promise<Page> {
   assertTestActor(E2E_COLLAB_USERNAME);
   return loginAs(page, E2E_COLLAB_USERNAME, E2E_COLLAB_PASSWORD);
+}
+
+/**
+ * Log in as the fieldsecurity-suite actor — always a real UI login: the
+ * actor is minted per spec-run and the suite is the only consumer, so no
+ * shared-session cache exists for it. Credentials are read at CALL time,
+ * never from the module-level constants: the actor is minted in the spec's
+ * own beforeAll INSIDE this worker process, so a load-time constant would
+ * freeze empty (unlike globalSetup-minted actors, whose env precedes the
+ * worker spawn and is inherited at load).
+ */
+export async function loginAsFleUser(page: Page): Promise<Page> {
+  const username = process.env.E2E_FLE_USERNAME ?? "";
+  const password = process.env.E2E_FLE_PASSWORD ?? "";
+  assertTestActor(username);
+  return loginAs(page, username, password);
 }
 
 /**

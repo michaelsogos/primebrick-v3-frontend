@@ -66,6 +66,25 @@ const USER_ROLE_PERMISSIONS = [
   "customer.read.single",
 ];
 
+// Dedicated actor for the fieldsecurity (FLE) rendering suite — the suite
+// asserts BOTH wire states of a secured column (masked without the grant,
+// plaintext with it), so it must own a dedicated role whose permissions it
+// can mutate mid-run without polluting any shared one. The base set carries
+// NO `fieldsecurity.*` grant on purpose: the masked state is the default.
+// `customer.create.single` lets the suite seed its own customer through the
+// real write path — a raw SQL insert of plaintext into an encrypted column
+// would be fake custody (forbidden), the API write encrypts properly.
+const FLE_ACTOR_NAME = process.env.E2E_FLE_ACTOR_NAME ?? "e2e_fle_user";
+const FLE_ACTOR_DISPLAY = "E2E FLE User";
+const FLE_ACTOR_EMAIL = `${FLE_ACTOR_NAME}@e2e.local`;
+const FLE_ROLE = "e2e_fle";
+const FLE_ROLE_PERMISSIONS = [
+  "access.crm.*",
+  "customer.read.all",
+  "customer.read.single",
+  "customer.create.single",
+];
+
 interface IdpConfig {
   endpoint: string;
   clientId: string;
@@ -406,35 +425,51 @@ export function destroyE2eCollabActor(): Promise<void> {
  * Publishes `E2E_USER_USERNAME` / `E2E_USER_PASSWORD` for
  * `loginAsTestUser()`.
  */
-export async function createE2eUserActor(): Promise<{ username: string; password: string }> {
+
+/** Parameterized spec-owned non-admin actor — the shape every scoped-role
+ *  suite shares: dedicated Casdoor role, dedicated `role_mappings` row,
+ *  `idp_is_admin=false` everywhere, credentials published to env. */
+interface ScopedActorSpec {
+  name: string;
+  display: string;
+  email: string;
+  role: string;
+  roleDisplay: string;
+  permissions: string[];
+  envPrefix: string;
+  avatarColor: string;
+  avatarInitials: string;
+}
+
+async function createE2eScopedActor(spec: ScopedActorSpec): Promise<{ username: string; password: string }> {
   const cfg = await loadIdpConfig();
   const pool = getPool();
   const password = `E2E-${randomBytes(12).toString("hex")}!`;
 
   // 1. Drop leftovers from a previous crashed run.
-  await deleteCasdoorUser(cfg, USER_ACTOR_NAME);
+  await deleteCasdoorUser(cfg, spec.name);
   await pool.query(
     `DELETE FROM public.user_mfa_factors WHERE user_profile_uuid IN
        (SELECT uuid FROM public.user_profiles WHERE idp_username = $1)`,
-    [USER_ACTOR_NAME],
+    [spec.name],
   );
-  await pool.query(`DELETE FROM public.user_profiles WHERE idp_username = $1`, [USER_ACTOR_NAME]);
-  await pool.query(`DELETE FROM public.role_mappings WHERE idp_role = $1`, [USER_ROLE]);
-  await deleteCasdoorRole(cfg, USER_ROLE);
+  await pool.query(`DELETE FROM public.user_profiles WHERE idp_username = $1`, [spec.name]);
+  await pool.query(`DELETE FROM public.role_mappings WHERE idp_role = $1`, [spec.role]);
+  await deleteCasdoorRole(cfg, spec.role);
 
   // 2. Dedicated Casdoor role — kept enabled, zero users until step 4.
   const addRoleRes = await casdoorFetch(cfg, `/add-role`, {
     method: "POST",
     body: extJsonStringify({
       owner: cfg.org,
-      name: USER_ROLE,
-      displayName: "E2E User",
+      name: spec.role,
+      displayName: spec.roleDisplay,
       isEnabled: true,
       users: [],
     }),
   });
   if (addRoleRes?.status !== "ok" && addRoleRes?.success !== true) {
-    throw new Error(`[E2E] Casdoor add-role(${USER_ROLE}) failed: ${extJsonStringify(addRoleRes)}`);
+    throw new Error(`[E2E] Casdoor add-role(${spec.role}) failed: ${extJsonStringify(addRoleRes)}`);
   }
 
   // 3. Casdoor user — NON-admin, verified, no MFA requirements.
@@ -442,16 +477,16 @@ export async function createE2eUserActor(): Promise<{ username: string; password
     method: "POST",
     body: extJsonStringify({
       owner: cfg.org,
-      name: USER_ACTOR_NAME,
-      displayName: USER_ACTOR_DISPLAY,
-      email: USER_ACTOR_EMAIL,
+      name: spec.name,
+      displayName: spec.display,
+      email: spec.email,
       password,
       isAdmin: false,
       isVerified: true,
       emailVerified: true,
       isForbidden: false,
       signupApplication: "primebrick-api",
-      roles: [{ name: USER_ROLE }],
+      roles: [{ name: spec.role }],
     }),
   });
   if (addRes?.status !== "ok" && addRes?.success !== true) {
@@ -460,7 +495,7 @@ export async function createE2eUserActor(): Promise<{ username: string; password
 
   let casdoorUser: Record<string, unknown> | null = null;
   for (let i = 0; i < 10 && !casdoorUser?.id; i++) {
-    const created = await casdoorFetch(cfg, `/get-user?id=${encodeURIComponent(`${cfg.org}/${USER_ACTOR_NAME}`)}`);
+    const created = await casdoorFetch(cfg, `/get-user?id=${encodeURIComponent(`${cfg.org}/${spec.name}`)}`);
     casdoorUser = created?.data as Record<string, unknown> | null;
     if (!casdoorUser?.id) await new Promise((r) => setTimeout(r, 500));
   }
@@ -470,9 +505,9 @@ export async function createE2eUserActor(): Promise<{ username: string; password
 
   // 4. Link the user into the role's `users` list — the JWT `roles` claim
   //    is populated from role.users, not from the body `roles` field.
-  const role = await getNamedRole(cfg, USER_ROLE);
-  if (!role) throw new Error(`[E2E] Casdoor role ${USER_ROLE} missing after add-role`);
-  await updateNamedRoleUsers(cfg, USER_ROLE, role, [`${cfg.org}/${USER_ACTOR_NAME}`]);
+  const role = await getNamedRole(cfg, spec.role);
+  if (!role) throw new Error(`[E2E] Casdoor role ${spec.role} missing after add-role`);
+  await updateNamedRoleUsers(cfg, spec.role, role, [`${cfg.org}/${spec.name}`]);
 
   // 5. Mirror into public.user_profiles — idp_is_admin=false.
   const uuid = e2eUuidV7();
@@ -483,9 +518,9 @@ export async function createE2eUserActor(): Promise<{ username: string; password
       idp_is_admin, idp_is_verified, idp_email_verified, idp_issuer, roles, last_synced_at,
       created_at, created_by, updated_at, updated_by, version,
       auth_method_enforcer_dismissed)
-     VALUES ($1,$2,$3,$4,$5,$6,'#0ea5e9','TU',false,true,true,$7,$8,$9,$9,'e2e-setup',$9,'e2e-setup',1,true)`,
-    [uuid, casdoorUser.id, USER_ACTOR_EMAIL, USER_ACTOR_DISPLAY, cfg.org, USER_ACTOR_NAME, cfg.endpoint,
-     extJsonStringify([USER_ROLE]), now],
+     VALUES ($1,$2,$3,$4,$5,$6,$10,$11,false,true,true,$7,$8,$9,$9,'e2e-setup',$9,'e2e-setup',1,true)`,
+    [uuid, casdoorUser.id, spec.email, spec.display, cfg.org, spec.name, cfg.endpoint,
+     extJsonStringify([spec.role]), now, spec.avatarColor, spec.avatarInitials],
   );
 
   // 6. Local role_mapping — raw write + explicit cache bust (the API path
@@ -498,37 +533,98 @@ export async function createE2eUserActor(): Promise<{ username: string; password
      (uuid, idp_role, idp_org, permissions, is_admin,
       created_at, created_by, updated_at, updated_by, version)
      VALUES ($1,$2,$3,$4::json,false,$5,'e2e-setup',$5,'e2e-setup',1)`,
-    [e2eUuidV7(), USER_ROLE, cfg.org, extJsonStringify(USER_ROLE_PERMISSIONS), now],
+    [e2eUuidV7(), spec.role, cfg.org, extJsonStringify(spec.permissions), now],
   );
   await invalidateRoleMappingsCache();
 
-  process.env.E2E_USER_USERNAME = USER_ACTOR_NAME;
-  process.env.E2E_USER_PASSWORD = password;
-  return { username: USER_ACTOR_NAME, password };
+  process.env[`${spec.envPrefix}_USERNAME`] = spec.name;
+  process.env[`${spec.envPrefix}_PASSWORD`] = password;
+  return { username: spec.name, password };
 }
 
-/** Destroy the ephemeral non-admin actor + its dedicated role/mapping. */
-export async function destroyE2eUserActor(): Promise<void> {
+async function destroyE2eScopedActor(spec: Pick<ScopedActorSpec, "name" | "role">): Promise<void> {
   const pool = getPool();
   try {
     const cfg = await loadIdpConfig();
-    const role = await getNamedRole(cfg, USER_ROLE);
+    const role = await getNamedRole(cfg, spec.role);
     if (role) {
-      const users = ((role.users as string[]) ?? []).filter((u) => u !== `${cfg.org}/${USER_ACTOR_NAME}`);
-      await updateNamedRoleUsers(cfg, USER_ROLE, role, users);
+      const users = ((role.users as string[]) ?? []).filter((u) => u !== `${cfg.org}/${spec.name}`);
+      await updateNamedRoleUsers(cfg, spec.role, role, users);
     }
-    await deleteCasdoorUser(cfg, USER_ACTOR_NAME);
-    await deleteCasdoorRole(cfg, USER_ROLE);
+    await deleteCasdoorUser(cfg, spec.name);
+    await deleteCasdoorRole(cfg, spec.role);
   } catch (e) {
     logger.warn("[E2E] Casdoor cleanup of non-admin actor failed:", e);
   }
 
-  await pool.query(`DELETE FROM public.role_mappings WHERE idp_role = $1`, [USER_ROLE]);
+  await pool.query(`DELETE FROM public.role_mappings WHERE idp_role = $1`, [spec.role]);
   await invalidateRoleMappingsCache();
   await pool.query(
     `DELETE FROM public.user_mfa_factors WHERE user_profile_uuid IN
        (SELECT uuid FROM public.user_profiles WHERE idp_username = $1)`,
-    [USER_ACTOR_NAME],
+    [spec.name],
   );
-  await pool.query(`DELETE FROM public.user_profiles WHERE idp_username = $1`, [USER_ACTOR_NAME]);
+  await pool.query(`DELETE FROM public.user_profiles WHERE idp_username = $1`, [spec.name]);
+}
+
+export function createE2eUserActor(): Promise<{ username: string; password: string }> {
+  return createE2eScopedActor({
+    name: USER_ACTOR_NAME,
+    display: USER_ACTOR_DISPLAY,
+    email: USER_ACTOR_EMAIL,
+    role: USER_ROLE,
+    roleDisplay: "E2E User",
+    permissions: USER_ROLE_PERMISSIONS,
+    envPrefix: "E2E_USER",
+    avatarColor: "#0ea5e9",
+    avatarInitials: "TU",
+  });
+}
+
+/** Destroy the ephemeral non-admin actor + its dedicated role/mapping. */
+export function destroyE2eUserActor(): Promise<void> {
+  return destroyE2eScopedActor({ name: USER_ACTOR_NAME, role: USER_ROLE });
+}
+
+/**
+ * Create the ephemeral fieldsecurity-suite actor (`e2e_fle_user` / role
+ * `e2e_fle`) — base permissions deliberately carry NO `fieldsecurity.*`
+ * grant: the masked rendering is the default state the suite asserts first.
+ * Publishes `E2E_FLE_USERNAME` / `E2E_FLE_PASSWORD` for `loginAsFleUser()`.
+ */
+export function createE2eFleActor(): Promise<{ username: string; password: string }> {
+  return createE2eScopedActor({
+    name: FLE_ACTOR_NAME,
+    display: FLE_ACTOR_DISPLAY,
+    email: FLE_ACTOR_EMAIL,
+    role: FLE_ROLE,
+    roleDisplay: "E2E FLE User",
+    permissions: FLE_ROLE_PERMISSIONS,
+    envPrefix: "E2E_FLE",
+    avatarColor: "#d946ef",
+    avatarInitials: "FU",
+  });
+}
+
+/** Destroy the ephemeral fieldsecurity-suite actor + its role/mapping. */
+export function destroyE2eFleActor(): Promise<void> {
+  return destroyE2eScopedActor({ name: FLE_ACTOR_NAME, role: FLE_ROLE });
+}
+
+/**
+ * Replace a spec-owned role's permission set mid-run, then bust the BE's
+ * role_mappings cache. Permissions resolve server-side per request, so
+ * already-issued JWTs pick the change up on the NEXT request — no re-login
+ * needed (the JWT freezes the role LINKS at issuance, never the permission
+ * expansion). Suites MUST only mutate roles they own — never a shared one.
+ */
+export async function updateE2eRolePermissions(idpRole: string, permissions: string[]): Promise<void> {
+  const pool = getPool();
+  await pool.query(
+    `UPDATE public.role_mappings
+       SET permissions = $2::json, updated_at = now(), updated_by = 'e2e-spec', version = version + 1
+     WHERE idp_role = $1`,
+    [idpRole, extJsonStringify(permissions)],
+  );
+  await invalidateRoleMappingsCache();
 }

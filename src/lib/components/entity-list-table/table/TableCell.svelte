@@ -18,6 +18,7 @@
   import { CircleCheck } from '@primebrick/ui/vendor/lucide'
   import { CircleX } from '@primebrick/ui/vendor/lucide';
   import { ExternalLink } from '@primebrick/ui/vendor/lucide';
+  import { ShieldLock } from '@primebrick/ui/vendor/lucide';
   import JsonCellViewer from './JsonCellViewer.svelte';
   import MapperCellViewer from './MapperCellViewer.svelte';
   import { Tooltip } from '@primebrick/ui';
@@ -41,6 +42,17 @@
   } = $props();
 
   const value = $derived(row[column.key]);
+  /** Masked secured field (FLE contract, user-ratified 2026-12-13/14): the
+   *  wire carries three distinct states — value present / `null` (legit
+   *  empty) / prop ABSENT (masked). When the actor lacks
+   *  `fieldsecurity.<entity>.<column>.read` the key is stripped from the
+   *  payload entirely — never null, never a sentinel. The render rule is
+   *  deterministic and permission-free: the FE never evaluates grants, it
+   *  reads the static meta fact (`column.secured`) plus the wire fact
+   *  (the key missing from the row). `undefined` can ONLY mean stripped:
+   *  ext-json never carries undefined values, so a served present-null
+   *  arrives as `null` and stays distinguishable. */
+  const masked = $derived(column.secured === true && !(column.key in row));
   /** DAL auto-join convention: `created_by`/`updated_by`/`deleted_by` (and
    *  any ref-ish column) ship a `<key>_name` sibling holding the resolved
    *  display name. Display paths always prefer it; href builders keep the
@@ -267,7 +279,27 @@
   }
 </script>
 
-{#if cellSnippet}
+{#if masked}
+  <!-- Masked secured field — evaluated BEFORE every type branch and before
+       the custom cellSnippet: the absence is typeless (the type-matrix
+       evaporated with the no-sentinel contract) and no authored renderer
+       can draw a value that never arrived. The shield-lock in warning color
+       is the ONLY rendering — never "-", never blank, never "*****". -->
+  <Tooltip.Root>
+    <Tooltip.Trigger>
+      <span
+        class="inline-flex items-center"
+        data-testid="secured-field-shield"
+        data-field-key={column.key}
+      >
+        <ShieldLock class="size-4 shrink-0 text-warning" />
+      </span>
+    </Tooltip.Trigger>
+    <Tooltip.Content>
+      <p>{$t('system.entities.list.secured_field')}</p>
+    </Tooltip.Content>
+  </Tooltip.Root>
+{:else if cellSnippet}
   {@render cellSnippet({ row, column })}
 {:else if column.key === 'version' && value !== undefined && value !== null}
   <!-- The `version` column is a badge-affordance by construction — the

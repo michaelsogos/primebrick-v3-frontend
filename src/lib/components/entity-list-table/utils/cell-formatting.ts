@@ -53,6 +53,13 @@ export function isCardFieldEmpty<TRow extends Record<string, unknown>>(
   const r = row as Record<string, unknown>;
   const raw = r[col.key];
 
+  // A masked secured field is NOT empty: the prop is absent from the wire
+  // by protection (the actor lacks `fieldsecurity.*.read`), not because the
+  // field has no value. TableCell owns the shield-lock rendering — reporting
+  // empty here would draw the "empty field" affordance over a protected
+  // value, which is exactly the ambiguity the FLE contract forbids.
+  if (col.secured === true && !(col.key in r)) return false;
+
   if (col.type === 'datetime' && col.datetime_iana_toggle) {
     const mode = datetimeIanaModeByKey[col.key] ?? 'browser';
     const parts = formatDatetimeCellDisplayFn(col, r, uiLang, mode);

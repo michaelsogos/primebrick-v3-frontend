@@ -117,6 +117,7 @@
       onclick={onColumnSelectorClick}
       aria-label={$t('system.entities.list.columns')}
       title={$t('system.entities.list.columns')}
+      data-testid="elt-toolbar-column-selector"
     >
       <Columns3 class="size-4" />
       <span class="hidden lg:inline">{$t('system.entities.list.columns')}</span>
