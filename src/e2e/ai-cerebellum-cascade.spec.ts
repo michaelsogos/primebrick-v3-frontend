@@ -73,10 +73,21 @@ test.describe("ai_cerebellum cascade — governed end-user contract", () => {
     });
     page.on("pageerror", (error) => browserEvidence.push(`pageerror: ${String(error).slice(0, 300)}`));
 
+    // The sheet pickers derive from the catalog the console loads async —
+    // opening the create sheet before the catalog response lands renders an
+    // empty model picker (same reason the write-path spec polls the data
+    // responses). Wait for the real network evidence, never a timer.
+    const consoleData = { catalog: false };
+    page.on("response", (response) => {
+      const url = response.url();
+      if (url.includes("/entities/ai_model/list") && response.status() === 200) consoleData.catalog = true;
+    });
+
     await page.goto("/system/ai/console", { waitUntil: "domcontentloaded" });
     await expect(page.getByTestId("sidebar-profile-menu-trigger")).toBeVisible({ timeout: WAIT_BUDGET_MS });
     await expect(page.getByTestId("remote-page-content")).toBeVisible({ timeout: WAIT_BUDGET_MS });
     await expect(page.getByTestId("ai-settings-models-section")).toBeVisible({ timeout: WAIT_BUDGET_MS });
+    await expect.poll(() => consoleData.catalog, { timeout: WAIT_BUDGET_MS }).toBe(true);
 
     await page.getByTestId("ai-cerebellum-create-cta").click();
     await expect(page.getByTestId("ai-cerebellum-panel")).toBeVisible({ timeout: WAIT_BUDGET_MS });
@@ -126,19 +137,26 @@ test.describe("ai_cerebellum cascade — governed end-user contract", () => {
     await expect(dtypeTrigger).toContainText(pickedDtype, { timeout: WAIT_BUDGET_MS });
 
     // ── 4. RESET-ON-PIVOT-CHANGE: switching to another model resets the
-    //    previously picked dtype. ──
+    //    previously picked dtype. The reset target MUST be multi-dtype: on a
+    //    single-dtype target auto-select-single legitimately refills the
+    //    picker right after the reset (governed composition), and the stale
+    //    dtype may be a substring of the fresh one ("q4" ⊂ "q4f16") — both
+    //    effects would mask a broken reset behind noise. Exact-match polling
+    //    on the trigger text discriminates a stuck value cleanly. ──
     const otherMultiEntry = [...byModel.entries()].find(
-      ([modelId, dtypes]) => modelId !== multiModelId && dtypes.size >= 1 && ![...dtypes].includes(pickedDtype),
+      ([modelId, dtypes]) => modelId !== multiModelId && dtypes.size >= 2,
     );
-    // any other model works for the reset assertion — even one sharing the
-    // dtype vocabulary — because the reset is about the pivot changing, not
-    // about the value becoming invalid.
-    const resetTarget = otherMultiEntry ?? [singleModelId, singleDtypes] as [string, Set<string>];
-    await pickModel(resetTarget[0]);
-    await expect(
-      dtypeTrigger,
-      `dtype must reset when the pivot changes — ${pickedDtype} must not survive a model switch`,
-    ).not.toContainText(pickedDtype, { timeout: WAIT_BUDGET_MS });
+    if (otherMultiEntry) {
+      await pickModel(otherMultiEntry[0]);
+      await expect
+        .poll(async () => (await dtypeTrigger.textContent())?.trim() ?? "", { timeout: WAIT_BUDGET_MS })
+        .not.toBe(pickedDtype);
+    } else {
+      // degraded catalog (no second multi-dtype model): the observable is the
+      // composed reset+auto-select converging to the single target's dtype.
+      await pickModel(singleModelId);
+      await expect(dtypeTrigger).toContainText(singleDtype, { timeout: WAIT_BUDGET_MS });
+    }
 
     // ── 5. AUTO-SELECT-SINGLE: picking a single-dtype model auto-selects the
     //    only possible dtype — no popover interaction. ──
