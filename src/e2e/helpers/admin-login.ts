@@ -298,6 +298,18 @@ export async function loginAsFleUser(page: Page): Promise<Page> {
 }
 
 /**
+ * Log in as the fieldsecurity-AUDIT-suite actor (`e2e_fle_audit_user`) — a
+ * real UI login, same contract as loginAsFleUser: call-time env reads because
+ * the actor is minted in the spec's own beforeAll inside this worker process.
+ */
+export async function loginAsFleAuditUser(page: Page): Promise<Page> {
+  const username = process.env.E2E_FLE_AUDIT_USERNAME ?? "";
+  const password = process.env.E2E_FLE_AUDIT_PASSWORD ?? "";
+  assertTestActor(username);
+  return loginAs(page, username, password);
+}
+
+/**
  * Fill + submit the LoginForm on the page the test is ALREADY on — never
  * navigates. Suites asserting redirect-preservation MUST use this primitive:
  * a fresh `goto("/login")` would drop the `redirect_path` query param the

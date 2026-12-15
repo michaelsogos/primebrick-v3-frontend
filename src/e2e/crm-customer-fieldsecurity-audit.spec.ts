@@ -1,0 +1,395 @@
+/**
+ * crm-customer-fieldsecurity-audit — M4 slice 4 wire-leak due diligence.
+ *
+ * The ratified contract (feature-field-security-fle.md — piece 7 punto 11 as
+ * EMENDED by the user 2026-12-15, piece 8.5, EXPORT QUESTION CLOSED binding):
+ * the audit/version-history surface applies the SAME uniform tri-state
+ * doctrine as every other surface, never a special case —
+ *
+ *   viewer WITH `fieldsecurity.customer.<col>.read` + key alive
+ *     → historical values visible in PLAINTEXT (the audit read-path decrypts
+ *       server-side; "zero crypto" means zero crypto-MATERIAL on the wire,
+ *       never zero-decrypt);
+ *   viewer WITHOUT the grant
+ *     → the FACT of change per field (the delta KEY is present) with values
+ *       ABSENT — locked icon in the UI, never values, never blank;
+ *   key destroyed (erased)
+ *     → values absent for anyone — physics, not permission. NOT exercised
+ *       here: the obliteration path is piece 9, not yet implemented — no
+ *       end-user path can produce the erased state in v1 (coverage is
+ *       demanded to the decrypt-seam unit level). Honest scope note, never
+ *       hidden.
+ *
+ * In EVERY case: ciphertext (`enc:v1`) NEVER on the wire, in no response
+ * shape, in no UI surface.
+ *
+ * The export contract (binding: "what holds for read holds for export — the
+ * permission decides"): `customer.export` is the entity-level ACTION grant;
+ * `fieldsecurity.customer.<col>.export` is DATA ACCESS in the export channel.
+ * Two users with the action export the same file — the secured column appears
+ * only for the leaf-holder. `.read` NEVER suffices for export; export-without-
+ * read is absurd but LEGAL (orthogonal data-access channels).
+ *
+ * The clone contract: duplicate is an entity-level WRITE operation — the
+ * clone always copies everything server-side (write/read orthogonal by
+ * construction); reading the clone is then gated per-actor as anywhere.
+ * This suite is the FIRST end-to-end proof of the re-seal: the clone's
+ * ciphertext must be FRESH (different bytes — random-nonce re-seal under
+ * the clone's own key, never a verbatim copy) yet decrypt to the SAME
+ * plaintext for a granted reader — a re-seal under the wrong subject would
+ * be silent functional data-loss.
+ *
+ * xlsx note: csv and xlsx are written in the SAME generation pass (the same
+ * positional rowData feeds both writers) — csv evidence covers the shared
+ * pass; html is a separate engine and is asserted directly. xlsx binary
+ * verification is delegated to the prova del 9 (zip/deflate — not greppable).
+ *
+ * Actor: dedicated `e2e_fle_audit_user` / role `e2e_fle_audit` — NEVER the
+ * shield-rendering suite's actor: playwright is fullyParallel and two files
+ * minting the same fixed-name actor would race the shared DB rows.
+ */
+import { test, expect } from "@playwright/test";
+import { loginAsFleAuditUser } from "./helpers/admin-login";
+import {
+  createE2eFleAuditActor,
+  destroyE2eFleAuditActor,
+  updateE2eRolePermissions,
+  FLE_AUDIT_BASE_PERMISSIONS,
+  FLE_AUDIT_ROLE_NAME,
+} from "./helpers/test-users";
+import { getPool } from "./helpers/db";
+import { extJsonParse } from "@primebrick/core/ext-json";
+import { WAIT_BUDGET_MS } from "./helpers/wait-budget";
+
+const TS = Date.now();
+const DISPLAY_NAME = `E2E FleAudit ${TS}`;
+const EMAIL = `e2e-fleaudit-${TS}@example.com`;
+const UPDATED_EMAIL = `e2e-fleaudit-updated-${TS}@example.com`;
+const TAX_CODE = `FLEAUDIT${TS}TAX`;
+
+const CRM_BASE = "/svc/crm/api/v1/entities";
+const SHIELD = "secured-field-shield";
+
+type AuditEntry = {
+  uuid: string;
+  action: string;
+  delta: Record<string, Record<string, unknown>>;
+};
+
+/** Parse an audit wire response tolerantly — the page envelope has used
+ *  both `rows` and `data` across the platform (the lifecycle spec reads
+ *  both); the assertions never depend on the envelope key itself. */
+async function fetchAuditEntries(page: import("@playwright/test").Page, uuid: string): Promise<{ raw: string; entries: AuditEntry[] }> {
+  const res = await page.request.get(`${CRM_BASE}/customer/${uuid}/audit?page=1&limit=50`);
+  expect(res.status(), "the audit endpoint serves the actor (customer.read.audit is in the base set)").toBe(200);
+  const raw = await res.text();
+  const body = extJsonParse<{ rows?: AuditEntry[]; data?: AuditEntry[] }>(raw);
+  const entries = body.rows ?? body.data ?? [];
+  expect(entries.length, "the seeded customer has audit entries (INSERT + UPDATE at minimum)").toBeGreaterThan(0);
+  return { raw, entries };
+}
+
+/** The suite-owned customer uuid — resolved once after seeding. */
+let customerUuid = "";
+/** Clone uuids to clean up — the clone display_name is service-mangled,
+ *  so cleanup keys on uuids, never on name patterns. */
+const cloneUuids: string[] = [];
+
+test.describe.configure({ mode: "serial" });
+
+test.describe("crm customer fieldsecurity — audit/export/clone wire-leak due diligence", () => {
+  test.beforeAll(async () => {
+    await createE2eFleAuditActor();
+  });
+
+  test.afterAll(async () => {
+    const pool = getPool();
+    const uuids = [customerUuid, ...cloneUuids].filter(Boolean);
+    if (uuids.length > 0) {
+      // Logical-only refs (no physical FK cascade by platform doctrine):
+      // the sidecar PII custody rows must be cleaned explicitly.
+      await pool.query(`DELETE FROM crm.customers_pii WHERE entity_uuid = ANY($1)`, [uuids]);
+      await pool.query(`DELETE FROM crm.customers WHERE uuid = ANY($1)`, [uuids]);
+    }
+    await destroyE2eFleAuditActor();
+  });
+
+  test("seed — create via the real write path, update email through the wire (INSERT + UPDATE audit entries)", async ({ page }) => {
+    await loginAsFleAuditUser(page);
+
+    // ── CREATE through the real write path — a SQL insert of plaintext
+    //    into an encrypted column would be fake custody (forbidden). ──
+    await page.goto("/crm/customers/create", { waitUntil: "domcontentloaded" });
+    await expect(page.getByTestId("entity-form-surface")).toBeVisible({ timeout: WAIT_BUDGET_MS });
+    await page.getByTestId("entity-form-field-display_name").locator("input").first().fill(DISPLAY_NAME);
+    await page.getByTestId("entity-form-field-status").locator('[role="combobox"]').click();
+    await page.getByRole("option", { name: "Active", exact: true }).first().click();
+    await page.getByTestId("entity-form-field-email").locator("input").first().fill(EMAIL);
+    await page.getByTestId("entity-form-field-tax_code").locator("input").first().fill(TAX_CODE);
+    const submit = page.getByTestId("entity-form-submit");
+    await expect(submit).toBeEnabled({ timeout: WAIT_BUDGET_MS });
+    await submit.click();
+    await expect.poll(() => page.url(), { timeout: WAIT_BUDGET_MS }).toMatch(/\/crm\/customers$/);
+
+    // Resolve the uuid through the wire list (never a DB shortcut for identity).
+    const listRes = await page.request.get(
+      `${CRM_BASE}/customer/list?filters[0][field]=display_name&filters[0][op]==&filters[0][value]=${encodeURIComponent(DISPLAY_NAME)}`,
+    );
+    expect(listRes.status()).toBe(200);
+    const listBody = await listRes.text().then((t) => extJsonParse<{ rows?: Array<{ uuid: string; version: number | bigint }>; data?: Array<{ uuid: string; version: number | bigint }> }>(t));
+    const rows = listBody.rows ?? listBody.data ?? [];
+    expect(rows.length, "exactly one row carries the unique display name").toBe(1);
+    customerUuid = rows[0].uuid;
+
+    // ── UPDATE the email through the real wire path — generates the UPDATE
+    //    audit entry whose delta is the heart of the tri-state assertions. ──
+    const putRes = await page.request.put(`${CRM_BASE}/customer/${customerUuid}`, {
+      data: { entity: { email: UPDATED_EMAIL, version: Number(rows[0].version) } },
+    });
+    expect(putRes.status(), "the email update succeeds through the real write path").toBe(200);
+
+    // ── Custody proof: both versions rest sealed — the audit deltas carry
+    //    ciphertext at rest by design (piece 7 ratified). ──
+    const pool = getPool();
+    const stored = await pool.query(
+      `SELECT email, tax_code FROM crm.customers_pii WHERE entity_uuid = $1`,
+      [customerUuid],
+    );
+    expect(stored.rows.length).toBe(1);
+    expect(stored.rows[0].email, "the current email rests sealed").toMatch(/^enc:v1:/);
+    expect(stored.rows[0].tax_code, "the tax code rests sealed").toMatch(/^enc:v1:/);
+  });
+
+  test("audit wire non-granted — zero ciphertext, fact-per-field present, values absent", async ({ page }) => {
+    // Deterministic permission state regardless of serial ordering accidents.
+    await updateE2eRolePermissions(FLE_AUDIT_ROLE_NAME, [...FLE_AUDIT_BASE_PERMISSIONS]);
+    await loginAsFleAuditUser(page);
+
+    const { raw, entries } = await fetchAuditEntries(page, customerUuid);
+
+    expect(raw, "ciphertext NEVER on the wire — no enc:v1 anywhere in the audit payload").not.toContain("enc:v1");
+    expect(raw, "the plaintext email never reaches a non-granted reader").not.toContain(EMAIL);
+    expect(raw, "the updated plaintext never reaches a non-granted reader").not.toContain(UPDATED_EMAIL);
+    expect(raw, "the plaintext tax code never reaches a non-granted reader").not.toContain(TAX_CODE);
+
+    // Fact-per-field: the delta KEY survives (the user sees WHICH secured
+    // field changed) with values stripped to nothing — never null sentinels.
+    const deltaKeys = entries.flatMap((e) => Object.keys(e.delta ?? {}));
+    expect(deltaKeys, "the fact-of-change for email is part of the history").toContain("email");
+    for (const entry of entries) {
+      for (const key of ["email", "tax_code"] as const) {
+        const change = entry.delta?.[key];
+        if (change !== undefined) {
+          expect(
+            Object.keys(change),
+            `${key} in a ${entry.action} entry carries NO value keys for a non-granted reader — the fact, never the values`,
+          ).toHaveLength(0);
+        }
+      }
+    }
+  });
+
+  test("audit wire granted — historical plaintext for the granted column, orthogonality per column", async ({ page }) => {
+    await updateE2eRolePermissions(FLE_AUDIT_ROLE_NAME, [...FLE_AUDIT_BASE_PERMISSIONS, "fieldsecurity.customer.email.read"]);
+    await loginAsFleAuditUser(page);
+
+    const { raw, entries } = await fetchAuditEntries(page, customerUuid);
+
+    expect(raw, "ciphertext NEVER on the wire — not even for the granted reader (plaintext-or-absent, always)").not.toContain("enc:v1");
+
+    // The granted column decrypts: the INSERT entry carries the original
+    // email as `new`, the UPDATE entry carries original→updated.
+    const emailChanges = entries.map((e) => e.delta?.email).filter((c): c is Record<string, unknown> => c !== undefined);
+    const newValues = emailChanges.map((c) => c.new);
+    const oldValues = emailChanges.map((c) => c.old);
+    expect(newValues, "the granted reader sees the original email as the inserted value").toContain(EMAIL);
+    expect(newValues, "the granted reader sees the updated email as the new value").toContain(UPDATED_EMAIL);
+    expect(oldValues, "the granted reader sees the original email as the old value of the update").toContain(EMAIL);
+
+    // Orthogonality in the SAME response: tax_code — still ungranted —
+    // keeps the fact-only shape while email reads plaintext.
+    for (const entry of entries) {
+      const change = entry.delta?.tax_code;
+      if (change !== undefined) {
+        expect(
+          Object.keys(change),
+          "tax_code stays fact-only for the ungranted column while email reads plaintext — grants are per-column orthogonal",
+        ).toHaveLength(0);
+      }
+    }
+    expect(raw, "the ungranted tax code plaintext never leaks").not.toContain(TAX_CODE);
+  });
+
+  test("version history UI — granted values visible, ungranted shield-marked, ciphertext never rendered", async ({ page }) => {
+    // State inherited from the serial predecessor, re-asserted for determinism.
+    await updateE2eRolePermissions(FLE_AUDIT_ROLE_NAME, [...FLE_AUDIT_BASE_PERMISSIONS, "fieldsecurity.customer.email.read"]);
+    await loginAsFleAuditUser(page);
+
+    await page.goto("/crm/customers", { waitUntil: "domcontentloaded" });
+    const row = page.locator("tr").filter({ hasText: DISPLAY_NAME }).first();
+    await expect(row, "the seeded row is served in the list").toBeVisible({ timeout: WAIT_BUDGET_MS });
+    await row.dblclick();
+    const sheet = page.getByTestId("entity-record-sheet");
+    await expect(sheet, "the record sheet opens").toBeVisible({ timeout: WAIT_BUDGET_MS });
+
+    await page.getByTestId("entity-record-sheet-version-badge").click();
+    // The stacked version-history sheet mounts as the PRIMARY pane (the
+    // record sheet slides into the left secondary one — SheetHost anatomy:
+    // the newest sheet is always primary). Scoping every assertion to it
+    // keeps the record sheet's own shields and values out of scope.
+    const vhPane = page.getByTestId("sheet-primary-pane");
+    await expect(vhPane, "the version history panel opens stacked as the primary pane").toBeVisible({ timeout: WAIT_BUDGET_MS });
+
+    // Delta descriptions render inside per-entry expandable details — expand
+    // every entry (the toggle copy is locale-dependent, match both).
+    const expanders = vhPane.getByRole("button", { name: /detail|dettagl/i });
+    await expect(expanders.first(), "at least one expandable audit entry renders").toBeVisible({ timeout: WAIT_BUDGET_MS });
+    for (let i = 0; i < (await expanders.count()); i++) {
+      await expanders.nth(i).click();
+    }
+
+    // GRANTED email: the historical plaintext values are visible — "if I can
+    // see the data, I want to see it" (user binding 2026-12-15).
+    await expect(vhPane, "the granted reader sees the updated email in the history").toContainText(UPDATED_EMAIL, { timeout: WAIT_BUDGET_MS });
+    await expect(vhPane, "the granted reader sees the original email in the history").toContainText(EMAIL);
+
+    // UNGRANTED tax_code: the fact of change is present but the value never
+    // is — the locked shield marks the field, never a blank, never the value.
+    await expect(vhPane, "the ungranted tax code value never renders").not.toContainText(TAX_CODE);
+    await expect(
+      vhPane.locator(`[data-testid="${SHIELD}"]`),
+      "ungranted secured fields render the locked shield in the history — same uniform doctrine as list and detail",
+    ).not.toHaveCount(0);
+
+    // The invariant above everything: ciphertext is NEVER rendered, in no
+    // circumstance, for no viewer — today this is exactly what leaks.
+    await expect(vhPane, "no ciphertext string ever renders in the version history").not.toContainText("enc:v1");
+  });
+
+  test("export per-viewer — leaf export admits the column, read never suffices, no leaf no column", async ({ page }) => {
+    // ── 5a: entity-level ACTION grant only (customer.export), no leaf — the
+    //    file must carry NO secured trace: no values, no ciphertext. ──
+    await updateE2eRolePermissions(FLE_AUDIT_ROLE_NAME, [...FLE_AUDIT_BASE_PERMISSIONS]);
+    await loginAsFleAuditUser(page);
+
+    const csvNoLeaf = await page.request.get(`${CRM_BASE}/customer/export?file_type=csv`);
+    expect(csvNoLeaf.status(), "the action permission alone already entitles the export file").toBe(200);
+    const csvNoLeafText = await csvNoLeaf.text();
+    expect(csvNoLeafText, "without the leaf no secured plaintext enters the csv").not.toContain(UPDATED_EMAIL);
+    expect(csvNoLeafText, "without the leaf the tax code never enters the csv").not.toContain(TAX_CODE);
+    expect(csvNoLeafText, "ciphertext never enters the csv in any case").not.toContain("enc:v1");
+
+    const htmlNoLeaf = await page.request.get(`${CRM_BASE}/customer/export?file_type=html`);
+    expect(htmlNoLeaf.status()).toBe(200);
+    const htmlNoLeafText = await htmlNoLeaf.text();
+    expect(htmlNoLeafText, "without the leaf no secured plaintext enters the html").not.toContain(UPDATED_EMAIL);
+    expect(htmlNoLeafText, "ciphertext never enters the html in any case").not.toContain("enc:v1");
+
+    // ── 5b: the leaf `fieldsecurity.customer.email.export` — the column IS
+    //    in the file, in plaintext, while tax_code (ungranted) stays out. ──
+    await updateE2eRolePermissions(FLE_AUDIT_ROLE_NAME, [...FLE_AUDIT_BASE_PERMISSIONS, "fieldsecurity.customer.email.export"]);
+    const csvWithLeaf = await page.request.get(`${CRM_BASE}/customer/export?file_type=csv`);
+    expect(csvWithLeaf.status()).toBe(200);
+    const csvWithLeafText = await csvWithLeaf.text();
+    expect(
+      csvWithLeafText,
+      "the export leaf admits the email column into the csv — the data is THEIRS in this channel (decrypt-on-export)",
+    ).toContain(UPDATED_EMAIL);
+    expect(csvWithLeafText, "the ungranted tax code stays out of the same file — orthogonality per column").not.toContain(TAX_CODE);
+    expect(csvWithLeafText, "what enters the file is plaintext, never ciphertext").not.toContain("enc:v1");
+
+    const htmlWithLeaf = await page.request.get(`${CRM_BASE}/customer/export?file_type=html`);
+    expect(htmlWithLeaf.status()).toBe(200);
+    const htmlWithLeafText = await htmlWithLeaf.text();
+    expect(htmlWithLeafText, "the same leaf admits the email column into the html export").toContain(UPDATED_EMAIL);
+    expect(htmlWithLeafText, "what enters the html is plaintext, never ciphertext").not.toContain("enc:v1");
+
+    // ── 5c: `.read` WITHOUT `.export` — the column stays OUT: read is data
+    //    access in the DISPLAY channel, never in the export channel. ──
+    await updateE2eRolePermissions(FLE_AUDIT_ROLE_NAME, [...FLE_AUDIT_BASE_PERMISSIONS, "fieldsecurity.customer.email.read"]);
+    const csvReadOnly = await page.request.get(`${CRM_BASE}/customer/export?file_type=csv`);
+    expect(csvReadOnly.status()).toBe(200);
+    const csvReadOnlyText = await csvReadOnly.text();
+    expect(
+      csvReadOnlyText,
+      "the read leaf NEVER suffices for export — the channels are orthogonal data accesses, neither implies the other",
+    ).not.toContain(UPDATED_EMAIL);
+  });
+
+  test("clone re-seal proof — fresh ciphertext, same plaintext for granted, absent for non-granted", async ({ page }) => {
+    await updateE2eRolePermissions(FLE_AUDIT_ROLE_NAME, [...FLE_AUDIT_BASE_PERMISSIONS, "fieldsecurity.customer.email.read"]);
+    await loginAsFleAuditUser(page);
+
+    // ── Duplicate through the real wire path. ──
+    const dupRes = await page.request.post(`${CRM_BASE}/customer/duplicate`, {
+      data: { uuids: [customerUuid] },
+    });
+    expect(dupRes.status(), "duplicate.bulk is in the base set — the write operation succeeds").toBe(200);
+    const dupBody = await dupRes.text().then((t) => extJsonParse<{ uuids: string[] }>(t));
+    const cloneUuid = dupBody.uuids?.[0];
+    expect(cloneUuid, "the clone uuid comes back (the response carries uuids only, never rows)").toBeTruthy();
+    expect(cloneUuid).not.toBe(customerUuid);
+    cloneUuids.push(cloneUuid);
+
+    // ── CUSTODY proof: the clone rests under FRESH ciphertext — never a
+    //    verbatim copy of the source ciphertext (re-seal under the clone's
+    //    own key, piece 2/4.6 ratified). ──
+    const pool = getPool();
+    const custody = await pool.query(
+      `SELECT entity_uuid, email FROM crm.customers_pii WHERE entity_uuid = ANY($1)`,
+      [[customerUuid, cloneUuid]],
+    );
+    expect(custody.rows.length, "both source and clone rest in the PII custody").toBe(2);
+    const sourceCipher = custody.rows.find((r) => r.entity_uuid === customerUuid)?.email as string;
+    const cloneCipher = custody.rows.find((r) => r.entity_uuid === cloneUuid)?.email as string;
+    expect(cloneCipher, "the clone ciphertext is sealed").toMatch(/^enc:v1:/);
+    expect(
+      cloneCipher,
+      "the clone ciphertext is FRESH — a verbatim copy would prove the missing re-seal (same bytes, wrong subject binding)",
+    ).not.toBe(sourceCipher);
+
+    // ── READ proof, granted: the clone decrypts to the SAME plaintext — a
+    //    re-seal under the wrong subject would read garbage or fail open. ──
+    const cloneGet = await page.request.get(`${CRM_BASE}/customer/${cloneUuid}`);
+    expect(cloneGet.status()).toBe(200);
+    const cloneRaw = await cloneGet.text();
+    expect(cloneRaw, "the single-get of the clone never carries ciphertext").not.toContain("enc:v1");
+    const cloneRow = extJsonParse<Record<string, unknown>>(cloneRaw);
+    expect(
+      cloneRow.email,
+      "the clone reads back the SAME plaintext email as the source — the re-seal round-trips correctly",
+    ).toBe(UPDATED_EMAIL);
+    expect(
+      "tax_code" in cloneRow,
+      "the ungranted tax_code is absent even on the clone — the read guard is per-actor everywhere",
+    ).toBe(false);
+
+    // ── READ proof, non-granted: strip the leaf — the clone yields nothing. ──
+    await updateE2eRolePermissions(FLE_AUDIT_ROLE_NAME, [...FLE_AUDIT_BASE_PERMISSIONS]);
+    const cloneGetStripped = await page.request.get(`${CRM_BASE}/customer/${cloneUuid}`);
+    const strippedRaw = await cloneGetStripped.text();
+    expect(strippedRaw).not.toContain("enc:v1");
+    const strippedRow = extJsonParse<Record<string, unknown>>(strippedRaw);
+    expect("email" in strippedRow, "without the leaf the clone yields no email — absent, never null").toBe(false);
+  });
+
+  test("custom-endpoint census — no CRM route serializes entity rows outside the guarded fabric", async ({ page }) => {
+    await loginAsFleAuditUser(page);
+    const res = await page.request.get(`/svc/crm/api/v1/openapi.json`);
+    expect(res.status(), "the CRM openapi spec is served").toBe(200);
+    const spec = await res.text().then((t) => JSON.parse(t) as { paths?: Record<string, unknown> });
+    const paths = Object.keys(spec.paths ?? {});
+    expect(paths.length, "the spec carries paths").toBeGreaterThan(0);
+    for (const p of paths) {
+      // `/api/v1/actions/` is the blessed non-CRUD namespace (api-path-conventions):
+      // governed RPC operations (e.g. the dal built-in `sequence-set` counter
+      // re-seed) live there in EVERY service — they never serialize entity rows,
+      // so they are not custom row-bearing bypasses. The census targets bespoke
+      // CRM surfaces outside ALL governed namespaces.
+      expect(
+        p.includes("/entities/") || p.includes("/module-assets") || p.startsWith("/api/v1/actions/"),
+        `path "${p}" escapes the guarded entity fabric — every row-bearing surface must ride the entity router where the wire guard lives`,
+      ).toBe(true);
+    }
+  });
+});

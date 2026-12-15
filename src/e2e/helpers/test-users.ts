@@ -611,6 +611,59 @@ export function destroyE2eFleActor(): Promise<void> {
   return destroyE2eScopedActor({ name: FLE_ACTOR_NAME, role: FLE_ROLE });
 }
 
+// The audit/export/clone due-diligence suite (`crm-customer-fieldsecurity-
+// audit.spec.ts`) gets its OWN dedicated actor — never the shield-rendering
+// one: playwright is fullyParallel, and two files minting the same fixed-name
+// actor in different workers would race the shared DB role/user rows. The
+// base set carries every entity-level ACTION permission the suite exercises
+// (read/create/update/audit/export/duplicate) but still NO `fieldsecurity.*`
+// leaf: leaves are the ONLY variable the suite mutates mid-run, one orthogo-
+// nality axis at a time. `customer.export` is the entity-level ACTION grant —
+// the leaf `fieldsecurity.customer.<col>.export` is data-access in the export
+// channel, never the action itself (plan binding 2026-12-15).
+const FLE_AUDIT_ACTOR_NAME = process.env.E2E_FLE_AUDIT_ACTOR_NAME ?? "e2e_fle_audit_user";
+const FLE_AUDIT_ACTOR_DISPLAY = "E2E FLE Audit User";
+const FLE_AUDIT_ACTOR_EMAIL = `${FLE_AUDIT_ACTOR_NAME}@e2e.local`;
+const FLE_AUDIT_ROLE = "e2e_fle_audit";
+export const FLE_AUDIT_BASE_PERMISSIONS = [
+  "access.crm.*",
+  "customer.read.all",
+  "customer.read.single",
+  "customer.create.single",
+  "customer.update.single",
+  "customer.read.audit",
+  "customer.export",
+  "customer.duplicate.bulk",
+];
+
+/**
+ * Create the ephemeral fieldsecurity-audit-suite actor — publishes
+ * `E2E_FLE_AUDIT_USERNAME` / `E2E_FLE_AUDIT_PASSWORD` for
+ * `loginAsFleAuditUser()`.
+ */
+export function createE2eFleAuditActor(): Promise<{ username: string; password: string }> {
+  return createE2eScopedActor({
+    name: FLE_AUDIT_ACTOR_NAME,
+    display: FLE_AUDIT_ACTOR_DISPLAY,
+    email: FLE_AUDIT_ACTOR_EMAIL,
+    role: FLE_AUDIT_ROLE,
+    roleDisplay: "E2E FLE Audit User",
+    permissions: FLE_AUDIT_BASE_PERMISSIONS,
+    envPrefix: "E2E_FLE_AUDIT",
+    avatarColor: "#0ea5e9",
+    avatarInitials: "FA",
+  });
+}
+
+/** Destroy the ephemeral fieldsecurity-audit-suite actor + its role/mapping. */
+export function destroyE2eFleAuditActor(): Promise<void> {
+  return destroyE2eScopedActor({ name: FLE_AUDIT_ACTOR_NAME, role: FLE_AUDIT_ROLE });
+}
+
+/** The suite-owned role key — permission mutations MUST target this role
+ *  only, never a shared one (updateE2eRolePermissions contract). */
+export const FLE_AUDIT_ROLE_NAME = FLE_AUDIT_ROLE;
+
 /**
  * Replace a spec-owned role's permission set mid-run, then bust the BE's
  * role_mappings cache. Permissions resolve server-side per request, so
