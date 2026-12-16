@@ -33,7 +33,7 @@
 		PayloadOptionsSource,
 		SequenceDirective,
 	} from '@primebrick/ui';
-	import { toDisplayString, numericKindOf, uomUnitSymbol, UNIT_CATEGORIES, languageOptions, type MetaColumnUomKind } from '@primebrick/ui';
+	import { toDisplayString, numericKindOf, uomUnitSymbol, UNIT_CATEGORIES, languageOptions, type MetaColumnUomKind, isEntityBackedOptionsSource, fetchVocabRows, deriveVocabOptions } from '@primebrick/ui';
 	import type { NumericUomSpec } from '@primebrick/ui';
 	import type { Decimal } from '@primebrick/ui';
 	import { currencySymbol } from '$lib/currency';
@@ -77,6 +77,7 @@
 		depDisabled,
 		depOptionsFilter,
 		depPivotSignature,
+		depPivotValue,
 		depResetsOnPivotChange,
 	} from './depends-on';
 	import { ruleJsonCompletions } from './rule-schema-completions';
@@ -264,6 +265,7 @@
 		'url',
 		'phone',
 		'entity_ref',
+		'entity_vocab',
 		'color',
 		'date',
 		'text',
@@ -286,6 +288,7 @@
 		'subject_combo_multi',
 		'boolean_tristate',
 		'entity_ref',
+		'entity_vocab_multi',
 		'actor_multi',
 		'textarea',
 		'number',
@@ -332,6 +335,7 @@
 		// audit actor column declared type:"ref" still filters through the
 		// entity's own audit-writers vocabulary, never a paged entity combo.
 		if (column.options_source === 'audit.actors') return 'actor_multi';
+		if (isEntityBackedOptionsSource(column.options_source)) return 'entity_vocab_multi';
 		if (column.type === 'ref' && column.ref?.entity) return 'entity_ref';
 		if (column.type === 'ref_count') return 'number';
 		if (
@@ -381,6 +385,10 @@
 		// Authored `options_source` wins over the structural type — a jsonb
 		// `roles` array still renders the roles multi-combo, never the JSON
 		// editor (same precedence `resolveFilterControl` already declares).
+		// The entity-backed object shape is the client-dictionary vocabulary:
+		// distinct source-column values, client-complete, cascade-scoped by
+		// `depends_on` exactly like every other dependent field.
+		if (isEntityBackedOptionsSource(column.options_source)) return 'entity_vocab';
 		if (column.options_source === 'system.roles') return 'role_multi';
 		// `iana.tzones` — the client-side IANA vocabulary (closed; the same
 		// `Intl.supportedValuesOf("timeZone")` list the date dropper feeds).
@@ -781,6 +789,63 @@
 	 *  fetch, never every dispatcher instance. */
 	const systemRoles = useActiveRoles({
 		enabled: () => column.options_source === 'system.roles',
+	});
+
+	/** Entity-backed `options_source` — the client-dictionary vocabulary:
+	 *  the source entity's COMPLETE row set fetched once through the shared
+	 *  vendored cache (same globalThis rows the remote sheets read — one
+	 *  row set per service+entity across both realms), options derived
+	 *  client-side by the shared pure function. Lazy-gated: only a column
+	 *  authored with the object shape fires the fetch. Reset-on-pivot and
+	 *  disabled-until-pivot arrive free from the generic `depends_on`
+	 *  machinery above — the dispatcher owns the cascade semantics here,
+	 *  exactly like for server-shaped refs. */
+	const entityBacked = $derived(
+		isEntityBackedOptionsSource(column.options_source) ? column.options_source : undefined,
+	);
+	let vocabRows = $state<Record<string, unknown>[] | undefined>(undefined);
+	let vocabLoading = $state(false);
+	$effect(() => {
+		const source = entityBacked;
+		if (!source) return;
+		let cancelled = false;
+		vocabLoading = true;
+		// Host-realm fetch override: the service slots are bound only for a
+		// handful of services at boot, while the host reaches every service
+		// through its apiFetch plumbing — `/svc/<code>` prefix for module
+		// services, bare path for BE-owned entities. The cache key is
+		// unchanged — host and remote share the one row set.
+		const svc = service ?? 'host';
+		const prefix = service ? `/svc/${service}` : '';
+		const api = (path: string, init?: RequestInit) => apiFetch(`${prefix}${path}`, init);
+		fetchVocabRows(svc, source.entity, api)
+			.then((rows) => {
+				if (!cancelled) {
+					vocabRows = rows;
+					vocabLoading = false;
+				}
+			})
+			.catch((err) => {
+				if (!cancelled) {
+					vocabLoading = false;
+					logger.error(`[FormFieldDispatcher] vocab rows fetch failed for ${svc}/${source.entity}:`, err);
+				}
+			});
+		return () => {
+			cancelled = true;
+		};
+	});
+	/** The scoped distinct options — `depends_on.filter_field` scopes the
+	 *  derivation client-side on the form surface (the edge is form-scope
+	 *  by contract; the filter surface renders the complete vocabulary for
+	 *  its IN semantics). */
+	const vocabOptions = $derived.by(() => {
+		if (!entityBacked || !vocabRows) return [];
+		const scope =
+			dep?.filter_field !== undefined
+				? { filter_field: dep.filter_field as string, pivot_value: depPivotValue(dep, record) }
+				: undefined;
+		return deriveVocabOptions(vocabRows, entityBacked, scope);
 	});
 
 	/** `options_source:"iana.tzones"` — closed client-side vocabulary;
@@ -1479,6 +1544,26 @@
 		valueField="value"
 		labelField="label"
 		flagField="_flag"
+		{placeholder}
+		disabled={effectiveLocked}
+		{...controlProps}
+	/>
+{:else if control === 'entity_vocab' || control === 'entity_vocab_multi'}
+	<!-- Entity-backed client dictionary — the client-complete counterpart
+	     of the ref branch above: options are the DISTINCT source-column
+	     values derived locally (never a server round-trip per pick), the
+	     cascade semantics are the shared `depends_on` machinery — the
+	     disabled-until-pivot gate and the pivot-change reset are already
+	     owned upstream, exactly like for refs. Form stores the single
+	     value; the filter surface feeds IN semantics (multi). -->
+	{@const vocabBind = control === 'entity_vocab' ? stringValue : arrayValue}
+	<ComboSelect
+		mode={control === 'entity_vocab' ? 'single' : 'multi'}
+		bind:value={vocabBind.value}
+		options={vocabOptions}
+		valueField="value"
+		labelField="label"
+		loading={vocabLoading}
 		{placeholder}
 		disabled={effectiveLocked}
 		{...controlProps}
