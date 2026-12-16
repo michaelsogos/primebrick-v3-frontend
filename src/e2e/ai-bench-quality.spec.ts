@@ -478,7 +478,7 @@ test(`quality battery v4 — full factorial arms × thinking, marathon batch ${B
   const expected_cells = batch_rows.reduce((acc, row) => acc + (row.arms as string[]).length * 2 * 4, 0);
   expect(run.summary.cells.length, "summary covers every row/arm/lang/probe cell").toBe(expected_cells);
 
-  expect(run.operator_table.progress_rows, "top progress table one row per bench row").toBe(2);
+  expect(run.operator_table.progress_rows, "top progress table one row per bench row").toBe(batch_rows.length);
   expect(run.operator_table.progress_models, "progress table carries batch bench ids in matrix order").toEqual(batch_rows.map((row) => row.bench_id));
   expect(run.operator_table.detail_rows, "detail table cumulative across the batch").toBe(expected_records);
   expect(run.operator_table.detail_columns, "detail table exposes arm + ttft + total time columns").toEqual(
