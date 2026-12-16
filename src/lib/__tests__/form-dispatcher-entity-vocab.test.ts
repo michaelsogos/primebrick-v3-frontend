@@ -62,7 +62,7 @@ beforeAll(() => {
 const MODEL_COLUMN = {
   key: "model_id",
   type: "text",
-  label_key: "test.model_id",
+  label_key: "app.test.model_id",
   order: 0,
   options_source: { entity: "ai_model", value_field: "model_id" },
 } as never;
@@ -70,7 +70,7 @@ const MODEL_COLUMN = {
 const DTYPE_COLUMN = {
   key: "dtype",
   type: "text",
-  label_key: "test.dtype",
+  label_key: "app.test.dtype",
   order: 1,
   options_source: { entity: "ai_model", value_field: "dtype" },
   depends_on: { field: "model_id", filter_field: "model_id" },

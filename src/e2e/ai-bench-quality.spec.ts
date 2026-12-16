@@ -85,7 +85,9 @@ async function resetBenchBrowserProcess() {
     try {
       const existing = await chromium.connectOverCDP(`http://127.0.0.1:${CDP_PORT}`);
       await existing.close().catch(() => {});
-    } catch {}
+    } catch {
+      // best-effort close — the deadline loop below is the real wait
+    }
     const closed_deadline = Date.now() + 10_000;
     while (await benchBrowserListening()) {
       if (Date.now() > closed_deadline) {
@@ -163,10 +165,13 @@ test(`quality battery v4 — full factorial arms × thinking, marathon batch ${B
   await page.goto(`http://127.0.0.1:${server.port}/quality-page.html?run_id=infra-fixture`);
   const constraint_probe = await page.evaluate(async () => {
     const transformers_url = "https://cdn.jsdelivr.net/npm/@huggingface/transformers@4.3.1";
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any -- untyped CDN module at the browser boundary: no type surface exists to import
     const transformers = await import(/* @vite-ignore */ transformers_url) as Record<string, any>;
     const vendor_url = "./vendor/transformers-structured-output-4.3.2.mjs";
     const battery_url = "./quality-battery.mjs";
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any -- untyped CDN module at the browser boundary: no type surface exists to import
     const vendor = await import(/* @vite-ignore */ vendor_url) as Record<string, any>;
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any -- untyped CDN module at the browser boundary: no type surface exists to import
     const battery_module = await import(/* @vite-ignore */ battery_url) as Record<string, any>;
     const bytes = (text: string) => Array.from(new TextEncoder().encode(text));
     const tokens = Array.from({ length: 33 }, (_, index) => bytes(index === 2 ? "{" : "x"));

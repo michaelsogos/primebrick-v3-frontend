@@ -843,7 +843,7 @@
 		// unchanged — host and remote share the one row set.
 		const svc = service ?? 'host';
 		const prefix = service ? `/svc/${service}` : '';
-		const api = (path: string, init?: RequestInit) => apiFetch(`${prefix}${path}`, init);
+		const api = (path: string, init?: Parameters<typeof apiFetch>[1]) => apiFetch(`${prefix}${path}`, init);
 		fetchVocabRows(svc, source.entity, api)
 			.then((rows) => {
 				if (!cancelled) {

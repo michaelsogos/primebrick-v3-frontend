@@ -377,7 +377,7 @@ test.describe("crm customer fieldsecurity — audit/export/clone wire-leak due d
     await loginAsFleAuditUser(page);
     const res = await page.request.get(`/svc/crm/api/v1/openapi.json`);
     expect(res.status(), "the CRM openapi spec is served").toBe(200);
-    const spec = await res.text().then((t) => JSON.parse(t) as { paths?: Record<string, unknown> });
+    const spec = await res.text().then((t) => extJsonParse<{ paths?: Record<string, unknown> }>(t));
     const paths = Object.keys(spec.paths ?? {});
     expect(paths.length, "the spec carries paths").toBeGreaterThan(0);
     for (const p of paths) {

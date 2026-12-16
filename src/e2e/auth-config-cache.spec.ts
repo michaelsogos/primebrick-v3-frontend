@@ -103,11 +103,9 @@ test.describe.serial("auth/config client cache", () => {
 
   test("4 — admin config save in the same browser invalidates the cache (write-through)", async ({ page }) => {
     test.setTimeout(60000);
-    const hits = watchConfigHits(page);
     await loginAsTestAdminFresh(page);
-    // the fresh login itself renders /login once — cache is already primed
-    const primed = hits.count();
-
+    // the fresh login itself renders /login once — cache is already primed;
+    // no fetch-count assertion here: invalidation is proven via localStorage below
     await page.goto("/system/settings/configurations", { waitUntil: "domcontentloaded" });
     const input = page.locator('[data-testid^="config-input-"][data-testid$="-admin_contact_email"]').first();
     await input.waitFor({ state: "visible", timeout: WAIT_BUDGET_MS });
