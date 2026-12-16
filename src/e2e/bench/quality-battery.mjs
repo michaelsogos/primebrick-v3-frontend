@@ -781,3 +781,188 @@ export function harnessIntegrityFloorHolds({ q1_passes, armc_parse_ok, armc_tota
   return { holds: false, reason: `zero Q1 passes without machine-enforced parse evidence (arm-C parse_ok ${armc_parse_ok}/${armc_total}) — infra-suspect measurement, not model evidence` };
 }
 
+
+// constrainedOutputIntegrity — D3 recalibrated arm-C structural guarantee
+// (2026-12-16, nanbeige batch-8 evidence, user-ratified "cella espulsa, modello
+// resta"). The constraint makes structure unconditional: whatever it produces
+// is a valid PREFIX of schema-conforming JSON by construction. A model can
+// still degenerate inside free-text string space — the upstream engine's
+// anti-whitespace-spam machinery is dead inside strings (vendored, frozen) —
+// and generation then ends by timeout with the JSON never closed: genuine
+// model behavior, recorded honestly in the cell data (parse_ok false,
+// malformed, pass false — the cell counts as a model failure), never a harness
+// defect. Harness-defect evidence is what the constraint makes IMPOSSIBLE:
+// prose around the JSON, unknown keys, enum violations, broken structure,
+// garbage after the root close. This lenient scanner accepts exactly the
+// constraint-consistent outputs — complete or truncated anywhere — and
+// refuses everything else. Schema vocabulary derived from the frozen
+// CONSTRAINT_SCHEMA so the fixtures can never drift from the contract.
+const CONSTRAINT_KEY_VOCABULARY = new Set([
+  ...Object.keys(CONSTRAINT_SCHEMA.properties),
+  ...Object.keys(CONSTRAINT_SCHEMA.properties.args.properties),
+]);
+const CONSTRAINT_ACTION_ENUM = new Set(CONSTRAINT_SCHEMA.properties.action.enum);
+const CONSTRAINT_TOOL_ENUM = new Set(CONSTRAINT_SCHEMA.properties.tool.enum);
+const CONSTRAINT_REQUIRED_ROOT = new Set(CONSTRAINT_SCHEMA.required);
+
+export function constrainedOutputIntegrity(text) {
+  const invalid = (reason) => ({ valid: false, complete: false, reason });
+  const valid = (complete, reason) => ({ valid: true, complete, reason });
+  const is_ws = (ch) => ch === " " || ch === "\t" || ch === "\n" || ch === "\r";
+
+  let i = 0;
+  const n = text.length;
+  const stack = [];
+  const seen_root_keys = new Set();
+  let root_closed = false;
+  let pending_key = null;
+
+  const scan_string = () => {
+    // consumes from the opening quote at i; returns true when the string
+    // closed, false when input ended mid-string (truncation — acceptable).
+    i++;
+    while (i < n) {
+      const ch = text[i];
+      if (ch === "\\") { i += 2; continue; }
+      if (ch === '"') { i++; return true; }
+      // Lenient on raw control characters inside strings — the constraint
+      // engine itself admits them (nanbeige whitespace evidence), so strict
+      // JSON string rules would misclassify constraint-conforming output.
+      i++;
+    }
+    return false;
+  };
+
+  const close_container = () => {
+    const top = stack[stack.length - 1];
+    if (top.root) {
+      for (const required of CONSTRAINT_REQUIRED_ROOT) {
+        if (!seen_root_keys.has(required)) return invalid(`complete root object missing the required "${required}" discriminator — impossible under constraint`);
+      }
+    }
+    stack.pop();
+    if (stack.length === 0) root_closed = true;
+    else stack[stack.length - 1].state = "next";
+    i++;
+    return null;
+  };
+
+  while (i < n) {
+    const ch = text[i];
+    if (is_ws(ch)) { i++; continue; }
+    if (root_closed) return invalid("non-whitespace content after the root object closed — the constraint emits nothing past the envelope");
+
+    if (stack.length === 0) {
+      if (ch !== "{") return invalid("output does not start with the object envelope — prose or wrong root, impossible under constraint");
+      stack.push({ kind: "object", state: "key", root: true });
+      i++;
+      continue;
+    }
+
+    const top = stack[stack.length - 1];
+
+    if (top.kind === "object" && top.state === "key") {
+      if (ch === "}") {
+        const err = close_container();
+        if (err) return err;
+        continue;
+      }
+      if (ch !== '"') return invalid(`object key position holds "${ch}" — broken structure, impossible under constraint`);
+      const key_start = i + 1;
+      const closed = scan_string();
+      if (!closed) break; // truncated mid-key — acceptable prefix
+      const key = text.slice(key_start, i - 1);
+      if (!CONSTRAINT_KEY_VOCABULARY.has(key)) return invalid(`unknown key "${key}" — the schema closed keyset makes it impossible under constraint`);
+      if (top.root) seen_root_keys.add(key);
+      pending_key = key;
+      top.state = "colon";
+      continue;
+    }
+
+    if (top.kind === "object" && top.state === "colon") {
+      if (ch !== ":") return invalid(`expected colon after object key, found "${ch}" — broken structure`);
+      top.state = "value";
+      i++;
+      continue;
+    }
+
+    if (top.kind === "object" && top.state === "next") {
+      if (ch === ",") { top.state = "key"; i++; continue; }
+      if (ch === "}") {
+        const err = close_container();
+        if (err) return err;
+        continue;
+      }
+      return invalid(`expected comma or object close, found "${ch}" — broken structure`);
+    }
+
+    if (top.kind === "array" && top.state === "anext") {
+      if (ch === ",") { top.state = "avalue"; i++; continue; }
+      if (ch === "]") {
+        stack.pop();
+        if (stack.length === 0) return invalid("array cannot close the root — the schema root is an object");
+        stack[stack.length - 1].state = "next";
+        i++;
+        continue;
+      }
+      return invalid(`expected comma or array close, found "${ch}" — broken structure`);
+    }
+
+    // Value positions — object "value", array "avalue" or "avalue-first".
+    if (top.kind === "array" && top.state === "avalue-first" && ch === "]") {
+      stack.pop();
+      if (stack.length === 0) return invalid("array cannot close the root — the schema root is an object");
+      stack[stack.length - 1].state = "next";
+      i++;
+      continue;
+    }
+    if (ch === "{") {
+      stack.push({ kind: "object", state: "key", root: false });
+      i++;
+      continue;
+    }
+    if (ch === "[") {
+      stack.push({ kind: "array", state: "avalue-first" });
+      i++;
+      continue;
+    }
+    if (ch === '"') {
+      const value_start = i + 1;
+      const closed = scan_string();
+      if (!closed) break; // truncated inside a string — the degeneration shape, acceptable prefix
+      const value = text.slice(value_start, i - 1);
+      if (pending_key === "action" && stack.length === 1 && !CONSTRAINT_ACTION_ENUM.has(value)) {
+        return invalid(`action "${value}" outside the schema enum — impossible under constraint`);
+      }
+      if (pending_key === "tool" && stack.length === 1 && !CONSTRAINT_TOOL_ENUM.has(value)) {
+        return invalid(`tool "${value}" outside the catalog enum — impossible under constraint`);
+      }
+      pending_key = null;
+      top.state = top.kind === "array" ? "anext" : "next";
+      continue;
+    }
+    if (ch === "t" || ch === "f" || ch === "n") {
+      const literal = ch === "t" ? "true" : ch === "f" ? "false" : "null";
+      let j = 0;
+      while (i < n && /[a-z]/.test(text[i])) {
+        if (text[i] !== literal[j]) return invalid("invalid literal — impossible under constraint");
+        j++;
+        i++;
+      }
+      // End-of-input mid-literal is an acceptable truncation.
+      pending_key = null;
+      top.state = top.kind === "array" ? "anext" : "next";
+      continue;
+    }
+    if (ch === "-" || (ch >= "0" && ch <= "9")) {
+      while (i < n && /[-+0-9.eE]/.test(text[i])) i++;
+      pending_key = null;
+      top.state = top.kind === "array" ? "anext" : "next";
+      continue;
+    }
+    return invalid(`unexpected "${ch}" in value position — broken structure, impossible under constraint`);
+  }
+
+  if (root_closed) return valid(true, "complete conforming envelope");
+  return valid(false, "valid constrained prefix — output incomplete (model-side truncation or in-string degeneration), harness intact");
+}

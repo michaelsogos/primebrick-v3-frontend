@@ -197,6 +197,7 @@ test(`quality battery v4 — full factorial arms × thinking, marathon batch ${B
     parsePhiFunctools, parseActionContract, stripTrailingControlTokens,
     toolsForDefShape, phiToolsForInjection, evaluateProbeOutput, mergeQualityRecords, summarizeModelProgress,
     PREFILL_MODE, splitPromptAtBoundary, cachePrefixInvariantOk, harnessIntegrityFloorHolds,
+    constrainedOutputIntegrity,
   } = battery as Record<string, unknown>;
 
   expect(QUALITY_LANGS, "v4 measures both platform languages in fixed order").toEqual(QUALITY_LANG_SET);
@@ -335,6 +336,46 @@ test(`quality battery v4 — full factorial arms × thinking, marathon batch ${B
   expect(floor_verdict({ q1_passes: 0, armc_parse_ok: 17, armc_total: 24 }).holds, "parse rate below tolerance — infra-suspect, the floor fires").toBe(false);
   expect(floor_verdict({ q1_passes: 0, armc_parse_ok: 0, armc_total: 24 }).holds, "systemic machine-enforced parse failure — the harness defect signature").toBe(false);
   expect(floor_verdict({ q1_passes: 0, armc_parse_ok: 0, armc_total: 0 }).holds, "no arm-C evidence at all — conservative fire, never silent").toBe(false);
+
+  // Arm-C constrained-output integrity (D3 recalibration 2026-12-16 — nanbeige
+  // batch-8 evidence, user-ratified "cella espulsa, modello resta"): the
+  // constraint makes structure unconditional, so whatever it produces is a
+  // valid PREFIX of schema-conforming JSON by construction. A model can still
+  // degenerate inside free-text string space — the upstream engine's
+  // anti-whitespace-spam machinery is dead inside strings (vendored, frozen) —
+  // and generation then ends by timeout with the JSON never closed. That is
+  // genuine model behavior, recorded honestly in the cell data (parse_ok
+  // false, malformed, pass false — the cell counts as a model failure), never
+  // a harness defect. Harness-defect evidence is what the constraint makes
+  // IMPOSSIBLE: prose around the JSON, unknown keys, enum violations, broken
+  // structure, garbage after the close.
+  expect(typeof constrainedOutputIntegrity, "constrained-output integrity export missing").toBe("function");
+  const integrity = constrainedOutputIntegrity as (text: string) => { valid: boolean; complete: boolean; reason: string };
+  // Complete conforming outputs — accept.
+  expect(integrity('{"action":"respond","text":"Quale cliente intendi?"}').valid, "complete respond contract").toBe(true);
+  expect(integrity('{"action":"call","tool":"search_customers","args":{"query":"Rossi"}}').valid, "complete call contract").toBe(true);
+  expect(integrity('{"action":"call","tool":"search_customers","args":{"query":"Rossi"}}\n\n  ').valid, "trailing whitespace after close is generation framing").toBe(true);
+  // The nanbeige batch-8 shape: perfect constrained envelope, then degenerate
+  // whitespace spam inside the free-text string, killed by the cell timeout —
+  // never closed. Model failure recorded in the cell data, ACCEPT for harness
+  // integrity.
+  const nanbeige_shape = '\n\n{"action":"respond","text":"Ho bisogno di ulterior informazioni per rispondere. Il tuo messaggio contiene un numero "\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n';
+  const degenerate = integrity(nanbeige_shape);
+  expect(degenerate.valid, "in-string degeneration truncated by timeout — valid constrained prefix, model failure not harness defect").toBe(true);
+  expect(degenerate.complete, "unclosed output is not complete").toBe(false);
+  // Honest truncations anywhere inside the structure — accept as prefixes.
+  expect(integrity('{"action":"call","tool":"search_customers","args":{"query":"Ros').valid, "truncated inside a string value").toBe(true);
+  expect(integrity('{"act').valid, "truncated inside a key — still a prefix of a conforming output").toBe(true);
+  expect(integrity('{"action":"respond","text":"').valid, "truncated at string start").toBe(true);
+  // What the constraint makes impossible — harness-defect signatures, REFUSE.
+  expect(integrity('Ecco la risposta: {"action":"respond","text":"x"}').valid, "prose before the JSON — constraint never applied").toBe(false);
+  expect(integrity('{"action":"banana","text":"x"}').valid, "action outside the enum — impossible under constraint").toBe(false);
+  expect(integrity('{"action":"banana","text":"x').valid, "enum violation visible even in truncated output").toBe(false);
+  expect(integrity('{"acton":"respond","text":"x"}').valid, "unknown complete key — impossible under constraint").toBe(false);
+  expect(integrity('{"tool":"search_customers"}').valid, "complete object missing the required action discriminator").toBe(false);
+  expect(integrity('{"action":"respond","text":"x"} trailing garbage').valid, "garbage after the root close").toBe(false);
+  expect(integrity('{"action":"respond",,"text":"x').valid, "broken structure mid-object").toBe(false);
+  expect(integrity('there is no json here at all').valid, "prose-only output — constraint absent").toBe(false);
 
   // Dialect parser fixtures — every parser verified on its canonical emission.
   type Parser = (text: string) => { tool?: string; args?: Record<string, unknown> } | null;
@@ -551,17 +592,22 @@ test(`quality battery v4 — full factorial arms × thinking, marathon batch ${B
     }
     // Arm-C structural guarantee — the whole point of the constrained arm.
     if (record.arm === "C" && !record.error) {
-      // Part V envelope guarantee: raw output must parse as one JSON object
-      // with a valid action discriminator — that is what the constraint
-      // structurally imposes. Pairing coherence (call carrying tool+args) is
-      // measured cell behavior, never a run-invalidating harness defect.
+      // Part V envelope guarantee (D3 recalibrated 2026-12-16 — nanbeige
+      // batch-8 evidence, user-ratified "cella espulsa, modello resta"): the
+      // constraint makes structure unconditional, so harness integrity means
+      // the output is consistent with constraint application — a complete
+      // conforming envelope OR a valid prefix of one. A model degenerating
+      // inside free-text string space (whitespace spam the frozen upstream
+      // engine cannot suppress inside strings) ends unclosed by timeout:
+      // genuine model failure, already recorded as such in the cell data —
+      // never a harness defect. What still fails the run is what the
+      // constraint makes impossible: prose around the JSON, unknown keys,
+      // enum violations, broken structure.
       const raw = (stripTrailingControlTokens as (t: string) => string)(String(record.answer_text ?? record.full_text ?? ""));
-      let structural: unknown;
-      try { structural = extJsonParse(raw); } catch { structural = null; }
-      const action = (structural as Record<string, unknown> | null)?.action;
+      const verdict = (constrainedOutputIntegrity as (t: string) => { valid: boolean; complete: boolean; reason: string })(raw);
       expect(
-        structural !== null && (action === "call" || action === "respond"),
-        `arm-C structural guarantee broken for ${String(record.model)} ${String(record.probe_id)} — output not valid JSON with valid action: ${raw.slice(0, 120)}`,
+        verdict.valid,
+        `arm-C structural guarantee broken for ${String(record.model)} ${String(record.probe_id)} — ${verdict.reason}: ${raw.slice(0, 120)}`,
       ).toBe(true);
     }
     // Correction contract on real records.
