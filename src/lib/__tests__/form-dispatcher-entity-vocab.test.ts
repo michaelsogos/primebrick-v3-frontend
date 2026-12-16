@@ -44,6 +44,9 @@ const CATALOG_ROWS = [
   { model_id: "qwen", dtype: "q4", name: "Qwen q4" },
   { model_id: "qwen", dtype: "q4f16", name: "Qwen q4f16" },
   { model_id: "granite", dtype: "q4f16", name: "Granite q4f16" },
+  // single-variant model — the auto-select-single fixture: exactly one
+  // dtype exists for it in the whole catalog.
+  { model_id: "gemma", dtype: "int8", name: "Gemma int8" },
 ];
 
 const ROWS_CACHE_KEY = "__pbVocabRowsCache__";
@@ -128,7 +131,7 @@ describe("FormFieldDispatcher — entity-backed options_source (lane A contract)
       target: document.body,
     });
     const options = await openPickerAndReadOptions(container);
-    expect(options).toEqual(["llama", "qwen", "granite"]);
+    expect(options).toEqual(["llama", "qwen", "granite", "gemma"]);
   });
 
   it("the dependent picker is visible-but-DISABLED while the pivot carries no value", async () => {
@@ -206,5 +209,78 @@ describe("FormFieldDispatcher — entity-backed options_source (lane A contract)
       expect(trigger).not.toBeNull();
       expect((trigger!.textContent ?? "").trim()).not.toContain("q4f16");
     });
+  });
+
+  // ── lane C — auto-select-single, the governed arch-wide semantic:
+  //    when the pivot scope leaves EXACTLY ONE option, the dependent
+  //    value converges to it with zero popover interaction. ──
+
+  it("auto-select-single: a pivot scoping to exactly one dtype converges the value with no popover interaction", async () => {
+    const { container } = render(FormFieldDispatcher, {
+      props: {
+        column: DTYPE_COLUMN,
+        surface: "form",
+        value: "",
+        record: { model_id: "gemma" },
+        columns: COLUMNS,
+        service: "ai",
+      },
+      target: document.body,
+    });
+    await vi.waitFor(() => {
+      const trigger = container.querySelector('[role="combobox"]');
+      expect(trigger).not.toBeNull();
+      expect((trigger!.textContent ?? "").trim()).toContain("int8");
+    });
+  });
+
+  it("auto-select composes after the reset: switching pivot onto a single-variant model refills the only possible value", async () => {
+    const rendered = render(FormFieldDispatcher, {
+      props: {
+        column: DTYPE_COLUMN,
+        surface: "form",
+        value: "fp16",
+        record: { model_id: "llama" },
+        columns: COLUMNS,
+        service: "ai",
+      },
+      target: document.body,
+    });
+    await rendered.rerender({
+      column: DTYPE_COLUMN,
+      surface: "form",
+      value: "fp16",
+      record: { model_id: "gemma" },
+      columns: COLUMNS,
+      service: "ai",
+    });
+    await vi.waitFor(() => {
+      const trigger = rendered.container.querySelector('[role="combobox"]');
+      expect(trigger).not.toBeNull();
+      const text = (trigger!.textContent ?? "").trim();
+      expect(text).toContain("int8");
+      expect(text).not.toContain("fp16");
+    });
+  });
+
+  it("multi-option scopes never auto-select — the pick stays a deliberate user choice", async () => {
+    const { container } = render(FormFieldDispatcher, {
+      props: {
+        column: DTYPE_COLUMN,
+        surface: "form",
+        value: "",
+        record: { model_id: "llama" },
+        columns: COLUMNS,
+        service: "ai",
+      },
+      target: document.body,
+    });
+    // give the derivation a chance to (wrongly) converge — llama scopes
+    // to fp16+q4f16, so the trigger must stay empty forever.
+    await new Promise((r) => setTimeout(r, 300));
+    const trigger = container.querySelector('[role="combobox"]');
+    expect(trigger).not.toBeNull();
+    const text = (trigger!.textContent ?? "").trim();
+    expect(text.includes("fp16") || text.includes("q4f16")).toBe(false);
   });
 });

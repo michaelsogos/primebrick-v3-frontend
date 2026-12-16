@@ -763,6 +763,32 @@
 		}
 	});
 
+	// Auto-select-single — the governed arch-wide semantic (user-ratified
+	// 2026-12-15, lane C): when a `filter_field` cascade scope leaves
+	// EXACTLY ONE possible option, the dependent's value converges to it —
+	// the degenerate no-choice case; multi-option scopes stay a deliberate
+	// user selection forever. Uniform across vocabulary families: the
+	// client-complete entity_vocab reads its derived options, the
+	// server-paged entity_ref converges when the scoped `/list` resolves
+	// to exactly one row. The pivot must carry a value — an unpicked
+	// pivot never converges anything. Ordering: this effect is registered
+	// AFTER the reset above, so a pivot switch composes wipe → converge
+	// in the same flush — the stale value never survives even one frame.
+	$effect(() => {
+		if (!dep || dep.filter_field === undefined) return;
+		const pivot = depPivotValue(dep, record);
+		if (pivot === undefined || pivot === null || pivot === '') return;
+		if (control === 'entity_vocab') {
+			const opts = vocabOptions;
+			if (opts.length === 1 && value !== opts[0].value) value = opts[0].value;
+		} else if (control === 'entity_ref') {
+			const opts = entityRef.state.options;
+			if (entityRef.state.total === 1 && opts.length === 1 && value !== opts[0].value) {
+				value = opts[0].value;
+			}
+		}
+	});
+
 	/** `type:"ref"` options — server-paged combobox delegate over
 	 *  `col.ref.entity`'s `/list`, scoped by `depends_on.filter_field`
 	 *  when declared (no-op unless the surface resolves `entity_ref`).
