@@ -355,6 +355,34 @@ export function createE2eCollabActor(): Promise<{ username: string; password: st
 }
 
 /**
+ * Log an ephemeral actor in through the REAL public login endpoint and return
+ * the session as a Cookie header — the non-browser authentication pattern for
+ * fixtures that must call governed APIs (same shape lighthouse-a11y already
+ * uses). Never a backdoor: the token comes out of the same endpoint a browser
+ * drives, for an actor with a random password minted this run.
+ */
+export async function loginE2eActorCookie(username: string, password: string): Promise<string> {
+  const beBase = process.env.PLAYWRIGHT_BE_URL ?? "http://localhost:3001";
+  const res = await fetch(`${beBase}/api/v1/auth/login`, {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: extJsonStringify({ username, password }),
+  });
+  if (!res.ok) {
+    throw new Error(`[E2E] fixture actor login failed ${res.status}: ${(await res.text()).slice(0, 300)}`);
+  }
+  const cookieHeader = res.headers
+    .getSetCookie()
+    .map((c) => c.split(";")[0])
+    .filter((c) => c.startsWith("access_token=") && c.length > "access_token=".length)
+    .join("; ");
+  if (!cookieHeader) {
+    throw new Error("[E2E] fixture login returned no non-empty access_token cookie — MFA challenge or contract drift");
+  }
+  return cookieHeader;
+}
+
+/**
  * Remove a Casdoor user created during a test (e.g. an invited user created
  * via the admin UI). Unlinks it from the `administrators` role's `users` list
  * and deletes the Casdoor account. Safe to call when the user doesn't exist.
