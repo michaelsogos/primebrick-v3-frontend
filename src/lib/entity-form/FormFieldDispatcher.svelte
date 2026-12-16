@@ -255,6 +255,9 @@
 		'role_multi',
 		'payload_map',
 		'badge',
+		// badge+jsonb — the closed-vocabulary array editor (value SET):
+		// same ComboSelect-multi template the filter surface owns.
+		'badge_multi',
 		'textarea',
 		'number',
 		'email',
@@ -395,6 +398,12 @@
 		// `rule_filter` wins over the jsonb fallback — a RuleFilter[]
 		// column renders the guided composer, never raw JSON first.
 		if (format === 'rule_filter') return 'rule_filter';
+		// A declared badge vocabulary wins over the jsonb fallback — the
+		// value is a CLOSED set, never raw JSON: jsonb-array storage renders
+		// the multi-combo (s3_credential permissions first consumer), scalar
+		// storage the single pick. Same precedence `options_source` owns.
+		if (column.type === 'badge' && column.badge?.values)
+			return column.pg_type === 'jsonb' ? 'badge_multi' : 'badge';
 		if (format === 'json' || column.pg_type === 'jsonb' || column.pg_type === 'json') return 'json';
 		if (format === 'nats_subject') {
 			return column.options_source === 'census.emits' ||

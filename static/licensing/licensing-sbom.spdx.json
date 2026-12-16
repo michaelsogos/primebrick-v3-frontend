@@ -3675,9 +3675,9 @@
       "copyrightText": "Copyright (c) Matteo Collina and Undici contributors"
     },
     {
-      "SPDXID": "SPDXRef-Package-undici-7.28.0",
+      "SPDXID": "SPDXRef-Package-undici-7.30.1",
       "name": "undici",
-      "versionInfo": "7.28.0",
+      "versionInfo": "7.30.1",
       "downloadLocation": "https://undici.nodejs.org",
       "licenseConcluded": "MIT",
       "licenseDeclared": "MIT",

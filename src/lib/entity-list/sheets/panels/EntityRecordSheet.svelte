@@ -92,15 +92,21 @@
   const basePath = untrack(() => entityApiBase(entity, service));
   const routeCensus = $derived(routesCensusFromModules(shellNav.modules));
 
-  /** The entity's declared form layout — first form-bearing route in the
-   *  census (detail preferred over create). Absent → the surface's
-   *  fallback: every writable served column in declared order. */
+  /** The entity's declared form layout — mode-aware census resolution:
+   *  create mode prefers the `kind:"create"` route's placements (the
+   *  birth journal may be a strict subset of the columns — issuance
+   *  declares no secret placement because a hand-typed secret is the
+   *  anti-pattern the flow exists to kill), edit/detail mode prefers
+   *  `kind:"detail"`. Absent → the surface's fallback: every writable
+   *  served column in declared order. */
   const formFields = $derived.by<FormFieldPlacement[] | undefined>(() => {
     const routes = routeCensus.filter(
       (r) => r.entity === entity && r.page_props?.form?.fields?.length,
     );
-    const detail = routes.find((r) => r.kind === 'detail') ?? routes[0];
-    return detail?.page_props?.form?.fields;
+    const preferred = isCreate
+      ? (routes.find((r) => r.kind === 'create') ?? routes[0])
+      : (routes.find((r) => r.kind === 'detail') ?? routes[0]);
+    return preferred?.page_props?.form?.fields;
   });
   const formDecl = $derived(formFields ? { fields: formFields } : undefined);
 

@@ -431,7 +431,7 @@ This component is used unmodified. Its license permits use and redistribution wi
 | typescript@6.0.3 | Apache-2.0 | permissive |
 | undici-types@7.18.2 | MIT | permissive |
 | undici@6.27.0 | MIT | permissive |
-| undici@7.28.0 | MIT | permissive |
+| undici@7.30.1 | MIT | permissive |
 | unist-util-is@6.0.1 | MIT | permissive |
 | unist-util-position@5.0.0 | MIT | permissive |
 | unist-util-stringify-position@4.0.0 | MIT | permissive |
