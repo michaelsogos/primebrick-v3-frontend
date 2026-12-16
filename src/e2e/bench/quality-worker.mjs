@@ -15,6 +15,7 @@ import {
   TOOL_CATALOG_OPENAI,
   analyzeThinking,
   buildErrorRecord,
+  cachePrefixInvariantOk,
   evaluateProbeOutput,
   phiToolsForInjection,
   shouldAttemptCorrection,
@@ -317,13 +318,23 @@ async function buildSharedCache({ generator, template_kwargs, arm, lang, def_sha
   const rendered = renderPrompt(tokenizer, messages, template_kwargs, arm, def_shape);
   const parts = splitPromptAtBoundary(rendered, user_content);
   if (!parts) return { error: "split boundary missing — chat template does not embed the user content verbatim" };
-  const ids_full = encode(tokenizer, rendered);
   const ids_pre = encode(tokenizer, parts.prefix);
-  const ids_suf = encode(tokenizer, parts.suffix);
-  const invariant = ids_pre.length + ids_suf.length === ids_full.length
-    && ids_pre.every((v, i) => v === ids_full[i])
-    && ids_suf.every((v, i) => v === ids_full[ids_pre.length + i]);
-  if (!invariant) return { error: "tokenize-split invariant broken at the user-turn boundary — family tokenizer merges across the split" };
+  // D1 recalibrated invariant (2026-12-16 — nanbeige diagnosis): the warm path
+  // feeds full render ids and the library slices the cached prefix, so the ONLY
+  // correctness requirement is ids_pre being a verbatim token prefix of each
+  // probe's full render. Verified PER PROBE — user contents differ and the
+  // pre-tokenizer's right-context effects could vary across them. The strict
+  // suffix half of the old invariant guarded a tokenization the warm path never
+  // consumes (nanbeige: correct warm reuse refused for 72 cells — harness
+  // strictness, never a model property).
+  for (const group_probe of QUALITY_PROBES) {
+    const group_messages = messagesFor({ arm, lang, probe: group_probe, def_shape });
+    const group_rendered = renderPrompt(tokenizer, group_messages, template_kwargs, arm, def_shape);
+    const ids_full_probe = encode(tokenizer, group_rendered);
+    if (!cachePrefixInvariantOk(ids_pre, ids_full_probe)) {
+      return { error: `cache-prefix invariant broken for ${group_probe.id} — cached prefix is not a verbatim token prefix of the full render, warm reuse impossible` };
+    }
+  }
   const t0 = performance.now();
   const out = await generator.model({
     input_ids: toI64(ids_pre),

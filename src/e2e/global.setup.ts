@@ -30,6 +30,18 @@ import { assertReachable } from './helpers/reachable';
 const logger = createLogger('global.setup');
 
 export default async function globalSetup(): Promise<void> {
+  // ai-bench-quality is a fully self-contained measurement harness: dedicated
+  // bench browser profile (CDP 9334), dedicated bench server (49334), no auth,
+  // no actors, no emailsender, no dev DB. Bench runs are always invoked with
+  // BENCH_BATCH set (the marathon contract) — dev-stack preconditions and
+  // dev-DB schema state must never block a measurement marathon (2026-12-16:
+  // emailsender FLE migration dropped providers.api_key mid-day, killing the
+  // bench launch on a table it never uses). Logged loudly: a non-bench run
+  // never skips, because product specs genuinely need actors and fake Brevo.
+  if (process.env.BENCH_BATCH) {
+    logger.info(`[globalSetup] BENCH_BATCH=${process.env.BENCH_BATCH} — bench-only run: dev-stack preconditions, fake Brevo and actor minting skipped (self-contained harness)`);
+    return;
+  }
   logger.info("[globalSetup] Starting E2E preconditions...");
 
   // 1. Precondition: FE dev server reachable.

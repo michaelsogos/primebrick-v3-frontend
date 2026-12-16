@@ -737,13 +737,47 @@ export const PREFILL_MODE = "warm";
 // splitPromptAtBoundary(full, boundary) — structural split of a rendered chat
 // prompt at the first occurrence of `boundary` (the per-cell user content).
 // Returns null when the boundary is absent — never guess, never partial-split.
-// Token-atomicity of the split point is verified at runtime per (arm, lang):
-// tokenize(prefix) ++ tokenize(suffix) must equal tokenize(full) verbatim,
-// or the cell group falls back cold and the run fails the prefill gate loudly.
+// Cache correctness of the split point is verified at runtime per (arm, lang)
+// by cachePrefixInvariantOk — or the cell group falls back cold and the run
+// fails the prefill gate loudly.
 export function splitPromptAtBoundary(full, boundary) {
   if (typeof full !== "string" || typeof boundary !== "string" || boundary.length === 0) return null;
   const at = full.indexOf(boundary);
   if (at < 0) return null;
   return { prefix: full.slice(0, at), suffix: full.slice(at) };
+}
+
+// cachePrefixInvariantOk(ids_pre, ids_full) — the ONLY correctness requirement
+// of the warm KV path (D1 recalibration 2026-12-16, nanbeige evidence in
+// ai-plans ai-definitiva-cerebellum): generation feeds the FULL render ids and
+// the library slices the cached prefix off, so the cache is valid iff the
+// prefix tokenized alone reproduces the leading tokens of the full render
+// verbatim. The standalone suffix tokenization is never consumed by the warm
+// path, so its in-context divergence is irrelevant — the strict
+// tokenize(prefix)++tokenize(suffix) invariant was over-strict harness
+// strictness, not a model property (nanbeige: prefix intact bit-exact on every
+// probe, suffix divergent in-context — warm reuse correct).
+export function cachePrefixInvariantOk(ids_pre, ids_full) {
+  return Array.isArray(ids_pre) && Array.isArray(ids_full)
+    && ids_pre.length > 0 && ids_pre.length < ids_full.length
+    && ids_pre.every((v, i) => v === ids_full[i]);
+}
+
+// harnessIntegrityFloorHolds — D2 recalibrated integrity floor (2026-12-16,
+// functiongemma evidence): zero Q1 passes across a batch is a harness defect
+// ONLY when infra signals say the machinery never gave the model a fair
+// measurement. Arm-C parse_ok is content-independent evidence: structure is
+// machine-enforced by the constraint, so a high parse rate proves the
+// load/generate/constrain/evaluate pipeline functional — a semantic zero-pass
+// (a model below the dimensional floor, like a 270M) is then the DATA the
+// matrix exists to find, never a harness defect. Without any arm-C evidence
+// the floor fires conservatively. Zero retroactive effect on batches whose
+// Q1 passes are non-zero — the floor never engages there either way.
+export function harnessIntegrityFloorHolds({ q1_passes, armc_parse_ok, armc_total }) {
+  if (q1_passes > 0) return { holds: true, reason: "Q1 passes present — floor never engages" };
+  if (armc_total > 0 && armc_parse_ok / armc_total >= 0.75) {
+    return { holds: true, reason: `semantic zero-pass with machine-enforced structure intact (${armc_parse_ok}/${armc_total} arm-C parse_ok) — model truth, never harness defect` };
+  }
+  return { holds: false, reason: `zero Q1 passes without machine-enforced parse evidence (arm-C parse_ok ${armc_parse_ok}/${armc_total}) — infra-suspect measurement, not model evidence` };
 }
 

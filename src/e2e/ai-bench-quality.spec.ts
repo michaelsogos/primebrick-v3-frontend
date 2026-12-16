@@ -196,7 +196,7 @@ test(`quality battery v4 — full factorial arms × thinking, marathon batch ${B
     parseQwen35Xml, parseLfm2Pythonic, parseHermesJson, parseGemmaToolCall, parseFunctionGemmaCall, parseLlamaJson,
     parsePhiFunctools, parseActionContract, stripTrailingControlTokens,
     toolsForDefShape, phiToolsForInjection, evaluateProbeOutput, mergeQualityRecords, summarizeModelProgress,
-    PREFILL_MODE, splitPromptAtBoundary,
+    PREFILL_MODE, splitPromptAtBoundary, cachePrefixInvariantOk, harnessIntegrityFloorHolds,
   } = battery as Record<string, unknown>;
 
   expect(QUALITY_LANGS, "v4 measures both platform languages in fixed order").toEqual(QUALITY_LANG_SET);
@@ -298,6 +298,43 @@ test(`quality battery v4 — full factorial arms × thinking, marathon batch ${B
     expect(parts?.suffix.startsWith("<|im_start|>user\n"), "suffix starts exactly at the user turn").toBe(true);
     expect(split("no boundary here", boundary), "missing boundary — refuse the split, never guess").toBeNull();
   }
+
+  // KV cache-prefix invariant (D1 recalibration 2026-12-16 — nanbeige evidence,
+  // ai-plans ai-definitiva-cerebellum): the warm path feeds the FULL render ids
+  // and the library slices the cached prefix off, so correctness requires exactly
+  // one thing — the prefix tokenized alone reproduces the leading tokens of the
+  // full render verbatim. The standalone suffix tokenization is never consumed,
+  // so its in-context divergence is irrelevant (nanbeige tokenizer: strict
+  // split-invariant broken at the first suffix token, prefix invariant intact
+  // bit-exact over every probe — warm reuse correct, cold was harness strictness).
+  expect(typeof cachePrefixInvariantOk, "cache-prefix invariant export missing").toBe("function");
+  const prefix_invariant = cachePrefixInvariantOk as (ids_pre: number[], ids_full: number[]) => boolean;
+  // The nanbeige shape: prefix intact bit-exact, in-context suffix diverges from
+  // standalone suffix tokenization — ACCEPT (the suffix half is never consumed).
+  expect(prefix_invariant([10, 11, 12], [10, 11, 12, 77, 78]), "prefix verbatim — warm correct even when standalone suffix tokenization would diverge").toBe(true);
+  // A merge reaching back INTO the prefix tail corrupts the cached tokens — REFUSE.
+  expect(prefix_invariant([10, 11, 12], [10, 11, 55, 78]), "boundary merge corrupting the prefix tail — cache invalid").toBe(false);
+  expect(prefix_invariant([10, 11, 12], [11, 11, 12, 78]), "any divergence inside the prefix — cache invalid").toBe(false);
+  // Degenerate shapes — never a usable cache.
+  expect(prefix_invariant([10, 11, 12], [10, 11, 12]), "prefix covering the whole render leaves no suffix — refuse").toBe(false);
+  expect(prefix_invariant([], [10, 11]), "empty prefix — refuse").toBe(false);
+
+  // Harness integrity floor (D2 recalibration 2026-12-16 — functiongemma evidence):
+  // zero Q1 passes is a harness defect ONLY when infra signals say the machinery
+  // never gave the model a fair measurement. Arm-C parse_ok is content-independent
+  // evidence: structure is machine-enforced by the constraint, so a high parse rate
+  // proves the load/generate/constrain/evaluate pipeline functional — a semantic
+  // zero-pass (a model below the dimensional floor) is then the DATA the matrix
+  // exists to find, never a harness defect. Zero retroactive effect on batches 1-7
+  // (their Q1 passes are non-zero — the floor never engages).
+  expect(typeof harnessIntegrityFloorHolds, "integrity floor verdict export missing").toBe("function");
+  const floor_verdict = harnessIntegrityFloorHolds as (input: { q1_passes: number; armc_parse_ok: number; armc_total: number }) => { holds: boolean; reason: string };
+  expect(floor_verdict({ q1_passes: 3, armc_parse_ok: 0, armc_total: 24 }).holds, "passes present — floor never engages").toBe(true);
+  expect(floor_verdict({ q1_passes: 0, armc_parse_ok: 24, armc_total: 24 }).holds, "the functiongemma shape — semantic zero-pass with machine-enforced structure intact is DATA").toBe(true);
+  expect(floor_verdict({ q1_passes: 0, armc_parse_ok: 18, armc_total: 24 }).holds, "parse rate exactly at the tolerance boundary — still machine-proven").toBe(true);
+  expect(floor_verdict({ q1_passes: 0, armc_parse_ok: 17, armc_total: 24 }).holds, "parse rate below tolerance — infra-suspect, the floor fires").toBe(false);
+  expect(floor_verdict({ q1_passes: 0, armc_parse_ok: 0, armc_total: 24 }).holds, "systemic machine-enforced parse failure — the harness defect signature").toBe(false);
+  expect(floor_verdict({ q1_passes: 0, armc_parse_ok: 0, armc_total: 0 }).holds, "no arm-C evidence at all — conservative fire, never silent").toBe(false);
 
   // Dialect parser fixtures — every parser verified on its canonical emission.
   type Parser = (text: string) => { tool?: string; args?: Record<string, unknown> } | null;
@@ -578,14 +615,21 @@ test(`quality battery v4 — full factorial arms × thinking, marathon batch ${B
   expect(run.artifact_paths.summary_path).toMatch(/quality-summary-/);
   expect(run.artifact_paths.screenshot_path).toMatch(/quality-final-/);
 
-  // Integrity floor: zero Q1 passes across a whole batch = harness defect.
+  // Integrity floor (D2 recalibrated 2026-12-16): zero Q1 passes condemns the
+  // harness ONLY without machine-enforced parse evidence — a semantic zero-pass
+  // with the constraint pipeline intact is the dimensional-floor data itself.
   const q1_passes_total = run.summary.cells
     .filter((c) => c.probe_id === "Q1")
     .reduce((acc, c) => acc + ((c.passes as number) ?? 0), 0);
+  const armc_records = run.records.filter((r) => r.arm === "C" && !r.error);
+  const armc_parse_ok = armc_records.filter((r) => r.parse_ok === true).length;
+  const floor = (harnessIntegrityFloorHolds as (input: { q1_passes: number; armc_parse_ok: number; armc_total: number }) => { holds: boolean; reason: string })(
+    { q1_passes: q1_passes_total, armc_parse_ok, armc_total: armc_records.length },
+  );
   expect(
-    q1_passes_total,
-    `harness integrity floor broken — zero Q1 passes across batch ${BENCH_BATCH}: ${extJsonStringify(run.summary.cells.filter((c) => c.probe_id === "Q1"), 2)}`,
-  ).toBeGreaterThan(0);
+    floor.holds,
+    `harness integrity floor broken — batch ${BENCH_BATCH}: ${floor.reason}: ${extJsonStringify(run.summary.cells.filter((c) => c.probe_id === "Q1").slice(0, 4), 2)}`,
+  ).toBe(true);
 
   // Run-validity gate — strict zero measurement_error tolerance.
   const error_records = run.records.filter((r) => r.error != null || (r.failure_reasons as string[] | undefined)?.includes("measurement_error"));

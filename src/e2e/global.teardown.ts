@@ -17,6 +17,14 @@ import { createLogger } from '../lib/observability/logger';
 const logger = createLogger('global.teardown');
 
 export default async function globalTeardown(): Promise<void> {
+  // Symmetric with global.setup.ts: bench-only runs (BENCH_BATCH set) never
+  // touched dev-DB state — no actors minted, no Brevo provider row written —
+  // so there is nothing to destroy or restore. Skipping also guarantees a
+  // bench teardown can never interfere with a parallel product-lane run.
+  if (process.env.BENCH_BATCH) {
+    logger.info(`[globalTeardown] BENCH_BATCH=${process.env.BENCH_BATCH} — bench-only run: dev-DB cleanup skipped (nothing was minted)`);
+    return;
+  }
   logger.info("[globalTeardown] Cleaning up E2E resources...");
 
   for (let i = 1; i <= MAX_CONCURRENT_CLIENTS; i++) {
