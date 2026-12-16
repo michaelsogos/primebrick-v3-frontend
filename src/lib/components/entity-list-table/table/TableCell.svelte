@@ -371,14 +371,32 @@
     />
   {/if}
 {:else if column.badge?.values && value}
-  {@const badgeValue = value as string}
-  {@const badgeColors = badgeClassesFromToken(column.badge.values[badgeValue]?.color ?? null)}
-  <Badge
-    class="shadow-none"
-    style="background-color: {badgeColors.bgColor}; color: {badgeColors.textColor}; border-color: {badgeColors.borderColor};"
-  >
-    {column.badge.values[badgeValue]?.label_text ?? (column.badge.values[badgeValue]?.label_key ? $t(column.badge.values[badgeValue].label_key!) : String(badgeValue))}
-  </Badge>
+  {#if Array.isArray(value)}
+    <!-- Multi-value badge (jsonb array storage — e.g. s3_credential
+         permissions): one badge per entry, same label/color resolution
+         as the scalar branch. Unknown values render mono-raw — the same
+         flag-the-miss contract the scalar branch owns. -->
+    <span class="inline-flex flex-wrap gap-1" data-testid="badge-multi-cell">
+      {#each value as badgeEntry, i (i)}
+        {@const entryColors = badgeClassesFromToken(column.badge.values[badgeEntry as string]?.color ?? null)}
+        <Badge
+          class="shadow-none"
+          style="background-color: {entryColors.bgColor}; color: {entryColors.textColor}; border-color: {entryColors.borderColor};"
+        >
+          {column.badge.values[badgeEntry as string]?.label_text ?? (column.badge.values[badgeEntry as string]?.label_key ? $t(column.badge.values[badgeEntry as string].label_key!) : String(badgeEntry))}
+        </Badge>
+      {/each}
+    </span>
+  {:else}
+    {@const badgeValue = value as string}
+    {@const badgeColors = badgeClassesFromToken(column.badge.values[badgeValue]?.color ?? null)}
+    <Badge
+      class="shadow-none"
+      style="background-color: {badgeColors.bgColor}; color: {badgeColors.textColor}; border-color: {badgeColors.borderColor};"
+    >
+      {column.badge.values[badgeValue]?.label_text ?? (column.badge.values[badgeValue]?.label_key ? $t(column.badge.values[badgeValue].label_key!) : String(badgeValue))}
+    </Badge>
+  {/if}
 {:else if column.format === 'schedule_spec' && typeof value === 'string' && value !== ''}
   <ScheduleSpecCell {value} />
 {:else if reviveCellDisplay}

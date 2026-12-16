@@ -418,7 +418,12 @@
 			format === 'time'
 		)
 			return 'date';
-		if (column.type === 'badge') return 'badge';
+		// Badge columns whose physical storage is a jsonb array carry a VALUE
+		// SET, not one value — the multi-combo composer (same badgeOptions the
+		// single badge and the filter surface already share), never the JSON
+		// editor: a closed vocabulary never edits as raw text (roles/iana/lang
+		// precedents). First consumer: s3_credential permissions.
+		if (column.type === 'badge') return column.pg_type === 'jsonb' ? 'badge_multi' : 'badge';
 		return 'text';
 	}
 

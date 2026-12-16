@@ -417,6 +417,23 @@ export async function runEntityOp(args: RunEntityOpArgs): Promise<boolean> {
     );
     const ok = res.ok;
     if (ok) {
+      // Display-once result channel (recovery-codes pattern): when the op
+      // declares `result_sheet`, its success response IS a one-time reveal
+      // — parse it here (success bodies are otherwise never read) and open
+      // the declared remote sheet with the payload verbatim as props. The
+      // reveal rides the ACTION declaration, so every surface consumes the
+      // same contract with zero per-page wiring.
+      const resultSheet = args.meta?.actions?.find((a) => a.op === op)?.result_sheet;
+      if (resultSheet) {
+        const reveal = await res.text().then((txt) => (txt ? extJsonParse(txt) : null)).catch(() => null);
+        if (reveal && typeof reveal === 'object' && !Array.isArray(reveal)) {
+          // Dynamic import — the same sheet-manager cycle-avoidance the
+          // entity-table family already uses for sheet opens.
+          void import('$lib/shell/sheets/sheet-manager.svelte').then(({ openSheet }) =>
+            openSheet(resultSheet, reveal as Record<string, unknown>),
+          );
+        }
+      }
       if (family === 'delete') {
         pushNotification({ impact: 'NONE', messageKey: 'app.common.delete_success' });
       }

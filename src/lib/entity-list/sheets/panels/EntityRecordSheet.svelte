@@ -37,7 +37,7 @@
   import { Accordion, Badge, Button, DynamicIcon, SheetPanelFooter, SheetPanelLayout, toDisplayString } from '@primebrick/ui';
   import EntityFormSurface from '$lib/entity-form/EntityFormSurface.svelte';
   import EntityRecordUid from '../EntityRecordUid.svelte';
-  import { closeSheet, openSheet, setSheetCloseGuard } from '$lib/shell/sheets/sheet-manager.svelte';
+  import { closeSheet, openSheet, replaceSheet, setSheetCloseGuard } from '$lib/shell/sheets/sheet-manager.svelte';
   import { isEntityOpAllowed } from '$lib/permissions.svelte';
   import { useAuditBox } from '$lib/composables/useAuditBox';
   import type { AuditData } from '$lib/utils/audit-data';
@@ -230,10 +230,24 @@
    *  list and cleared the draft slot. The save CLOSES the sheet universally
    *  (user-ratified contract 2026-11-30, create and update alike): the user
    *  lands back on the list, which the already-fired BroadcastChannel refresh
-   *  repaints with the committed truth — the list IS the post-save surface. */
-  function onsaved(row: Record<string, unknown> | null, _op: 'create' | 'update') {
+   *  repaints with the committed truth — the list IS the post-save surface.
+   *
+   *  Display-once exception (recovery-codes pattern): when the create op
+   *  declares `result_sheet` the response IS a one-time reveal — the SAME
+   *  sheet's content swaps to the declared remote panel carrying the
+   *  response verbatim (never a second stacked sheet — two sheets would
+   *  confuse, user-ratified). The close-on-save contract is then the
+   *  panel's own business, not the form's. */
+  function onsaved(row: Record<string, unknown> | null, op: 'create' | 'update') {
     if (!row) return;
     editing = false;
+    if (op === 'create') {
+      const resultSheet = meta?.actions?.find((a) => a.op === 'create.single')?.result_sheet;
+      if (resultSheet) {
+        replaceSheet(resultSheet, row);
+        return;
+      }
+    }
     closeSheet();
   }
 

@@ -233,8 +233,12 @@
   /** Meta-driven create surface — `meta.create.surface === "sheet"`
    *  opens the SAME `entity.record` panel in create mode (no census
    *  `kind:"create"` route required: a sheet is never a nav leaf).
-   *  The `form` default keeps resolving through the census route. */
+   *  The `form` default keeps resolving through the census route.
+   *  Route-level `presentation:"sheet"` (the create-route declaration
+   *  steering its CTAs, never the direct visit) resolves to the SAME
+   *  sheet surface — one sheet chrome, two declaration axes. */
   const createSurface = $derived(meta?.create?.surface);
+  const createInSheet = $derived(createSurface === 'sheet' || censusCreateRoute?.presentation === 'sheet');
   function openCreateSheet() {
     void import('$lib/shell/sheets/sheet-manager.svelte').then(({ openSheet }) =>
       openSheet('entity.record', { entity, service, mode: 'create' }),
@@ -243,7 +247,7 @@
 
   const effectiveOnCreateAction = $derived(
     onCreateAction ??
-      (createSurface === 'sheet' ? openCreateSheet : effectiveCreatePath ? openCreate : undefined),
+      (createInSheet ? openCreateSheet : effectiveCreatePath ? openCreate : undefined),
   );
   const effectiveOnEditAction = $derived(
     onEditAction ?? (effectiveEditPath ? openEdit : openEditSheet)
