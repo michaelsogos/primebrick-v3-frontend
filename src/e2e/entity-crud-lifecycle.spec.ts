@@ -379,6 +379,51 @@ test.describe("entity CRUD over the wire", () => {
     await pool.query(`DELETE FROM ai.ai_models WHERE uuid = $1`, [model.uuid]);
   });
 
+  test("ai_model variant identity: NULL-dtype duplicate variant rejected (Batch A storage contract)", async ({ page }) => {
+    await loginAsTestAdmin(page);
+    const api = page.request;
+    const pool = getPool();
+    const nndModelId = `e2e/nnd-${TS}`;
+
+    // ── hygiene: drop leftovers from crashed runs ──────────────────────
+    await pool.query(`DELETE FROM ai.ai_models_audit WHERE entity_uuid IN (SELECT uuid FROM ai.ai_models WHERE model_id = $1)`, [nndModelId]);
+    await pool.query(`DELETE FROM ai.ai_models WHERE model_id = $1`, [nndModelId]);
+
+    // ── first variant — webllm engine, dtype NULL (quantization encoded
+    // in model_id per the entity contract) → 201 ────────────────────────
+    const first = await api.post(`${AI_BASE}/ai_model`, {
+      data: {
+        entity: {
+          model_id: nndModelId,
+          name: `E2E NND ${TS}`,
+          engine_type: "webllm",
+          working_set_mb: 1200,
+        },
+      },
+    });
+    expect(first.status(), await first.text()).toBe(201);
+
+    // ── the duplicate: same model_id, dtype NULL again. The variant
+    // identity (model_id, dtype) NULLS NOT DISTINCT must reject it — a
+    // catalog that holds the same variant twice is corrupted data the
+    // pickers would surface as duplicate options. ───────────────────────
+    const dup = await api.post(`${AI_BASE}/ai_model`, {
+      data: {
+        entity: {
+          model_id: nndModelId,
+          name: `E2E NND dup ${TS}`,
+          engine_type: "webllm",
+          working_set_mb: 1200,
+        },
+      },
+    });
+    expect([400, 409, 422]).toContain(dup.status());
+
+    // ── cleanup: hard-delete ad-hoc rows + audit residue ───────────────
+    await pool.query(`DELETE FROM ai.ai_models_audit WHERE entity_uuid IN (SELECT uuid FROM ai.ai_models WHERE model_id = $1)`, [nndModelId]);
+    await pool.query(`DELETE FROM ai.ai_models WHERE model_id = $1`, [nndModelId]);
+  });
+
   test("ai_cerebellum console write-path stores model_id and dtype as separate contract columns", async ({ page }) => {
     await loginAsTestAdmin(page);
     const api = page.request;
