@@ -150,6 +150,40 @@ TOC executes the plan and nothing else — transcription, never analysis:
   mechanism, never assumptions.
 
 
+## The operational wrapper — mechanical ordering, stop-gate, proof quality
+
+Every governed task executes in this exact order — no exceptions:
+
+1. **DOC RECEIPTS** in the plan (`doc:line`) before acting.
+2. **RED spec first** — the definitive spec codifying the END-USER result
+   is written BEFORE any implementation edit. An implementation edit with
+   no pre-existing spec is a protocol violation.
+3. **Implementation** — transcription of the plan (analysis in TOC is
+   forbidden, see above).
+4. **GREEN in-session** — the spec executed on the real stack inside the
+   same session, iterated to green. A spec written but never run green
+   in-session is not a spec — it is a draft.
+5. **Prova del 9 end-user WITH NON-VACUITY** — the result as the user
+   sees it (browser/HTTP/DB), never the mechanism, never assumptions.
+   Non-vacuity is mandatory: the proof carries evidence that the problem
+   existed BEFORE the fix (before/after counts, failing-then-passing
+   output — e.g. 195→0 leak occurrences). A proof that could never have
+   failed proves nothing.
+6. **Ledger + commit + push** — every governed turn, TIC or TOC, no
+   exceptions. A pure-analysis turn commits the plan; a modification
+   turn commits plan + code.
+
+The stop-gate verifies 2/4/6 mechanically: implementation edits without
+a pre-existing spec, specs never executed GREEN in-session, missing
+commits, or a non-updated plan each BLOCK the turn's closure.
+
+**Spec-fix vs implementation-fix feedback** — fixes needed during the
+GREEN iteration are recorded in the ledger by kind. A fix to the SPEC
+means the spec sharpened against reality (acceptable). A fix to the
+IMPLEMENTATION means TIC was insufficient — a defect signal: record it
+and evaluate what the spec missed. This loop is how TIC quality
+compounds.
+
 ## Tests are deliverables — final specs from the first write
 
 Every behavioral verification written during a task MUST land as a
