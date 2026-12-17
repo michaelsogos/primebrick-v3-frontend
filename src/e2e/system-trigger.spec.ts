@@ -69,7 +69,7 @@ test.describe("system trigger — ai.partition_maintenance", () => {
 
     // ── S3: code-owned contract is frozen — target_subject edit → 400
     const frozen = await page.request.put(`${JOB_API}/entities/job_trigger/${trig.uuid}`, {
-      data: { entity: { target_subject: "emailsender.send", version } },
+      data: { entity: { target_subject: "herald.send.email", version } },
     });
     expect(frozen.status()).toBe(400);
     expect(extJsonStringify(await frozen.text().then((t) => extJsonParse<unknown>(t)))).toContain("system_trigger_immutable");
@@ -88,7 +88,7 @@ test.describe("system trigger — ai.partition_maintenance", () => {
         entity: {
           name: `e2e-sys-claim-${Date.now()}`,
           system_key: "e2e.claim",
-          target_subject: "emailsender.send",
+          target_subject: "herald.send.email",
           run_as: "author",
           schedule_spec: "@every 1h",
         },

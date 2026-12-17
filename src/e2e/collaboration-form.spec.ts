@@ -63,14 +63,14 @@ test.describe("collaborative update surface (job_trigger detail)", () => {
             schedule_spec: "@every 1h",
             // target_subject must resolve in census.callables — the write path
             // rejects undeclared subjects (jobs.service.ts assertCallableTarget).
-            target_subject: "emailsender.send",
-            // emailsender.send's payload_schema requires to/templateCode/
-            // languageIso — an empty map is a valid passthrough row but the
+            target_subject: "herald.send.email",
+            // herald.send.email's payload_schema requires to/template_code/
+            // language_iso — an empty map is a valid passthrough row but the
             // FORM conformance check gates Save on mapped requireds.
             payload_map: {
               to: { kind: "const", value: "e2e@primebrick.test" },
-              templateCode: { kind: "const", value: "e2e_template" },
-              languageIso: { kind: "const", value: "en" },
+              template_code: { kind: "const", value: "e2e_template" },
+              language_iso: { kind: "const", value: "en" },
             },
             run_as: "originator",
           },

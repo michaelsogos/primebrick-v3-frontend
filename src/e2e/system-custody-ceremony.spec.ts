@@ -162,10 +162,10 @@ async function bootKms(): Promise<void> {
 
 /** Read the dev mailbox — fake-brevo captures served over its introspection
  *  endpoint, port discovered via the providers row (the same source the
- *  emailsender reads). The custodian's mail client truth, never a backdoor. */
+ *  herald reads). The custodian's mail client truth, never a backdoor. */
 async function readMailbox(): Promise<Array<{ received_at: number; body: unknown }>> {
   const pool = getPool();
-  const prov = await pool.query(`SELECT api_endpoint FROM emailsender.providers WHERE provider = 'brevo'`);
+  const prov = await pool.query(`SELECT api_endpoint FROM herald.providers WHERE provider = 'brevo'`);
   const endpoint = (prov.rows[0]?.api_endpoint as string | null) ?? "";
   if (!endpoint) return [];
   const caps = await (await fetch(`${endpoint}/__captures`)).text().then((t) => extJsonParse<unknown>(t));

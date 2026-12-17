@@ -2,7 +2,7 @@
  * versions-panel licensing — every installed-module row exposes its registry
  * licensing state honestly, and the existing service.record sheet carries the
  * wire counts without invention. Live fixtures come from the real dev stack:
- * ai/emailsender are the J4 in-the-wild rows; settings is the platform null row.
+ * ai/herald are the J4 in-the-wild rows; settings is the platform null row.
  */
 import { test, expect } from "@playwright/test";
 import { loginAsTestAdmin } from "./helpers/admin-login";
@@ -71,25 +71,25 @@ test("versions panel — service licensing badges and registry detail counts", a
   if (!servicesRes.ok()) throw new Error(`services wire failed: ${servicesRes.status()}`);
   const services = (await servicesRes.text().then((t) => extJsonParse<{ services: WireService[] }>(t))).services;
   const ai = services.find((s) => s.code === "ai");
-  const emailsender = services.find((s) => s.code === "emailsender");
+  const herald = services.find((s) => s.code === "herald");
   const settings = services.find((s) => s.code === "settings");
   expect(ai?.licensing?.state).toBe("compliant-with-obligations");
-  expect(emailsender?.licensing?.state).toBe("compliant");
+  expect(herald?.licensing?.state).toBe("compliant");
   expect(settings?.licensing ?? null).toBeNull();
 
   const aiRow = moduleRow(page, "ai");
   await expect(aiRow).toBeVisible({ timeout: WAIT_BUDGET_MS });
   await expect(aiRow.getByTestId("versions-installed-licensing-badge")).toContainText("Compliant with obligations", { timeout: WAIT_BUDGET_MS });
 
-  const emailsenderRow = moduleRow(page, "emailsender");
-  await expect(emailsenderRow).toBeVisible({ timeout: WAIT_BUDGET_MS });
-  await expect(emailsenderRow.getByTestId("versions-installed-licensing-badge")).toContainText("Compliant", { timeout: WAIT_BUDGET_MS });
+  const heraldRow = moduleRow(page, "herald");
+  await expect(heraldRow).toBeVisible({ timeout: WAIT_BUDGET_MS });
+  await expect(heraldRow.getByTestId("versions-installed-licensing-badge")).toContainText("Compliant", { timeout: WAIT_BUDGET_MS });
 
   const settingsRow = moduleRow(page, "settings");
   await expect(settingsRow).toBeVisible({ timeout: WAIT_BUDGET_MS });
   await expect(settingsRow.getByTestId("versions-installed-licensing-badge")).toContainText("No licensing data", { timeout: WAIT_BUDGET_MS });
 
-  await emailsenderRow.evaluate((el) => el.scrollIntoView({ block: "center" }));
+  await heraldRow.evaluate((el) => el.scrollIntoView({ block: "center" }));
   const screenshotPath = test.info().outputPath("versions-panel-licensing-badges.png");
   await page.screenshot({ path: screenshotPath, fullPage: false });
   await test.info().attach("versions panel licensing badges", {
@@ -114,8 +114,8 @@ test("versions panel — service licensing badges and registry detail counts", a
   if ((await installedTrigger.getAttribute("aria-expanded")) !== "true") {
     await installedTrigger.click();
   }
-  await expect(emailsenderRow).toBeVisible({ timeout: WAIT_BUDGET_MS });
-  await emailsenderRow.click();
+  await expect(heraldRow).toBeVisible({ timeout: WAIT_BUDGET_MS });
+  await heraldRow.click();
   await expectLicensingDetail(page, {
     state: "Compliant",
     self_license: "MIT",

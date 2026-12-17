@@ -137,7 +137,7 @@ const CRAWL_AREAS = [
   '/system/settings/migrations',
   '/system/settings/templates',
   '/system/settings/configurations',
-  '/system/emailsender/templates',
+  '/system/herald/templates',
   '/docs/',
 ];
 

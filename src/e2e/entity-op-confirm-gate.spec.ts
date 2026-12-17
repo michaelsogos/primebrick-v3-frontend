@@ -295,12 +295,12 @@ test.describe("entity-op confirm gate — dict surfaces", () => {
 // ============================================================================
 // ELT surfaces — the same construction guarantee on the standard
 // EntityListTable (row dropdown menu + bulk toolbar). Fixture: an
-// `email_template` row on the emailsender service (Deletable entity,
+// `email_template` row on the herald service (Deletable entity,
 // two-field create).
 // ============================================================================
 
-const TPL_URL = "/system/emailsender/templates";
-const TPL_API = "/svc/emailsender/api/v1/entities/email_template";
+const TPL_URL = "/system/herald/templates";
+const TPL_API = "/svc/herald/api/v1/entities/email_template";
 
 function watchTpl(page: Page) {
   const counts = { del: 0, bulkDelete: 0, restore: 0 };
@@ -386,7 +386,7 @@ async function searchTpl(page: Page, code: string) {
 // ---- job_trigger fixture — the only service entity exposing the full
 // op set (delete/restore/bulkDelete/bulkRestore) on a standard ELT page.
 // `target_subject` is validated against census.callables → the real
-// `emailsender.send` is used; with no schedule/event the trigger never
+// `herald.send.email` is used; with no schedule/event the trigger never
 // arms, so no email can ever leave. ----
 
 const TRIGGERS_URL = "/system/job/job_triggers";
@@ -419,13 +419,13 @@ async function createTempTrigger(page: Page, name: string): Promise<{ uuid: stri
         // A declared emit that cannot fire inside the E2E window —
         // subscribes to nothing that happens, sends nothing anywhere.
         event_subject: "events.crm.customer.on.high_value",
-        target_subject: "emailsender.send",
+        target_subject: "herald.send.email",
         run_as: "author",
         // Required callable payload fields, const-bound — the trigger has
         // no schedule/event so it can never arm, let alone send.
         payload_map: {
-          templateCode: { kind: "const", value: "e2e_probe" },
-          languageIso: { kind: "const", value: "en" },
+          template_code: { kind: "const", value: "e2e_probe" },
+          language_iso: { kind: "const", value: "en" },
           to: { kind: "const", value: "e2e@example.invalid" },
         },
       },

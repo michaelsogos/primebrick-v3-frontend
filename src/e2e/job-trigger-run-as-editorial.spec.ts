@@ -6,7 +6,7 @@
  *
  * End-user contracts (campaign freeze, row FORM):
  *   IC-1 — when the selected target callable carries non-empty
- *     `permissions` in the census (user-required lane — `emailsender.send`
+ *     `permissions` in the census (user-required lane — `herald.send.email`
  *     is the canonical live vehicle), the `system` option is disabled
  *     AND cannot be selected; if `system` was already chosen and the
  *     target then becomes user-required, the form coercively flips
@@ -67,7 +67,7 @@ test.describe("job_trigger run_as editorial prevention", () => {
     await loginAsTestAdmin(page);
     const popup = await openCreateForm(page, context);
     try {
-      await clickComboOption(popup, "target_subject", /emailsender\.send/i);
+      await clickComboOption(popup, "target_subject", /herald\.send/i);
 
       const runAsOptions = await openRunAsOptions(popup);
       await revealDisabledOptions(popup);
@@ -98,7 +98,7 @@ test.describe("job_trigger run_as editorial prevention", () => {
       await expect(shell.locator('[role="combobox"]')).toContainText(/system/i);
 
       // Picking the user-required callable must flip the selection away.
-      await clickComboOption(popup, "target_subject", /emailsender\.send/i);
+      await clickComboOption(popup, "target_subject", /herald\.send/i);
       await expect(shell.locator('[role="combobox"]')).not.toContainText(/system/i);
     } finally {
       await popup.close();
@@ -109,7 +109,7 @@ test.describe("job_trigger run_as editorial prevention", () => {
     await loginAsTestAdmin(page);
     const popup = await openCreateForm(page, context);
     try {
-      await clickComboOption(popup, "target_subject", /emailsender.send/i);
+      await clickComboOption(popup, "target_subject", /herald.send.email/i);
       const runAsOptions = await openRunAsOptions(popup);
       await revealDisabledOptions(popup);
       const systemOpt = runAsOptions.filter({ hasText: /system/i }).first();

@@ -196,7 +196,7 @@ export interface FireMeasurement {
   run_finished_at: number | null;
   /** Engine-reported duration (ms). */
   duration_ms: string | null;
-  /** emailsender write stamp (DB clock → ms). */
+  /** herald write stamp (DB clock → ms). */
   sender_sent_at: number | null;
   /** Brevo HTTP capture stamp (test clock, ms). */
   brevo_received_at: number | null;

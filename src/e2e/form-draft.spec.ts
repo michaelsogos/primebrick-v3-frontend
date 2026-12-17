@@ -66,7 +66,7 @@ test("detail: stale-base draft becomes a conflict; reset refetches the live row"
     name,
     event_subject: "e2e.draft.fired",
     schedule_spec: "@every 1h",
-    target_subject: "emailsender.send",
+    target_subject: "herald.send.email",
     run_as: "originator",
   };
   const create = await page.request.post(`${JOB_BASE}/job_trigger`, {

@@ -10,11 +10,11 @@
  *   3. an invalid const emits ONE hint — the engine dedupes the
  *      pattern+format keywords zod projects for `.email()`;
  *   4. field rows are top-aligned so a hint expands its own cell only;
- *   5. the compatibility partition: `languageIso` (format:"lang") admits
+ *   5. the compatibility partition: `language_iso` (format:"lang") admits
  *      only `$.entity.after.preferred_locale`; the eye-dashed CTA inside the
  *      dropdown search row reveals the rest disabled+searchable.
  *
- * Surface: /system/job/job_triggers/create with `emailsender.send` as the
+ * Surface: /system/job/job_triggers/create with `herald.send.email` as the
  * target (its `to` prop is `array<string email>` — the dedup fixture)
  * and `events.crm.customer.on.changed` as the event (rich nested payload schema —
  * the icon fixture). Nothing is submitted.
@@ -70,7 +70,7 @@ async function pickOption(popup: Page, text: RegExp | string): Promise<void> {
   await opt.click();
 }
 
-/** Census wiring: events.crm.customer.on.changed event + emailsender.send target —
+/** Census wiring: events.crm.customer.on.changed event + herald.send.email target —
  *  the fixture pair every test in this file shares. */
 async function pickEventAndTarget(popup: Page): Promise<void> {
   const eventField = popup.getByTestId("entity-form-field-event_subject");
@@ -80,7 +80,7 @@ async function pickEventAndTarget(popup: Page): Promise<void> {
 
   const targetField = popup.getByTestId("entity-form-field-target_subject");
   await clickUntilExpanded(targetField.locator('[role="combobox"]'));
-  await pickOption(popup, "emailsender.send");
+  await pickOption(popup, "herald.send.email");
   await popup.keyboard.press("Escape");
 }
 
@@ -100,16 +100,16 @@ test.describe("payload-map widget", () => {
     await expect(toRow.locator("div.grid").first()).toHaveClass(/items-start/);
 
     // ── path kind → CLOSED column picker (PropNavigator) ─────────────
-    // `templateCode` is a bare string → the domain rule keeps only
+    // `template_code` is a bare string → the domain rule keeps only
     // UNSPECIALIZED sources (bare strings + enums): `format`/`x_semantic`
     // paths are distinct domains — a date-time is not "text".
-    const codeRow = popup.getByTestId("payload-map-row-templateCode");
+    const codeRow = popup.getByTestId("payload-map-row-template_code");
     await expect(codeRow).toBeVisible();
-    await clickUntilExpanded(popup.getByTestId("payload-map-kind-templateCode"));
+    await clickUntilExpanded(popup.getByTestId("payload-map-kind-template_code"));
     await pickOption(popup, /event property|campo evento|propriet/i);
     await popup.keyboard.press("Escape");
 
-    const pathCombo = popup.getByTestId("payload-map-path-templateCode");
+    const pathCombo = popup.getByTestId("payload-map-path-template_code");
     await clickUntilExpanded(pathCombo);
     // The path picker's popover is the last visible one (the ambient
     // command palette sits earlier in the DOM). Scope everything there.
@@ -144,7 +144,7 @@ test.describe("payload-map widget", () => {
     //   emitted_at  → date-time → calendar-clock (RFC 3339 timestamp)
     //   emitted_by  → actor_token → user-cog (actor)
     //   email/uuid  → mail / file-key
-    const eyeToggle = popup.getByTestId("payload-map-path-templateCode-toggle-disabled");
+    const eyeToggle = popup.getByTestId("payload-map-path-template_code-toggle-disabled");
     await expect(eyeToggle).toBeVisible();
     await eyeToggle.click();
     await expect(
@@ -244,7 +244,7 @@ test.describe("payload-map widget", () => {
     await expect(submit).toBeDisabled();
 
     // Honest recovery: one valid email fills the list — the leaf issue
-    // clears, the ring drops. `templateCode` still unmapped keeps Save
+    // clears, the ring drops. `template_code` still unmapped keeps Save
     // disabled; map it via a compatible path → the whole form goes valid.
     const listInput = toRow.locator('input:visible').first();
     if (await listInput.isVisible().catch(() => false)) {
@@ -260,19 +260,19 @@ test.describe("payload-map widget", () => {
     await expect(toRow.locator('[role="combobox"][aria-invalid="true"]')).toHaveCount(0);
     await expect(toRow.getByTestId("payload-map-issue")).toHaveCount(0);
 
-    await clickUntilExpanded(popup.getByTestId("payload-map-kind-templateCode"));
+    await clickUntilExpanded(popup.getByTestId("payload-map-kind-template_code"));
     await pickOption(popup, /event property|campo evento|propriet/i);
     await popup.keyboard.press("Escape");
-    await clickUntilExpanded(popup.getByTestId("payload-map-path-templateCode"));
+    await clickUntilExpanded(popup.getByTestId("payload-map-path-template_code"));
     const codePathPopover = popup.locator('[data-slot="popover-content"]:visible').last();
     await codePathPopover.locator('[data-propnv-path="$.entity"]').click();
     await codePathPopover.locator('[data-propnv-path="$.entity.after"]').click();
     await codePathPopover.locator('[data-propnv-path="$.entity.after.code"]').click();
     await popup.keyboard.press("Escape");
 
-    // `languageIso` is required too — "Context" auto-selects the first
+    // `language_iso` is required too — "Context" auto-selects the first
     // compatible meta kind (actor_locale, lang→lang) via defaultMeta.
-    await clickUntilExpanded(popup.getByTestId("payload-map-kind-languageIso"));
+    await clickUntilExpanded(popup.getByTestId("payload-map-kind-language_iso"));
     await pickOption(popup, /context|contesto/i);
     await popup.keyboard.press("Escape");
 
@@ -301,11 +301,11 @@ test.describe("payload-map widget", () => {
       await popup.getByTestId("entity-form-field-name").locator("input").fill(`e2e-vars-${Date.now()}`);
       await pickEventAndTarget(popup);
 
-      // `templateCode` → "Fixed value" → the fixture template.
-      await clickUntilExpanded(popup.getByTestId("payload-map-kind-templateCode"));
+      // `template_code` → "Fixed value" → the fixture template.
+      await clickUntilExpanded(popup.getByTestId("payload-map-kind-template_code"));
       await pickOption(popup, /fixed value|valore fisso/i);
       await popup.keyboard.press("Escape");
-      await clickUntilExpanded(popup.getByTestId("payload-map-const-templateCode"));
+      await clickUntilExpanded(popup.getByTestId("payload-map-const-template_code"));
       await popup
         .locator('[data-slot="popover-content"]:visible')
         .last()
@@ -408,7 +408,7 @@ test.describe("payload-map widget", () => {
       await toPathPopover.locator('[data-propnv-path="$.entity.after"]').click();
       await toPathPopover.locator('[data-propnv-path="$.entity.after.email"]').click();
       await popup.keyboard.press("Escape");
-      await clickUntilExpanded(popup.getByTestId("payload-map-kind-languageIso"));
+      await clickUntilExpanded(popup.getByTestId("payload-map-kind-language_iso"));
       await pickOption(popup, /context|contesto/i);
       await popup.keyboard.press("Escape");
       await expect(submit).toBeEnabled();
@@ -471,11 +471,11 @@ test.describe("payload-map widget", () => {
       await popup.getByTestId("entity-form-field-name").locator("input").fill(`e2e-tpl-switch-${Date.now()}`);
       await pickEventAndTarget(popup);
 
-      // templateCode → "Fixed value" → ALPHA.
-      await clickUntilExpanded(popup.getByTestId("payload-map-kind-templateCode"));
+      // template_code → "Fixed value" → ALPHA.
+      await clickUntilExpanded(popup.getByTestId("payload-map-kind-template_code"));
       await pickOption(popup, /fixed value|valore fisso/i);
       await popup.keyboard.press("Escape");
-      await clickUntilExpanded(popup.getByTestId("payload-map-const-templateCode"));
+      await clickUntilExpanded(popup.getByTestId("payload-map-const-template_code"));
       await popup
         .locator('[data-slot="popover-content"]:visible')
         .last()
@@ -492,7 +492,7 @@ test.describe("payload-map widget", () => {
 
       // ALPHA → BETA: the old template's row prunes; BETA's required key
       // seats with `*` and its real type icon — never the `?` orphan.
-      await clickUntilExpanded(popup.getByTestId("payload-map-const-templateCode"));
+      await clickUntilExpanded(popup.getByTestId("payload-map-const-template_code"));
       await popup
         .locator('[data-slot="popover-content"]:visible')
         .last()
@@ -509,10 +509,10 @@ test.describe("payload-map widget", () => {
       // declaration at design time: the seeded placeholder dies too —
       // the map falls back to the blocked dependency hint instead of
       // showing stale template rows.
-      await clickUntilExpanded(popup.getByTestId("payload-map-kind-templateCode"));
+      await clickUntilExpanded(popup.getByTestId("payload-map-kind-template_code"));
       await pickOption(popup, /event property|campo evento|propriet/i);
       await popup.keyboard.press("Escape");
-      await clickUntilExpanded(popup.getByTestId("payload-map-path-templateCode"));
+      await clickUntilExpanded(popup.getByTestId("payload-map-path-template_code"));
       const tcPopover = popup.locator('[data-slot="popover-content"]:visible').last();
       await tcPopover.locator('[data-propnv-path="$.entity"]').click();
       await tcPopover.locator('[data-propnv-path="$.entity.after"]').click();
@@ -527,7 +527,7 @@ test.describe("payload-map widget", () => {
     }
   });
 
-  test("compatibility partition — languageIso admits only preferred_locale, toggle reveals the rest disabled+searchable", async ({
+  test("compatibility partition — language_iso admits only preferred_locale, toggle reveals the rest disabled+searchable", async ({
     page,
     context,
   }) => {
@@ -535,16 +535,16 @@ test.describe("payload-map widget", () => {
     await popup.getByTestId("entity-form-field-name").locator("input").fill(`e2e-payload-compat-${Date.now()}`);
     await pickEventAndTarget(popup);
 
-    // `languageIso` — target {type:"string", format:"lang"}. Only
+    // `language_iso` — target {type:"string", format:"lang"}. Only
     // `$.entity.after.preferred_locale` survives both screens: level-1
     // keeps string-family paths, level-2 keeps `format:"lang"` sources.
-    const langRow = popup.getByTestId("payload-map-row-languageIso");
+    const langRow = popup.getByTestId("payload-map-row-language_iso");
     await expect(langRow).toBeVisible();
-    await clickUntilExpanded(popup.getByTestId("payload-map-kind-languageIso"));
+    await clickUntilExpanded(popup.getByTestId("payload-map-kind-language_iso"));
     await pickOption(popup, /event property|campo evento|propriet/i);
     await popup.keyboard.press("Escape");
 
-    const langPathCombo = popup.getByTestId("payload-map-path-languageIso");
+    const langPathCombo = popup.getByTestId("payload-map-path-language_iso");
     await clickUntilExpanded(langPathCombo);
     const pathPopover = popup.locator('[data-slot="popover-content"]:visible').last();
     // Column mode: descend `$.entity.after` — only `preferred_locale`
@@ -564,7 +564,7 @@ test.describe("payload-map widget", () => {
     // The partition CTA lives in the FOOTER — an `eye-dashed` glyph
     // (hidden data, not a secret — `eye`/`eye-off` belong to passwords).
     // OFF = muted icon + aria-pressed false.
-    const eyeToggle = popup.getByTestId("payload-map-path-languageIso-toggle-disabled");
+    const eyeToggle = popup.getByTestId("payload-map-path-language_iso-toggle-disabled");
     await expect(eyeToggle).toBeVisible();
     await expect(eyeToggle).toHaveAttribute("aria-pressed", "false");
     await expect(eyeToggle.locator("svg.lucide-eye-dashed")).toBeVisible();
@@ -616,7 +616,7 @@ test.describe("payload-map widget", () => {
         .locator('[data-propnv-col="2"]')
         .locator('[role="option"]:not(:has(.lucide-chevron-right))'),
     ).toHaveCount(1);
-    await expect(popup.getByTestId("payload-map-path-languageIso-toggle-disabled")).toHaveAttribute(
+    await expect(popup.getByTestId("payload-map-path-language_iso-toggle-disabled")).toHaveAttribute(
       "aria-pressed",
       "false",
     );

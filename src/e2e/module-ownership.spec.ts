@@ -68,7 +68,7 @@ type ModuleInfo = {
   nav_hidden?: NavLink[];
 };
 
-const RAW_KEY = /\b(?:app|system|custom|job|crm|emailsender|webhook|ai)\.[a-z][a-z0-9_]*(?:\.[a-z0-9_]+)+\b/i;
+const RAW_KEY = /\b(?:app|system|custom|job|crm|herald|webhook|ai)\.[a-z][a-z0-9_]*(?:\.[a-z0-9_]+)+\b/i;
 
 const pathOf = (page: Page) => new URL(page.url()).pathname;
 const LAUNCHER_TRIGGER = "[data-testid='app-launcher-trigger']";
@@ -334,7 +334,7 @@ test.describe("module ownership — observable contract", () => {
           ? `/${urlCode}`
           : `/${m.part_of}/${urlCode}`;
       const prefixes = m.route_prefixes ?? [];
-      // Headless services (ai, emailsender, webhook) declare no nav/prefixes
+      // Headless services (ai, herald, webhook) declare no nav/prefixes
       // — the primary-prefix contract only applies to page-owning modules.
       if (prefixes.length > 0) {
         expect(
@@ -351,7 +351,7 @@ test.describe("module ownership — observable contract", () => {
         ).toBeTruthy();
       }
       // Every nav href lives under SOME declared prefix. Modules without
-      // a nav declaration (headless services — offline ai/emailsender/
+      // a nav declaration (headless services — offline ai/herald/
       // webhook carry no endpoints.nav) legitimately 404 on meta.
       const nav = prefixes.length > 0 ? await fetchModuleNav(page, m.id) : [];
       for (const href of flattenHrefs(nav)) {

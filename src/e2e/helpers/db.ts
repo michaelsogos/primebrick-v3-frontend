@@ -2,15 +2,15 @@
  * E2E DB helper — direct Postgres access for test assertions and cleanup.
  *
  * The E2E tests need to:
- *   - Read the OTP / invitation token from `emailsender.sender_log`
- *     (the emailsender microservice writes rendered email bodies there).
+ *   - Read the OTP / invitation token from `herald.sender_log`
+ *     (the herald microservice writes rendered email bodies there).
  *   - Clean up test data (users, invitations, sender_log rows) after each run.
  *
  * This helper opens a single `pg` Pool per test run and exposes focused
  * query functions. The pool is closed by the global teardown.
  *
  * Connection string: `DATABASE_URL` env var, defaulting to the local dev
- * Postgres (matches `primebrick-be-v3/.env` and `primebrick-us-v3/emailsender/.env`).
+ * Postgres (matches `primebrick-be-v3/.env` and `primebrick-us-v3/herald/.env`).
  */
 import { createHash } from "crypto";
 import { Pool, type PoolClient } from "pg";
@@ -69,13 +69,13 @@ export async function closePool(): Promise<void> {
  * template code. Returns the row's `interpolated_sent_message` (rendered HTML
  * body) and `sent_at`, or null if no matching row exists.
  *
- * The emailsender writes one row per send attempt (success or failure). The
+ * The herald writes one row per send attempt (success or failure). The
  * `recipients` jsonb column has shape `{ to: [email, ...], cc, bcc }`. We
  * filter with the `?` jsonb operator (recipient email appears in the `to` array).
  */
 export async function findEmailLog(
   recipientEmail: string,
-  templateCode?: string,
+  template_code?: string,
   timeoutMs = 15000,
 ): Promise<{ interpolated_sent_message: string | null; sent_at: Date | null } | null> {
   const pool = getPool();
@@ -83,12 +83,12 @@ export async function findEmailLog(
   while (Date.now() < deadline) {
     const res = await pool.query(
       `SELECT interpolated_sent_message, sent_at
-       FROM emailsender.sender_log
+       FROM herald.sender_log
        WHERE recipients->'to' ? $1
-         ${templateCode ? "AND template_uuid IN (SELECT uuid FROM emailsender.email_templates WHERE code = $2)" : ""}
-       ORDER BY sent_at DESC NULLS LAST, id DESC
+         ${template_code ? "AND template_uuid IN (SELECT uuid FROM herald.email_templates WHERE code = $2)" : ""}
+       ORDER BY sent_at DESC NULLS LAST
        LIMIT 1`,
-      templateCode ? [recipientEmail, templateCode] : [recipientEmail],
+      template_code ? [recipientEmail, template_code] : [recipientEmail],
     );
     if (res.rows.length > 0) {
       return {
@@ -108,7 +108,7 @@ export async function findEmailLog(
 export async function deleteEmailLogsForRecipient(recipientEmail: string): Promise<void> {
   const pool = getPool();
   await pool.query(
-    `DELETE FROM emailsender.sender_log WHERE recipients->'to' ? $1`,
+    `DELETE FROM herald.sender_log WHERE recipients->'to' ? $1`,
     [recipientEmail],
   );
 }
@@ -116,13 +116,13 @@ export async function deleteEmailLogsForRecipient(recipientEmail: string): Promi
 // ─── Upsert fake Brevo provider row ─────────────────────────────────────────
 
 /**
- * Upsert the `emailsender.providers` row pointing at the fake Brevo server.
- * Called by global setup before the test run starts. The emailsender reads
+ * Upsert the `herald.providers` row pointing at the fake Brevo server.
+ * Called by global setup before the test run starts. The herald reads
  * this row to construct its BrevoClient.
  *
  * POST-FLE SHAPE (2026-12-16 — `api_key` became `@FieldSecured() +
  * writeMode:"only"`): the key physically lives as per-record sealed ciphertext
- * in `emailsender.providers_pii` and is excluded from every read projection.
+ * in `herald.providers_pii` and is excluded from every read projection.
  * Consequences for this fixture:
  *   - the WRITE must go through the governed entity API — the service seals
  *     service-side; raw SQL here is impossible BY DESIGN, not by convention
@@ -157,8 +157,8 @@ export async function snapshotBrevoProvider(): Promise<FakeBrevoProviderSnapshot
   }>(
     `SELECT p.uuid, p.api_endpoint, p.from_email, p.version,
             pii.api_key AS api_key_ciphertext
-     FROM emailsender.providers p
-     LEFT JOIN emailsender.providers_pii pii ON pii.entity_uuid = p.uuid
+     FROM herald.providers p
+     LEFT JOIN herald.providers_pii pii ON pii.entity_uuid = p.uuid
      WHERE p.provider = 'brevo' AND p.deleted_at IS NULL`,
   );
   const row = rows[0];
@@ -179,7 +179,7 @@ export async function restoreBrevoProvider(
     // identity is the random-port endpoint: no two runs share one, and no
     // real configuration ever points at it.
     const { rows: fixtureRows } = await pool.query<{ uuid: string }>(
-      `SELECT uuid FROM emailsender.providers
+      `SELECT uuid FROM herald.providers
        WHERE provider = 'brevo'
          AND api_endpoint = $1
          AND from_email = 'test@primebrick.local'
@@ -190,9 +190,9 @@ export async function restoreBrevoProvider(
       throw new Error('E2E Brevo provider fixture changed before cleanup; refusing to delete it');
     }
     const fixtureUuid = fixtureRows[0].uuid;
-    await pool.query(`DELETE FROM emailsender.providers_pii WHERE entity_uuid = $1`, [fixtureUuid]);
-    await pool.query(`DELETE FROM emailsender.crypto_keys WHERE subject_id = $1`, [fixtureUuid]);
-    const deleted = await pool.query(`DELETE FROM emailsender.providers WHERE uuid = $1`, [fixtureUuid]);
+    await pool.query(`DELETE FROM herald.providers_pii WHERE entity_uuid = $1`, [fixtureUuid]);
+    await pool.query(`DELETE FROM herald.crypto_keys WHERE subject_id = $1`, [fixtureUuid]);
+    const deleted = await pool.query(`DELETE FROM herald.providers WHERE uuid = $1`, [fixtureUuid]);
     if (deleted.rowCount !== 1) {
       throw new Error('E2E Brevo provider fixture row vanished mid-cleanup; refusing to proceed');
     }
@@ -203,7 +203,7 @@ export async function restoreBrevoProvider(
   // columns in the base table and the ciphertext verbatim in the `_pii` ext
   // table. Guard: the row must still carry the fixture identity we wrote.
   const { rows: current } = await pool.query<{ uuid: string }>(
-    `SELECT uuid FROM emailsender.providers
+    `SELECT uuid FROM herald.providers
      WHERE uuid = $1
        AND provider = 'brevo'
        AND api_endpoint = $2
@@ -214,7 +214,7 @@ export async function restoreBrevoProvider(
     throw new Error('E2E Brevo provider fixture changed before cleanup; refusing to overwrite it');
   }
   await pool.query(
-    `UPDATE emailsender.providers
+    `UPDATE herald.providers
      SET api_endpoint = $1, from_email = $2,
          updated_at = now(), version = version + 1
      WHERE uuid = $3`,
@@ -222,7 +222,7 @@ export async function restoreBrevoProvider(
   );
   if (snapshot.api_key_ciphertext !== null) {
     await pool.query(
-      `UPDATE emailsender.providers_pii SET api_key = $1 WHERE entity_uuid = $2`,
+      `UPDATE herald.providers_pii SET api_key = $1 WHERE entity_uuid = $2`,
       [snapshot.api_key_ciphertext, snapshot.uuid],
     );
   }
@@ -243,7 +243,7 @@ export async function upsertFakeBrevoProvider(
 ): Promise<void> {
   const pool = getPool();
   const { rows } = await pool.query<{ uuid: string; version: number }>(
-    `SELECT uuid, version FROM emailsender.providers
+    `SELECT uuid, version FROM herald.providers
      WHERE provider = 'brevo' AND deleted_at IS NULL`,
   );
   const existing = rows[0];
@@ -257,8 +257,8 @@ export async function upsertFakeBrevoProvider(
   if (existing) entity.version = existing.version;
   const beBase = process.env.PLAYWRIGHT_BE_URL ?? "http://localhost:3001";
   const url = existing
-    ? `${beBase}/svc/emailsender/api/v1/entities/provider/${existing.uuid}`
-    : `${beBase}/svc/emailsender/api/v1/entities/provider`;
+    ? `${beBase}/svc/herald/api/v1/entities/provider/${existing.uuid}`
+    : `${beBase}/svc/herald/api/v1/entities/provider`;
   const res = await fetch(url, {
     method: existing ? "PUT" : "POST",
     headers: { "content-type": "application/json", cookie: authCookie },
@@ -286,9 +286,9 @@ export async function upsertEmailTemplateFixture(template: {
   variables?: Record<string, unknown>;
 }): Promise<void> {
   const pool = getPool();
-  await pool.query(`DELETE FROM emailsender.email_templates WHERE code = $1`, [template.code]);
+  await pool.query(`DELETE FROM herald.email_templates WHERE code = $1`, [template.code]);
   await pool.query(
-    `INSERT INTO emailsender.email_templates
+    `INSERT INTO herald.email_templates
        (uuid, code, language_iso, subject, body_html, body_text, variables,
         created_by, updated_by, version)
      VALUES (uuidv7(), $1, $2, $3, '<p>x</p>', 'x', $4::jsonb,
@@ -303,7 +303,7 @@ export async function upsertEmailTemplateFixture(template: {
 }
 
 export async function deleteEmailTemplateFixture(code: string): Promise<void> {
-  await getPool().query(`DELETE FROM emailsender.email_templates WHERE code = $1`, [code]);
+  await getPool().query(`DELETE FROM herald.email_templates WHERE code = $1`, [code]);
 }
 
 // ─── Test user cleanup ──────────────────────────────────────────────────────
@@ -356,7 +356,7 @@ export async function deleteInvitationByEmail(email: string): Promise<void> {
 /**
  * Rewrite an invitation's token_hash to a KNOWN test token (SHA-256, same
  * algorithm as InvitationService.hashToken). The email-delivery path is a
- * microservice concern (emailsender + Brevo) and is intentionally NOT part of
+ * microservice concern (herald + Brevo) and is intentionally NOT part of
  * BE/FE E2E — instead of scraping the token from sender_log we inject it.
  */
 export async function setInvitationToken(email: string, rawToken: string): Promise<void> {

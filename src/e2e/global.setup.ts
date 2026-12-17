@@ -6,8 +6,8 @@
  *      (FE 5173, BE 3001, Postgres 5432). Per .devin/rules/dev-server.md,
  *      we do NOT start any dev server — we connect to already-running ones.
  *   2. Start the fake Brevo HTTP server (random port).
- *   3. Upsert the `emailsender.providers` row pointing at the fake Brevo URL
- *      so the emailsender microservice sends to our fake instead of the real
+ *   3. Upsert the `herald.providers` row pointing at the fake Brevo URL
+ *      so the herald microservice sends to our fake instead of the real
  *      Brevo SaaS.
  *   4. Expose the fake Brevo port to the teardown via a global variable.
  *
@@ -31,10 +31,10 @@ const logger = createLogger('global.setup');
 export default async function globalSetup(): Promise<void> {
   // ai-bench-quality is a fully self-contained measurement harness: dedicated
   // bench browser profile (CDP 9334), dedicated bench server (49334), no auth,
-  // no actors, no emailsender, no dev DB. Bench runs are always invoked with
+  // no actors, no herald, no dev DB. Bench runs are always invoked with
   // BENCH_BATCH set (the marathon contract) — dev-stack preconditions and
   // dev-DB schema state must never block a measurement marathon (2026-12-16:
-  // emailsender FLE migration dropped providers.api_key mid-day, killing the
+  // herald FLE migration dropped providers.api_key mid-day, killing the
   // bench launch on a table it never uses). Logged loudly: a non-bench run
   // never skips, because product specs genuinely need actors and fake Brevo.
   if (process.env.BENCH_BATCH) {
@@ -130,14 +130,14 @@ export default async function globalSetup(): Promise<void> {
     throw new Error(`[globalSetup] Failed to create collab E2E actor: ${err}`, { cause: err });
   }
 
-  // 10. Upsert the providers row so emailsender points at the fake Brevo.
+  // 10. Upsert the providers row so herald points at the fake Brevo.
   //     POST-FLE (2026-12-16): `api_key` is a @FieldSecured writeMode:"only"
   //     column — the write MUST go through the governed entity API (the
   //     service seals service-side); there is no plaintext column left to
   //     write via SQL. Authenticated as the worker-1 ephemeral admin minted
   //     above — the fixture is a real client of the platform.
-  //     NOTE: if emailsender caches the provider config in-memory, this row
-  //     must be set BEFORE emailsender starts. In dev, emailsender should be
+  //     NOTE: if herald caches the provider config in-memory, this row
+  //     must be set BEFORE herald starts. In dev, herald should be
   //     (re)started after this row is seeded. See plan Risks #8.
   try {
     if (!workerOneCreds) throw new Error("worker-1 actor credentials missing — cannot authenticate the fixture write");

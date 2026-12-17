@@ -907,7 +907,7 @@ test.describe("builtin sequence registry — mounted by construction", () => {
    * TIC review — the builtin list's side paths must route to the OWNING
    * service (`/svc/crm`), never the last service the flat census map
    * happens to expose for `sequence` (they mount on EVERY service —
-   * last-wins picked `emailsender` and every side path 500'd):
+   * last-wins picked `herald` and every side path 500'd):
    *   - row delete → confirm → DELETE /svc/crm → 200 → row gone
    *   - version history → GET /svc/crm/:uuid/audit → 200 → timeline
    *   - Modifica → entity.record sheet in edit mode → PUT /svc/crm → 200

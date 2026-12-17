@@ -342,7 +342,7 @@ test("System composes owner folders and exactly one Impostazioni Globali branch"
 
   await owners.filter({ hasText: "Gestione Comunicazioni" }).first().click();
   const communicationLabels = await rowTexts(launcherRows(page, 2));
-  for (const rawKey of ["emailsender.email_templates.nav", "emailsender.email_templates.nav.create", "emailsender.providers.nav.create"]) {
+  for (const rawKey of ["herald.email_templates.nav", "herald.email_templates.nav.create", "herald.providers.nav.create"]) {
     expect(communicationLabels.join("\n"), "stale raw i18n keys never reach end users").not.toContain(rawKey);
   }
 
