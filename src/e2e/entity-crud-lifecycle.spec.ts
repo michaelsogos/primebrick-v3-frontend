@@ -318,6 +318,7 @@ test.describe("entity CRUD over the wire", () => {
         entity: {
           assistant_key: E2E_ASSISTANT_KEY,
           model_id: E2E_MODEL_ID,
+          dtype: "q4f16",
           name: "default",
           temperature: 0.5,
         },
@@ -333,6 +334,7 @@ test.describe("entity CRUD over the wire", () => {
         entity: {
           assistant_key: E2E_ASSISTANT_KEY,
           model_id: E2E_MODEL_ID,
+          dtype: "q4f16",
           name: "default",
         },
       },
@@ -379,40 +381,67 @@ test.describe("entity CRUD over the wire", () => {
     await pool.query(`DELETE FROM ai.ai_models WHERE uuid = $1`, [model.uuid]);
   });
 
-  test("ai_model variant identity: NULL-dtype duplicate variant rejected (Batch A storage contract)", async ({ page }) => {
+  test("ai_model dtype storage contract: dtype required on create, duplicate variant rejected (Batch A2)", async ({ page }) => {
     await loginAsTestAdmin(page);
     const api = page.request;
     const pool = getPool();
-    const nndModelId = `e2e/nnd-${TS}`;
+    const contractModelId = `e2e/dtype-contract-${TS}`;
 
     // ── hygiene: drop leftovers from crashed runs ──────────────────────
-    await pool.query(`DELETE FROM ai.ai_models_audit WHERE entity_uuid IN (SELECT uuid FROM ai.ai_models WHERE model_id = $1)`, [nndModelId]);
-    await pool.query(`DELETE FROM ai.ai_models WHERE model_id = $1`, [nndModelId]);
+    await pool.query(`DELETE FROM ai.ai_cerebellum_audit WHERE entity_uuid IN (SELECT uuid FROM ai.ai_cerebellum WHERE model_id = $1)`, [contractModelId]);
+    await pool.query(`DELETE FROM ai.ai_cerebellum WHERE model_id = $1`, [contractModelId]);
+    await pool.query(`DELETE FROM ai.ai_models_audit WHERE entity_uuid IN (SELECT uuid FROM ai.ai_models WHERE model_id = $1)`, [contractModelId]);
+    await pool.query(`DELETE FROM ai.ai_models WHERE model_id = $1`, [contractModelId]);
 
-    // ── first variant — webllm engine, dtype NULL (quantization encoded
-    // in model_id per the entity contract) → 201 ────────────────────────
+    // ── THE contract: a variant without explicit dtype must never enter
+    // the catalog — dtype is variant identity, never null, never encoded
+    // in the model_id. Rejected at validation (4xx), never a PG 500. ────
+    const noDtype = await api.post(`${AI_BASE}/ai_model`, {
+      data: {
+        entity: {
+          model_id: contractModelId,
+          name: `E2E dtype contract ${TS}`,
+          engine_type: "onnx",
+          working_set_mb: 1200,
+        },
+      },
+    });
+    expect([400, 409, 422]).toContain(noDtype.status());
+
+    // ── same contract on the cerebellum binding: a binding is to a
+    // (model_id, dtype) variant — dtype is identity here too. ───────────
+    const cereNoDtype = await api.post(`${AI_BASE}/ai_cerebellum`, {
+      data: {
+        entity: {
+          assistant_key: E2E_ASSISTANT_KEY,
+          model_id: contractModelId,
+          name: "default",
+        },
+      },
+    });
+    expect([400, 409, 422]).toContain(cereNoDtype.status());
+
+    // ── explicit-dtype variant enters cleanly, and the duplicate is
+    // rejected: the catalog holds each variant exactly once. ────────────
     const first = await api.post(`${AI_BASE}/ai_model`, {
       data: {
         entity: {
-          model_id: nndModelId,
-          name: `E2E NND ${TS}`,
-          engine_type: "webllm",
+          model_id: contractModelId,
+          name: `E2E dtype contract ${TS}`,
+          engine_type: "onnx",
+          dtype: "q4f16",
           working_set_mb: 1200,
         },
       },
     });
     expect(first.status(), await first.text()).toBe(201);
-
-    // ── the duplicate: same model_id, dtype NULL again. The variant
-    // identity (model_id, dtype) NULLS NOT DISTINCT must reject it — a
-    // catalog that holds the same variant twice is corrupted data the
-    // pickers would surface as duplicate options. ───────────────────────
     const dup = await api.post(`${AI_BASE}/ai_model`, {
       data: {
         entity: {
-          model_id: nndModelId,
-          name: `E2E NND dup ${TS}`,
-          engine_type: "webllm",
+          model_id: contractModelId,
+          name: `E2E dtype contract dup ${TS}`,
+          engine_type: "onnx",
+          dtype: "q4f16",
           working_set_mb: 1200,
         },
       },
@@ -420,8 +449,10 @@ test.describe("entity CRUD over the wire", () => {
     expect([400, 409, 422]).toContain(dup.status());
 
     // ── cleanup: hard-delete ad-hoc rows + audit residue ───────────────
-    await pool.query(`DELETE FROM ai.ai_models_audit WHERE entity_uuid IN (SELECT uuid FROM ai.ai_models WHERE model_id = $1)`, [nndModelId]);
-    await pool.query(`DELETE FROM ai.ai_models WHERE model_id = $1`, [nndModelId]);
+    await pool.query(`DELETE FROM ai.ai_cerebellum_audit WHERE entity_uuid IN (SELECT uuid FROM ai.ai_cerebellum WHERE model_id = $1)`, [contractModelId]);
+    await pool.query(`DELETE FROM ai.ai_cerebellum WHERE model_id = $1`, [contractModelId]);
+    await pool.query(`DELETE FROM ai.ai_models_audit WHERE entity_uuid IN (SELECT uuid FROM ai.ai_models WHERE model_id = $1)`, [contractModelId]);
+    await pool.query(`DELETE FROM ai.ai_models WHERE model_id = $1`, [contractModelId]);
   });
 
   test("ai_cerebellum console write-path stores model_id and dtype as separate contract columns", async ({ page }) => {
