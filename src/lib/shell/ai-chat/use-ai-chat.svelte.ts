@@ -246,7 +246,7 @@ function openChatStream(opts: {
   tools: McpToolDef[];
 }): void {
   closeStream = createSsePostStream({
-    url: '/api/v1/ai/chat',
+    url: '/svc/ai/api/v1/actions/ai-chat',
     body: {
       message: opts.message,
       conversation_uuid: state.currentConversationUuid,
@@ -646,7 +646,7 @@ export const aiChatStore = {
       m.uuid === messageUuid ? { ...m, feedback: rating } : m,
     );
     try {
-      await apiFetch('/api/v1/ai/feedback', {
+      await apiFetch('/svc/ai/api/v1/ai/feedback', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: extJsonStringify({
