@@ -122,9 +122,23 @@ async function loginAsOperator(page: Page): Promise<void> {
   await page.getByTestId("login-username-input").waitFor({ state: "visible", timeout: WAIT_BUDGET_MS });
   await page.getByTestId("login-username-input").fill(process.env.E2E_FLE_USERNAME ?? "");
   await page.getByTestId("login-password-input").fill(process.env.E2E_FLE_PASSWORD ?? "");
+  // Diagnostics-first login postmortem (the run-9 lesson): when the MFA
+  // challenge never renders, the ONLY honest evidence is what the wire
+  // actually answered — capture it before the wait so a failure carries
+  // its own explanation instead of a bare timeout.
+  let loginWireEvidence = "<no login response observed>";
+  page.on("response", async (res) => {
+    if (res.url().includes("/api/v1/auth/login")) {
+      loginWireEvidence = `${res.status()} ${(await res.text().catch(() => "<unreadable>")).slice(0, 240)}`;
+    }
+  });
   await page.getByTestId("login-submit-button").click();
   const mfaCodeInput = page.getByTestId("mfa-code-input");
-  await mfaCodeInput.waitFor({ state: "visible", timeout: WAIT_BUDGET_MS });
+  try {
+    await mfaCodeInput.waitFor({ state: "visible", timeout: WAIT_BUDGET_MS });
+  } catch (err) {
+    throw new Error(`mfa-code-input never rendered — wire evidence: ${loginWireEvidence} | url: ${page.url()}`, { cause: err });
+  }
   await mfaCodeInput.fill(generateTotp(totpSecret));
   try {
     await page.waitForURL((url) => !url.pathname.startsWith("/login"), { timeout: WAIT_BUDGET_MS });
@@ -410,10 +424,18 @@ test.describe("system custody — the rotation ceremony + sweep machinery (M9)",
       if (i < 2) {
         await input.locator("input").first().fill(custodianCodes.get(custodian) ?? "");
         await page.getByTestId(`ceremony-vl2-confirm-${i + 1}`).click();
-        await expect(
-          page.getByTestId(`ceremony-vl2-confirmed-${i + 1}`),
-          `share ${i + 1} confirmation is accepted`,
-        ).toBeVisible({ timeout: WAIT_BUDGET_MS });
+        if (i + 1 < 2) {
+          // the non-committing confirmation leaves the VL2 step in place —
+          // the confirmed chip IS the acceptance proof.
+          await expect(
+            page.getByTestId(`ceremony-vl2-confirmed-${i + 1}`),
+            `share ${i + 1} confirmation is accepted`,
+          ).toBeVisible({ timeout: WAIT_BUDGET_MS });
+        }
+        // the committing confirmation (share 2 at K=2) jumps the dialog
+        // straight to completion — the chip never renders on it (the M8
+        // lesson the comment below already encoded but the loop ignored:
+        // the run-10 failure was exactly this self-contradiction).
       }
     }
     // K=2 reached — the commit happens AT the threshold: the completion
