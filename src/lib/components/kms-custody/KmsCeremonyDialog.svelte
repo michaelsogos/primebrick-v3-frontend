@@ -304,7 +304,7 @@
         <p class="text-sm text-muted-foreground" data-testid="ceremony-recipients-explanation">
           {$t(effectiveKind === 'rotation' ? 'system.settings.custody.dialog.rotation.recipients_explanation' : 'system.settings.custody.dialog.recipients_explanation')}
         </p>
-        {#each recipients as _, i}
+        {#each recipients as _, i (i)}
           <div class="space-y-2" data-testid={`ceremony-recipient-input-${i + 1}`}>
             <Label for={`ceremony-recipient-${i + 1}`}>
               {$t('system.settings.custody.dialog.recipient_label')} {i + 1}
