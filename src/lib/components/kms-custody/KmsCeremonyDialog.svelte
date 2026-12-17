@@ -424,7 +424,7 @@
         </p>
         <Dialog.Footer class="gap-2 sm:space-x-0">
           <Button onclick={close}>
-            {$t('common.close')}
+            {$t('app.common.close')}
           </Button>
         </Dialog.Footer>
       </div>

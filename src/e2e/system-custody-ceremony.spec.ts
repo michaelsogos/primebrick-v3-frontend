@@ -314,7 +314,10 @@ test.describe("system custody — the KMS ceremony chrome (M8)", () => {
       stepUpInput,
       "initiate is step-up protected — the real MFA dialog appears",
     ).toBeVisible({ timeout: WAIT_BUDGET_MS });
-    await stepUpInput.locator("input").first().fill(generateTotp(totpSecret));
+    // The OTP pin-input is a single input behind per-digit cells — fill the
+    // testid element directly (crm-customer-anonymize precedent: clicking the
+    // cell overlay is an interaction quirk of the pin-input anatomy).
+    await stepUpInput.fill(generateTotp(totpSecret));
 
     // ── VL1 — the copy-forced capture surface (piece 11 ratified shape)
     const passphraseBox = page.getByTestId("ceremony-vl1-passphrase");
@@ -389,15 +392,13 @@ test.describe("system custody — the KMS ceremony chrome (M8)", () => {
     const code2 = custodianCodes.get(CUSTODIANS[1]) as string;
     await page.getByTestId("ceremony-vl2-input-2").locator("input").first().fill(code2);
     await page.getByTestId("ceremony-vl2-confirm-2").click();
-    await expect(
-      page.getByTestId("ceremony-vl2-confirmed-2"),
-      "the second correct confirmation is accepted — threshold reached",
-    ).toBeVisible({ timeout: WAIT_BUDGET_MS });
-
-    // ── completion — the guided flow closes
+    // The threshold commit is synchronous on the K-th acceptance — the VL2
+    // step unmounts as the machine reaches committed, so the confirmed-2 chip
+    // never visibly renders. The completion surface IS the proof the second
+    // confirmation was accepted (empirically observed shape).
     await expect(
       page.getByTestId("ceremony-complete"),
-      "the completion state renders after the threshold commit",
+      "the completion state renders after the threshold commit — the second acceptance made flesh",
     ).toBeVisible({ timeout: WAIT_BUDGET_MS });
   });
 
