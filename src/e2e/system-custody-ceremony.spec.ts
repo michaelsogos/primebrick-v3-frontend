@@ -184,7 +184,13 @@ async function awaitCustodianEmails(): Promise<void> {
       const mail = caps.find((c) => extJsonStringify(c.body ?? {}).includes(custodian));
       if (!mail) continue;
       const text = extJsonStringify(mail.body ?? {});
-      const match = text.match(/\b[0-9a-f]{8}\b/);
+      // Extraction hardened against the two false-positive classes: uuid
+      // first-segments (`xxxxxxxx-xxxx…` — hyphen-bounded) and 8-hex
+      // fragments inside the base64url SHARE token (boundary chars `-`/`_`
+      // are word-adjacent for `\b`). The code is a standalone rendered
+      // token — never adjacent to base64url alphabet characters — so the
+      // negative boundary class `[A-Za-z0-9_-]` isolates exactly it.
+      const match = text.match(/(?<![A-Za-z0-9_-])[0-9a-f]{8}(?![A-Za-z0-9_-])/);
       if (match) custodianCodes.set(custodian, match[0]);
     }
     if (custodianCodes.size === CUSTODIANS.length) return;
