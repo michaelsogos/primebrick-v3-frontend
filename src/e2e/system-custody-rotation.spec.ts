@@ -180,7 +180,7 @@ function storageService(action: "stop" | "start"): void {
 /** Read the dev mailbox — fake-brevo captures (M8 spec identical shape). */
 async function readMailbox(): Promise<Array<{ received_at: number; body: unknown }>> {
   const pool = getPool();
-  const prov = await pool.query(`SELECT api_endpoint FROM emailsender.providers WHERE provider = 'brevo'`);
+  const prov = await pool.query(`SELECT api_endpoint FROM herald.providers WHERE provider = 'brevo'`);
   const endpoint = (prov.rows[0]?.api_endpoint as string | null) ?? "";
   if (!endpoint) return [];
   const caps = await (await fetch(`${endpoint}/__captures`)).text().then((t) => extJsonParse<unknown>(t));
@@ -283,6 +283,32 @@ test.describe("system custody — the rotation ceremony + sweep machinery (M9)",
     expect(baselineGeneration, "a baseline generation exists").toBeGreaterThan(0);
 
     await bootKms();
+
+    // Rehearsal hygiene: a prior incomplete run may have left a pending
+    // ceremony mid-flight — resumable BY DESIGN (the volatile channel
+    // survives restarts for the ratified multi-day VL2 window), so the
+    // platform honestly offers resumption and hides the fresh-start CTA.
+    // The operator-honest reset is the abort path itself, never DB
+    // surgery: abort-harmless is the ratified recovery semantics.
+    // The status read must be an AUTHENTICATED 200 — the proxy answers
+    // 401/503 before the service registration lands, and an unexamined
+    // non-ok body silently skips the cleanup (the run-3 lesson).
+    let statusBody: { ceremony?: unknown } = {};
+    let statusReady = false;
+    for (let i = 0; i < 30; i++) {
+      const statusProbe = await fetch(`${BE_BASE}/svc/kms/api/v1/actions/kms-status`, { headers: { cookie } });
+      if (statusProbe.ok) {
+        statusBody = await statusProbe.text().then((t) => extJsonParse<{ ceremony?: unknown }>(t));
+        statusReady = true;
+        break;
+      }
+      await new Promise((r) => setTimeout(r, 500));
+    }
+    expect(statusReady, "the authenticated custody status becomes readable through the proxy — registration truth, never a 401 shadow").toBe(true);
+    if (statusBody.ceremony !== null && statusBody.ceremony !== undefined) {
+      const abort = await fetch(`${BE_BASE}/svc/kms/api/v1/actions/kms-ceremony-abort`, { method: "POST", headers, body: "{}" });
+      expect(abort.ok, `a stale pending ceremony aborts through the operator path — abort-harmless by design (got ${abort.status})`).toBe(true);
+    }
 
     // The fork-C down-service actor: storage is stopped BEFORE the ceremony
     // so its schema cannot sweep — the rotation must visibly stay in-progress.
