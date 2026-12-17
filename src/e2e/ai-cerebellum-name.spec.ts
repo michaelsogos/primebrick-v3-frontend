@@ -100,7 +100,7 @@ test.describe("cerebellum name server-derivation (Batch C)", () => {
     // ── the ratified deletions: e2e residue rows must not exist ──────────
     const residue = await pool.query(
       `SELECT count(*)::int AS n FROM ai.ai_cerebellum
-       WHERE assistant_key LIKE 'e2e\_%' OR name = 'e2e-gpt2-strict'`,
+       WHERE assistant_key LIKE 'e2e\\_%' OR name = 'e2e-gpt2-strict'`,
     );
     expect(residue.rows[0].n, "e2e residue rows must be deleted — test artifacts never live in the real catalog").toBe(0);
 
