@@ -95,6 +95,29 @@ test.describe("agentic assistant — chrome end-user contract", () => {
     await expect(page.locator(REMOTE_CONTENT)).toBeVisible({ timeout: WAIT_BUDGET_MS });
     await expect(page.locator(REMOTE_LOADING)).toHaveCount(0);
   });
+
+  test("ONE name everywhere — nav leaf ≡ page H1 ≡ tab title, and the name is the ratified one", async ({ page }) => {
+    // L1.NAMING contract (user decree 2026-12-17): the page title derives
+    // from the nav leaf — the canonical PageHeader fallback — never from a
+    // second hand-authored key that can drift. The name is "Assistente
+    // Agentico" in every surface the user sees — the suite actor runs the
+    // en-US locale, so the asserted rendering is the en-US translation.
+    const RATIFIED_NAME = "Agentic Assistant";
+    await page.goto(ASSISTANT_URL);
+    await expect(page.locator(PAGE)).toBeVisible({ timeout: WAIT_BUDGET_MS });
+
+    const navLeaf = page.locator(`a[href="${ASSISTANT_URL}"]`).first();
+    await expect(navLeaf).toBeVisible({ timeout: WAIT_BUDGET_MS });
+    const navText = (await navLeaf.textContent())?.trim() ?? "";
+
+    const h1 = page.locator('[data-testid="page-header-title"]');
+    await expect(h1).toBeVisible({ timeout: WAIT_BUDGET_MS });
+    const h1Text = (await h1.textContent())?.trim() ?? "";
+
+    expect(navText, "the nav leaf carries the ratified name").toBe(RATIFIED_NAME);
+    expect(h1Text, "the page H1 derives from the nav leaf — ONE name, never drift").toBe(navText);
+    await expect(page, "the browser tab carries the same name").toHaveTitle(new RegExp(`^${RATIFIED_NAME} · `));
+  });
 });
 
 test.describe("agentic assistant — RBAC access axis", () => {
