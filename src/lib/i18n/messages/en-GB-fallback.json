@@ -770,7 +770,7 @@
   "app.smart.json.ai.cancel_load": "Cancel",
   "app.smart.json.ai.candidate": "Candidate JSON",
   "app.smart.json.ai.candidate_intro": "Here you go — review the JSON below and apply it if it looks right:",
-  "app.smart.json.ai.cerebellum_name": "JSON Configurator",
+  "app.smart.json_config.ai.cerebellum_name": "JSON Configurator",
   "app.smart.json.ai.chat_action_ack": "Done.",
   "app.smart.json.ai.continue_hint": "You can keep refining the configuration in the chat.",
   "app.smart.json.ai.discard": "Discard",

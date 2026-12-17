@@ -64,9 +64,12 @@ test.describe("cerebellum name server-derivation (Batch C)", () => {
       expect(bogusRow.name, "a client-sent bogus name must never persist — derivation wins").toBe(CANONICAL);
 
       // ── 3. update sending bogus name — the derivation holds on writes ──
+      // ext-json decodes version as bigint — Number() is the honest wire
+      // conversion; the lock travels INSIDE entity per the canonical write
+      // envelope (entity-crud-lifecycle precedent).
       const version = typeof created.version === "bigint" ? Number(created.version) : (created.version ?? 1);
       const updRes = await api.put(`${AI_BASE}/ai_cerebellum/${created.uuid}`, {
-        data: { entity: { temperature: 0.7, name: "bogus-update-attempt" }, version },
+        data: { entity: { temperature: 0.7, name: "bogus-update-attempt", version } },
       });
       const updBody = await updRes.text();
       expect(updRes.status(), updBody).toBe(200);
