@@ -1,5 +1,6 @@
 import { test, expect } from "@playwright/test";
 import { loginAsTestAdmin, loginAsTestUser } from "./helpers/admin-login";
+import { extJsonParse } from "@primebrick/core/ext-json";
 import { WAIT_BUDGET_MS } from "./helpers/wait-budget";
 
 /**
@@ -141,7 +142,7 @@ test.describe("agentic assistant — RBAC access axis", () => {
     await loginAsTestUser(page);
     const res = await page.request.get("/api/v1/modules");
     expect(res.ok()).toBeTruthy();
-    const body = await res.json();
+    const body = await res.text().then((t) => extJsonParse<Record<string, unknown>>(t));
     const modules = (body.modules ?? body) as Array<{ id: string; nav?: Array<{ href?: string }>; accessible?: boolean }>;
     const ai = modules.find((m) => m.id === "ai");
     const leaves = (ai?.nav ?? []).map((l) => l.href ?? "");
