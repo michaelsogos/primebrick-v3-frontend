@@ -90,6 +90,7 @@
           variant="ghost"
           size="icon"
           class="relative shrink-0"
+          data-testid="ai-chat-toggle"
           aria-label={$t('app.ai_chat.aria')}
           title={$t('app.ai_chat.aria')}
           onclick={() => openSheet('shell.aiChat', {})}

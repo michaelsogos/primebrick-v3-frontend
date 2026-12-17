@@ -48,7 +48,7 @@ import {
 } from "./helpers/test-users";
 import { getPool } from "./helpers/db";
 import { WAIT_BUDGET_MS } from "./helpers/wait-budget";
-import { extJsonParse } from "@primebrick/core/ext-json";
+import { extJsonParse, extJsonStringify } from "@primebrick/core/ext-json";
 
 const BE_BASE = process.env.PLAYWRIGHT_BE_URL ?? "http://localhost:3001";
 const ENTITIES = `${BE_BASE}/svc/ai/api/v1/entities`;
@@ -141,7 +141,7 @@ test.describe("ai conversations ownership — canonical entity surface (Batch D1
 
   test("canonical list: actor A sees exactly own conversations — never B's", async () => {
     const res = await apiGet(cookieA, "/ai_conversation/list?page_size=100");
-    expect(res.status, `canonical entity surface exists (got ${res.status}): ${JSON.stringify(res.body).slice(0, 200)}`).toBe(200);
+    expect(res.status, `canonical entity surface exists (got ${res.status}): ${extJsonStringify(res.body)?.slice(0, 200) ?? ""}`).toBe(200);
     const rows = (res.body as { rows?: Array<{ uuid: string; title: string }> }).rows ?? [];
     const uuids = rows.map((r) => r.uuid);
     expect(uuids, "both of A's seeded conversations are listed").toEqual(expect.arrayContaining([seed.convA1, seed.convA2]));
@@ -261,8 +261,10 @@ test.describe("ai conversations ownership — canonical entity surface (Batch D1
     expect(joined, "A's own conversations render in the panel").toContain("A — prima conversazione");
     expect(joined, "B's private conversation NEVER renders for A — the browser truth of isolation").not.toContain("B — conversazione privata");
 
-    // Open the conversation — the two-call composite read in action.
-    await entries.first().click();
+    // Open the conversation — the two-call composite read in action. The
+    // click is title-scoped: the list order is the activity watermark, and
+    // both seeded conversations share the seeding instant.
+    await entries.filter({ hasText: "A — prima conversazione" }).first().click();
     await expect(page.getByText("domanda di A")).toBeVisible({ timeout: WAIT_BUDGET_MS });
     await expect(page.getByText("risposta per A")).toBeVisible({ timeout: WAIT_BUDGET_MS });
   });
