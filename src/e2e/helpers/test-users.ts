@@ -725,3 +725,55 @@ export async function updateE2eRolePermissions(idpRole: string, permissions: str
   );
   await invalidateRoleMappingsCache();
 }
+
+// ─── Ownership suite actors (ai-conversations-ownership.spec.ts) ─────────
+// TWO non-admin plain users, each with its OWN dedicated role: the suite
+// proves row-level ownership isolation between them, and mutates ONLY A's
+// role mid-run for the `.all` escalation proof. Base permission sets are
+// deliberately EMPTY — the conversations surface is gated by the
+// AUTHENTICATED_USER sentinel (every user may use the assistant — product
+// reality), so protection must come from ownership scoping alone, never
+// from grants. If the suite passes only because a grant exists, the design
+// has failed its own purpose.
+const OWN_A_ACTOR_NAME = process.env.E2E_OWN_A_ACTOR_NAME ?? "e2e_own_user_a";
+const OWN_B_ACTOR_NAME = process.env.E2E_OWN_B_ACTOR_NAME ?? "e2e_own_user_b";
+const OWN_A_ROLE = "e2e_ownership_a";
+const OWN_B_ROLE = "e2e_ownership_b";
+
+export const OWNERSHIP_A_ROLE_NAME = OWN_A_ROLE;
+
+export function createE2eOwnershipActorA(): Promise<{ username: string; password: string }> {
+  return createE2eScopedActor({
+    name: OWN_A_ACTOR_NAME,
+    display: "E2E Ownership User A",
+    email: `${OWN_A_ACTOR_NAME}@e2e.local`,
+    role: OWN_A_ROLE,
+    roleDisplay: "E2E Ownership A",
+    permissions: [],
+    envPrefix: "E2E_OWN_A",
+    avatarColor: "#f59e0b",
+    avatarInitials: "OA",
+  });
+}
+
+export function createE2eOwnershipActorB(): Promise<{ username: string; password: string }> {
+  return createE2eScopedActor({
+    name: OWN_B_ACTOR_NAME,
+    display: "E2E Ownership User B",
+    email: `${OWN_B_ACTOR_NAME}@e2e.local`,
+    role: OWN_B_ROLE,
+    roleDisplay: "E2E Ownership B",
+    permissions: [],
+    envPrefix: "E2E_OWN_B",
+    avatarColor: "#10b981",
+    avatarInitials: "OB",
+  });
+}
+
+export function destroyE2eOwnershipActorA(): Promise<void> {
+  return destroyE2eScopedActor({ name: OWN_A_ACTOR_NAME, role: OWN_A_ROLE });
+}
+
+export function destroyE2eOwnershipActorB(): Promise<void> {
+  return destroyE2eScopedActor({ name: OWN_B_ACTOR_NAME, role: OWN_B_ROLE });
+}
