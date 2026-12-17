@@ -382,7 +382,7 @@ export async function runEntityOp(args: RunEntityOpArgs): Promise<boolean> {
       scopeChoice: args.scopeChoice,
       totalCount: args.totalCount,
       reasonCapture,
-      irreversible: /^purge./.test(op),
+      irreversible: args.meta?.actions?.find((a) => a.op === op)?.irreversible === true || /^purge./.test(op),
     });
     if (!confirmed) return false;
     // The merged dialog's selection IS the reason — the verbatim label_key

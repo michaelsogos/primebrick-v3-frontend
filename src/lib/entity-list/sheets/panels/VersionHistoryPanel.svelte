@@ -19,7 +19,7 @@
   import { CircleCheckBig } from '@primebrick/ui/vendor/lucide'
   import { AlertCircle } from '@primebrick/ui/vendor/lucide'
   import { TriangleAlert } from '@primebrick/ui/vendor/lucide';
-  import { ShieldLock, ShieldExclamationPoint } from '@primebrick/ui/vendor/lucide';
+  import { ShieldLock, ShieldExclamationPoint, ShieldX } from '@primebrick/ui/vendor/lucide';
   import { Copy } from '@primebrick/ui/vendor/lucide';
   import { Button } from '@primebrick/ui';
   import { Badge } from '@primebrick/ui';
@@ -109,6 +109,13 @@
   );
 
   let versionHistoryData = $state<VersionHistoryEntry[]>([]);
+  /** The entity-was-shredded fact, derived from the loaded feed itself: the
+   *  ANONYMIZE entry is the write-once destruction certificate — once any
+   *  loaded page carries it, every empty secured delta in the history is
+   *  ERASED (physics), never locked. Feed-local by design: zero extra fetch,
+   *  and the newest-first ordering loads the certificate in the first page
+   *  for any entity the oblio ever touched. */
+  const entityAnonymized = $derived(versionHistoryData.some((e) => e.action === 'ANONYMIZE'));
   /** `read.audit` capability from served meta — `null` while resolving.
    *  The meta cache is warm (the record sheet fetched it before opening
    *  this panel), so resolution costs no request; on miss it is ONE
@@ -186,7 +193,14 @@
 
   function getAuditActionColorClass(action: string): string {
     const actionLower = action.toLowerCase();
-    if (actionLower === 'hard_delete') {
+    // CRITICAL severity (user-ratified 2026-12-17): the oblivion outranks
+    // every destructive event — hard_delete included — because what it
+    // destroys can never be recovered BY DESIGN. The red-900 family keeps
+    // the severity lineage (red = destruction) while staying visually
+    // distinct from the hard_delete red-700.
+    if (actionLower === 'anonymize') {
+      return 'text-red-900 dark:text-red-200';
+    } else if (actionLower === 'hard_delete') {
       return 'text-red-700 dark:text-red-300';
     } else if (actionLower === 'delete' || actionLower === 'soft_delete') {
       return 'text-red-600 dark:text-red-400';
@@ -204,7 +218,9 @@
 
   function getAuditActionBorderClass(action: string): string {
     const actionLower = action.toLowerCase();
-    if (actionLower === 'hard_delete') {
+    if (actionLower === 'anonymize') {
+      return 'border-red-900 dark:border-red-200';
+    } else if (actionLower === 'hard_delete') {
       return 'border-red-700 dark:border-red-300';
     } else if (actionLower === 'delete' || actionLower === 'soft_delete') {
       return 'border-red-600 dark:border-red-400';
@@ -222,7 +238,9 @@
 
   function getAuditActionIcon(action: string) {
     const actionLower = action.toLowerCase();
-    if (actionLower === 'hard_delete') {
+    if (actionLower === 'anonymize') {
+      return ShieldX;
+    } else if (actionLower === 'hard_delete') {
       return CircleX;
     } else if (actionLower === 'delete' || actionLower === 'soft_delete') {
       return AlertCircle;
@@ -305,7 +323,9 @@
     jsonValue?: unknown,
     oldJsonValue?: unknown,
     isSecuredMasked?: boolean,
-    isWriteOnlyMasked?: boolean
+    isWriteOnlyMasked?: boolean,
+    isSecuredErased?: boolean,
+    fieldKey?: string
   }> {
     const descriptions: Array<{
       field: string,
@@ -327,7 +347,9 @@
       jsonValue?: unknown,
       oldJsonValue?: unknown,
       isSecuredMasked?: boolean,
-    isWriteOnlyMasked?: boolean
+      isWriteOnlyMasked?: boolean,
+      isSecuredErased?: boolean,
+      fieldKey?: string
     }> = [];
 
     for (const [field, change] of Object.entries(delta)) {
@@ -349,7 +371,8 @@
       // never values, never blank, never the raw object. Values present =
       // the grant held and the key is alive — they fall through and render
       // normally ("if I can see the data, I want to see it"). The erased
-      // state is physically unreachable until piece-9 shredding exists.
+      // state is live since piece-9 (M7.1): the discriminator below reads
+      // the write-once destruction stamp from the feed itself.
       // writeMode:"only" single-state (arch-object-storage lane, ratified):
       // a never-readable column has no legitimate viewer EVER — no grant can
       // exist — so the masked rendering is unconditional (values never even
@@ -365,10 +388,17 @@
       }
 
       if (column?.secured === true && Object.keys(change).length === 0) {
+        // ERASED vs LOCKED (M7.1 — piece-9 shredding EXISTS now, the expired
+        // comment that lived here is retired): when the feed carries the
+        // ANONYMIZE entry the entity was crypto-shredded — an empty secured
+        // change object then means the value is physically gone FOR EVERYONE
+        // (granted viewers included), never a permission gap. Without the
+        // stamp the same empty object is the wire-guard strip — locked.
         descriptions.push({
           field: fieldLabel,
+          fieldKey: field,
           operator: '',
-          isSecuredMasked: true
+          ...(entityAnonymized ? { isSecuredErased: true } : { isSecuredMasked: true })
         });
         continue;
       }
@@ -589,13 +619,24 @@
             {@const colorClass = getAuditActionColorClass(entry.action)}
             {@const borderClass = getAuditActionBorderClass(entry.action)}
             {@const ActionIcon = getAuditActionIcon(entry.action)}
-            {@const isUpdate = entry.action === 'UPDATE' || entry.action === 'CREATE' || entry.action === 'INSERT' || entry.action === 'SOFT_DELETE' || entry.action === 'DELETE' || entry.action === 'RESTORE' || entry.action === 'CLONE'}
+            {@const isCritical = entry.action === 'ANONYMIZE'}
+            {@const isUpdate = entry.action === 'UPDATE' || entry.action === 'CREATE' || entry.action === 'INSERT' || entry.action === 'SOFT_DELETE' || entry.action === 'DELETE' || entry.action === 'RESTORE' || entry.action === 'CLONE' || entry.action === 'ANONYMIZE'}
             {@const descriptions = entry.action === 'HARD_DELETE' ? [$t('system.entities.version_history.record_hard_deleted')]
               : formatAuditDelta(entry.delta, entry.action)}
 
+            <!-- CRITICAL chrome (user-ratified 2026-12-17, option B): the full
+                 tinted background lives on a PLAIN div — component boundaries
+                 do not forward dashed props, so the testid/chrome carrier is
+                 always an element, never a component. -->
+            <div
+              data-testid={isCritical ? 'version-history-critical-card' : undefined}
+              class={isCritical ? 'rounded-md bg-red-50 dark:bg-red-950/40 -ml-2 pl-2 py-2 border border-red-900/30 dark:border-red-200/30' : undefined}
+            >
             <Timeline.Item>
               <Timeline.Separator>
-                <ActionIcon class={cn("size-4", colorClass)} />
+                <span data-testid={isCritical ? 'version-history-critical-icon' : undefined} class="inline-flex items-center">
+                  <ActionIcon class={cn("size-4", colorClass)} />
+                </span>
               </Timeline.Separator>
               <Timeline.Content>
                 <div class="flex items-center gap-2">
@@ -626,6 +667,7 @@
                       size="sm"
                       class="h-6 px-2 text-xs text-muted-foreground hover:text-foreground"
                       onclick={() => toggleEntryExpanded(entry.uuid)}
+                      data-testid={`version-history-expand-${entry.action.toLowerCase()}`}
                     >
                       <ChevronDown class={cn("size-4 transition-transform", expandedEntries.has(entry.uuid) && "rotate-180")} />
                       <span class="ml-1">{expandedEntries.has(entry.uuid) ? $t('system.entities.version_history.hide_details') : $t('system.entities.version_history.show_details')}</span>
@@ -638,7 +680,9 @@
                       <div class="space-y-2">
                         {#each descriptions as desc (desc)}
                           {@const delta = desc as {field: string, operator: string, toOperator?: string, oldValue?: string, newValue?: string, isBadge?: boolean, badgeColor?: string, badgeLabelText?: string, badgeLabelKey?: string, oldBadgeColor?: string, oldBadgeLabelText?: string, oldBadgeLabelKey?: string, isColor?: boolean, colorValue?: string, oldColorValue?: string, isJson?: boolean, jsonValue?: unknown, oldJsonValue?: unknown, isSecuredMasked?: boolean,
-    isWriteOnlyMasked?: boolean}}
+    isWriteOnlyMasked?: boolean,
+    isSecuredErased?: boolean,
+    fieldKey?: string}}
                           <div class="p-2 bg-muted/30 rounded-md border">
                             <div class="text-xs flex flex-wrap items-center gap-1">
                               <span class="font-bold text-foreground">{delta.field}</span>
@@ -658,6 +702,26 @@
                                   </Tooltip.Trigger>
                                   <Tooltip.Content>
                                     <p>{$t('system.entities.list.write_only_field')}</p>
+                                  </Tooltip.Content>
+                                </Tooltip.Root>
+                              {/if}
+                              {#if delta.isSecuredErased}
+                                <!-- ERASED secured value in history (M7.1) — the
+                                     shred reaches the past: pre-oblivion entries
+                                     render the shield-x for EVERYONE, granted or
+                                     not, because there is nothing left to permit. -->
+                                <Tooltip.Root>
+                                  <Tooltip.Trigger>
+                                    <span
+                                      class="inline-flex items-center"
+                                      data-testid="vh-field-shield-erased"
+                                      data-field-key={delta.fieldKey}
+                                    >
+                                      <ShieldX class="size-4 shrink-0 text-destructive" />
+                                    </span>
+                                  </Tooltip.Trigger>
+                                  <Tooltip.Content>
+                                    <p>{$t('system.entities.list.erased_field')}</p>
                                   </Tooltip.Content>
                                 </Tooltip.Root>
                               {/if}
@@ -766,6 +830,7 @@
                 </div>
               </Timeline.Content>
             </Timeline.Item>
+            </div>
           {/each}
         </Timeline.Root>
 

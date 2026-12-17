@@ -202,18 +202,26 @@ test.describe("crm customer anonymize — the oblivion chrome (M7.1)", () => {
     await page.goto("/crm/customers", { waitUntil: "domcontentloaded" });
     const row = page.locator("tr").filter({ hasText: DISPLAY_NAME }).first();
     await expect(row).toBeVisible({ timeout: WAIT_BUDGET_MS });
+    // Column visibility is per-session chrome state — never inherited blind:
+    // the immediate-visibility assertion needs the secured columns rendered.
+    await page.getByTestId("elt-toolbar-column-selector").first().click();
+    await ensureColumnEnabled(page, "email");
+    await ensureColumnEnabled(page, "tax_code");
+    await page.keyboard.press("Escape");
     await row.getByTestId("row-actions-trigger").click();
     await page.getByTestId("row-action-anonymize").click();
     // CRITICAL severity ⇒ the confirm gate runs before dispatch — a one-click
     // irreversible oblivion is not acceptable chrome.
-    const confirmButton = page.getByTestId("entity-op-confirm-submit");
+    const confirmButton = page.getByTestId("entity-op-confirm");
     await expect(confirmButton, "the mandatory confirm gate opens for the oblivion").toBeVisible({ timeout: WAIT_BUDGET_MS });
     await confirmButton.click();
     // The step-up MFA dialog — the operator completes the real ceremony.
     const otpInput = page.getByTestId("mfa-stepup-code-input");
     await expect(otpInput, "the step-up dialog demands the second factor").toBeVisible({ timeout: WAIT_BUDGET_MS });
-    await otpInput.click();
-    await page.keyboard.type(generateTotp(totpSecret));
+    // The OTP pin-input is a single input behind per-digit cells — fill it
+    // directly (click is intercepted by the cell overlay, an interaction
+    // quirk of the pin-input anatomy, not of the flow under test).
+    await otpInput.fill(generateTotp(totpSecret));
     // The oblivion completes — the dialog closes and the row reflects the
     // anonymized state (the shield-x replaces the plaintext).
     await expect(otpInput, "the step-up dialog closes after a valid code").toHaveCount(0, { timeout: WAIT_BUDGET_MS });
@@ -261,13 +269,17 @@ test.describe("crm customer anonymize — the oblivion chrome (M7.1)", () => {
     await page.goto("/crm/customers", { waitUntil: "domcontentloaded" });
     const row = page.locator("tr").filter({ hasText: DISPLAY_NAME }).first();
     await expect(row).toBeVisible({ timeout: WAIT_BUDGET_MS });
-    await row.click();
+    await row.dblclick();
     const sheet = page.getByTestId("entity-record-sheet");
     await expect(sheet).toBeVisible({ timeout: WAIT_BUDGET_MS });
     await expect(sheet).not.toContainText("Record not found", { timeout: WAIT_BUDGET_MS });
     await expect(
-      sheet.locator(`[data-testid="${SHIELD_ERASED}"]`).first(),
-      "the record surface renders the erased shield on shredded secured fields",
+      sheet.getByTestId("entity-form-field-email").locator(`[data-testid="${SHIELD_ERASED}"]`),
+      "detail: the email widget renders the erased shield — physics, not a permission gap",
+    ).toBeVisible({ timeout: WAIT_BUDGET_MS });
+    await expect(
+      sheet.getByTestId("entity-form-field-tax_code").locator(`[data-testid="${SHIELD_ERASED}"]`),
+      "detail: the tax code widget renders the erased shield",
     ).toBeVisible({ timeout: WAIT_BUDGET_MS });
     await expect(sheet, "no plaintext survives in the record surface").not.toContainText(EMAIL);
     await expect(sheet, "the tax code is nowhere either").not.toContainText(TAX_CODE);
@@ -279,15 +291,19 @@ test.describe("crm customer anonymize — the oblivion chrome (M7.1)", () => {
     await page.goto("/crm/customers", { waitUntil: "domcontentloaded" });
     const row = page.locator("tr").filter({ hasText: DISPLAY_NAME }).first();
     await expect(row).toBeVisible({ timeout: WAIT_BUDGET_MS });
-    await row.click();
+    await row.dblclick();
     const sheet = page.getByTestId("entity-record-sheet");
     await expect(sheet).toBeVisible({ timeout: WAIT_BUDGET_MS });
     await page.getByTestId("entity-record-sheet-version-badge").click();
-    const secondary = page.getByTestId("sheet-secondary-pane");
-    await expect(secondary).toBeVisible({ timeout: WAIT_BUDGET_MS });
+    // The version history opens STACKED over the record sheet: the new panel
+    // is the PRIMARY pane (right) — the record form shifts to secondary-left.
+    // (Empirically verified 2026-12-17: the critical card's DOM ancestry lives
+    // under sheet-primary-pane — the secondary assumption was a harness bug.)
+    const vhPane = page.getByTestId("sheet-primary-pane");
+    await expect(vhPane.getByText("Personal data erasure")).toBeVisible({ timeout: WAIT_BUDGET_MS });
     // The CRITICAL card — user-ratified design 2026-12-17: full tinted critical
     // background, shield-x icon, translated label "Personal data erasure".
-    const criticalCard = secondary.getByTestId("version-history-critical-card");
+    const criticalCard = vhPane.getByTestId("version-history-critical-card");
     await expect(
       criticalCard,
       "the ANONYMIZE entry renders as the CRITICAL card — visually dominant over ordinary entries",
@@ -301,16 +317,18 @@ test.describe("crm customer anonymize — the oblivion chrome (M7.1)", () => {
       "the shield-x icon marks the oblivion — same visual family as the erased fields",
     ).toBeVisible();
     // Pre-oblivion entries: secured values are shredded — ERASED icons for
-    // everyone, never plaintext, never the locked shield.
+    // everyone, never plaintext, never the locked shield. The delta details
+    // are collapsed by default chrome — expand the INSERT entry first.
+    await vhPane.getByTestId("version-history-expand-insert").click();
     await expect(
-      secondary.locator('[data-testid="vh-field-shield-erased"][data-field-key="email"]').first(),
+      vhPane.locator('[data-testid="vh-field-shield-erased"][data-field-key="email"]').first(),
       "the historical email value renders as physically erased — the shred reaches the past",
     ).toBeVisible({ timeout: WAIT_BUDGET_MS });
-    await expect(secondary, "the plaintext email never leaks from pre-oblivion audit entries").not.toContainText(EMAIL);
-    await expect(secondary, "the plaintext tax code never leaks from pre-oblivion audit entries").not.toContainText(TAX_CODE);
+    await expect(vhPane, "the plaintext email never leaks from pre-oblivion audit entries").not.toContainText(EMAIL);
+    await expect(vhPane, "the plaintext tax code never leaks from pre-oblivion audit entries").not.toContainText(TAX_CODE);
     await expect(
-      secondary.locator('[data-testid="vh-field-shield-erased"][data-field-key="email"]').first(),
-      "erased — not locked: the lock would mean 'ask for permission', but there is nothing left to permit",
+      vhPane.locator('[data-testid="vh-field-shield-erased"][data-field-key="tax_code"]').first(),
+      "the tax code shares the same physics — erased, never locked",
     ).toBeVisible();
     await page.keyboard.press("Escape");
   });

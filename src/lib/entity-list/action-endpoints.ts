@@ -44,7 +44,12 @@ export function isCustomActionVisible(
 ): boolean {
   const cond = action.visible_on;
   if (!cond) return true;
-  return (cond.values as unknown[]).includes(row[cond.field]);
+  // `null` in values matches a null OR absent row field (undefined) — the
+  // write-once-stamp gate (`anonymized_at ∈ [null]` shows the CTA only while
+  // the row was never stamped) must not depend on whether the wire projects
+  // the key explicitly.
+  const value = row[cond.field] ?? null;
+  return (cond.values as unknown[]).includes(value);
 }
 
 export function fillActionPath(
