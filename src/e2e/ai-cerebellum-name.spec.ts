@@ -15,7 +15,7 @@
  * the database holds for real users, and what the console dropdown renders.
  */
 import { test, expect } from "@playwright/test";
-import { extJsonParse } from "@primebrick/core/ext-json";
+import { extJsonParse, extJsonStringify } from "@primebrick/core/ext-json";
 import { loginAsTestAdmin } from "./helpers/admin-login";
 import { getPool } from "./helpers/db";
 import { WAIT_BUDGET_MS } from "./helpers/wait-budget";
@@ -94,7 +94,7 @@ test.describe("cerebellum name server-derivation (Batch C)", () => {
     );
     expect(
       nonCanonical.rows,
-      `every alive cerebellum row must carry the canonical derived name — found junk: ${JSON.stringify(nonCanonical.rows.slice(0, 5))}`,
+      `every alive cerebellum row must carry the canonical derived name — found junk: ${extJsonStringify(nonCanonical.rows.slice(0, 5))}`,
     ).toHaveLength(0);
 
     // ── the ratified deletions: e2e residue rows must not exist ──────────

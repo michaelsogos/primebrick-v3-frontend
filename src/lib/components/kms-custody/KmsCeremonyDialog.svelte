@@ -319,7 +319,7 @@
         {/each}
         <Dialog.Footer class="gap-2 sm:space-x-0">
           <Button variant="secondary-outline" onclick={close}>
-            {$t('common.cancel')}
+            {$t('app.common.cancel')}
           </Button>
           <Button
             data-testid="ceremony-recipients-continue"
@@ -450,7 +450,7 @@
         </p>
         <Dialog.Footer class="gap-2 sm:space-x-0">
           <Button variant="secondary-outline" onclick={close}>
-            {$t('common.cancel')}
+            {$t('app.common.cancel')}
           </Button>
           <Button disabled={aborting} onclick={abortAndRestart}>
             {#if aborting}

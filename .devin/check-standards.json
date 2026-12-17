@@ -101,6 +101,7 @@
         "lib/components/AppShell.svelte",
         "routes/(app)/docs/[...path]/+page.svelte",
         "routes/(app)/system/settings/configurations/+page.svelte",
+        "routes/(app)/system/settings/custody/+page.svelte",
         "routes/(app)/system/settings/credentials/+page.svelte",
         "routes/(app)/system/settings/migrations/+page.svelte",
         "routes/(app)/system/settings/modules/+page.svelte",
@@ -136,7 +137,8 @@
         "e2e/remote-sheet.spec.ts",
         "e2e/schedule-spec-assist.spec.ts",
         "e2e/service-unreachable.spec.ts",
-        "e2e/system-custody-ceremony.spec.ts"
+        "e2e/system-custody-ceremony.spec.ts",
+        "e2e/system-custody-rotation.spec.ts"
       ]
     },
     "i18n-entity-fallback": {
