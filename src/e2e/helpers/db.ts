@@ -30,11 +30,35 @@ export function getPool(): Pool {
   return pool;
 }
 
-/** Close the shared Pool. Called by global teardown. */
+/**
+ * Casdoor database URL — same Postgres instance, `casdoor` database
+ * (mirrors primebrick-be-v3/scripts/setup-casdoor.ts). The IDP persists
+ * its own data there; the application machine credential lives ONLY in
+ * casdoor post-migration (arch-vault-kms V2 swept primebrick's mirror copy).
+ */
+export const CASDOOR_DATABASE_URL = DATABASE_URL.endsWith("/primebrick")
+  ? DATABASE_URL.replace(/\/primebrick$/, "/casdoor")
+  : DATABASE_URL;
+
+let casdoorPool: Pool | null = null;
+
+/** Get the casdoor-database Pool (lazily created on first call). */
+export function getCasdoorPool(): Pool {
+  if (!casdoorPool) {
+    casdoorPool = new Pool({ connectionString: CASDOOR_DATABASE_URL });
+  }
+  return casdoorPool;
+}
+
+/** Close the shared Pools. Called by global teardown. */
 export async function closePool(): Promise<void> {
   if (pool) {
     await pool.end();
     pool = null;
+  }
+  if (casdoorPool) {
+    await casdoorPool.end();
+    casdoorPool = null;
   }
 }
 

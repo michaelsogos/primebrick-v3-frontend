@@ -18,7 +18,7 @@
 import { randomBytes } from "crypto";
 import { e2eUuidV7 } from "./uuid";
 import { Socket } from "net";
-import { getPool } from "./db";
+import { getPool, getCasdoorPool } from "./db";
 
 import { extJsonStringify, extJsonParse } from '@primebrick/core/ext-json';
 import { createLogger } from '../../lib/observability/logger';
@@ -98,13 +98,29 @@ async function loadIdpConfig(): Promise<IdpConfig> {
      WHERE key IN ('idp_endpoint', 'idp_client_id', 'idp_client_secret', 'idp_organization')`,
   );
   const map = Object.fromEntries(res.rows.map((r) => [r.key, r.value]));
-  if (!map.idp_endpoint || !map.idp_client_id || !map.idp_client_secret || !map.idp_organization) {
-    throw new Error("[E2E] Missing IDP config in config_entries (idp_endpoint/client_id/client_secret/organization)");
+  if (!map.idp_endpoint || !map.idp_client_id || !map.idp_organization) {
+    throw new Error("[E2E] Missing IDP config in config_entries (idp_endpoint/client_id/organization)");
+  }
+  // idp_client_secret post-migration (arch-vault-kms V2): primebrick's mirror
+  // copy in config_entries is DEAD — swept into vault custody. The harness
+  // acts as the IDP operator and reads the application credential from its
+  // authoritative source: casdoor's own application row. The config fallback
+  // serves pre-migration environments only.
+  let clientSecret: string | undefined = map.idp_client_secret;
+  if (!clientSecret) {
+    const appRes = await getCasdoorPool().query(
+      `SELECT client_secret FROM application WHERE client_id = $1`,
+      [map.idp_client_id],
+    );
+    clientSecret = appRes.rows[0]?.client_secret;
+  }
+  if (!clientSecret) {
+    throw new Error("[E2E] idp_client_secret unavailable in config_entries AND casdoor application rows");
   }
   return {
     endpoint: String(map.idp_endpoint).replace(/\/$/, ""),
     clientId: map.idp_client_id,
-    clientSecret: map.idp_client_secret,
+    clientSecret,
     org: map.idp_organization,
   };
 }
