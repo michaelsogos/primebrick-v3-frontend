@@ -486,8 +486,16 @@ test.describe("system custody — the rotation ceremony + sweep machinery (M9)",
     expect(await readCustomerEmail(page, preUuid), "the pre-rotation customer reads correctly AFTER retirement — the sweep preserved continuity").toBe(PRE_ROTATION_EMAIL);
 
     // At-rest fleet truth: every live wrapped_dek across every schema is a
-    // new-generation blob — the sweep left nothing behind.
-    for (const schema of ["crm", "emailsender", "herald", "storage"]) {
+    // new-generation blob — the sweep left nothing behind. The census is
+    // derived by physical inspection exactly like the implementation does
+    // (D9.10) — never a hardcoded list that can drift from reality.
+    const censusRows = await pool.query(
+      `SELECT table_schema FROM information_schema.tables
+       WHERE table_name = 'crypto_keys' AND table_schema NOT IN ('pg_catalog', 'information_schema', 'kms')`,
+    );
+    const schemas = (censusRows.rows as { table_schema: string }[]).map((r) => r.table_schema);
+    expect(schemas.length, "the sweep participant census is non-empty").toBeGreaterThan(0);
+    for (const schema of schemas) {
       const stale = await pool.query(
         `SELECT count(*)::int as n FROM ${schema}.crypto_keys WHERE wrapped_dek IS NOT NULL AND substring(wrapped_dek from '^wrapped:v1:([0-9]+):')::int < $1`,
         [baselineGeneration + 1],

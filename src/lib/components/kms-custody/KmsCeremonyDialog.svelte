@@ -46,15 +46,21 @@
     threshold: number;
     initiated_at: string;
     recipients: PendingRecipient[];
+    kind?: 'genesis' | 'rotation';
+    rotation_generation?: number;
   }
 
   let {
     open = $bindable(false),
+    kind = 'genesis',
     pending = null,
     oncompleted,
     onclosed,
   }: {
     open: boolean;
+    /** Ceremony kind — the copy/endpoint pivot. Rotation is the piece-10
+     *  re-keying ceremony: same guided chrome, rotation-specific truth. */
+    kind?: 'genesis' | 'rotation';
     pending?: PendingObservation | null;
     oncompleted?: () => void;
     onclosed?: () => void;
@@ -85,6 +91,7 @@
   let aborting = $state(false);
 
   const recipientsValid = $derived(recipients.every((r) => EMAIL_RE.test(r.trim())));
+  const effectiveKind = $derived<'genesis' | 'rotation'>(pending?.kind ?? kind);
 
   // Opening the dialog decides the entry step from ground truth — never from
   // what the operator last saw. Resumption IS the multi-day VL2 shape.
@@ -123,9 +130,12 @@
     initiating = true;
     try {
       const emails = recipients.map((r) => r.trim());
+      // the endpoint/step-up pivot — genesis births, rotation re-keys; the
+      // guided chrome is shared, the machine contracts differ.
+      const rotation = effectiveKind === 'rotation';
       const resp = await stepUp.executeWithToken(
         (token) =>
-          apiFetch(`${KMS}/kms-ceremony-initiate`, {
+          apiFetch(`${KMS}/${rotation ? 'kms-rotation-initiate' : 'kms-ceremony-initiate'}`, {
             method: 'POST',
             headers: {
               'Content-Type': 'application/json',
@@ -133,7 +143,7 @@
             },
             body: extJsonStringify({ recipients: emails }),
           }),
-        { action: 'initialize', target_resource: 'kms_anchor' },
+        { action: rotation ? 'rotate' : 'initialize', target_resource: 'kms_anchor' },
       );
       if (resp.status === 499) return; // step-up dismissed — quiet abort
       if (!resp.ok) {
@@ -284,7 +294,7 @@
     <Dialog.Header>
       <Dialog.Title class="flex items-center gap-2">
         <Vault class="size-5 text-primary" />
-        {$t('system.settings.custody.dialog.title')}
+        {$t(effectiveKind === 'rotation' ? 'system.settings.custody.dialog.rotation.title' : 'system.settings.custody.dialog.title')}
       </Dialog.Title>
     </Dialog.Header>
 
@@ -292,7 +302,7 @@
       <div class="space-y-4 py-2" data-testid="ceremony-step-recipients">
         <h3 class="text-sm font-medium">{$t('system.settings.custody.dialog.recipients_title')}</h3>
         <p class="text-sm text-muted-foreground" data-testid="ceremony-recipients-explanation">
-          {$t('system.settings.custody.dialog.recipients_explanation')}
+          {$t(effectiveKind === 'rotation' ? 'system.settings.custody.dialog.rotation.recipients_explanation' : 'system.settings.custody.dialog.recipients_explanation')}
         </p>
         {#each recipients as _, i}
           <div class="space-y-2" data-testid={`ceremony-recipient-input-${i + 1}`}>
@@ -331,7 +341,7 @@
           {$t('system.settings.custody.dialog.vl1_title')}
         </h3>
         <p class="text-sm text-muted-foreground">
-          {$t('system.settings.custody.dialog.vl1_explanation')}
+          {$t(effectiveKind === 'rotation' ? 'system.settings.custody.dialog.rotation.vl1_explanation' : 'system.settings.custody.dialog.vl1_explanation')}
         </p>
         <!-- The selection-disabled surface (piece 11 ratified): the operator
              READS the passphrase here, but the only capture path is the copy
@@ -420,7 +430,7 @@
           {$t('system.settings.custody.dialog.complete_title')}
         </h3>
         <p class="text-sm text-muted-foreground">
-          {$t('system.settings.custody.dialog.complete_description')}
+          {$t(effectiveKind === 'rotation' ? 'system.settings.custody.dialog.rotation.complete_description' : 'system.settings.custody.dialog.complete_description')}
         </p>
         <Dialog.Footer class="gap-2 sm:space-x-0">
           <Button onclick={close}>

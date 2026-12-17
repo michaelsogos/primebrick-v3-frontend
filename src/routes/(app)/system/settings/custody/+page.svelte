@@ -43,6 +43,16 @@
     threshold: number;
     initiated_at: string;
     recipients: StatusRecipient[];
+    kind?: 'genesis' | 'rotation';
+    rotation_generation?: number;
+  }
+
+  interface RotationStatus {
+    rotation_id: string;
+    generation: number;
+    state: 'rotating' | 'sweeping';
+    started_at: string;
+    schemas: { schema: string; complete: boolean }[];
   }
 
   interface LastCeremony {
@@ -58,6 +68,7 @@
     generation: number | null;
     ceremony: PendingObservation | null;
     last_ceremony: LastCeremony | null;
+    rotation: RotationStatus | null;
   }
 
   const KMS = '/svc/kms/api/v1/actions';
@@ -70,6 +81,7 @@
   let pageState = $state<PageState>({ kind: 'loading' });
   let dialogOpen = $state(false);
   let dialogPending = $state<PendingObservation | null>(null);
+  let dialogKind = $state<'genesis' | 'rotation'>('genesis');
 
   const status = $derived(pageState.kind === 'ok' ? pageState.status : null);
   // The tri-state is derived from ground truth, mutually exclusive by
@@ -111,6 +123,9 @@
             }
           : null,
       };
+      if (raw.rotation) {
+        normalized.rotation = { ...raw.rotation, generation: Number(raw.rotation.generation) };
+      }
       pageState = { kind: 'ok', status: normalized };
     } catch {
       pageState = { kind: 'unreachable' };
@@ -119,10 +134,24 @@
 
   onMount(() => {
     void fetchStatus();
-    return onConnectivityRestored(() => void fetchStatus());
+    const offConnectivity = onConnectivityRestored(() => void fetchStatus());
+    const poll = setInterval(() => {
+      if (status?.rotation) void fetchStatus();
+    }, 5000);
+    return () => {
+      offConnectivity();
+      clearInterval(poll);
+    };
   });
 
   function startCeremony() {
+    dialogKind = 'genesis';
+    dialogPending = null;
+    dialogOpen = true;
+  }
+
+  function startRotation() {
+    dialogKind = 'rotation';
     dialogPending = null;
     dialogOpen = true;
   }
@@ -153,6 +182,46 @@
         <p class="text-sm text-amber-700 dark:text-amber-300">
           {$t('system.settings.custody.service_starting')}
         </p>
+      </div>
+
+    {:else if pageState.kind === 'ok' && status?.rotation}
+      <!-- ROTATION IN FLIGHT — the fork-C sweep truth (piece 10.5 ratified:
+           sweeping deve essere visibile in FE). Per-schema completion is the
+           platform's own metadata; a down service simply keeps its schema
+           honestly pending — retirement is never forced. -->
+      <div class="rounded-md border border-sky-500/25 bg-sky-500/10 p-4 space-y-3" data-testid="custody-rotation-in-progress">
+        <div class="flex items-center gap-2">
+          <Hourglass class="size-5 text-sky-600 dark:text-sky-400" />
+          <h2 class="text-sm font-medium text-sky-700 dark:text-sky-300">
+            {$t('system.settings.custody.rotation.in_progress.title')}
+          </h2>
+        </div>
+        <p class="text-sm text-sky-700/90 dark:text-sky-300/90">
+          {$t('system.settings.custody.rotation.in_progress.description')}
+        </p>
+        <div class="flex items-center gap-2 text-sm text-sky-700/80 dark:text-sky-300/80">
+          <span>{$t('system.settings.custody.rotation.started_label')}</span>
+          <span class="font-medium" data-testid="custody-rotation-started">{fmtTimestamp(status.rotation.started_at)}</span>
+        </div>
+        <ul class="space-y-2" data-testid="custody-rotation-schemas">
+          {#each status.rotation.schemas as s (s.schema)}
+            <li class="flex items-center gap-2 text-sm">
+              {#if s.complete}
+                <CircleCheck class="size-4 text-emerald-600 dark:text-emerald-400" />
+                <span>{s.schema}</span>
+                <span class="text-emerald-600 dark:text-emerald-400" data-testid={`custody-rotation-schema-complete-${s.schema}`}>
+                  {$t('system.settings.custody.rotation.schema_complete')}
+                </span>
+              {:else}
+                <Hourglass class="size-4 text-muted-foreground" />
+                <span>{s.schema}</span>
+                <span class="text-muted-foreground" data-testid={`custody-rotation-schema-pending-${s.schema}`}>
+                  {$t('system.settings.custody.rotation.schema_pending')}
+                </span>
+              {/if}
+            </li>
+          {/each}
+        </ul>
       </div>
 
     {:else if custodyState === 'unsealed'}
@@ -236,6 +305,14 @@
         <p class="text-sm text-emerald-700/90 dark:text-emerald-300/90">
           {$t('system.settings.custody.state.sealed.description')}
         </p>
+        {#if !status?.rotation && status?.ceremony === null}
+          <div>
+            <Button data-testid="custody-rotation-start" onclick={startRotation} variant="outline">
+              <Vault class="size-4 mr-2" />
+              {$t('system.settings.custody.rotation.cta')}
+            </Button>
+          </div>
+        {/if}
       </div>
 
       <div class="rounded-md border p-4 space-y-3">
@@ -283,6 +360,7 @@
 
 <KmsCeremonyDialog
   bind:open={dialogOpen}
+  kind={dialogKind}
   pending={dialogPending}
   oncompleted={() => void fetchStatus()}
   onclosed={() => void fetchStatus()}
