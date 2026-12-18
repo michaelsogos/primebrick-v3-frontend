@@ -604,7 +604,7 @@ export async function searchDocs(params: {
   oversample?: number;
   graph_max_paths?: number;
 }): Promise<DocsSearchHit[]> {
-  const res = await apiFetch('/svc/ai/api/v1/system/docs/search', {
+  const res = await apiFetch('/svc/ai/api/v1/actions/ai_docs_search', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: extJsonStringify(params),
@@ -631,7 +631,7 @@ export interface DocsIndexRepo {
 }
 
 export async function fetchDocsIndex(): Promise<DocsIndexRepo[]> {
-  const res = await apiFetch('/svc/ai/api/v1/system/docs/index', {
+  const res = await apiFetch('/svc/ai/api/v1/actions/ai_docs_index', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: extJsonStringify({}),
@@ -647,7 +647,7 @@ export async function fetchDoc(params: {
   path: string;
   repo?: string;
 }): Promise<{ repo: string; path: string; title: string; content: string; metadata: Record<string, unknown> } | null> {
-  const res = await apiFetch('/svc/ai/api/v1/system/docs/document', {
+  const res = await apiFetch('/svc/ai/api/v1/actions/ai_docs_document', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: extJsonStringify(params),

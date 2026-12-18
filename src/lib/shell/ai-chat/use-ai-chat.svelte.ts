@@ -51,8 +51,6 @@ export interface AiMessage {
   created_at: string;
   /** Citations from search_docs tool calls (assistant messages only). */
   citations?: AiCitation[];
-  /** User feedback for this message (assistant messages only). */
-  feedback?: 'up' | 'down' | null;
 }
 
 /** A documentation citation from a search_docs tool result. */
@@ -228,7 +226,6 @@ function commitStreamingText(extra?: { tool_calls?: StoredToolCall[] }): void {
     },
     created_at: new SvelteDate().toISOString(),
     citations: state.streamingCitations.length > 0 ? state.streamingCitations : undefined,
-    feedback: null,
   };
   state.messages = [...state.messages, assistantMsg];
   state.streamingText = '';
@@ -246,7 +243,7 @@ function openChatStream(opts: {
   tools: McpToolDef[];
 }): void {
   closeStream = createSsePostStream({
-    url: '/svc/ai/api/v1/actions/ai-chat',
+    url: '/svc/ai/api/v1/actions/ai_chat',
     body: {
       message: opts.message,
       conversation_uuid: state.currentConversationUuid,
@@ -636,31 +633,4 @@ export const aiChatStore = {
     }
   },
 
-  /**
-   * Submit feedback (thumbs up/down) for an assistant message.
-   * Updates the message's `feedback` field optimistically and POSTs to the BE.
-   */
-  async submitFeedback(messageUuid: string, rating: 'up' | 'down'): Promise<void> {
-    // Optimistic update.
-    state.messages = state.messages.map((m) =>
-      m.uuid === messageUuid ? { ...m, feedback: rating } : m,
-    );
-    try {
-      await apiFetch('/svc/ai/api/v1/ai/feedback', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: extJsonStringify({
-          message_uuid: messageUuid,
-          conversation_uuid: state.currentConversationUuid,
-          rating,
-        }),
-      });
-    } catch (err) {
-      logger.error('[ai-chat] Failed to submit feedback:', err);
-      // Revert optimistic update on error.
-      state.messages = state.messages.map((m) =>
-        m.uuid === messageUuid ? { ...m, feedback: null } : m,
-      );
-    }
-  },
 };

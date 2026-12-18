@@ -3,7 +3,7 @@
  * streaming contract through the ONE service proxy.
  *
  * End-user results encoded here (never the mechanism):
- *  1. TRANSPORT TRUTH — POST /svc/ai/api/v1/actions/ai-chat streams SSE
+ *  1. TRANSPORT TRUTH — POST /svc/ai/api/v1/actions/ai_chat streams SSE
  *     INCREMENTALLY through the generic service proxy: events arrive in
  *     separate network reads, never as one end-of-world blob (proof that
  *     the proxy pipes instead of buffering).
@@ -14,7 +14,7 @@
  *     namespace) answers 404 through the BE.
  *  4. BROWSER END-USER — the assistant panel streams the answer visibly:
  *     the user watches partial text grow, never a frozen-then-complete blob.
- *  5. SURVIVORS — the non-streaming legacy-namespace consumers (feedback,
+ *  5. SURVIVORS — the non-streaming action consumers (docs search,
  *     index-status) keep working through the generic proxy after the
  *     special SSE proxy dies.
  *
@@ -31,7 +31,7 @@ import { loginAsTestAdmin } from "./helpers/admin-login";
 import { WAIT_BUDGET_MS } from "./helpers/wait-budget";
 
 const CONFIG_LIST = "/api/v1/system/config_entries/list";
-const CHAT_ACTION = "/svc/ai/api/v1/actions/ai-chat";
+const CHAT_ACTION = "/svc/ai/api/v1/actions/ai_chat";
 const LEGACY_CHAT = "/api/v1/ai/chat";
 
 // ─── Scripted brain (verbatim pattern — cadence parameterized) ──────────────
@@ -112,7 +112,9 @@ test.describe("ai chat SSE transport — Batch D2", () => {
     const port = 8080;
     const realBrainPresent = await probeTcp("localhost", port);
     if (realBrainPresent) return; // honest skip — the stub cannot displace it
-    const started = await startScriptedBrain(port, 30);
+    // 120ms/word — close to a real inference cadence: the browser sampling
+    // catches distinct growth states, the transport test discriminates even harder.
+    const started = await startScriptedBrain(port, 120);
     brain = started.server;
     brainAvailable = true;
   });
@@ -229,23 +231,15 @@ test.describe("ai chat SSE transport — Batch D2", () => {
     await expect(page.getByText(/la risposta arriva/).first()).toBeVisible({ timeout: WAIT_BUDGET_MS });
   });
 
-  test("survivors: feedback and index-status ride the generic proxy after the special proxy dies", async ({ page }) => {
+  test("survivors: non-streaming actions ride the generic proxy after the special proxy dies", async ({ page }) => {
     await bootAuthedPage(page);
-    const statusRes = await page.request.get("/svc/ai/api/v1/ai/docs/index-status");
-    expect(statusRes.status(), "index-status must survive on the generic proxy").toBe(200);
+    const statusRes = await page.request.get("/svc/ai/api/v1/actions/ai_docs_index_status");
+    expect(statusRes.status(), "index-status must survive on the generic proxy at its canonical path").toBe(200);
 
-    const feedbackRes = await page.request.post("/svc/ai/api/v1/ai/feedback", {
+    const searchRes = await page.request.post("/svc/ai/api/v1/actions/ai_docs_search", {
       headers: { "Content-Type": "application/json" },
-      data: { message_uuid: "00000000-0000-0000-0000-000000000000", rating: "up" },
+      data: { query: "entities", limit: 1 },
     });
-    // The uuid is bogus — a 4xx domain answer PROVES the route reached the
-    // service through the generic proxy; only a 404 ROUTE_NOT_FOUND or 502
-    // would mean the transport broke.
-    const body = await feedbackRes.text();
-    expect(
-      feedbackRes.status() === 404 && body.includes("ROUTE_NOT_FOUND"),
-      `feedback transport must survive — got ${feedbackRes.status()}: ${body.slice(0, 120)}`,
-    ).toBe(false);
-    expect(feedbackRes.status()).not.toBe(502);
+    expect(searchRes.status(), "docs search rides the same dumb plumbing — no streaming, no bespoke handling").toBe(200);
   });
 });
