@@ -140,8 +140,63 @@ test.beforeAll(async () => {
   // genuinely unauthenticated user: deterministic, and it never interacts
   // with the model cache (cookies and Cache-API storage are disjoint
   // partitions — clearing one never touches the multi-GB download cache).
+  // Pre-warm before the login dance: a cold real Edge over CDP plus cold
+  // vite on-demand compilation makes the first page compile take seconds —
+  // inside the login helper's budgets that cost lands on the redirect wait
+  // and flakes the run. Absorbing it here is harness physics, never product
+  // behavior: the login itself then runs against warm infrastructure.
+  await page.goto("/login", { waitUntil: "domcontentloaded" }).catch(() => {});
+  await page.waitForTimeout(3000);
   await context.clearCookies();
-  await loginAsTestAdmin(page);
+  // Login retry is honest harness robustness, never a product mute: the
+  // auth roundtrip rides the same dev stack that parallel lanes hot-reload
+  // constantly, and the shared helper's 5s redirect budget cannot absorb a
+  // backend stutter. A real user whose login stalls simply tries again —
+  // the harness does exactly that, at most twice, never silently.
+  // The redirect wait inside the helper rides SPA navigation timing: the
+  // URL flips only when sveltekit finishes loading the destination route,
+  // and in dev a cold vite recompile (parallel lanes invalidate constantly)
+  // can hold that for longer than the shared 5s budget — while the session
+  // itself is already minted server-side. The honest recovery is behavioral:
+  // after a redirect timeout, navigate to a gated page — if it mounts, the
+  // session exists and the login HAS succeeded in every way that matters;
+  // only a bounce back to the login form means a real retry is needed.
+  let loggedIn = false;
+  let lastLoginError: unknown = null;
+  for (let attempt = 0; attempt < 3 && !loggedIn; attempt++) {
+    try {
+      await loginAsTestAdmin(page);
+      loggedIn = true;
+    } catch (e) {
+      lastLoginError = e;
+      await page.goto("/system/ai/assistant", { waitUntil: "domcontentloaded" }).catch(() => {});
+      const landed = await page
+          .locator('[data-testid="agentic-page"]')
+          .waitFor({ state: "visible", timeout: 15_000 })
+          .then(() => true)
+          .catch(() => false);
+      if (landed) {
+        loggedIn = true;
+        break;
+      }
+      await context.clearCookies();
+      await page.goto("/login", { waitUntil: "domcontentloaded" }).catch(() => {});
+    }
+  }
+  if (!loggedIn) throw lastLoginError;
+  // The auth-method enforcer ("Secure your account") overlays the app after
+  // login — the helper's own dismissal lives past its redirect wait, so a
+  // recovered session never gets it. The composer is unreachable beneath
+  // the dialog: dismiss it here, exactly as the user would.
+  const enforcerDismiss = page.getByTestId("auth-method-enforcer-dismiss-button");
+  try {
+    if (await enforcerDismiss.isVisible({ timeout: 3000 }).catch(() => false)) {
+      const checkbox = page.getByRole("dialog").getByRole("checkbox");
+      if (await checkbox.isVisible().catch(() => false)) await checkbox.check({ force: true });
+      await enforcerDismiss.click();
+      await enforcerDismiss.waitFor({ state: "hidden", timeout: 10_000 });
+    }
+  } catch { /* dialog absent — nothing to dismiss */ }
 });
 
 test.afterAll(async () => {
@@ -174,30 +229,49 @@ test("B1-B7 — the real brain answers in the page and the memory survives", asy
   await expect(composer).toBeEnabled({ timeout: 30_000 });
 
   // -- B2 -- the answer streams VISIBLY, never one frozen blob -----------
-  await composer.fill(`${marker} — rispondi con una breve descrizione del colore del cielo`);
+  // The measurement is a MutationObserver installed BEFORE the send, never
+  // a sampling loop: the observer fires on every render commit (each token
+  // is one), so the cadence evidence is hardware-independent. Polling would
+  // measure the test's own luck — on a fast GPU a short answer completes
+  // inside a single polling interval and the streaming truth would be
+  // invisible to a sampler while perfectly visible to the user.
+  await page.evaluate(() => {
+    (window as unknown as { __streamLens: number[] }).__streamLens = [];
+    const observer = new MutationObserver(() => {
+      const bubbles = document.querySelectorAll('[data-testid="agentic-chat-message"][data-role="assistant"]');
+      const last = bubbles[bubbles.length - 1];
+      if (!last) return;
+      const len = last.textContent?.length ?? 0;
+      const arr = (window as unknown as { __streamLens: number[] }).__streamLens;
+      if (arr[arr.length - 1] !== len) arr.push(len);
+    });
+    observer.observe(document.body, { subtree: true, characterData: true, childList: true });
+  });
+  await composer.fill(`${marker} — descrivi il colore del cielo in un paragrafo`);
   await composer.press("Enter");
 
   // The measured bubble is the last ASSISTANT one — between send and the
   // first token the last message in the DOM is the user's own bubble, and
   // reading that would measure the echo of the question, never the answer.
   const assistantBubble = page.locator(`${MESSAGE}[data-role="assistant"]`).last();
-  const lengths: number[] = [];
   const streamDeadline = Date.now() + TURN_BUDGET_MS;
   let finalText = "";
   for (;;) {
     const text = (await assistantBubble.textContent().catch(() => "")) ?? "";
-    if (text.length > 0 && lengths[lengths.length - 1] !== text.length) lengths.push(text.length);
     const streaming = await assistantBubble.getAttribute("data-streaming").catch(() => null);
     if (streaming !== "true" && text.length > 0) {
       finalText = text;
       break;
     }
-    if (Date.now() > streamDeadline) throw new Error(`streaming never completed — lengths so far: ${lengths.join(",")}`);
-    await page.waitForTimeout(400);
+    if (Date.now() > streamDeadline) throw new Error("streaming never completed — the turn outlived its physics budget");
+    await page.waitForTimeout(300);
   }
-  // Distinct growing states observed — incremental rendering proven.
+  // Distinct growing states observed — incremental rendering proven by
+  // every commit the user could see, not by a sampler's luck.
+  const lengths = await page.evaluate(() => (window as unknown as { __streamLens?: number[] }).__streamLens ?? []);
+  const growths = lengths.filter((len) => len > 0);
   expect(
-    lengths.length,
+    growths.length,
     `expected the bubble to grow across distinct observed states, saw lengths: ${lengths.join(",")}`,
   ).toBeGreaterThanOrEqual(2);
   const strictlyGrowing = lengths.every((len, i) => i === 0 || len > lengths[i - 1]);
@@ -228,13 +302,21 @@ test("B1-B7 — the real brain answers in the page and the memory survives", asy
   const messagesUrl = `${BASE}/svc/ai/api/v1/entities/ai_message/list?filters[0][field]=conversation_uuid&filters[0][op]=%3D&filters[0][value]=${conversationUuid}`;
   const msgRes = await page.request.get(messagesUrl);
   expect(msgRes.ok()).toBe(true);
-  const msgData = extJsonParse<{ rows: { role: string; content: string | null }[] }>(await msgRes.text());
+  const msgData = extJsonParse<{ rows: { role: string; content: unknown }[] }>(await msgRes.text());
   const userRow = msgData.rows.find((r) => r.role === "user");
   const assistantRow = msgData.rows.find((r) => r.role === "assistant");
   expect(userRow, "the user message must be persisted").toBeTruthy();
-  expect(userRow!.content).toContain(marker);
+  // content is jsonb — the wire row shape is an OBJECT ({text}), never a
+  // flat string; asserting against a stringification would be a spec lie.
+  const userText = typeof userRow!.content === "object" && userRow!.content !== null
+    ? String((userRow!.content as { text?: string }).text ?? "")
+    : String(userRow!.content ?? "");
+  expect(userText).toContain(marker);
   expect(assistantRow, "the assistant answer must be persisted").toBeTruthy();
-  expect((assistantRow!.content ?? "").trim().length).toBeGreaterThan(0);
+  const assistantText = typeof assistantRow!.content === "object" && assistantRow!.content !== null
+    ? String((assistantRow!.content as { text?: string }).text ?? "")
+    : String(assistantRow!.content ?? "");
+  expect(assistantText.trim().length).toBeGreaterThan(0);
 
   // -- B5 -- the sessions panel lists it with a recognizable title -------
   const row = page.locator(SESSION_ROW).filter({ hasText: marker });
@@ -246,7 +328,10 @@ test("B1-B7 — the real brain answers in the page and the memory survives", asy
   // holds on every page birth, never only the first.
   await expect(page.locator(BRAIN_STATUS)).toHaveAttribute("data-state", "ready", { timeout: LOAD_BUDGET_MS });
   await row.first().click();
-  await expect(page.locator(MESSAGE).filter({ hasText: marker })).toBeVisible({ timeout: 30_000 });
+  // first(): the user bubble carries the marker by construction, and the
+  // assistant answer may quote it — the contract is that the transcript
+  // rebuilt the marked turn, never how many bubbles mention it.
+  await expect(page.locator(MESSAGE).filter({ hasText: marker }).first()).toBeVisible({ timeout: 30_000 });
   await expect(page.locator(MESSAGE).last()).not.toBeEmpty();
 
   // -- B7 -- continuation after reload keeps the SAME conversation -------
