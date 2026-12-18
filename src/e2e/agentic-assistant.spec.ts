@@ -2,6 +2,7 @@ import { test, expect } from "@playwright/test";
 import { loginAsTestAdmin, loginAsTestUser } from "./helpers/admin-login";
 import { extJsonParse } from "@primebrick/core/ext-json";
 import { WAIT_BUDGET_MS } from "./helpers/wait-budget";
+import { simulateMachineWithoutWebGPU } from "./helpers/webgpu-absent";
 
 /**
  * Agentic assistant page — the end-user contract (Part AE L1.SEC).
@@ -39,6 +40,7 @@ const REMOTE_CONTENT = '[data-testid="remote-page-content"]';
 
 test.describe("agentic assistant — chrome end-user contract", () => {
   test.beforeEach(async ({ page }) => {
+    await simulateMachineWithoutWebGPU(page.context());
     await loginAsTestAdmin(page);
   });
 

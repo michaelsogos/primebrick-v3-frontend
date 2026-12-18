@@ -5,6 +5,7 @@ import { loginAsTestAdmin } from "./helpers/admin-login";
 import { installVirtualAuthenticator } from "./helpers/webauthn";
 import { extJsonParse, extJsonStringify } from "@primebrick/core/ext-json";
 import { WAIT_BUDGET_MS } from "./helpers/wait-budget";
+import { simulateMachineWithoutWebGPU } from "./helpers/webgpu-absent";
 
 /**
  * Agentic assistant — the WIRE end-user contract (Part AE L1.b).
@@ -84,20 +85,24 @@ function probeTcp(host: string, port: number): Promise<boolean> {
   });
 }
 
+/** Server-side truth probes ride the canonical ownership-scoped entity
+ * surface — batch D1 retired the bespoke /api/v1/ai/conversations routes. */
 async function listConversations(page: Page) {
-  const res = await page.request.get("/api/v1/ai/conversations");
+  const res = await page.request.get("/svc/ai/api/v1/entities/ai_conversation/list?page_size=100&page=1");
   expect(res.ok()).toBeTruthy();
-  const data = await res.text().then((t) => extJsonParse<{ conversations: { uuid: string; title: string }[] }>(t));
-  return data.conversations;
+  const data = await res.text().then((t) => extJsonParse<{ rows: { uuid: string; title: string }[] }>(t));
+  return data.rows;
 }
 
 async function getConversationMessages(page: Page, uuid: string) {
-  const res = await page.request.get(`/api/v1/ai/conversations/${uuid}`);
+  const res = await page.request.get(
+    `/svc/ai/api/v1/entities/ai_message/list?page_size=200&page=1&filters[0][field]=conversation_uuid&filters[0][op]=%3D&filters[0][value]=${uuid}`,
+  );
   expect(res.ok()).toBeTruthy();
   const data = await res.text().then((t) =>
-    extJsonParse<{ messages: { role: string; content: { text?: string } }[] }>(t),
+    extJsonParse<{ rows: { role: string; content: { text?: string } }[] }>(t),
   );
-  return data.messages;
+  return data.rows;
 }
 
 async function sendMessage(page: Page, text: string) {
@@ -174,6 +179,7 @@ test.describe("agentic assistant — wire contract (L1.b)", () => {
   // the test environment: the dialog completes it and closes itself, exactly
   // as for a user with a hardware key. Never bypassed — completed.
   test.beforeEach(async ({ context }) => {
+    await simulateMachineWithoutWebGPU(context);
     await installVirtualAuthenticator(context);
     // The default 30s test budget cannot contain this journey: passkey
     // enrollment ceremony + remote-chunk mount under dev transform load +

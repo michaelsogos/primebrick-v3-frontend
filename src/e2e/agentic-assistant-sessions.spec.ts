@@ -5,6 +5,7 @@ import { loginAsTestAdmin } from "./helpers/admin-login";
 import { installVirtualAuthenticator } from "./helpers/webauthn";
 import { extJsonParse, extJsonStringify } from "@primebrick/core/ext-json";
 import { WAIT_BUDGET_MS } from "./helpers/wait-budget";
+import { simulateMachineWithoutWebGPU } from "./helpers/webgpu-absent";
 
 /**
  * Agentic assistant — the DURABLE MEMORY end-user contract (L1.d).
@@ -163,6 +164,7 @@ test.describe("agentic assistant — durable memory contract (L1.d)", () => {
   test.describe.configure({ mode: "serial" });
 
   test.beforeEach(async ({ context }) => {
+    await simulateMachineWithoutWebGPU(context);
     await installVirtualAuthenticator(context);
     test.setTimeout(180_000);
   });

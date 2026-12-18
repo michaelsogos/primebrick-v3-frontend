@@ -5,6 +5,7 @@ import { loginAsTestAdmin } from "./helpers/admin-login";
 import { installVirtualAuthenticator } from "./helpers/webauthn";
 import { extJsonParse, extJsonStringify } from "@primebrick/core/ext-json";
 import { WAIT_BUDGET_MS } from "./helpers/wait-budget";
+import { simulateMachineWithoutWebGPU } from "./helpers/webgpu-absent";
 
 /**
  * Agentic assistant — the WIRE-DRIVEN ELEMENTS end-user contract (L1.c).
@@ -159,6 +160,7 @@ test.describe("agentic assistant — wire-driven elements contract (L1.c)", () =
   test.describe.configure({ mode: "serial" });
 
   test.beforeEach(async ({ context }) => {
+    await simulateMachineWithoutWebGPU(context);
     await installVirtualAuthenticator(context);
     test.setTimeout(150_000);
   });
@@ -255,17 +257,21 @@ test.describe("agentic assistant — wire-driven elements contract (L1.c)", () =
       await expect
         .poll(
           async () => {
-            const convs = await page.request.get("/api/v1/ai/conversations").then(async (r) => {
-              const d = await r.text().then((t) => extJsonParse<{ conversations: { uuid: string; title: string }[] }>(t));
-              return d.conversations;
+            // Batch D1 retired the bespoke routes — the canonical ownership-
+            // scoped entity surface is the server-truth probe.
+            const convs = await page.request.get("/svc/ai/api/v1/entities/ai_conversation/list?page_size=100&page=1").then(async (r) => {
+              const d = await r.text().then((t) => extJsonParse<{ rows: { uuid: string; title: string }[] }>(t));
+              return d.rows;
             });
             for (const c of convs) {
               if (!c.title.includes(marker.slice(0, 10))) continue;
-              const detail = await page.request.get(`/api/v1/ai/conversations/${c.uuid}`).then(async (r) => {
+              const detail = await page.request.get(
+                `/svc/ai/api/v1/entities/ai_message/list?page_size=200&page=1&filters[0][field]=conversation_uuid&filters[0][op]=%3D&filters[0][value]=${c.uuid}`,
+              ).then(async (r) => {
                 const d = await r.text().then((t) =>
-                  extJsonParse<{ messages: { role: string; content: Record<string, unknown> }[] }>(t),
+                  extJsonParse<{ rows: { role: string; content: Record<string, unknown> }[] }>(t),
                 );
-                return d.messages;
+                return d.rows;
               });
               const assistantWithTools = detail.some(
                 (m) => m.role === "assistant" && Array.isArray(m.content?.tool_calls) && (m.content.tool_calls as unknown[]).length > 0,
