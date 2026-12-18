@@ -56,11 +56,11 @@ describe('nav-paths — shared recursive path algebra wiring', () => {
       id: 'chancellor',
       part_of: 'system',
       name: 'Job Manager',
-      label_key: 'job.module.label',
+      label_key: 'chancellor.module.name',
       enabled: true,
       nav: [leaf('jobs', '/system/chancellor/jobs')],
     } as ModuleInfo;
-    const projections = projectShellNav([job], (key) => (key === 'job.module.label' ? 'Gestione Processi' : key));
+    const projections = projectShellNav([job], (key) => (key === 'chancellor.module.name' ? 'Gestione Processi' : key));
     const owner = projections[0]?.tree[0];
     expect(owner && isNavGroup(owner) && owner.id).toBe('chancellor');
     expect(projections[0]?.owner_folders.chancellor?.id).toBe('chancellor');

@@ -39,7 +39,7 @@ const jobModule: ModuleInfo = {
   enabled: true,
   part_of: 'system',
   route_prefixes: ['/system/chancellor'],
-  nav: [{ id: 'schedules', label_key: 'job.nav.schedules', href: '/system/chancellor/job_schedules', default: true }],
+  nav: [{ id: 'schedules', label_key: 'chancellor.jobs.nav', href: '/system/chancellor/job_schedules', default: true }],
   routes: [{ route: '/system/chancellor/job_schedules' }] as ModuleInfo['routes'],
 };
 

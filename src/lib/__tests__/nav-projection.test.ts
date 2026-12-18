@@ -52,7 +52,7 @@ describe('projectRootForests — virtual root tree projection (parent plan B5)',
     const job = mod({
       id: 'chancellor',
       part_of: 'system',
-      label_key: 'job.module.label',
+      label_key: 'chancellor.module.name',
       nav: [leaf('jobs', '/system/chancellor/jobs')],
     });
     const out = projectRootForests([job], labelOf);

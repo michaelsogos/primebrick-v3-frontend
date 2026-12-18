@@ -90,9 +90,9 @@ const jobModule: ModuleInfo = {
 	part_of: 'system',
 	route_prefixes: ['/system/chancellor'],
 	nav: [
-		{ id: 'schedules', label_key: 'job.nav.schedules', href: '/system/chancellor/job_schedules', default: true },
+		{ id: 'schedules', label_key: 'chancellor.jobs.nav', href: '/system/chancellor/job_schedules', default: true },
 		// Host-rendered leaf — static page exists but no component_url decl.
-		{ id: 'rules', label_key: 'job.nav.triggers', href: '/system/chancellor/job_triggers' },
+		{ id: 'rules', label_key: 'chancellor.jobs.nav_triggers', href: '/system/chancellor/job_triggers' },
 	],
 	routes: [{ route: '/system/chancellor/job_schedules' }] as ModuleInfo['routes'],
 };

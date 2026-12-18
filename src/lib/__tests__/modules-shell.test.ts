@@ -34,8 +34,8 @@ const MODULES = [
     is_reserved: false,
     // Access-filtered nav — job-schedules is the declared DEFAULT leaf.
     nav: [
-      { id: 'job-schedules', label_key: 'job.nav.schedules', href: '/system/chancellor/job_schedules', default: true },
-      { id: 'rules', label_key: 'job.nav.triggers', href: '/system/chancellor/job_triggers' },
+      { id: 'job-schedules', label_key: 'chancellor.jobs.nav', href: '/system/chancellor/job_schedules', default: true },
+      { id: 'rules', label_key: 'chancellor.jobs.nav_triggers', href: '/system/chancellor/job_triggers' },
     ],
   },
   {
