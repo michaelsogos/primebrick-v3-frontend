@@ -1,7 +1,5 @@
-import { test, expect, chromium, type Browser, type BrowserContext, type Page } from "@playwright/test";
-import { spawn, spawnSync } from "node:child_process";
-import { loginAsTestAdmin } from "./helpers/admin-login";
-import { installVirtualAuthenticator } from "./helpers/webauthn";
+import { test, expect, type BrowserContext, type Page } from "@playwright/test";
+import { bootBrainEdge } from "./helpers/brain-edge";
 import { extJsonParse } from "@primebrick/core/ext-json";
 
 /**
@@ -66,9 +64,6 @@ const SESSION_ROW = '[data-testid="agentic-session-row"]';
 const BRAIN_STATUS = '[data-testid="agentic-brain-status"]';
 const BRAIN_PROGRESS = '[data-testid="agentic-brain-progress"]';
 
-const PROFILE_DIR = "C:/primebrick-bench/brain-spec-profile";
-const CDP_PORT = 9335; // brain-spec-dedicated — never the bench (9334), never the dev session (9333)
-
 /** Cold download of a multi-GB model can take minutes once; warm-cache load
  *  is tens of seconds. Inference of a short answer on a 3B-class local model
  *  is tens of seconds. These budgets are honest physics, not slop. */
@@ -76,132 +71,13 @@ const LOAD_BUDGET_MS = 10 * 60 * 1000;
 const TURN_BUDGET_MS = 3 * 60 * 1000;
 test.setTimeout(25 * 60 * 1000);
 
-let browser: Browser;
 let context: BrowserContext;
 let page: Page;
 
-async function brainBrowserListening(): Promise<boolean> {
-  try {
-    const response = await fetch(`http://127.0.0.1:${CDP_PORT}/json/version`);
-    return response.ok;
-  } catch {
-    return false;
-  }
-}
-
 test.beforeAll(async () => {
-  // A stale spec browser holding the profile lock must not silently reuse
-  // old state: close it — profile-dir-matched, never touching other Edge
-  // instances (the bench profile is a different directory by construction).
-  if (await brainBrowserListening()) {
-    spawnSync("powershell.exe", [
-      "-NoProfile", "-Command",
-      `Get-CimInstance Win32_Process | Where-Object { $_.Name -eq "msedge.exe" -and $_.CommandLine -match "brain-spec-profile" } | ForEach-Object { Stop-Process -Id $_.ProcessId -Force }`,
-    ], { stdio: "ignore" });
-    const deadline = Date.now() + 10_000;
-    while (await brainBrowserListening()) {
-      if (Date.now() > deadline) throw new Error("stale brain-spec browser did not exit");
-      await new Promise((r) => setTimeout(r, 500));
-    }
-  }
-  // --disable-extensions is load-bearing harness hygiene, not a product
-  // behavior touch: a contaminated profile's extension onboarding page
-  // (observed: Grammarly /signin install tab) races newPage creation and
-  // steals the foreground target — the test then reads a marketing page
-  // instead of the login form. Extensions serve no purpose in this harness.
-  spawn("C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe", [
-    `--user-data-dir=${PROFILE_DIR}`,
-    `--remote-debugging-port=${CDP_PORT}`,
-    "--no-first-run",
-    "--no-default-browser-check",
-    "--disable-extensions",
-    "--disable-sync",
-    "--hide-crash-restore-bubble",
-    "--disable-session-crashed-bubble",
-  ], { detached: true, stdio: "ignore" }).unref();
-  const deadline = Date.now() + 30_000;
-  for (;;) {
-    try {
-      browser = await chromium.connectOverCDP(`http://127.0.0.1:${CDP_PORT}`);
-      break;
-    } catch (e) {
-      if (Date.now() > deadline) throw e;
-      await new Promise((r) => setTimeout(r, 1000));
-    }
-  }
-  context = browser.contexts()[0];
-  page = await context.newPage();
-  // Harness glue, never product behavior: the default persistent context of
-  // a CDP-attached browser carries no baseURL and cannot be given one, while
-  // the shared login helpers navigate relative paths. Resolve relatives
-  // against the dev origin at the page boundary — the helpers stay untouched.
-  const originalGoto = page.goto.bind(page);
-  page.goto = ((url: string, options?: Parameters<Page["goto"]>[1]) =>
-    originalGoto(url.startsWith("/") ? `${BASE}${url}` : url, options)) as Page["goto"];
-  await installVirtualAuthenticator(context);
-  // The persistent profile keeps the session cookie across runs — and
-  // /login bounces away when a live session exists, so the login form
-  // never appears and the shared helper times out. Every run starts as a
-  // genuinely unauthenticated user: deterministic, and it never interacts
-  // with the model cache (cookies and Cache-API storage are disjoint
-  // partitions — clearing one never touches the multi-GB download cache).
-  // Pre-warm before the login dance: a cold real Edge over CDP plus cold
-  // vite on-demand compilation makes the first page compile take seconds —
-  // inside the login helper's budgets that cost lands on the redirect wait
-  // and flakes the run. Absorbing it here is harness physics, never product
-  // behavior: the login itself then runs against warm infrastructure.
-  await page.goto("/login", { waitUntil: "domcontentloaded" }).catch(() => {});
-  await page.waitForTimeout(3000);
-  await context.clearCookies();
-  // Login retry is honest harness robustness, never a product mute: the
-  // auth roundtrip rides the same dev stack that parallel lanes hot-reload
-  // constantly, and the shared helper's 5s redirect budget cannot absorb a
-  // backend stutter. A real user whose login stalls simply tries again —
-  // the harness does exactly that, at most twice, never silently.
-  // The redirect wait inside the helper rides SPA navigation timing: the
-  // URL flips only when sveltekit finishes loading the destination route,
-  // and in dev a cold vite recompile (parallel lanes invalidate constantly)
-  // can hold that for longer than the shared 5s budget — while the session
-  // itself is already minted server-side. The honest recovery is behavioral:
-  // after a redirect timeout, navigate to a gated page — if it mounts, the
-  // session exists and the login HAS succeeded in every way that matters;
-  // only a bounce back to the login form means a real retry is needed.
-  let loggedIn = false;
-  let lastLoginError: unknown = null;
-  for (let attempt = 0; attempt < 3 && !loggedIn; attempt++) {
-    try {
-      await loginAsTestAdmin(page);
-      loggedIn = true;
-    } catch (e) {
-      lastLoginError = e;
-      await page.goto("/system/ai/assistant", { waitUntil: "domcontentloaded" }).catch(() => {});
-      const landed = await page
-          .locator('[data-testid="agentic-page"]')
-          .waitFor({ state: "visible", timeout: 15_000 })
-          .then(() => true)
-          .catch(() => false);
-      if (landed) {
-        loggedIn = true;
-        break;
-      }
-      await context.clearCookies();
-      await page.goto("/login", { waitUntil: "domcontentloaded" }).catch(() => {});
-    }
-  }
-  if (!loggedIn) throw lastLoginError;
-  // The auth-method enforcer ("Secure your account") overlays the app after
-  // login — the helper's own dismissal lives past its redirect wait, so a
-  // recovered session never gets it. The composer is unreachable beneath
-  // the dialog: dismiss it here, exactly as the user would.
-  const enforcerDismiss = page.getByTestId("auth-method-enforcer-dismiss-button");
-  try {
-    if (await enforcerDismiss.isVisible({ timeout: 3000 }).catch(() => false)) {
-      const checkbox = page.getByRole("dialog").getByRole("checkbox");
-      if (await checkbox.isVisible().catch(() => false)) await checkbox.check({ force: true });
-      await enforcerDismiss.click();
-      await enforcerDismiss.waitFor({ state: "hidden", timeout: 10_000 });
-    }
-  } catch { /* dialog absent — nothing to dismiss */ }
+  const harness = await bootBrainEdge();
+  context = harness.context;
+  page = harness.page;
 });
 
 test.afterAll(async () => {
