@@ -30,6 +30,11 @@ import { extJsonParse } from "@primebrick/core/ext-json";
  * `ai_assistant_model` is configured — the mechanism is model-independent.
  *
  * End-user contract:
+ *   B0 — the brain surface NAMES the brain: the user can read which model
+ *        is answering them, and it is the quality-winner the battery
+ *        science ratified (qwen3-4b-instruct-2507), never an anonymous
+ *        black box — transparency is the contract, the configured model
+ *        rides the config key and the surface mirrors it verbatim;
  *   B1 — opening the page, the brain loading is HONESTLY VISIBLE: a status
  *        surface with real progress feedback — never a silent hang, never
  *        a dead composer with no explanation;
@@ -223,6 +228,18 @@ test("B1-B7 — the real brain answers in the page and the memory survives", asy
   // actually answer. Cold-cache first run downloads the model: the budget
   // is physics, and the persistent profile makes it a one-time cost.
   await expect(status).toHaveAttribute("data-state", "ready", { timeout: LOAD_BUDGET_MS });
+
+  // -- B0 -- the surface NAMES the brain --------------------------------
+  // Transparency is end-user truth: the user can read which model answers
+  // them, and it is the quality-winner the battery science ratified. The
+  // attribute is the machine-checkable mirror of the configured model_id —
+  // verbatim, never a marketing rename — and the visible text carries the
+  // model family so the user does not need devtools to know.
+  await expect(status, "the surface must expose the configured model identity verbatim").toHaveAttribute(
+    "data-model",
+    /Qwen3-4B-instruct-2507/,
+  );
+  await expect(status, "the user must READ which brain answers — never an anonymous black box").toContainText(/qwen3/i);
   // The composer testid rides the form wrapper — the editable element is
   // the textarea inside it (same contract the sessions spec exercises).
   const composer = page.locator(`${COMPOSER} textarea`);
@@ -247,7 +264,10 @@ test("B1-B7 — the real brain answers in the page and the memory survives", asy
     });
     observer.observe(document.body, { subtree: true, characterData: true, childList: true });
   });
-  await composer.fill(`${marker} — descrivi il colore del cielo in un paragrafo`);
+  // The probe is verifiable-quality by construction: a coding-tuned model
+  // rambles or refuses conversational directness, the battery winner answers
+  // the question asked. One word, checkable, never present in the marker.
+  await composer.fill(`${marker} — qual è la capitale della Francia? Rispondi in una sola parola.`);
   await composer.press("Enter");
 
   // The measured bubble is the last ASSISTANT one — between send and the
@@ -277,8 +297,13 @@ test("B1-B7 — the real brain answers in the page and the memory survives", asy
   const strictlyGrowing = lengths.every((len, i) => i === 0 || len > lengths[i - 1]);
   expect(strictlyGrowing, `bubble lengths must grow monotonically: ${lengths.join(",")}`).toBe(true);
 
-  // -- B3 -- the completed answer is non-empty ---------------------------
+  // -- B3 -- the completed answer is non-empty AND answers the question --
   expect(finalText.trim().length).toBeGreaterThan(0);
+  // Quality smoke, end-user visible: the battery winner answers "Parigi" —
+  // the probe is Italian instruction-following, the exact capability the
+  // cross-family battery measured at 97% for the winner. A model that
+  // cannot do this is not the brain the science chose.
+  expect(finalText.toLowerCase(), "the answer must actually answer — the quality contract is the point of the winner").toContain("parigi");
 
   // -- B4 -- server truth: the browser-inferred turn is durably persisted -
   // Persistence rides the server write path even though inference never
