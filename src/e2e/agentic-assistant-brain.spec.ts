@@ -264,10 +264,12 @@ test("B1-B7 — the real brain answers in the page and the memory survives", asy
     });
     observer.observe(document.body, { subtree: true, characterData: true, childList: true });
   });
-  // The probe is verifiable-quality by construction: a coding-tuned model
-  // rambles or refuses conversational directness, the battery winner answers
-  // the question asked. One word, checkable, never present in the marker.
-  await composer.fill(`${marker} — qual è la capitale della Francia? Rispondi in una sola parola.`);
+  // The probe is verifiable-quality by construction AND streaming-compatible
+  // in its physics: a paragraph answer is long enough to grow across observed
+  // render commits (a one-word answer completes inside a single commit on a
+  // fast GPU — correct AND invisible to the streaming measurement, a spec
+  // design bug observed live), and "Parigi" is the checkable truth inside it.
+  await composer.fill(`${marker} — descrivi la capitale della Francia in un paragrafo`);
   await composer.press("Enter");
 
   // The measured bubble is the last ASSISTANT one — between send and the
