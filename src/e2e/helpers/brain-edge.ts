@@ -87,6 +87,14 @@ export async function bootBrainEdge(): Promise<BrainEdgeHarness> {
   await page.goto("/login", { waitUntil: "domcontentloaded" }).catch(() => {});
   await page.waitForTimeout(3000);
   await context.clearCookies();
+  // localStorage is the third partition: the persistent profile carries the
+  // layout machine (an approved lavagna of a PREVIOUS run reopens the canvas
+  // before this run's approval — a false self-execution reading) and the
+  // active-conversation memory. A genuinely fresh user owns neither — the
+  // model cache is never here (Cache-API/IDB are disjoint partitions).
+  await page.evaluate(() => {
+    try { localStorage.clear(); } catch { /* opaque origin — nothing to clear */ }
+  }).catch(() => {});
   let loggedIn = false;
   let lastLoginError: unknown = null;
   for (let attempt = 0; attempt < 3 && !loggedIn; attempt++) {
