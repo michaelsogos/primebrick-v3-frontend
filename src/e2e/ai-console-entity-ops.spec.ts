@@ -16,8 +16,9 @@
  *      the RFC7807 failure, NEVER the legacy hand-rolled detail pattern
  *      `Delete failed (<status>)` with the bogus hardcoded `AI Model`
  *      scope (that pattern mislabeled cerebellum failures pre-migration).
- *   5. RESTORE stays byte-identical — silent success canonically AND
- *      pre-migration (guardrail: green both before and after).
+ *   5. RESTORE gains the canonical confirm gate (ratified D-E2.3 — the
+ *      console joins the platform convention: restore is a gated op
+ *      everywhere), then succeeds SILENTLY as the canon prescribes.
  *
  * Runtime discovery doctrine: scratch rows carry unique E2E prefixes and
  * are cleaned up in DB at the end; the assistant selector derives its
@@ -44,6 +45,13 @@ test.describe.configure({ mode: "serial" });
  *  toast right after the confirm is the user-visible truth. */
 function successToast(page: import("@playwright/test").Page) {
   return page.locator("li[data-sonner-toast]").first();
+}
+
+/** The confirm gate dialog. NOTE: `data-testid="entity-op-confirm"` is the
+ *  confirm BUTTON inside the canonical DeleteDialog, not the dialog frame —
+ *  the dialog itself is selected by role (the host canon). */
+function confirmDialog(page: import("@playwright/test").Page) {
+  return page.getByRole("dialog");
 }
 
 async function seedModel(
@@ -82,11 +90,16 @@ async function openConsole(page: import("@playwright/test").Page): Promise<void>
 }
 
 test.describe("ai console entity-ops — platform-convention delete/restore", () => {
-  test.beforeAll(async () => {
+  const hardCleanScratch = async () => {
     const pool = getPool();
     await pool.query(`DELETE FROM ai.ai_cerebellum WHERE assistant_key = $1`, [ASSISTANT]);
     await pool.query(`DELETE FROM ai.ai_models WHERE model_id IN ($1, $2)`, [MODEL_ID, MODEL_ID_B]);
-  });
+  };
+
+  // Soft deletes leave the row in the table — the unique constraint on
+  // (model_id, dtype) still fires for the next test's seed. Serial tests
+  // share the TS prefix, so every test starts from a hard-clean slate.
+  test.beforeEach(hardCleanScratch);
 
   test.afterAll(async () => {
     const pool = getPool();
@@ -111,9 +124,9 @@ test.describe("ai console entity-ops — platform-convention delete/restore", ()
     await deleteCta.click();
 
     // The canonical confirm gate — one dialog, confirm required.
-    const dialog = page.getByTestId("entity-op-confirm");
+    const dialog = confirmDialog(page);
     await expect(dialog).toBeVisible({ timeout: WAIT_BUDGET_MS });
-    await dialog.getByRole("button", { name: /delete|elimina|cancella/i }).click();
+    await dialog.getByTestId("entity-op-confirm").click();
 
     // RATIFIED DELTA 1 — the success toast appears (pre-migration: silence).
     await expect(successToast(page), "delete success toast must reach the user (platform convention)").toBeVisible({ timeout: WAIT_BUDGET_MS });
@@ -133,9 +146,9 @@ test.describe("ai console entity-ops — platform-convention delete/restore", ()
     await expect(deleteCta).toBeVisible({ timeout: WAIT_BUDGET_MS });
     await deleteCta.click();
 
-    const dialog = page.getByTestId("entity-op-confirm");
+    const dialog = confirmDialog(page);
     await expect(dialog).toBeVisible({ timeout: WAIT_BUDGET_MS });
-    await dialog.getByRole("button", { name: /delete|elimina|cancella/i }).click();
+    await dialog.getByTestId("entity-op-confirm").click();
 
     await expect(successToast(page), "model delete success toast (platform convention)").toBeVisible({ timeout: WAIT_BUDGET_MS });
     await expect(page.getByTestId(`ai-model-row-${variantKey}`)).not.toBeVisible({ timeout: WAIT_BUDGET_MS });
@@ -149,7 +162,7 @@ test.describe("ai console entity-ops — platform-convention delete/restore", ()
 
     const variantKey = `${MODEL_ID}#${DTYPE}`;
     await page.getByTestId(`ai-model-delete-${variantKey}`).click();
-    const dialog = page.getByTestId("entity-op-confirm");
+    const dialog = confirmDialog(page);
     await expect(dialog).toBeVisible({ timeout: WAIT_BUDGET_MS });
     await dialog.getByRole("button", { name: /cancel|annulla/i }).click();
 
@@ -174,9 +187,9 @@ test.describe("ai console entity-ops — platform-convention delete/restore", ()
 
     const variantKey = `${MODEL_ID}#${DTYPE}`;
     await page.getByTestId(`ai-model-delete-${variantKey}`).click();
-    const dialog = page.getByTestId("entity-op-confirm");
+    const dialog = confirmDialog(page);
     await expect(dialog).toBeVisible({ timeout: WAIT_BUDGET_MS });
-    await dialog.getByRole("button", { name: /delete|elimina|cancella/i }).click();
+    await dialog.getByTestId("entity-op-confirm").click();
 
     // A failure toast reaches the user…
     const failureToast = page.locator("li[data-sonner-toast]").first();
@@ -189,7 +202,7 @@ test.describe("ai console entity-ops — platform-convention delete/restore", ()
     await expect(page.getByTestId(`ai-model-row-${variantKey}`)).toBeVisible();
   });
 
-  test("5 — restore byte-identical: silent success, row back active", async ({ page }) => {
+  test("5 — restore: canonical confirm gate (D-E2.3), then silent success", async ({ page }) => {
     await loginAsTestAdmin(page);
     const api = page.request;
     const model = await seedModel(api, MODEL_ID);
@@ -204,21 +217,23 @@ test.describe("ai console entity-ops — platform-convention delete/restore", ()
     await page.reload({ waitUntil: "domcontentloaded" });
     await expect(page.getByTestId("ai-settings-models-section")).toBeVisible({ timeout: WAIT_BUDGET_MS });
 
-    // Show deleted rows through the deletion-filter toggle — the three
-    // segmented modes are the only `aria-pressed` buttons in the toolbar
-    // (language-independent); declaration order is fixed: non_deleted,
-    // deleted, all — nth(1) is the deleted-only mode.
+    // Show deleted rows through the deletion-filter toggle — per-mode
+    // testid (`test_id` prop on DeletionFilterToggle, entity-op doctrine).
     const variantKey = `${MODEL_ID}#${DTYPE}`;
-    await page.getByTestId("ai-models-toolbar").locator("button[aria-pressed]").nth(1).click();
+    await page.getByTestId("ai-models-deletion-deleted").click();
     const restoreCta = page.getByTestId(`ai-model-restore-${variantKey}`);
-    await expect(restoreCta).toBeVisible({ timeout: WAIT_BUDGET_MS });
+    // The deleted-mode list refetches 129+ rows over two SEQUENTIAL paginated
+    // round-trips, then renders the full heavy card set — the scratch row
+    // (rank null) sorts last and mounts last. Measured on the real stack:
+    // ~4s in a quiet run — the standard budget is honestly too tight here.
+    await expect(restoreCta).toBeVisible({ timeout: WAIT_BUDGET_MS * 3 });
     await restoreCta.click();
 
-    // Restore may ride the same confirm gate (restore family is gated).
-    const dialog = page.getByTestId("entity-op-confirm");
-    if (await dialog.isVisible().catch(() => false)) {
-      await dialog.getByRole("button", { name: /restore|ripristina|confirm|conferma/i }).click();
-    }
+    // The canonical restore gate — RATIFIED mandatory (D-E2.3): restore
+    // is a gated op across the platform, the console joins the convention.
+    const dialog = confirmDialog(page);
+    await expect(dialog, "restore confirm gate must appear (ratified platform convention)").toBeVisible({ timeout: WAIT_BUDGET_MS });
+    await dialog.getByRole("button", { name: /restore|ripristin/i }).click();
 
     // Silent success — no success toast canonically — and the row is back
     // among the active ones (restore CTA disappears).
