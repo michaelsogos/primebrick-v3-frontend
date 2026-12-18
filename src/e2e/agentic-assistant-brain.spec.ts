@@ -99,10 +99,18 @@ test.beforeAll(async () => {
       await new Promise((r) => setTimeout(r, 500));
     }
   }
+  // --disable-extensions is load-bearing harness hygiene, not a product
+  // behavior touch: a contaminated profile's extension onboarding page
+  // (observed: Grammarly /signin install tab) races newPage creation and
+  // steals the foreground target — the test then reads a marketing page
+  // instead of the login form. Extensions serve no purpose in this harness.
   spawn("C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe", [
     `--user-data-dir=${PROFILE_DIR}`,
     `--remote-debugging-port=${CDP_PORT}`,
     "--no-first-run",
+    "--no-default-browser-check",
+    "--disable-extensions",
+    "--disable-sync",
     "--hide-crash-restore-bubble",
     "--disable-session-crashed-bubble",
   ], { detached: true, stdio: "ignore" }).unref();
@@ -126,6 +134,13 @@ test.beforeAll(async () => {
   page.goto = ((url: string, options?: Parameters<Page["goto"]>[1]) =>
     originalGoto(url.startsWith("/") ? `${BASE}${url}` : url, options)) as Page["goto"];
   await installVirtualAuthenticator(context);
+  // The persistent profile keeps the session cookie across runs — and
+  // /login bounces away when a live session exists, so the login form
+  // never appears and the shared helper times out. Every run starts as a
+  // genuinely unauthenticated user: deterministic, and it never interacts
+  // with the model cache (cookies and Cache-API storage are disjoint
+  // partitions — clearing one never touches the multi-GB download cache).
+  await context.clearCookies();
   await loginAsTestAdmin(page);
 });
 
@@ -153,14 +168,19 @@ test("B1-B7 — the real brain answers in the page and the memory survives", asy
   // actually answer. Cold-cache first run downloads the model: the budget
   // is physics, and the persistent profile makes it a one-time cost.
   await expect(status).toHaveAttribute("data-state", "ready", { timeout: LOAD_BUDGET_MS });
-  const composer = page.locator(COMPOSER);
+  // The composer testid rides the form wrapper — the editable element is
+  // the textarea inside it (same contract the sessions spec exercises).
+  const composer = page.locator(`${COMPOSER} textarea`);
   await expect(composer).toBeEnabled({ timeout: 30_000 });
 
   // -- B2 -- the answer streams VISIBLY, never one frozen blob -----------
   await composer.fill(`${marker} — rispondi con una breve descrizione del colore del cielo`);
   await composer.press("Enter");
 
-  const assistantBubble = page.locator(MESSAGE).last();
+  // The measured bubble is the last ASSISTANT one — between send and the
+  // first token the last message in the DOM is the user's own bubble, and
+  // reading that would measure the echo of the question, never the answer.
+  const assistantBubble = page.locator(`${MESSAGE}[data-role="assistant"]`).last();
   const lengths: number[] = [];
   const streamDeadline = Date.now() + TURN_BUDGET_MS;
   let finalText = "";
@@ -205,7 +225,7 @@ test("B1-B7 — the real brain answers in the page and the memory survives", asy
     if (Date.now() > persistDeadline) throw new Error("conversation never appeared server-side after completion");
     await page.waitForTimeout(1000);
   }
-  const messagesUrl = `${BASE}/svc/ai/api/v1/entities/ai_message/list?filters[0][field]=conversation_uuid&filters[0][op]=eq&filters[0][value]=${conversationUuid}`;
+  const messagesUrl = `${BASE}/svc/ai/api/v1/entities/ai_message/list?filters[0][field]=conversation_uuid&filters[0][op]=%3D&filters[0][value]=${conversationUuid}`;
   const msgRes = await page.request.get(messagesUrl);
   expect(msgRes.ok()).toBe(true);
   const msgData = extJsonParse<{ rows: { role: string; content: string | null }[] }>(await msgRes.text());
@@ -225,12 +245,12 @@ test("B1-B7 — the real brain answers in the page and the memory survives", asy
   // The brain re-loads after reload (warm cache now) — the status contract
   // holds on every page birth, never only the first.
   await expect(page.locator(BRAIN_STATUS)).toHaveAttribute("data-state", "ready", { timeout: LOAD_BUDGET_MS });
-  await row.first.click();
+  await row.first().click();
   await expect(page.locator(MESSAGE).filter({ hasText: marker })).toBeVisible({ timeout: 30_000 });
   await expect(page.locator(MESSAGE).last()).not.toBeEmpty();
 
   // -- B7 -- continuation after reload keeps the SAME conversation -------
-  const composerAfter = page.locator(COMPOSER);
+  const composerAfter = page.locator(`${COMPOSER} textarea`);
   await composerAfter.fill("e di notte?");
   await composerAfter.press("Enter");
   const continuationDeadline = Date.now() + TURN_BUDGET_MS;
