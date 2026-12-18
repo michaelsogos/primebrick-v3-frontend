@@ -2,7 +2,7 @@
  * E2E NATS helper — direct access to the message bus for job-chain tests.
  *
  * Verifies empirically against the live stack (nats-server at the URL in
- * `job.config_entries.nats_url`, reachable from the host):
+ * `chancellor.config_entries.nats_url`, reachable from the host):
  *
  *   - Wire codec is ext-json: `JSON.stringify` via json-bigint (strict) on
  *     publish, parse-with-bigint-reviver on read — the same semantics the

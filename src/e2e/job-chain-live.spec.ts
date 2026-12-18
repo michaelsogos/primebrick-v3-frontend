@@ -4,8 +4,8 @@
  * semantics of the whole chain (states, datetimes, drift, governance,
  * payload_map, ext-json, latency).
  *
- * NOT a UI spec: assertions run against the DB mirror (job.job_schedules,
- * job.job_runs), live JetStream declarations, tapped NATS messages,
+ * NOT a UI spec: assertions run against the DB mirror (chancellor.job_schedules,
+ * chancellor.job_runs), live JetStream declarations, tapped NATS messages,
  * herald.sender_log, and the fake-Brevo captures — five independent
  * observation points on the same pipeline.
  *
@@ -53,10 +53,10 @@ import { randomUUID } from "node:crypto";
 test.describe.configure({ mode: "serial" });
 test.setTimeout(300_000); // phases span real schedule cadences — 5min budget
 
-const SVC = "/svc/job/api/v1";
+const SVC = "/svc/chancellor/api/v1";
 const EMAIL_API = "/svc/herald/api/v1";
 const E2E_MAIL = "e2e-chain@primebrick.dev";
-const FORWARD_PREFIX = "jobs.due.user.job.forward.";
+const FORWARD_PREFIX = "jobs.due.user.chancellor.forward.";
 const EV = "e2e.chain"; // event-subject namespace for this suite
 /** Per-run suffix — `job_triggers.name` is a HARD unique (no purge route):
  *  unique names make runs independent; the `e2e-chain-` prefix still lets
@@ -108,11 +108,11 @@ function baseSendMap(extra: Record<string, unknown> = {}): Record<string, unknow
 }
 
 async function cleanup(page?: Page): Promise<void> {
-  const subjects = H.triggerUuids.map((u) => `jobs.schedule.job.${u}`);
+  const subjects = H.triggerUuids.map((u) => `jobs.schedule.chancellor.${u}`);
   if (subjects.length > 0 && process.env.E2E_KEEP_RUNS !== "1") {
     // Run history of our mirrors — test residue, not business data.
     await getPool()
-      .query("DELETE FROM job.job_runs WHERE schedule_subject = ANY($1)", [subjects])
+      .query("DELETE FROM chancellor.job_runs WHERE schedule_subject = ANY($1)", [subjects])
       .catch(() => {});
   }
   if (page) {
@@ -141,7 +141,7 @@ async function cleanup(page?: Page): Promise<void> {
     .query("DELETE FROM herald.email_templates WHERE code = 'e2e_probe'")
     .catch(() => {});
   await getPool()
-    .query("DELETE FROM job.job_schedules WHERE schedule_subject LIKE 'jobs.schedule.e2e.%'")
+    .query("DELETE FROM chancellor.job_schedules WHERE schedule_subject LIKE 'jobs.schedule.e2e.%'")
     .catch(() => {});
   await H.sendTap?.stop().catch(() => {});
   await H.respTap?.stop().catch(() => {});
@@ -338,7 +338,7 @@ test.describe("job-chain-live — engine semantics end to end", () => {
     await loginAsTestAdmin(page);
     const req = page.request;
     // Continue phase-1's interval trigger — still armed.
-    const t1Subject = `jobs.schedule.job.${H.triggerUuids[0]}`;
+    const t1Subject = `jobs.schedule.chancellor.${H.triggerUuids[0]}`;
 
     // PAUSE — declaration purged, mirror paused.
     const pause = await postJobAction(req, "pause-schedule", { schedule_subject: t1Subject });
@@ -385,7 +385,7 @@ test.describe("job-chain-live — engine semantics end to end", () => {
       const recent = await getPool()
         .query(
           `SELECT schedule_subject, name, status, error_code, error_detail, run_as, fire_seq, created_at
-           FROM job.job_runs WHERE created_at > now() - interval '90 seconds' ORDER BY created_at`,
+           FROM chancellor.job_runs WHERE created_at > now() - interval '90 seconds' ORDER BY created_at`,
         )
         .catch((err) => ({ rows: [`query failed: ${String(err)}`] }));
       const sched = await readSchedule(t1Subject).catch(() => null);
@@ -635,7 +635,7 @@ test.describe("job-chain-live — engine semantics end to end", () => {
     // D1 — the documented danger: SQL flips the mirror but the NATS
     // declaration keeps firing → drift=stale, executions continue.
     await getPool().query(
-      "UPDATE job.job_schedules SET status='disarmed' WHERE schedule_subject=$1",
+      "UPDATE chancellor.job_schedules SET status='disarmed' WHERE schedule_subject=$1",
       [tDrift.schedule_subject],
     );
     const list = await req.get(

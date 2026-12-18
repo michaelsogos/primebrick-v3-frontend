@@ -195,7 +195,7 @@ async function collectUiLabels(hits: DocHit[], routes: CensusRoute[]): Promise<s
   }
   for (const r of routes) {
     // Entity-label namespaces — the owning module's namespace (`job` →
-    // `job.entities.*`) plus CORE `system.entities.*` for BE-owned entities.
+    // `chancellor.entities.*`) plus CORE `system.entities.*` for BE-owned entities.
     // Prefixes are a collection filter: a nonexistent namespace yields
     // nothing, so collecting both is safe.
     if (r.entity && r.module) {

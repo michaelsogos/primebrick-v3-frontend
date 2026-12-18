@@ -10,19 +10,19 @@ import { WAIT_BUDGET_MS } from "./helpers/wait-budget";
  * `endpoints.nav`). Three pages are HOST-rendered standard list
  * archetypes (kind:"list" → EntityTablePage over /svc/job):
  *
- *   /system/job/job_schedules  job_schedule — `schedule_kind` toolbar
+ *   /system/chancellor/job_schedules  job_schedule — `schedule_kind` toolbar
  *                              preset + builtin sparkline column
- *   /system/job/job_runs           job_run      — duration_ms humanizer cell
- *   /system/job/job_triggers          job_trigger
+ *   /system/chancellor/job_runs           job_run      — duration_ms humanizer cell
+ *   /system/chancellor/job_triggers          job_trigger
  *
  * The module's only custom surface is the host-rendered entity-form
  * archetype (page_props.form, NO remote mount):
  *
- *   /system/job/job_triggers/create          trigger form
+ *   /system/chancellor/job_triggers/create          trigger form
  *
  * Manual schedule arming was absorbed into triggers — `job_schedules` is
  * a pure armed-state registry (no create route, no create CTA). The
- * module's only remote surface is the `job.runDetail` SHEET (covered by
+ * module's only remote surface is the `chancellor.runDetail` SHEET (covered by
  * remote-sheet specs); remote-PAGE machinery is exercised here through
  * herald's live `/system/herald/providers/create` component_url
  * route — crm customers create is autowired since 2026-11-27 (host-rendered).
@@ -54,22 +54,22 @@ async function expectedJobModuleLabel(page: import("@playwright/test").Page): Pr
     name: string;
     label_key?: string;
   }>);
-  const job = mods.find((m) => m.id === "job");
-  if (!job?.label_key) return job?.name ?? "job";
+  const job = mods.find((m) => m.id === "chancellor");
+  if (!job?.label_key) return job?.name ?? "chancellor";
   const dictRes = await page.request.get(`/api/v1/system/translations/${job.id}/en-GB`);
   const dict: Record<string, string> = dictRes.ok() ? await dictRes.text().then((t) => extJsonParse<Record<string, string>>(t)) : {};
   return dict[job.label_key] ?? job.name;
 }
 
-test.describe("/system/job/* pages (module-owned)", () => {
+test.describe("/system/chancellor/* pages (module-owned)", () => {
   test.beforeEach(async ({ page }) => {
     await loginAsTestAdmin(page);
   });
 
-  test("/system/job/job_schedules renders ONE standard list table for job_schedule", async ({
+  test("/system/chancellor/job_schedules renders ONE standard list table for job_schedule", async ({
     page,
   }) => {
-    await page.goto("/system/job/job_schedules", { waitUntil: "domcontentloaded" });
+    await page.goto("/system/chancellor/job_schedules", { waitUntil: "domcontentloaded" });
     await expect(page.locator(SYSTEM_ERROR_PAGE)).toHaveCount(0);
 
     // Standard archetype: a single EntityTablePage table — not the old
@@ -92,7 +92,7 @@ test.describe("/system/job/* pages (module-owned)", () => {
         listUrls.push(decodeURIComponent(req.url()));
     });
 
-    await page.goto("/system/job/job_schedules", { waitUntil: "domcontentloaded" });
+    await page.goto("/system/chancellor/job_schedules", { waitUntil: "domcontentloaded" });
     await expect(page.locator("table")).toBeVisible();
 
     // Every segmented toolbar group that RENDERS options (view mode,
@@ -195,7 +195,7 @@ test.describe("/system/job/* pages (module-owned)", () => {
         statsRequests.push(req.url());
     });
 
-    await page.goto("/system/job/job_schedules", { waitUntil: "domcontentloaded" });
+    await page.goto("/system/chancellor/job_schedules", { waitUntil: "domcontentloaded" });
     await expect(page.locator("table")).toBeVisible();
 
     // The run_stats column is meta-declared (type:"sparkline") — the engine
@@ -228,27 +228,27 @@ test.describe("/system/job/* pages (module-owned)", () => {
     }
   });
 
-  test("/system/job/job_runs and /system/job/job_triggers render standard list tables", async ({
+  test("/system/chancellor/job_runs and /system/chancellor/job_triggers render standard list tables", async ({
     page,
   }) => {
-    for (const route of ["/system/job/job_runs", "/system/job/job_triggers"]) {
+    for (const route of ["/system/chancellor/job_runs", "/system/chancellor/job_triggers"]) {
       await page.goto(route, { waitUntil: "domcontentloaded" });
       await expect(page.locator(SYSTEM_ERROR_PAGE)).toHaveCount(0);
       await expect(page.locator("table")).toBeVisible();
     }
   });
 
-  test("/system/job/job_triggers renders columns in meta order — destination after source, filters after schedule", async ({
+  test("/system/chancellor/job_triggers renders columns in meta order — destination after source, filters after schedule", async ({
     page,
   }) => {
-    await page.goto("/system/job/job_triggers", { waitUntil: "domcontentloaded" });
+    await page.goto("/system/chancellor/job_triggers", { waitUntil: "domcontentloaded" });
     await expect(page.locator("table tbody tr[data-row-index]").first()).toBeVisible({ timeout: 30000 });
 
     // Wire contract — meta `order` values: event_subject(source) <
     // target_subject(destination) < schedule_spec < filter. The served
     // array stays in declaration order; orderedColumns sorts by `order`.
     const meta = await page.request
-      .get("/svc/job/api/v1/entities/job_trigger/meta")
+      .get("/svc/chancellor/api/v1/entities/job_trigger/meta")
       .then((r) => r.text())
       .then((t) => ((extJsonParse<Record<string, unknown>>(t)).columns ?? []) as { key: string; order: number }[]);
     const ord = (k: string) => meta.find((c) => c.key === k)?.order ?? -1;
@@ -267,15 +267,15 @@ test.describe("/system/job/* pages (module-owned)", () => {
     expect(dstIdx).toBe(srcIdx + 1);
   });
 
-  test("/system/job/job_triggers default column visibility — next_run shown, is_system hidden-but-toggleable", async ({
+  test("/system/chancellor/job_triggers default column visibility — next_run shown, is_system hidden-but-toggleable", async ({
     page,
   }) => {
     // Served contract — the meta declares the defaults the ELT derives
     // its fresh-profile visibleKeys from.
-    await page.goto("/system/job/job_triggers", { waitUntil: "domcontentloaded" });
+    await page.goto("/system/chancellor/job_triggers", { waitUntil: "domcontentloaded" });
     await expect(page.locator("table")).toBeVisible();
     const flags = await page.request
-      .get("/svc/job/api/v1/entities/job_trigger/meta")
+      .get("/svc/chancellor/api/v1/entities/job_trigger/meta")
       .then((r) => r.text())
       .then((t) => {
         const cols = (extJsonParse<Record<string, unknown>>(t).columns ?? []) as {
@@ -318,11 +318,11 @@ test.describe("/system/job/* pages (module-owned)", () => {
     await page.keyboard.press("Escape");
   });
 
-  test("/system/job/job_triggers create CTA → NEW TAB archetype EntityFormPage (no remote mount)", async ({
+  test("/system/chancellor/job_triggers create CTA → NEW TAB archetype EntityFormPage (no remote mount)", async ({
     page,
     context,
   }) => {
-    await page.goto("/system/job/job_triggers", { waitUntil: "domcontentloaded" });
+    await page.goto("/system/chancellor/job_triggers", { waitUntil: "domcontentloaded" });
     await expect(page.locator("table")).toBeVisible();
 
     // create.single is enabled for admins — the New CTA opens a CHILD TAB
@@ -359,15 +359,15 @@ test.describe("/system/job/* pages (module-owned)", () => {
     await popup.close();
   });
 
-  test("/system/job/job_runs meta contract — service_code dropped, trigger projected, subject anatomy", async ({
+  test("/system/chancellor/job_runs meta contract — service_code dropped, trigger projected, subject anatomy", async ({
     page,
   }) => {
-    await page.goto("/system/job/job_runs", { waitUntil: "domcontentloaded" });
+    await page.goto("/system/chancellor/job_runs", { waitUntil: "domcontentloaded" });
     await expect(page.locator("table")).toBeVisible();
 
     // Served-meta contract — the physical drop + calculated projections.
     const meta = await page.request
-      .get("/svc/job/api/v1/entities/job_run/meta")
+      .get("/svc/chancellor/api/v1/entities/job_run/meta")
       .then((r) => r.text())
       .then((t) => extJsonParse<{ columns?: unknown; table?: { default_sort?: unknown; filter_presets?: Array<{ id: string; options?: Array<{ id: string; icon?: string }> }>; [k: string]: unknown } }>(t));
     const cols = (meta.columns ?? []) as {
@@ -493,7 +493,7 @@ test.describe("/system/job/* pages (module-owned)", () => {
     expect(has(/destination|destinazione|ziel|destino/i)).toBe(false);
   });
 
-  test("/system/job/job_runs outcome preset ANDs status= into the wire request", async ({
+  test("/system/chancellor/job_runs outcome preset ANDs status= into the wire request", async ({
     page,
   }) => {
     const listUrls: string[] = [];
@@ -502,7 +502,7 @@ test.describe("/system/job/* pages (module-owned)", () => {
         listUrls.push(decodeURIComponent(req.url()));
     });
 
-    await page.goto("/system/job/job_runs", { waitUntil: "domcontentloaded" });
+    await page.goto("/system/chancellor/job_runs", { waitUntil: "domcontentloaded" });
     await expect(page.locator("table")).toBeVisible();
 
     // Icon-only group per the toolbar contract — options carry tooltips.
@@ -568,16 +568,16 @@ test.describe("/system/job/* pages (module-owned)", () => {
   });
 
   // SKIPPED — the drill is a missing product feature, not test rot: the badge
-  // renders (TableCell column.badge branch) but NO click wiring to job.runDetail
+  // renders (TableCell column.badge branch) but NO click wiring to chancellor.runDetail
   // exists anywhere. Full analysis + implementation proposal:
   // primebrick-workspace/ai-plans/job-rundetail-badge-drill.md
-  test.skip("/system/job/job_runs error_code badge opens the run-detail remote sheet", async ({
+  test.skip("/system/chancellor/job_runs error_code badge opens the run-detail remote sheet", async ({
     page,
   }) => {
     // Fixture: at least one failed run with an error_code on this dev DB.
     const failed = await page
       .request
-      .get("/svc/job/api/v1/entities/job_run/list?filters[0][field]=status&filters[0][op]=%3D&filters[0][value]=failed&page_size=5")
+      .get("/svc/chancellor/api/v1/entities/job_run/list?filters[0][field]=status&filters[0][op]=%3D&filters[0][value]=failed&page_size=5")
       .then((r) => r.text().then((t) => extJsonParse<Record<string, unknown>>(t)))
       .then((b) => (b.rows ?? []) as { error_code?: string | null }[]);
     test.skip(
@@ -585,7 +585,7 @@ test.describe("/system/job/* pages (module-owned)", () => {
       "no failed run with error_code on this dataset",
     );
 
-    await page.goto("/system/job/job_runs", { waitUntil: "domcontentloaded" });
+    await page.goto("/system/chancellor/job_runs", { waitUntil: "domcontentloaded" });
     await expect(page.locator("table")).toBeVisible();
 
     // Scope to failed runs via the outcome preset — every row then carries
@@ -628,7 +628,7 @@ test.describe("/system/job/* pages (module-owned)", () => {
     await expect(page.getByTestId("remote-sheet-content")).toBeVisible({ timeout: 15000 });
   });
 
-  test("/system/job/job_runs visibleKeys v2 — legacy array migrates, intent persists", async ({
+  test("/system/chancellor/job_runs visibleKeys v2 — legacy array migrates, intent persists", async ({
     page,
   }) => {
     // The REAL storage key — derived as BuiltinEntityListPage does:
@@ -641,7 +641,7 @@ test.describe("/system/job/* pages (module-owned)", () => {
     await page.addInitScript(([key, value]) => {
       sessionStorage.setItem(key, value);
     }, [VK, extJsonStringify(["uuid", "name", "status"])]);
-    await page.goto("/system/job/job_runs", { waitUntil: "domcontentloaded" });
+    await page.goto("/system/chancellor/job_runs", { waitUntil: "domcontentloaded" });
     await expect(page.locator("table tbody tr").first()).toBeVisible({ timeout: 30000 });
 
     const headers = await page.locator("table thead th").allTextContents();
@@ -691,24 +691,24 @@ test.describe("/system/job/* pages (module-owned)", () => {
   test("job_run has NO audit endpoint — the run row IS the audit trail", async ({
     page,
   }) => {
-    await page.goto("/system/job/job_runs", { waitUntil: "domcontentloaded" });
+    await page.goto("/system/chancellor/job_runs", { waitUntil: "domcontentloaded" });
     await expect(page.locator("table")).toBeVisible();
 
     // Contract: entities-route.ts declares job_run `auditable: false` —
     // run rows are written by services and are themselves the audit
     // trail, so `GET /:uuid/audit` is intentionally not registered.
-    // The historical regression (`relation "job.job_runs_audit" does not
+    // The historical regression (`relation job_runs_audit does not
     // exist` → 500) can no longer surface here; assert a clean 404.
     const result = await (async () => {
       const list = await page.request
-        .get("/svc/job/api/v1/entities/job_run/list?page=1&page_size=1")
+        .get("/svc/chancellor/api/v1/entities/job_run/list?page=1&page_size=1")
         .then((r) => r.text())
         .then((t) => extJsonParse<{ rows?: Array<Record<string, unknown>> }>(t))
         .catch(() => null);
       const row = list?.rows?.[0] ?? null;
       if (!row?.uuid) return { status: -1, body: "no job_run row" };
       const res = await page.request.get(
-        `/svc/job/api/v1/entities/job_run/${row.uuid}/audit?page=1&limit=20`,
+        `/svc/chancellor/api/v1/entities/job_run/${row.uuid}/audit?page=1&limit=20`,
       );
       return { status: res.status(), body: await res.text() };
     })();
@@ -730,7 +730,7 @@ test.describe("/system/job/* pages (module-owned)", () => {
       if (/\/audit(\?|$)/.test(req.url())) auditRequests.push(req.url());
     });
 
-    await page.goto("/system/job/job_runs", { waitUntil: "domcontentloaded" });
+    await page.goto("/system/chancellor/job_runs", { waitUntil: "domcontentloaded" });
     // Hydration gate — a sidebar link renders only post-onMount.
     await expect(
       page.locator("[data-sidebar='content'] a[href^='/system/']").first(),
@@ -777,7 +777,7 @@ test.describe("/system/job/* pages (module-owned)", () => {
   test("job_trigger audit endpoint returns uuid-keyed entries — the version-history contract", async ({
     page,
   }) => {
-    await page.goto("/system/job/job_triggers", { waitUntil: "domcontentloaded" });
+    await page.goto("/system/chancellor/job_triggers", { waitUntil: "domcontentloaded" });
     await expect(page.locator("table")).toBeVisible();
 
     // Contract: entities-route.ts declares job_trigger `auditable: true` —
@@ -789,7 +789,7 @@ test.describe("/system/job/* pages (module-owned)", () => {
     // scan the list for the first trigger carrying history.
     const result = await (async () => {
       const list = await page.request
-        .get("/svc/job/api/v1/entities/job_trigger/list?page=1&page_size=25")
+        .get("/svc/chancellor/api/v1/entities/job_trigger/list?page=1&page_size=25")
         .then((r) => r.text())
         .then((t) => extJsonParse<{ rows?: Array<{ uuid?: string }> }>(t))
         .catch(() => null);
@@ -797,7 +797,7 @@ test.describe("/system/job/* pages (module-owned)", () => {
       for (const row of rows) {
         if (!row?.uuid) continue;
         const res = await page.request.get(
-          `/svc/job/api/v1/entities/job_trigger/${row.uuid}/audit?page=1&limit=20`,
+          `/svc/chancellor/api/v1/entities/job_trigger/${row.uuid}/audit?page=1&limit=20`,
         );
         if (res.status() !== 200) return { status: res.status(), body: await res.text() };
         const body = await res.text();
@@ -832,31 +832,31 @@ test.describe("/system/job/* pages (module-owned)", () => {
     });
 
     // Full document loads — every hydration path must stay orphan-free.
-    for (const route of ["/system/job/job_schedules", "/system/job/job_triggers", "/system/settings/profile"]) {
+    for (const route of ["/system/chancellor/job_schedules", "/system/chancellor/job_triggers", "/system/settings/profile"]) {
       await page.goto(route, { waitUntil: "domcontentloaded" });
       await expect(page.locator(SYSTEM_ERROR_PAGE)).toHaveCount(0);
     }
     expect(errors.filter((e) => e.includes("effect_orphan"))).toEqual([]);
   });
 
-  test("sidebar: exactly ONE nav item active on /system/job/job_triggers", async ({
+  test("sidebar: exactly ONE nav item active on /system/chancellor/job_triggers", async ({
     page,
   }) => {
-    await page.goto("/system/job/job_triggers", { waitUntil: "domcontentloaded" });
+    await page.goto("/system/chancellor/job_triggers", { waitUntil: "domcontentloaded" });
     await expect(page.locator("table")).toBeVisible();
     // Wait for module nav to resolve (scoped to the sidebar — the
     // breadcrumb's module link shares the same href).
     await expect(
-      page.locator(`${SIDEBAR_LINKS}[href='/system/job/job_triggers']`).first(),
+      page.locator(`${SIDEBAR_LINKS}[href='/system/chancellor/job_triggers']`).first(),
     ).toBeVisible({ timeout: 15000 });
 
-    // Longest-match wins: /system/job/job_triggers is active, /system/job is NOT (it is a
+    // Longest-match wins: /system/chancellor/job_triggers is active, /system/job is NOT (it is a
     // prefix of the current route, not the route itself).
     await expect(
-      page.locator(`${SIDEBAR_LINKS}[href='/system/job/job_triggers']`),
+      page.locator(`${SIDEBAR_LINKS}[href='/system/chancellor/job_triggers']`),
     ).toHaveAttribute("data-active", "true");
     await expect(
-      page.locator(`${SIDEBAR_LINKS}[href='/system/job/job_schedules']`),
+      page.locator(`${SIDEBAR_LINKS}[href='/system/chancellor/job_schedules']`),
     ).not.toHaveAttribute("data-active", "true");
 
     // Invariant: never more than one active nav link in the sidebar.
@@ -866,18 +866,18 @@ test.describe("/system/job/* pages (module-owned)", () => {
     expect(activeCount).toBe(1);
   });
 
-  test("breadcrumb on /system/job/job_triggers is System / {job module} — never Settings", async ({
+  test("breadcrumb on /system/chancellor/job_triggers is System / {job module} — never Settings", async ({
     page,
   }) => {
-    await page.goto("/system/job/job_triggers", { waitUntil: "domcontentloaded" });
+    await page.goto("/system/chancellor/job_triggers", { waitUntil: "domcontentloaded" });
     await expect(page.locator("table")).toBeVisible();
     // Wait for module nav to load (breadcrumb items come from it).
     await expect(
-      page.locator("a[href='/system/job/job_triggers']").first(),
+      page.locator("a[href='/system/chancellor/job_triggers']").first(),
     ).toBeVisible({ timeout: 15000 });
 
     // The breadcrumb menu trigger carries the OWNING module's display
-    // name as aria-label — the resolved job.module.name label, never
+    // name as aria-label — the resolved chancellor.module.name label, never
     // "Settings" (the old copy-paste bug rendered app.system + the
     // settings tab menu here).
     const trigger = page.getByRole("button", { name: await expectedJobModuleLabel(page) });
@@ -897,15 +897,15 @@ test.describe("/system/job/* pages (module-owned)", () => {
   });
 
   test("is owned by the job module — not by Settings", async ({ page }) => {
-    await page.goto("/system/job/job_schedules", { waitUntil: "domcontentloaded" });
+    await page.goto("/system/chancellor/job_schedules", { waitUntil: "domcontentloaded" });
     await expect(page.locator("table")).toBeVisible();
 
     // The app launcher shows the OWNING module (`App / Module`), and its
     // nav contains the self-declared links.
     const switcher = page.locator("[data-testid='app-launcher-trigger']");
     await expect(switcher).toContainText(await expectedJobModuleLabel(page), { timeout: 15000 });
-    await expect(page.locator("a[href='/system/job/job_schedules']").first()).toBeVisible();
-    await expect(page.locator("a[href='/system/job/job_triggers']").first()).toBeVisible();
+    await expect(page.locator("a[href='/system/chancellor/job_schedules']").first()).toBeVisible();
+    await expect(page.locator("a[href='/system/chancellor/job_triggers']").first()).toBeVisible();
 
     // Settings' nav does NOT present another module's pages.
     await page.goto("/system/settings/profile", {
@@ -915,7 +915,7 @@ test.describe("/system/job/* pages (module-owned)", () => {
       /settings/i,
       { timeout: 15000 },
     );
-    await expect(page.locator("a[href='/system/job/job_schedules']")).toHaveCount(0);
+    await expect(page.locator("a[href='/system/chancellor/job_schedules']")).toHaveCount(0);
   });
 
   test("is reachable through the app launcher (job module home)", async ({
@@ -942,7 +942,7 @@ test.describe("/system/job/* pages (module-owned)", () => {
       .locator("[data-testid='launcher-cta']")
       .click();
 
-    await page.waitForURL("**/system/job/job_triggers", { timeout: 10000 });
+    await page.waitForURL("**/system/chancellor/job_triggers", { timeout: 10000 });
     await expect(page.locator("table")).toBeVisible();
   });
 
@@ -994,7 +994,7 @@ test.describe("/system/job/* pages (module-owned)", () => {
   test("trigger lazy ref: trigger-owned row → job_trigger entity.record", async ({
     page,
   }) => {
-    await page.goto("/system/job/job_schedules", { waitUntil: "domcontentloaded" });
+    await page.goto("/system/chancellor/job_schedules", { waitUntil: "domcontentloaded" });
     await expect(page.locator("table")).toBeVisible();
 
     // Every schedule is trigger-owned (trigger_uuid NOT NULL) — `trigger`
@@ -1040,7 +1040,7 @@ test.describe("/system/job/* pages (module-owned)", () => {
   test("created_by audit actor lazy ref: system:* → service name + service.record", async ({
     page,
   }) => {
-    await page.goto("/system/job/job_schedules", { waitUntil: "domcontentloaded" });
+    await page.goto("/system/chancellor/job_schedules", { waitUntil: "domcontentloaded" });
     await expect(page.locator("table")).toBeVisible();
 
     // `created_by` is an audited column — hidden by default, togglable.
@@ -1077,7 +1077,7 @@ test.describe("/system/job/* pages (module-owned)", () => {
     // `system:<code>` actors resolve through service_registry — the cell
     // must show the census label_key translated in the ACTIVE language,
     // not the English registry wire name. Pin it-IT like every i18n spec.
-    await page.goto("/system/job/job_schedules", { waitUntil: "domcontentloaded" });
+    await page.goto("/system/chancellor/job_schedules", { waitUntil: "domcontentloaded" });
     await expect(page.locator("table")).toBeVisible();
     const langNow = await page.evaluate(() => sessionStorage.getItem("pb.lang"));
     if (langNow !== "it-IT") {
@@ -1096,7 +1096,7 @@ test.describe("/system/job/* pages (module-owned)", () => {
     await expect(cell).toBeVisible({ timeout: 15000 });
     // `system:job`/`system:ai` writers — localized module display name,
     // never the English registry `name` nor the raw `system:<code>` token.
-    await expect(cell).toContainText(/Gestione Processi|Gestione Assistenti AI/);
+    await expect(cell).toContainText(/Chancellor|Gestione Assistenti AI/);
     await expect(cell).not.toContainText(/Process Manager|AI Assistants Manager|system:/);
   });
 
@@ -1104,7 +1104,7 @@ test.describe("/system/job/* pages (module-owned)", () => {
     // The BE writes `system:api` (e.g. api-partition-maintenance). Its
     // self-enrolled service_registry row (code='api', label_key
     // system.api.title) must resolve name + drill like any service.
-    await page.goto("/system/job/job_triggers", { waitUntil: "domcontentloaded" });
+    await page.goto("/system/chancellor/job_triggers", { waitUntil: "domcontentloaded" });
     await expect(page.locator("table")).toBeVisible();
     const langNow = await page.evaluate(() => sessionStorage.getItem("pb.lang"));
     if (langNow !== "it-IT") {
@@ -1157,7 +1157,7 @@ test.describe("/system/job/* pages (module-owned)", () => {
       if (r.url().includes("/entities/job_trigger/list") && r.status() >= 400)
         badResponses.push(`${r.status()} ${r.url()}`);
     });
-    await page.goto("/system/job/job_triggers", { waitUntil: "domcontentloaded" });
+    await page.goto("/system/chancellor/job_triggers", { waitUntil: "domcontentloaded" });
     await expect(page.locator("table")).toBeVisible();
 
     const searchInput = page.getByTestId("entity-search").locator("input");
@@ -1175,7 +1175,7 @@ test.describe("/system/job/* pages (module-owned)", () => {
   test("trigger ELT column order — Statistiche precedes Ultima esecuzione", async ({ page }) => {
     // `run_stats` (order 80) must sit before `last_run` (82) in the served
     // column order — the sparkline summary precedes the timestamps.
-    await page.goto("/system/job/job_triggers", { waitUntil: "domcontentloaded" });
+    await page.goto("/system/chancellor/job_triggers", { waitUntil: "domcontentloaded" });
     await expect(page.locator("table")).toBeVisible();
     const langNow = await page.evaluate(() => sessionStorage.getItem("pb.lang"));
     if (langNow !== "it-IT") {
@@ -1204,7 +1204,7 @@ test.describe("/system/job/* pages (module-owned)", () => {
   test("schedule list anatomy — service_code retired, destination event default-visible", async ({
     page,
   }) => {
-    await page.goto("/system/job/job_schedules", { waitUntil: "domcontentloaded" });
+    await page.goto("/system/chancellor/job_schedules", { waitUntil: "domcontentloaded" });
     await expect(page.locator("table")).toBeVisible();
 
     // `service_code` is physically retired — the subject carries the

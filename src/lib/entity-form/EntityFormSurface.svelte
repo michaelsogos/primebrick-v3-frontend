@@ -866,8 +866,8 @@
 													: undefined}
 												disabledBadgeReasons={triggerShape && col.key === 'run_as'
 													? {
-														originator: 'job.entities.job_trigger.status.originator_disabled_reason',
-														system: 'job.entities.job_trigger.status.system_disabled_reason',
+														originator: 'chancellor.entities.job_trigger.status.originator_disabled_reason',
+														system: 'chancellor.entities.job_trigger.status.system_disabled_reason',
 													}
 												: undefined}
 												readonly={collab.isConflicted(placement.key)}

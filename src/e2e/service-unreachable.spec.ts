@@ -76,7 +76,7 @@ async function enableColumn(page: import("@playwright/test").Page, key: string) 
 test.describe("service unreachable watermark", () => {
   /**
    * job_schedule.trigger_uuid is `type:"ref"` → job_trigger — a job-owned
-   * entity reached through `/svc/job`. A 502 on its meta fetch must name
+   * entity reached through `/svc/chancellor`. A 502 on its meta fetch must name
    * BOTH the service (module census still knows `job`) and the entity.
    */
   test("entity.record — owning service down → hero interpolates service + entity", async ({
@@ -93,11 +93,11 @@ test.describe("service unreachable watermark", () => {
     });
 
     try {
-      await page.route("**/svc/job/api/v1/entities/job_trigger/meta**", (route) =>
+      await page.route("**/svc/chancellor/api/v1/entities/job_trigger/meta**", (route) =>
         route.fulfill(SERVICE_OFFLINE_502),
       );
 
-      await page.goto("/system/job/job_schedules", { waitUntil: "domcontentloaded" });
+      await page.goto("/system/chancellor/job_schedules", { waitUntil: "domcontentloaded" });
       await expect(page.locator("table")).toBeVisible();
       await enableColumn(page, "trigger_uuid");
 
@@ -140,7 +140,7 @@ test.describe("service unreachable watermark", () => {
         route.fulfill(SERVICE_OFFLINE_502),
       );
 
-      await page.goto("/system/job/job_schedules", { waitUntil: "domcontentloaded" });
+      await page.goto("/system/chancellor/job_schedules", { waitUntil: "domcontentloaded" });
       await expect(page.locator("table")).toBeVisible();
       await enableColumn(page, "trigger_uuid");
 
@@ -192,7 +192,7 @@ test.describe("service unreachable watermark", () => {
     });
 
     try {
-      await page.goto("/system/job/job_triggers", { waitUntil: "domcontentloaded" });
+      await page.goto("/system/chancellor/job_triggers", { waitUntil: "domcontentloaded" });
       await expect(page.locator("table")).toBeVisible();
       await enableColumn(page, "payload_map");
 
@@ -233,11 +233,11 @@ test.describe("service unreachable watermark", () => {
     });
 
     try {
-      await page.route("**/svc/job/api/v1/entities/job_trigger/*/audit**", (route) =>
+      await page.route("**/svc/chancellor/api/v1/entities/job_trigger/*/audit**", (route) =>
         route.fulfill(SERVICE_OFFLINE_502),
       );
 
-      await page.goto("/system/job/job_schedules", { waitUntil: "domcontentloaded" });
+      await page.goto("/system/chancellor/job_schedules", { waitUntil: "domcontentloaded" });
       await expect(page.locator("table")).toBeVisible();
       await enableColumn(page, "trigger_uuid");
 

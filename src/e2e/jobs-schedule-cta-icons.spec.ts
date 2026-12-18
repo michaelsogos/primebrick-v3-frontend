@@ -4,7 +4,7 @@ import { loginAsTestAdmin } from "./helpers/admin-login";
 import { extJsonParse } from '@primebrick/core/ext-json';
 import { WAIT_BUDGET_MS } from "./helpers/wait-budget";
 /**
- * /system/job/job_schedules — `:filled` icon qualifier on lifecycle CTAs.
+ * /system/chancellor/job_schedules — `:filled` icon qualifier on lifecycle CTAs.
  *
  * The entity_op `cta.icon` carries DynamicIcon's `:filled` name
  * qualifier (`icon:"pause:filled"`/`"play:filled"` on the pause/resume
@@ -34,14 +34,14 @@ test.describe("job_schedule lifecycle CTAs — :filled icons", () => {
   test("meta carries qualified names; bulk toolbar renders filled svgs", async ({
     page,
   }) => {
-    await page.goto("/system/job/job_schedules", {
+    await page.goto("/system/chancellor/job_schedules", {
       waitUntil: "domcontentloaded",
     });
     await expect(page.locator("table")).toBeVisible({ timeout: WAIT_BUDGET_MS });
 
     // Wire contract — synthesized row/bulk custom actions in served meta.
     const meta = await page.request
-      .get("/svc/job/api/v1/entities/job_schedule/meta")
+      .get("/svc/chancellor/api/v1/entities/job_schedule/meta")
       .then((r) => r.text())
       .then((t) => {
         const body = extJsonParse<{ table?: { row_custom_actions?: unknown; bulk_custom_actions?: unknown } }>(t);
@@ -94,7 +94,7 @@ test.describe("job_schedule lifecycle CTAs — :filled icons", () => {
   });
 
   test("row kebab renders lifecycle ops with :filled svgs", async ({ page }) => {
-    await page.goto("/system/job/job_schedules", {
+    await page.goto("/system/chancellor/job_schedules", {
       waitUntil: "domcontentloaded",
     });
     await expect(page.locator("table")).toBeVisible({ timeout: WAIT_BUDGET_MS });

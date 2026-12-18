@@ -14,7 +14,7 @@ test.beforeEach(async ({ page }) => {
 
 test("sidebar application trigger ellipsizes left and preserves the trailing group", async ({ page }) => {
   await page.setViewportSize({ width: 1024, height: 550 });
-  await page.goto("/system/job/job_schedules", { waitUntil: "domcontentloaded" });
+  await page.goto("/system/chancellor/job_schedules", { waitUntil: "domcontentloaded" });
   await page.evaluate(() => document.fonts.ready);
 
   const trigger = page.getByTestId("app-launcher-trigger");
@@ -42,7 +42,7 @@ test("sidebar application trigger ellipsizes left and preserves the trailing gro
     return {
       clientWidth: htmlEl.clientWidth,
       fullWidth: measure(htmlEl.textContent ?? ""),
-      groupWidth: measure("Gestione Processi"),
+      groupWidth: measure("Chancellor"),
       direction: style.direction,
       textAlign: style.textAlign,
     };

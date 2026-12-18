@@ -56,9 +56,9 @@ const USER_ACTOR_EMAIL = `${USER_ACTOR_NAME}@e2e.local`;
 const USER_ROLE = "e2e_user";
 const USER_ROLE_PERMISSIONS = [
   // Access axis: every leaf of the job module — wildcard grant (bare
-  // namespaces like `access.system.job` are ILLEGAL under the access
+  // namespaces like `access.system.chancellor` are ILLEGAL under the access
   // grammar: only exact leaf keys or `.*` wildcards may be granted).
-  "access.system.job.*",
+  "access.system.chancellor.*",
   // Entity RBAC: customer reads so CRM entity APIs work for this actor —
   // WITHOUT `access.crm.*` the crm module stays navigation-inaccessible:
   // the two axes are deliberately separate.

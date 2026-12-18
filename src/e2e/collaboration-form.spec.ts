@@ -39,8 +39,8 @@ import { extJsonParse } from '@primebrick/core/ext-json';
 import { WAIT_BUDGET_MS } from "./helpers/wait-budget";
 const TS = Date.now();
 const RULE_NAME = `e2e-collab-${TS}`;
-const JOB_BASE = "/svc/job/api/v1/entities";
-const DETAIL_PATH = (uuid: string) => `/system/job/job_triggers/${uuid}`;
+const JOB_BASE = "/svc/chancellor/api/v1/entities";
+const DETAIL_PATH = (uuid: string) => `/system/chancellor/job_triggers/${uuid}`;
 
 // Serial: the fixture row is created in beforeAll and every test relies on
 // it; the two-context choreography inside each test is itself sequential.
@@ -261,7 +261,7 @@ test.describe("collaborative update surface (job_trigger detail)", () => {
     page,
   }) => {
     await loginAsTestAdmin(page);
-    await page.goto("/system/job/job_triggers/create", { waitUntil: "domcontentloaded" });
+    await page.goto("/system/chancellor/job_triggers/create", { waitUntil: "domcontentloaded" });
     await expect(page.getByTestId("entity-form-surface")).toBeVisible({ timeout: WAIT_BUDGET_MS });
     // The presence zone renders in the header but stays EMPTY on create —
     // no record uuid, no channel, no avatars, no chip.

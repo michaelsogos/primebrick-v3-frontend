@@ -9,7 +9,7 @@ import { extJsonParse } from "@primebrick/core";
  * the gateway: pagination shape, ordering groups, server-side search.
  */
 
-const JOB = "/svc/job/api/v1/entities/job_trigger/audit-actors";
+const JOB = "/svc/chancellor/api/v1/entities/job_trigger/audit-actors";
 
 interface CensusEnvelope {
   items: { value: string; label: string; group: number }[];

@@ -24,7 +24,7 @@ test.describe("boot budget — doctrine measurement", () => {
   test("BB-1 — list boots to table inside the expectation budget", async ({ page }) => {
     await loginAsTestAdmin(page);
     const t0 = Date.now();
-    await page.goto("/system/job/job_triggers", { waitUntil: "domcontentloaded" });
+    await page.goto("/system/chancellor/job_triggers", { waitUntil: "domcontentloaded" });
     await expect(page.locator("table")).toBeVisible({ timeout: WAIT_BUDGET_MS });
     const delta = Date.now() - t0;
     console.log(`[boot-budget] BB-1 list→table: ${delta}ms (budget ${WAIT_BUDGET_MS}ms)`);
@@ -33,7 +33,7 @@ test.describe("boot budget — doctrine measurement", () => {
 
   test("BB-2 — create archetype popup boots the form surface inside the budget", async ({ page, context }) => {
     await loginAsTestAdmin(page);
-    await page.goto("/system/job/job_triggers", { waitUntil: "domcontentloaded" });
+    await page.goto("/system/chancellor/job_triggers", { waitUntil: "domcontentloaded" });
     await expect(page.locator("table")).toBeVisible({ timeout: WAIT_BUDGET_MS });
     const t0 = Date.now();
     const [popup] = await Promise.all([

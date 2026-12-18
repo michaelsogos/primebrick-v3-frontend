@@ -389,8 +389,8 @@ async function searchTpl(page: Page, code: string) {
 // `herald.send.email` is used; with no schedule/event the trigger never
 // arms, so no email can ever leave. ----
 
-const TRIGGERS_URL = "/system/job/job_triggers";
-const TRIGGERS_API = "/svc/job/api/v1/entities/job_trigger";
+const TRIGGERS_URL = "/system/chancellor/job_triggers";
+const TRIGGERS_API = "/svc/chancellor/api/v1/entities/job_trigger";
 
 function watchTrigger(page: Page) {
   const counts = { del: 0, bulkDelete: 0, restore: 0 };

@@ -329,8 +329,8 @@ test("post-open root selection uses the default path inside three fully visible 
 });
 
 test("System composes owner folders and exactly one Impostazioni Globali branch", async ({ page }) => {
-  await page.goto("/system/job/settings/sequences", { waitUntil: "domcontentloaded" });
-  await waitHydrated(page, "/system/job/settings/sequences");
+  await page.goto("/system/chancellor/settings/sequences", { waitUntil: "domcontentloaded" });
+  await waitHydrated(page, "/system/chancellor/settings/sequences");
   await openLauncher(page);
   await launcherRows(page, 0).filter({ hasText: "Sistema" }).first().click();
   const owners = launcherRows(page, 1);
@@ -338,7 +338,7 @@ test("System composes owner folders and exactly one Impostazioni Globali branch"
   const labels = await rowTexts(owners);
   expect(labels.filter((x) => x.includes("Impostazioni Globali")).length, "exactly one platform settings branch").toBe(1);
   expect(labels.filter((x) => x === "Impostazioni" || x === "Settings").length, "no indistinguishable repeated settings owner rows").toBe(0);
-  expect(labels.join("\n")).toContain("Gestione Processi");
+  expect(labels.join("\n")).toContain("Chancellor");
 
   await owners.filter({ hasText: "Gestione Comunicazioni" }).first().click();
   const communicationLabels = await rowTexts(launcherRows(page, 2));
@@ -346,7 +346,7 @@ test("System composes owner folders and exactly one Impostazioni Globali branch"
     expect(communicationLabels.join("\n"), "stale raw i18n keys never reach end users").not.toContain(rawKey);
   }
 
-  await owners.filter({ hasText: "Gestione Processi" }).first().click();
+  await owners.filter({ hasText: "Chancellor" }).first().click();
   const jobRows = launcherRows(page, 2);
   await expect(jobRows.filter({ hasText: "Impostazioni" }).first()).toBeVisible({ timeout: WAIT_BUDGET_MS });
   await jobRows.filter({ hasText: "Impostazioni" }).first().click();

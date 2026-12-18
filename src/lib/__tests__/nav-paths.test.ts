@@ -53,17 +53,17 @@ describe('nav-paths — shared recursive path algebra wiring', () => {
 
   it('projects shell forests with the owner-label resolver seam', () => {
     const job = {
-      id: 'job',
+      id: 'chancellor',
       part_of: 'system',
       name: 'Job Manager',
       label_key: 'job.module.label',
       enabled: true,
-      nav: [leaf('jobs', '/system/job/jobs')],
+      nav: [leaf('jobs', '/system/chancellor/jobs')],
     } as ModuleInfo;
     const projections = projectShellNav([job], (key) => (key === 'job.module.label' ? 'Gestione Processi' : key));
     const owner = projections[0]?.tree[0];
-    expect(owner && isNavGroup(owner) && owner.id).toBe('job');
-    expect(projections[0]?.owner_folders.job?.id).toBe('job');
+    expect(owner && isNavGroup(owner) && owner.id).toBe('chancellor');
+    expect(projections[0]?.owner_folders.chancellor?.id).toBe('chancellor');
   });
 
   it('resolves a pathname inside the selected root projection only', () => {

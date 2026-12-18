@@ -66,7 +66,7 @@ export function hasRequiredPermission(requiredPermission?: string | string[]): b
  *
  * Same grammar, same semantics:
  * - deny-first, hierarchical — a bare grant covers its subtree
- *   (`access.system.job` ⇒ `access.system.job.rules`), `*` at any level;
+ *   (`access.system.chancellor` ⇒ `access.system.chancellor.rules`), `*` at any level;
  * - `is_admin` implies ONLY `access.system` — business roots (crm, shop…)
  *   require explicit grants even for admins.
  *

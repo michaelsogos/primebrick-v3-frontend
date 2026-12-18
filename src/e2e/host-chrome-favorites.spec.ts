@@ -32,12 +32,12 @@ const FAV_EMPTY = "[data-testid='app-launcher-favorites-empty']";
 /** The triggers list route — a real nav leaf (`default: true` in the job
  *  module declaration). Create routes are NOT nav leaves, so a favorited
  *  create page is an orphan the launcher intentionally never lists. */
-const FAV_ROUTE = "/system/job/job_triggers";
+const FAV_ROUTE = "/system/chancellor/job_triggers";
 
 /** A neutral page the suite navigates to before proving launcher-driven
  *  navigation — asserting URL changes from a page that is already the
  *  target is vacuous evidence. */
-const AWAY_ROUTE = "/system/job/job_runs";
+const AWAY_ROUTE = "/system/chancellor/job_runs";
 
 /** Ensure the star on the current page is NOT favorite (idempotent cleanup). */
 async function ensureUnfavorited(page: import("@playwright/test").Page): Promise<void> {
@@ -55,7 +55,7 @@ test.describe("host chrome (PageHeader)", () => {
   });
 
   test("list page: breadcrumb, star, h1 — single header, own <title>", async ({ page }) => {
-    await page.goto("/system/job/job_triggers", { waitUntil: "domcontentloaded" });
+    await page.goto("/system/chancellor/job_triggers", { waitUntil: "domcontentloaded" });
 
     await expect(page.locator(HEADER)).toHaveCount(1);
     // The title needs the route census (module fetch) — allow the same

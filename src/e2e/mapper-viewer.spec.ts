@@ -66,7 +66,7 @@ test.describe("mapper viewer", () => {
     });
 
     try {
-      await page.goto("/system/job/job_triggers", { waitUntil: "domcontentloaded" });
+      await page.goto("/system/chancellor/job_triggers", { waitUntil: "domcontentloaded" });
       await expect(page.locator("table")).toBeVisible();
       await expect(page.locator('a[href^="/system/"]').first()).toBeVisible();
 
@@ -98,7 +98,7 @@ test.describe("mapper viewer", () => {
 
       // Trailing CTA → the record's detail route, _blank.
       const ext = row.getByTestId("mapper-cell-payload_map-ext");
-      await expect(ext).toHaveAttribute("href", `/system/job/job_triggers/${uuid}`);
+      await expect(ext).toHaveAttribute("href", `/system/chancellor/job_triggers/${uuid}`);
 
       await cell.click();
 
@@ -268,7 +268,7 @@ test.describe("mapper viewer", () => {
       const systemFriendly = await post({
         name: `e2e-lane-system-revive-${stamp}`,
         schedule_spec: "@every 1d",
-        target_subject: "job.sequence_revive",
+        target_subject: "chancellor.sequence_revive",
         run_as: "system",
         payload_map: null,
       });

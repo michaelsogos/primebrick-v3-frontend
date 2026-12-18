@@ -1,7 +1,7 @@
 /**
  * job-rule-form-lifecycle — the EntityFormPage archetype end-to-end.
  *
- * /system/job/job_triggers/create is declared kind:"create" + entity + page_props.form
+ * /system/chancellor/job_triggers/create is declared kind:"create" + entity + page_props.form
  * (NO component_url): the resolver picks the archetype, the host renders the
  * form from served meta.columns + placement.
  *
@@ -23,7 +23,7 @@ import { loginAsTestAdmin } from "./helpers/admin-login";
 import { extJsonParse } from '@primebrick/core/ext-json';
 const TS = Date.now();
 const RULE_NAME = `e2e-rule-${TS}`;
-const JOB_BASE = "/svc/job/api/v1/entities";
+const JOB_BASE = "/svc/chancellor/api/v1/entities";
 
 // Serial: the delete test consumes `createdUuid` produced by the create
 // test — module state only survives within a single worker.
@@ -50,7 +50,7 @@ test.describe("job_trigger entity-form archetype lifecycle", () => {
     await loginAsTestAdmin(page);
 
     // 1. The create CTA opens the archetype in a NEW TAB (popup contract).
-    await page.goto("/system/job/job_triggers", { waitUntil: "domcontentloaded" });
+    await page.goto("/system/chancellor/job_triggers", { waitUntil: "domcontentloaded" });
     await expect(page.locator("table")).toBeVisible();
     const [popup] = await Promise.all([
       context.waitForEvent("page", { timeout: 15000 }),
@@ -178,7 +178,7 @@ test.describe("schedule_spec assist — choicebox mode cards", () => {
     context,
   }) => {
     await loginAsTestAdmin(page);
-    await page.goto("/system/job/job_triggers", { waitUntil: "domcontentloaded" });
+    await page.goto("/system/chancellor/job_triggers", { waitUntil: "domcontentloaded" });
     await expect(page.locator("table")).toBeVisible();
     const [popup] = await Promise.all([
       context.waitForEvent("page", { timeout: 15000 }),
@@ -328,7 +328,7 @@ test.describe("schedule_spec assist — choicebox mode cards", () => {
     context,
   }) => {
     await loginAsTestAdmin(page);
-    await page.goto("/system/job/job_triggers", { waitUntil: "domcontentloaded" });
+    await page.goto("/system/chancellor/job_triggers", { waitUntil: "domcontentloaded" });
     await expect(page.locator("table")).toBeVisible();
     const [popup] = await Promise.all([
       context.waitForEvent("page", { timeout: 15000 }),

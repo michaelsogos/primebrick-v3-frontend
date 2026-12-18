@@ -168,21 +168,21 @@
                   <!-- `job.*` dict keys — the job_schedule field labels are
                        module-owned (single source); the panel only ever
                        opens from a job_schedule row so the dict is loaded. -->
-                  <span class="text-muted-foreground">{$t('job.entities.job_schedule.fields.trigger')}</span>
+                  <span class="text-muted-foreground">{$t('chancellor.entities.job_schedule.fields.trigger')}</span>
                   <span class="truncate font-mono text-xs" data-testid="service-record-arming-job">{toDisplayString(arming.trigger)}</span>
                 </div>
               {/if}
               {#if typeof arming.schedule_spec === 'string' && arming.schedule_spec !== ''}
                 <div class="flex items-center justify-between gap-3 text-sm">
-                  <span class="text-muted-foreground">{$t('job.entities.job_schedule.fields.schedule_spec')}</span>
+                  <span class="text-muted-foreground">{$t('chancellor.entities.job_schedule.fields.schedule_spec')}</span>
                   <ScheduleSpecCell value={arming.schedule_spec} />
                 </div>
               {/if}
               {#if arming.run_as !== undefined && arming.run_as !== null}
                 <div class="flex items-center justify-between gap-3 text-sm">
-                  <span class="text-muted-foreground">{$t('job.entities.job_schedule.fields.run_as')}</span>
+                  <span class="text-muted-foreground">{$t('chancellor.entities.job_schedule.fields.run_as')}</span>
                   <Badge variant="secondary" data-testid="service-record-arming-run-as">
-                    {$t(`job.entities.job_schedule.status.${toDisplayString(arming.run_as)}`)}
+                    {$t(`chancellor.entities.job_schedule.status.${toDisplayString(arming.run_as)}`)}
                   </Badge>
                 </div>
               {/if}

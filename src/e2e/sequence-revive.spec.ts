@@ -13,7 +13,7 @@
  * one-shot trigger armed on `crm.sequence_revive` rides the full JH
  * pipeline — arm → JetStream schedule → due → forwarder (service-secret
  * headers, the Layer-2 the callable enforces) → the SAME callable the
- * system job fires — so a `succeeded` row lands in `job.job_runs` as
+ * system job fires — so a `succeeded` row lands in `chancellor.job_runs` as
  * first-class governance evidence, not a test-side shortcut.
  * `expire_at`/`switch_at` are derived anchors (never write keys), so the
  * due state is staged by SQL backdate on the fixture rows the spec owns.
@@ -206,7 +206,7 @@ test.describe("sequence-revive — generation lifecycle", () => {
     expect(gen2.name).toBe(`${NAME}#2026-01-16`);
     createdSeqs.push(String(gen2.uuid));
     // Governance evidence — the forwarder's dispatch lands a `succeeded`
-    // run in job.job_runs (the JH lane, not a test-side shortcut).
+    // run in chancellor.job_runs (the JH lane, not a test-side shortcut).
     const runs1 = await waitForRuns(fire1.schedule_subject, 1, (r) => r.some((x) => x.status === "succeeded"), 30_000);
     expect(runs1.some((x) => x.status === "succeeded")).toBeTruthy();
 

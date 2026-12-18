@@ -97,7 +97,7 @@ test("first-load enum cascade navigation never surfaces ResizeObserver unhandled
   await page.setViewportSize({ width: 1920, height: 950 });
   // The goto IS the first-load state — nothing may interact with the page
   // between hydration and the launcher opening, or the reproduction defuses.
-  await page.goto("/system/job/settings/sequences", { waitUntil: "domcontentloaded" });
+  await page.goto("/system/chancellor/settings/sequences", { waitUntil: "domcontentloaded" });
   // Generic visible-link gate: the active leaf may sit inside a collapsed
   // sub-nav (hidden in DOM), so the documented `a[href^="/system/"]` gate
   // must be visibility-filtered — any rendered sidebar link proves hydration.

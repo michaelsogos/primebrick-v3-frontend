@@ -16,12 +16,12 @@ import { WAIT_BUDGET_MS } from "./helpers/wait-budget";
  *   4. the popover search hits the SERVER (the request carries `search=`),
  *      never a client-side lie over a partial page.
  *
- * Surface: /system/job/job_triggers — the created_by filter combo fed by
+ * Surface: /system/chancellor/job_triggers — the created_by filter combo fed by
  * `audit-actors`. The dev DB accumulates dead E2E actors by design, so
  * the census exceeds one page (100) — pagination is genuinely exercised.
  */
 
-const TRIGGERS = "/system/job/job_triggers";
+const TRIGGERS = "/system/chancellor/job_triggers";
 
 async function openFiltersSheet(page: Page) {
   await page.getByRole("button", { name: "Filters", exact: true }).first().click();

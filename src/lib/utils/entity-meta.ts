@@ -9,7 +9,7 @@ import { interpolateTemplate } from "$lib/template-interpolate";
 
 /**
  * The namespace OWNING an entity's label keys — the module's own i18n
- * namespace (`job` → `job.entities.<tk>.*`) for service-owned entities,
+ * namespace (`chancellor` → `chancellor.entities.<tk>.*`) for service-owned entities,
  * `system` for BE/core-owned entities (the documented contract default
  * when `entities_ns` is absent). This is READ-side only — the write
  * boundary (`<schema>.translations` holds `<schema-ns>.*` keys) guarantees

@@ -50,18 +50,18 @@ describe('projectRootForests — virtual root tree projection (parent plan B5)',
 
   it('system-participating modules wrap in a virtual owner folder carrying the module id', () => {
     const job = mod({
-      id: 'job',
+      id: 'chancellor',
       part_of: 'system',
       label_key: 'job.module.label',
-      nav: [leaf('jobs', '/system/job/jobs')],
+      nav: [leaf('jobs', '/system/chancellor/jobs')],
     });
     const out = projectRootForests([job], labelOf);
     const proj = out.find((p) => p.root === 'system');
     expect(proj).toBeDefined();
-    const folder = proj!.tree.find((n) => isNavGroup(n) && n.id === 'job');
+    const folder = proj!.tree.find((n) => isNavGroup(n) && n.id === 'chancellor');
     expect(folder, 'owner folder projected at level 2').toBeDefined();
-    expect(isNavGroup(folder!) && folder!.children.some((n) => !isNavGroup(n) && n.href === '/system/job/jobs')).toBe(true);
-    expect(proj!.owner_folders['job']?.id, 'owner folder resolvable to its module').toBe('job');
+    expect(isNavGroup(folder!) && folder!.children.some((n) => !isNavGroup(n) && n.href === '/system/chancellor/jobs')).toBe(true);
+    expect(proj!.owner_folders['chancellor']?.id, 'owner folder resolvable to its module').toBe('chancellor');
   });
 
   it('the reserved settings module projects as exactly one global_settings folder', () => {
@@ -82,12 +82,12 @@ describe('projectRootForests — virtual root tree projection (parent plan B5)',
   });
 
   it('owner folders and global_settings coexist under the shared System root', () => {
-    const job = mod({ id: 'job', part_of: 'system', label_key: 'app.nav.test.job', nav: [leaf('jobs', '/system/job/jobs')] });
+    const job = mod({ id: 'chancellor', part_of: 'system', label_key: 'app.nav.test.job', nav: [leaf('jobs', '/system/chancellor/jobs')] });
     const settings = mod({ id: 'settings', part_of: 'system', is_reserved: true, nav: [leaf('users', '/system/settings/users')] });
     const out = projectRootForests([job, settings], labelOf);
     const proj = out.find((p) => p.root === 'system');
     const ids = proj!.tree.filter(isNavGroup).map((n) => n.id);
-    expect(ids).toContain('job');
+    expect(ids).toContain('chancellor');
     expect(ids).toContain(SYSTEM_SETTINGS_GROUP_ID);
   });
 
@@ -148,12 +148,12 @@ describe('compareNavRootEntries — centralized root ordering (parent plan A10)'
 
 describe('global_settings clamp — owner folders alpha, Impostazioni Globali last', () => {
   it('global_settings clamps last inside the System root even when alpha would place it first', () => {
-    const job = mod({ id: 'job', part_of: 'system', label_key: 'app.nav.test.job', nav: [leaf('jobs', '/system/job/jobs')] });
+    const job = mod({ id: 'chancellor', part_of: 'system', label_key: 'app.nav.test.job', nav: [leaf('jobs', '/system/chancellor/jobs')] });
     const settings = mod({ id: 'settings', part_of: 'system', is_reserved: true, nav: [leaf('users', '/system/settings/users')] });
     const proj = projectRootForests([settings, job], labelOf).find((p) => p.root === 'system')!;
     const ids = proj.tree.filter(isNavGroup).map((n) => n.id);
     expect(ids[ids.length - 1], 'Impostazioni Globali is the last System folder').toBe(SYSTEM_SETTINGS_GROUP_ID);
-    expect(ids[0]).toBe('job');
+    expect(ids[0]).toBe('chancellor');
   });
 });
 
@@ -178,7 +178,7 @@ describe('projectHomeLeaf — the `/` landing algebra (user-ratified 2026-12-12)
 
   it('a system-only install lands on the system default leaf', () => {
     const settings = mod({ id: 'settings', part_of: 'system', is_reserved: true, nav: [leafD('users', '/system/settings/users', { default: true })] });
-    const job = mod({ id: 'job', part_of: 'system', nav: [leafD('jobs', '/system/job/jobs')] });
+    const job = mod({ id: 'chancellor', part_of: 'system', nav: [leafD('jobs', '/system/chancellor/jobs')] });
     expect(projectHomeLeaf(projectRootForests([job, settings], labelOf))).toBe('/system/settings/users');
   });
 

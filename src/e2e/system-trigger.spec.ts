@@ -20,7 +20,7 @@ import { loginAsTestAdmin } from "./helpers/admin-login";
 import { getPool } from "./helpers/db";
 
 import { extJsonStringify, extJsonParse } from '@primebrick/core/ext-json';
-const JOB_API = "/svc/job/api/v1";
+const JOB_API = "/svc/chancellor/api/v1";
 const SYS_KEY = "ai.partition_maintenance";
 
 test.describe("system trigger — ai.partition_maintenance", () => {
@@ -34,7 +34,7 @@ test.describe("system trigger — ai.partition_maintenance", () => {
     const t = await pool.query(
       `SELECT uuid, name, system_key, target_subject, run_as, event_subject, schedule_spec,
               (system_key IS NOT NULL) AS is_system
-       FROM job.job_triggers WHERE system_key = $1 AND deleted_at IS NULL`,
+       FROM chancellor.job_triggers WHERE system_key = $1 AND deleted_at IS NULL`,
       [SYS_KEY],
     );
     expect(t.rows).toHaveLength(1);
@@ -49,7 +49,7 @@ test.describe("system trigger — ai.partition_maintenance", () => {
 
     // ── S1: the mirror is trigger-owned (no kind, no orphans)
     const s = await pool.query(
-      `SELECT schedule_subject, status, trigger_uuid FROM job.job_schedules WHERE trigger_uuid = $1`,
+      `SELECT schedule_subject, status, trigger_uuid FROM chancellor.job_schedules WHERE trigger_uuid = $1`,
       [trig.uuid],
     );
     expect(s.rows.length).toBeGreaterThanOrEqual(1);
@@ -57,7 +57,7 @@ test.describe("system trigger — ai.partition_maintenance", () => {
       | { schedule_subject: string }
       | undefined;
     expect(armed).toBeDefined();
-    expect(armed!.schedule_subject).toBe(`jobs.schedule.job.${trig.uuid}`);
+    expect(armed!.schedule_subject).toBe(`jobs.schedule.chancellor.${trig.uuid}`);
 
     // ── S2: the served row projects is_system + system_key
     const get = await page.request.get(`${JOB_API}/entities/job_trigger/${trig.uuid}`);

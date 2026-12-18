@@ -3,7 +3,7 @@ import { loginAsTestAdmin } from "./helpers/admin-login";
 
 import { extJsonStringify } from '@primebrick/core/ext-json';
 import { WAIT_BUDGET_MS } from "./helpers/wait-budget";
-const TRIGGERS = "/system/job/job_triggers";
+const TRIGGERS = "/system/chancellor/job_triggers";
 
 test("probe — panel zones: toolbar border + footer anatomy", async ({ page }) => {
   await loginAsTestAdmin(page);

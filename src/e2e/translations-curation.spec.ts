@@ -7,7 +7,7 @@ import { loginAsTestAdmin } from "./helpers/admin-login";
  * correction must survive a fresh bootstrap (patch-provenance) AND reach
  * the running system (cache invalidation).
  *
- * First entry: job.entities.job_schedule.plural curated to the bare noun
+ * First entry: chancellor.entities.job_schedule.plural curated to the bare noun
  * in every language — the "Job" disambiguator is noise for the entity
  * that IS the scheduling construct (user-curated editorial principle,
  * applied per language with linguistic judgment, never mechanically).
@@ -31,7 +31,7 @@ test.describe("translations curation — job_schedule plural bare noun", () => {
       const res = await page.request.get(`/api/v1/system/translations/job/${lang}`);
       expect(res.status()).toBe(200);
       const dict = extJsonParse<Record<string, string>>(await res.text());
-      expect(dict["job.entities.job_schedule.plural"], `plural drifted in ${lang}`).toBe(expected);
+      expect(dict["chancellor.entities.job_schedule.plural"], `plural drifted in ${lang}`).toBe(expected);
     });
   }
 });

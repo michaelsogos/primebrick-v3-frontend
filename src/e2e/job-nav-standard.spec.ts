@@ -13,11 +13,11 @@ test.describe.configure({ mode: "serial" });
  * TRIGGER_FORM survives intact. */
 
 const CANON = {
-  triggers: "/system/job/job_triggers",
-  schedules: "/system/job/job_schedules",
-  runs: "/system/job/job_runs",
+  triggers: "/system/chancellor/job_triggers",
+  schedules: "/system/chancellor/job_schedules",
+  runs: "/system/chancellor/job_runs",
 } as const;
-const OLD = ["/system/job/triggers", "/system/job/job-schedules", "/system/job/runs"];
+const OLD = ["/system/chancellor/triggers", "/system/chancellor/job-schedules", "/system/chancellor/runs"];
 
 async function fetchModules(page: import("@playwright/test").Page) {
   const raw = (await page.evaluate(async () => {
@@ -39,19 +39,19 @@ test.beforeEach(async ({ page }) => {
 });
 
 test("payload: exactly one canonical leaf set — authored labels/icons survive, zero duplicates, zero old paths", async ({ page }) => {
-  await page.goto("/system/job", { waitUntil: "domcontentloaded" });
+  await page.goto("/system/chancellor", { waitUntil: "domcontentloaded" });
   await expect(page.locator('[data-sidebar="sidebar"] a[href^="/system/"]').first()).toBeVisible({ timeout: WAIT_BUDGET_MS });
   const payload = await fetchModules(page);
-  const job = (payload.modules ?? []).find((m) => m.id === "job");
+  const job = (payload.modules ?? []).find((m) => m.id === "chancellor");
   expect(job, "job module in payload").toBeTruthy();
   const nav = job?.nav ?? [];
   const routes = job?.routes ?? [];
 
   // The canonical trio — each exactly once, carrying the authored cosmetics.
   const expected: Array<[string, string, string]> = [
-    [CANON.triggers, "job.jobs.nav_triggers", "list-checks"],
-    [CANON.schedules, "job.jobs.nav", "list-clock"],
-    [CANON.runs, "job.jobs.nav_runs", "play"],
+    [CANON.triggers, "chancellor.jobs.nav_triggers", "list-checks"],
+    [CANON.schedules, "chancellor.jobs.nav", "list-clock"],
+    [CANON.runs, "chancellor.jobs.nav_runs", "play"],
   ];
   for (const [href, labelKey, icon] of expected) {
     const leaves = nav.filter((l) => l.href === href);
@@ -96,9 +96,9 @@ test("browser: sidebar shows exactly the translated trio — zero raw keys, zero
   await expect(page.locator("table").first()).toBeVisible({ timeout: WAIT_BUDGET_MS });
 
   const expected: Array<[string, string]> = [
-    ["/system/job/job_triggers", "Attivatori"],
-    ["/system/job/job_runs", "Esecuzioni"],
-    ["/system/job/job_schedules", "Pianificazioni"],
+    ["/system/chancellor/job_triggers", "Attivatori"],
+    ["/system/chancellor/job_runs", "Esecuzioni"],
+    ["/system/chancellor/job_schedules", "Pianificazioni"],
   ];
   for (const [href, label] of expected) {
     const link = page.locator(`a[href="${href}"]`);
@@ -107,10 +107,10 @@ test("browser: sidebar shows exactly the translated trio — zero raw keys, zero
     expect(((await link.first().textContent()) ?? "").trim(), `${href} renders the translated label`).toContain(label);
   }
   const orderedHrefs: string[] = [];
-  for (const href of ["/system/job/job_triggers", "/system/job/job_schedules", "/system/job/job_runs"]) {
+  for (const href of ["/system/chancellor/job_triggers", "/system/chancellor/job_schedules", "/system/chancellor/job_runs"]) {
     orderedHrefs.push(href);
   }
-  const domOrder = await page.locator("[data-sidebar='sidebar'] a[href^='/system/job/job_']").evaluateAll((els) =>
+  const domOrder = await page.locator("[data-sidebar='sidebar'] a[href^='/system/chancellor/job_']").evaluateAll((els) =>
     els.map((e) => e.getAttribute("href")).filter((h): h is string => !!h && !h.endsWith("/create")),
   );
   expect(domOrder.slice(0, 3), "sidebar DOM order is the workflow order — never alphabetical").toEqual(orderedHrefs);
@@ -118,7 +118,7 @@ test("browser: sidebar shows exactly the translated trio — zero raw keys, zero
   const sidebarLinks = page.locator("aside a, nav a");
   const allText: string[] = [];
   for (const a of await sidebarLinks.all()) allText.push(((await a.textContent()) ?? "").trim());
-  expect(allText.some((x) => x.includes("job.job_")), "zero raw canonical keys in any sidebar link").toBe(false);
+  expect(allText.some((x) => x.includes("chancellor.job_")), "zero raw canonical keys in any sidebar link").toBe(false);
 });
 
 test("browser: popover lists the trigger create before its list — translated, never raw", async ({ page }) => {
@@ -134,7 +134,7 @@ test("browser: popover lists the trigger create before its list — translated, 
   await appRows.filter({ hasText: "Sistema" }).first().click();
   const moduleRows = panel.locator('[data-launcher-col="1"] [data-launcher-row]');
   await expect(moduleRows.first()).toBeVisible({ timeout: WAIT_BUDGET_MS });
-  await moduleRows.filter({ hasText: "Gestione Processi" }).first().hover();
+  await moduleRows.filter({ hasText: "Chancellor" }).first().hover();
   const rows = panel.locator('[data-launcher-col="2"] [data-launcher-row]');
   await expect(rows.first()).toBeVisible({ timeout: WAIT_BUDGET_MS });
   await page.locator("#app-launcher-show-all-switch").click();
@@ -162,7 +162,7 @@ test("browser: create at the canonical path renders the entity form with the aut
 test("browser: legacy short paths are dead — ONE surface per entity, never two", async ({ page }) => {
   // The ratified end state: the old short URLs serve nothing. SvelteKit prefers
   // concrete filesystem routes over the catch-all, so the orphaned legacy route
-  // files under src/routes/(app)/system/job/ were live duplicates until deleted.
+  // files under src/routes/(app)/system/chancellor/ were live duplicates until deleted.
   // End-user proof: no entity table renders at any legacy address.
   for (const legacy of OLD) {
     await page.goto(legacy, { waitUntil: "domcontentloaded" });

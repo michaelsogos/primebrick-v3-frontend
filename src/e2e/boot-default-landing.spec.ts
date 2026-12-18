@@ -8,7 +8,7 @@
  *   BL-2 — shared-session restore: the boot on `/` resolves identically
  *          (this is the restore boot-hang regression — a fresh actor has
  *          no lastRoute, so pre-fix `/` stayed blank forever).
- *   BL-3 — unauthenticated deep link (e.g. /system/job/job_triggers) bounces
+ *   BL-3 — unauthenticated deep link (e.g. /system/chancellor/job_triggers) bounces
  *          to /login preserving the target, and after login the user lands
  *          BACK on the deep link — never on `/`.
  *   BL-4 — authenticated deep link is never hijacked to lastRoute: the URL
@@ -30,7 +30,7 @@ import { WAIT_BUDGET_MS } from "./helpers/wait-budget";
 
 test.use({ actionTimeout: 5000 });
 
-const DEEP_LINK = "/system/job/job_triggers";
+const DEEP_LINK = "/system/chancellor/job_triggers";
 const OTHER_PAGE = "/system/settings/users";
 
 /** The post-`/`-resolution invariant: real page, never the blank home. */

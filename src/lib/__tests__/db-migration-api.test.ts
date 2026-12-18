@@ -13,7 +13,7 @@ describe("dbMigrationBase", () => {
 
   it("maps microservice codes to the /svc/<code> proxy", () => {
     expect(dbMigrationBase("ai")).toBe("/svc/ai/api/v1/system/db-migration");
-    expect(dbMigrationBase("job")).toBe("/svc/job/api/v1/system/db-migration");
+    expect(dbMigrationBase("chancellor")).toBe("/svc/chancellor/api/v1/system/db-migration");
     expect(dbMigrationBase("emailsender")).toBe(
       "/svc/emailsender/api/v1/system/db-migration",
     );

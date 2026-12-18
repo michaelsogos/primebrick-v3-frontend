@@ -25,17 +25,17 @@ import { loadShellNav, shellNav } from '$lib/shell/modules-shell.svelte';
 
 const MODULES = [
   {
-    id: 'job',
+    id: 'chancellor',
     name: 'Job Handler',
     enabled: true,
     icon: 'schedule',
     part_of: 'system',
-    route_prefixes: ['/system/job'],
+    route_prefixes: ['/system/chancellor'],
     is_reserved: false,
     // Access-filtered nav — job-schedules is the declared DEFAULT leaf.
     nav: [
-      { id: 'job-schedules', label_key: 'job.nav.schedules', href: '/system/job/job_schedules', default: true },
-      { id: 'rules', label_key: 'job.nav.triggers', href: '/system/job/job_triggers' },
+      { id: 'job-schedules', label_key: 'job.nav.schedules', href: '/system/chancellor/job_schedules', default: true },
+      { id: 'rules', label_key: 'job.nav.triggers', href: '/system/chancellor/job_triggers' },
     ],
   },
   {
@@ -116,9 +116,9 @@ describe('resolveModuleFromRoute — longest-prefix ownership', () => {
 
   it('resolves a service-owned page to its own module under /system', () => {
     // /system/job is the job module's own prefix — it must resolve to
-    // 'job', never to settings even though both live under /system.
-    expect(shellNav.resolveModuleFromRoute('/system/job')).toBe('job');
-    expect(shellNav.resolveModuleFromRoute('/system/job/job_triggers')).toBe('job');
+    // 'chancellor', never to settings even though both live under /system.
+    expect(shellNav.resolveModuleFromRoute('/system/chancellor')).toBe('chancellor');
+    expect(shellNav.resolveModuleFromRoute('/system/chancellor/job_triggers')).toBe('chancellor');
   });
 
   it('resolves routes under a declared prefix to that prefix owner', () => {
@@ -138,7 +138,7 @@ describe('resolveModuleFromRoute — longest-prefix ownership', () => {
   });
 
   it('does not let a trailing-slash-less prefix over-match', () => {
-    // '/system/job-extra' matches neither job's '/system/job'
+    // '/system/job-extra' matches neither job's '/system/chancellor'
     // (segment-boundary rule) nor any other declared prefix → unowned.
     expect(shellNav.resolveModuleFromRoute('/system/job-extra')).toBeNull();
     // An undeclared /system subtree is unowned, not settings'.
@@ -172,7 +172,7 @@ describe('root levels — part_of grouping', () => {
   it('groups modules by root level — exactly one prefix per module', () => {
     // crm lives only under its own root now; nested leaves inside virtual
     // groups still count for root membership (leaf-only flattening).
-    expect(shellNav.modulesForRoot('system').map((m) => m.id)).toEqual(['job', 'settings']);
+    expect(shellNav.modulesForRoot('system').map((m) => m.id)).toEqual(['chancellor', 'settings']);
     expect(shellNav.modulesForRoot('crm').map((m) => m.id)).toEqual(['crm']);
   });
 
@@ -182,7 +182,7 @@ describe('root levels — part_of grouping', () => {
     // module); only the reserved `settings` module clamps last.
     expect(shellNav.modulesForRoot('system').at(-1)?.id).toBe('settings');
     // Non-settings order is the authored registry order — untouched.
-    expect(shellNav.modulesForRoot('system').slice(0, -1).map((m) => m.id)).toEqual(['job']);
+    expect(shellNav.modulesForRoot('system').slice(0, -1).map((m) => m.id)).toEqual(['chancellor']);
   });
 
   it('the reveal-switch disabled list keeps the same settings-last order', () => {
@@ -203,7 +203,7 @@ describe('root levels — part_of grouping', () => {
     // leaf nested inside a virtual group (the dict leaf under /crm).
     expect(shellNav.rootForRoute('/crm/settings/customer_types')).toBe('crm');
     expect(shellNav.rootForRoute('/crm/customers')).toBe('crm');
-    expect(shellNav.rootForRoute('/system/job')).toBe('system');
+    expect(shellNav.rootForRoute('/system/chancellor')).toBe('system');
     // Unknown first segment falls back to the selected module's root.
     expect(shellNav.rootForRoute('/unclaimed/deep')).toBe('system');
   });

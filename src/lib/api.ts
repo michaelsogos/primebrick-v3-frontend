@@ -854,7 +854,7 @@ export async function fetchModuleTranslations(moduleCode: string, language: stri
 
 /**
  * `GET /api/v1/system/translations/find` — the ONE governed cross-domain
- * translation read. `matches` are exact keys (`job.module.name`) or subtree
+ * translation read. `matches` are exact keys (`chancellor.module.name`) or subtree
  * prefixes (`job.settings.config.*`); the BE wires the filter — callers
  * never receive a full foreign dictionary. Omit `language` to get every
  * language's rows in one request (the caller layers its own fallback).

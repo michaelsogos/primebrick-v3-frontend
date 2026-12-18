@@ -30,7 +30,7 @@ test.describe.configure({ mode: "serial" });
 
 /** Open the job_trigger create archetype in its popup tab. */
 async function openCreateForm(page: Page, context: BrowserContext): Promise<Page> {
-  await page.goto("/system/job/job_triggers", { waitUntil: "domcontentloaded" });
+  await page.goto("/system/chancellor/job_triggers", { waitUntil: "domcontentloaded" });
   await expect(page.locator("table")).toBeVisible();
   const [popup] = await Promise.all([
     context.waitForEvent("page", { timeout: WAIT_BUDGET_MS }),

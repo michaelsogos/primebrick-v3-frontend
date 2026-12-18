@@ -317,7 +317,7 @@ test.describe("module ownership — observable contract", () => {
       // — the code stays the URL's second segment under every root.
       // Virtual siblings nest one level deeper: served as {parentCode}-{sibId}
       // with part_of inherited from the parent, their primary prefix is
-      // {parentPrimary}/{sibId} (e.g. job-settings → /system/job/settings).
+      // {parentPrimary}/{sibId} (e.g. job-settings → /system/chancellor/settings).
       const sibParent =
         m.translations_module != null && m.id === `${m.translations_module}-${m.name}`
           ? m.translations_module
