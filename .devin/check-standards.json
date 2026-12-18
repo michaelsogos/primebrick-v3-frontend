@@ -121,6 +121,8 @@
         "e2e/"
       ],
       "allowPaths": [
+        "e2e/agentic-assistant-brain-tools.spec.ts",
+        "e2e/agentic-assistant-brain.spec.ts",
         "e2e/ai-bubble-chrome.spec.ts",
         "e2e/ai-guide-action-cta.spec.ts",
         "e2e/ai-guide-loop-parity.spec.ts",
@@ -128,7 +130,9 @@
         "e2e/ai-json-schema-pending-actions.spec.ts",
         "e2e/ai-json-schema-quality.spec.ts",
         "e2e/ai-regex-quality.spec.ts",
+        "e2e/crm-customer-secured-search.spec.ts",
         "e2e/entity-events-choreography.spec.ts",
+        "e2e/helpers/brain-edge.ts",
         "e2e/job-chain-live.spec.ts",
         "e2e/job-trigger-form-lifecycle.spec.ts",
         "e2e/job-triggers-deletion-filter.spec.ts",
@@ -175,7 +179,7 @@
     "ai",
     "crm",
     "emailsender",
-    "job",
+    "chancellor",
     "webhook"
   ]
 }

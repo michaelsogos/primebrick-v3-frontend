@@ -151,7 +151,7 @@ test.describe("ai chat SSE transport — Batch D2", () => {
         method: "POST",
         credentials: "include",
         headers: { "Accept": "text/event-stream", "Content-Type": "application/json" },
-        body: JSON.stringify({ message: "dimmi qualcosa", history: [], tools: [] }),
+        body: extJsonStringify({ message: "dimmi qualcosa", history: [], tools: [] }),
       });
       if (!response.ok || !response.body) return { error: `status ${response.status}`, readsWithEvents: 0, events: 0 };
       const reader = response.body.getReader();
@@ -171,7 +171,7 @@ test.describe("ai chat SSE transport — Batch D2", () => {
       return { readsWithEvents, events };
     }, CHAT_ACTION);
 
-    expect(proof.error ?? "ok", `stream must open (got ${JSON.stringify(proof)})`).toBe("ok");
+    expect(proof.error ?? "ok", `stream must open (got ${extJsonStringify(proof)})`).toBe("ok");
     expect(proof.events, "the stream must carry text-delta events").toBeGreaterThan(3);
     expect(
       proof.readsWithEvents,

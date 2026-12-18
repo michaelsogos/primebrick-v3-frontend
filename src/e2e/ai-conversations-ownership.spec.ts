@@ -126,7 +126,7 @@ test.describe("ai conversations ownership — canonical entity surface (Batch D1
       await pool.query(
         `INSERT INTO ai.ai_messages (uuid, conversation_uuid, role, content, created_by, updated_by, created_at, updated_at, version)
          VALUES ($1, $2, $3, $4::jsonb, $5, $5, now(), now(), 1)`,
-        [m.uuid, m.conv, m.role, JSON.stringify({ text: m.text }), m.owner],
+        [m.uuid, m.conv, m.role, extJsonStringify({ text: m.text }), m.owner],
       );
     }
   });
