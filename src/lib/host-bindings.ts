@@ -13,10 +13,11 @@
  * The remote realm binds its own vendored copy via `bindRemoteCtx(ctx)` —
  * these bindings never cross the boundary.
  */
-import { bindI18n, bindNotify, bindServiceApi, bindSheet } from '@primebrick/ui/bridges';
+import { bindI18n, bindNotify, bindServiceApi, bindSheet, bindEntityOwnership } from '@primebrick/ui/bridges';
 import { wireCoreConsoleTransport } from '@primebrick/core';
 import { APP_VERSION } from '$lib/version';
-import { apiFetch } from '$lib/api';
+import { apiFetch, entityServiceOf, entityIsMultiService } from '$lib/api';
+import '$lib/entity-list/entity-op-mfa';
 import { t } from '$lib/i18n';
 import { uiLang } from '$lib/i18n/store.svelte';
 import { uiLocaleTag } from '@primebrick/ui/utils';
@@ -29,6 +30,7 @@ bindSheet(openSheet as (panelKey: string, props?: Record<string, unknown>, optio
 bindNotify(pushNotification);
 bindServiceApi('host', apiFetch);
 bindServiceApi('ai', (path, init) => apiFetch(`/svc/ai${path}`, init));
+bindEntityOwnership({ serviceOf: entityServiceOf, isMultiService: entityIsMultiService });
 
 // Service-identity wiring for the log floor — vite-only context (package.json
 // resolution is a vite capability), so the canonical [fe#version] tag lands

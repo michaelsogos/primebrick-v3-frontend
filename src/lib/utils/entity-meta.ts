@@ -5,7 +5,7 @@
  * Create User, and Create Org pages.
  */
 import type { EntityMeta } from "$lib/entity-list/types";
-import { interpolateTemplate } from "$lib/template-interpolate";
+import { interpolateTemplate } from "@primebrick/ui";
 
 /**
  * The namespace OWNING an entity's label keys — the module's own i18n

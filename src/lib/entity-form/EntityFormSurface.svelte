@@ -50,7 +50,7 @@
 	import { wireVersion } from './wire-version';
 	import { entityApiBase, serviceApiPrefix, apiFetch, type ModuleInfo } from '$lib/api';
 	import { serviceCodeOf } from '$lib/composables/use-service-availability.svelte';
-	import { findActionEndpoint, fillActionPath } from '$lib/entity-list/action-endpoints';
+	import { findActionEndpoint, fillActionPath } from '$lib/entity-list';
 	import { extJsonStringify, extJsonParse, apiFetchExt } from '$lib/api-ext';
 	import { getTabSessionId } from '$lib/collaboration/tab-session';
 	import { t } from '$lib/i18n';

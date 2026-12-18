@@ -64,7 +64,7 @@
   import { flushPendingTranslations } from '$lib/i18n/flush-pending-translations';
   import { useDictDraft } from './use-dict-draft.svelte';
   import { userProfileState } from '$lib/user-profile-store.svelte';
-  import { runEntityOp } from '$lib/entity-list/use-entity-op.svelte';
+  import { runEntityOp } from '$lib/entity-list';
   import DictRow from './DictRow.svelte';
   import { isSnakeKey } from '@primebrick/ui';
   import { suggestedKeyFor } from '$lib/i18n/dict-suggestion';

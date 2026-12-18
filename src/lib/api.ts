@@ -108,6 +108,18 @@ export function entityApiBase(entity: string, service?: string): string {
 }
 
 /**
+ * Census accessors for the `@primebrick/ui` entity-op ownership bridge —
+ * lazy closures over the module maps, so post-`registerEntityServices`
+ * state is always the one read. Bound once at boot in host-bindings.
+ */
+export function entityServiceOf(entity: string): string | undefined {
+  return _entityService.get(entity);
+}
+export function entityIsMultiService(entity: string): boolean {
+  return _multiService.has(entity);
+}
+
+/**
  * `/svc/<service>` proxy prefix for service-owned entities; `''` for
  * unmapped. Declared endpoints (`meta.actions[].endpoint.path`, e.g.
  * `/api/v1/actions/<op>`) are service-local — they must ride the same

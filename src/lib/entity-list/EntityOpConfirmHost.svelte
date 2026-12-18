@@ -22,7 +22,8 @@
   import { t } from '$lib/i18n';
   import { RestoreDialog, BulkDeleteDialog, BulkRestoreDialog } from '$lib/components/entity-list-table/dialogs';
   import MfaStepUpDialog from '$lib/components/auth/MfaStepUpDialog.svelte';
-  import { entityOpMfa, entityOpState, settleEntityOpConfirm, teardownEntityOpConfirm } from './use-entity-op.svelte';
+  import { entityOpState, settleEntityOpConfirm, teardownEntityOpConfirm } from '@primebrick/ui';
+  import { entityOpMfa } from './entity-op-mfa';
 
   let req = $derived(entityOpState.confirm);
 
