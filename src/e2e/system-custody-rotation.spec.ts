@@ -45,7 +45,7 @@
  * Harness doctrine: same shape as the M8 genesis spec — ephemeral role-granted
  * operator (kms.rotate + custody leaf + crm customer permissions — never the
  * isAdmin bypass), KMS owned by the spec (KMS_FIXTURE=1), codes read from the
- * dev mailbox exactly like a custodian. The storage service is stopped BEFORE
+ * dev mailbox exactly like a custodian. The avalon service is stopped BEFORE
  * the ceremony so the fork-C down-service truth is exercised for real, and
  * restarted mid-suite to prove boot self-heal. Rotation is non-destructive by
  * construction (piece 10): dev ends at generation+1 fully rewrapped — the
@@ -180,15 +180,15 @@ async function bootKms(): Promise<void> {
   expect(proxyReady, "KMS becomes reachable through the BE proxy").toBe(true);
 }
 
-/** Governed dev-stack lifecycle for the storage service — the fork-C
+/** Governed dev-stack lifecycle for the avalon service — the fork-C
  *  down-service actor. The dev-stack manager owns the process truth
  *  (pid files, tree-kill, restart) — never a raw kill by port guess. */
 function storageService(action: "stop" | "start"): void {
-  const res = spawnSync("node", [join(WORKSPACE_SCRIPTS, "dev-stack.mjs"), action, "storage"], {
+  const res = spawnSync("node", [join(WORKSPACE_SCRIPTS, "dev-stack.mjs"), action, "avalon"], {
     encoding: "utf8",
     timeout: 60_000,
   });
-  expect(res.status, `dev-stack ${action} storage succeeds: ${(res.stderr ?? "").slice(-200)}`).toBe(0);
+  expect(res.status, `dev-stack ${action} avalon succeeds: ${(res.stderr ?? "").slice(-200)}`).toBe(0);
 }
 
 /** Read the dev mailbox — fake-brevo captures (M8 spec identical shape). */
@@ -459,8 +459,8 @@ test.describe("system custody — the rotation ceremony + sweep machinery (M9)",
       "the dashboard shows the in-progress rotation — never silent, never a false completion",
     ).toBeVisible({ timeout: WAIT_BUDGET_MS });
     await expect(
-      page.getByTestId("custody-rotation-schema-pending-storage"),
-      "the storage schema is visibly pending — the down service cannot sweep",
+      page.getByTestId("custody-rotation-schema-pending-avalon"),
+      "the avalon schema is visibly pending — the down service cannot sweep",
     ).toBeVisible({ timeout: WAIT_BUDGET_MS });
 
     // Data readability mid-cycle — the LEGAL mixed-generation steady state:
