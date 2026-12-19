@@ -14,7 +14,7 @@
    * entire mount (the SessionExpiredDialog itself could never render).
    *
    * `ctx.components.params` carries the decl-template `[name]` params —
-   * the live channel remote chunks read (emailsender `[uuid]` precedent).
+   * the live channel remote chunks read (herald `[uuid]` precedent).
    */
   import { page as appPage } from '$app/state';
   import { goto } from '$app/navigation';
