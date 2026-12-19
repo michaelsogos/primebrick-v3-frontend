@@ -46,11 +46,23 @@ async function brainBrowserListening(): Promise<boolean> {
 }
 
 export async function bootBrainEdge(): Promise<BrainEdgeHarness> {
-  if (await brainBrowserListening()) {
-    spawnSync("powershell.exe", [
-      "-NoProfile", "-Command",
-      `Get-CimInstance Win32_Process | Where-Object { $_.Name -eq "msedge.exe" -and $_.CommandLine -match "brain-spec-profile" } | ForEach-Object { Stop-Process -Id $_.ProcessId -Force }`,
-    ], { stdio: "ignore" });
+  // The profile lock is EXCLUSIVE and zombies do not always answer CDP —
+  // a crashed run leaves processes that never listen on the port yet still
+  // hold the profile, and the conditional kill never reached them (measured
+  // 2026-12-18: 9 zombies, beforeAll deadlocked at boot). The kill is
+  // unconditional: a brain-spec-profile browser is never legitimate before
+  // the boot completes, because this harness is the only thing that spawns
+  // them.
+  // Kill the ROOT first — Edge resurrecting its children is measured
+  // behavior (2026-12-18: sweeping renderers first, the root respawned them
+  // faster than the loop could kill). The root carries no --type= flag; its
+  // death collapses the tree. One sweep after for orphan gpu/utility
+  // processes that can outlive it.
+  spawnSync("powershell.exe", [
+    "-NoProfile", "-Command",
+    `Get-CimInstance Win32_Process -Filter "Name='msedge.exe'" | Where-Object { $_.CommandLine -match 'brain-spec-profile' -and $_.CommandLine -notmatch '--type=' } | ForEach-Object { Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue }; Start-Sleep -Milliseconds 1500; Get-CimInstance Win32_Process -Filter "Name='msedge.exe'" | Where-Object { $_.CommandLine -match 'brain-spec-profile' } | ForEach-Object { Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue }`,
+  ], { stdio: "ignore" });
+  {
     const deadline = Date.now() + 10_000;
     while (await brainBrowserListening()) {
       if (Date.now() > deadline) throw new Error("stale brain-spec browser did not exit");
