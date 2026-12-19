@@ -71,7 +71,7 @@
     rotation: RotationStatus | null;
   }
 
-  const KMS = '/svc/kms/api/v1/actions';
+  const KMS = '/svc/galahad/api/v1/actions';
 
   type PageState =
     | { kind: 'loading' }

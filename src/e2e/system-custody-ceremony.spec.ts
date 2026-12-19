@@ -152,7 +152,7 @@ async function bootKms(): Promise<void> {
   let proxyReady = false;
   for (let i = 0; i < 60; i++) {
     try {
-      const probe = await fetch(`${BE_BASE}/svc/kms/api/v1/actions/kms-status`);
+      const probe = await fetch(`${BE_BASE}/svc/galahad/api/v1/actions/kms-status`);
       if (probe.status !== 404 && probe.status !== 502 && probe.status !== 503) { proxyReady = true; break; }
     } catch { /* not yet */ }
     await new Promise((r) => setTimeout(r, 500));

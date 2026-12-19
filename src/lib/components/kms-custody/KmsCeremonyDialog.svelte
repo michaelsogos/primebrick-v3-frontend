@@ -77,7 +77,7 @@
     busy: boolean;
   }
 
-  const KMS = '/svc/kms/api/v1/actions';
+  const KMS = '/svc/galahad/api/v1/actions';
   const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
   const stepUp = useMfaStepUp();

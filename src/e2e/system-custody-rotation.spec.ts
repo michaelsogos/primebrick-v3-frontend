@@ -172,7 +172,7 @@ async function bootKms(): Promise<void> {
   let proxyReady = false;
   for (let i = 0; i < 60; i++) {
     try {
-      const probe = await fetch(`${BE_BASE}/svc/kms/api/v1/actions/kms-status`);
+      const probe = await fetch(`${BE_BASE}/svc/galahad/api/v1/actions/kms-status`);
       if (probe.status !== 404 && probe.status !== 502 && probe.status !== 503) { proxyReady = true; break; }
     } catch { /* not yet */ }
     await new Promise((r) => setTimeout(r, 500));
@@ -310,7 +310,7 @@ test.describe("system custody — the rotation ceremony + sweep machinery (M9)",
     let statusBody: { ceremony?: unknown } = {};
     let statusReady = false;
     for (let i = 0; i < 30; i++) {
-      const statusProbe = await fetch(`${BE_BASE}/svc/kms/api/v1/actions/kms-status`, { headers: { cookie } });
+      const statusProbe = await fetch(`${BE_BASE}/svc/galahad/api/v1/actions/kms-status`, { headers: { cookie } });
       if (statusProbe.ok) {
         statusBody = await statusProbe.text().then((t) => extJsonParse<{ ceremony?: unknown }>(t));
         statusReady = true;
@@ -320,7 +320,7 @@ test.describe("system custody — the rotation ceremony + sweep machinery (M9)",
     }
     expect(statusReady, "the authenticated custody status becomes readable through the proxy — registration truth, never a 401 shadow").toBe(true);
     if (statusBody.ceremony !== null && statusBody.ceremony !== undefined) {
-      const abort = await fetch(`${BE_BASE}/svc/kms/api/v1/actions/kms-ceremony-abort`, { method: "POST", headers, body: "{}" });
+      const abort = await fetch(`${BE_BASE}/svc/galahad/api/v1/actions/kms-ceremony-abort`, { method: "POST", headers, body: "{}" });
       expect(abort.ok, `a stale pending ceremony aborts through the operator path — abort-harmless by design (got ${abort.status})`).toBe(true);
     }
 
