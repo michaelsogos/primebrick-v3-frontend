@@ -20,7 +20,7 @@ import { loginAsTestAdmin } from "./helpers/admin-login";
 import { getPool } from "./helpers/db";
 import { WAIT_BUDGET_MS } from "./helpers/wait-budget";
 
-const AI_BASE = "/svc/ai/api/v1/entities";
+const AI_BASE = "/svc/nimue/api/v1/entities";
 const TS = Date.now();
 const E2E_MODEL_ID = `e2e/name-deriv-${TS}`;
 const E2E_ASSISTANT_KEY = `e2e_name_${TS}`;
@@ -127,7 +127,7 @@ test.describe("cerebellum name server-derivation (Batch C)", () => {
       if (response.url().includes("/entities/ai_cerebellum") && response.status() === 200) consoleData.cerebellum = true;
     });
 
-    await page.goto("/system/ai/console", { waitUntil: "domcontentloaded" });
+    await page.goto("/system/nimue/console", { waitUntil: "domcontentloaded" });
     await expect(page.getByTestId("remote-page-content")).toBeVisible({ timeout: WAIT_BUDGET_MS });
     await expect(page.getByTestId("ai-settings-models-section")).toBeVisible({ timeout: WAIT_BUDGET_MS });
     await expect.poll(() => consoleData.cerebellum, { timeout: WAIT_BUDGET_MS }).toBe(true);

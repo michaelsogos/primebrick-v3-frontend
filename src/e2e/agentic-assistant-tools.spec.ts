@@ -38,7 +38,7 @@ import { simulateMachineWithoutWebGPU } from "./helpers/webgpu-absent";
  *        tool call, the caller-executed result rides a tool row.
  */
 
-const ASSISTANT_URL = "/system/ai/assistant";
+const ASSISTANT_URL = "/system/nimue/assistant";
 const COMPOSER = '[data-testid="agentic-chat-composer"]';
 const MESSAGE = '[data-testid="agentic-chat-message"]';
 const CONFIRMATION = '[data-testid="agentic-chat-confirmation"]';
@@ -48,7 +48,7 @@ const PAGE_ROOT = '[data-testid="agentic-page"]';
 const TOOL_ELEMENT = '[data-testid="agentic-chat-tool"]';
 
 const WIRE_BUDGET_MS = WAIT_BUDGET_MS * 5;
-const CONFIG_LIST = "/svc/ai/api/v1/entities/config_entry/list";
+const CONFIG_LIST = "/svc/nimue/api/v1/entities/config_entry/list";
 const FINAL_ANSWER = "Ecco la lavagna, aperta per te";
 
 type Page = import("@playwright/test").Page;
@@ -259,14 +259,14 @@ test.describe("agentic assistant — wire-driven elements contract (L1.c)", () =
           async () => {
             // Batch D1 retired the bespoke routes — the canonical ownership-
             // scoped entity surface is the server-truth probe.
-            const convs = await page.request.get("/svc/ai/api/v1/entities/ai_conversation/list?page_size=100&page=1").then(async (r) => {
+            const convs = await page.request.get("/svc/nimue/api/v1/entities/ai_conversation/list?page_size=100&page=1").then(async (r) => {
               const d = await r.text().then((t) => extJsonParse<{ rows: { uuid: string; title: string }[] }>(t));
               return d.rows;
             });
             for (const c of convs) {
               if (!c.title.includes(marker.slice(0, 10))) continue;
               const detail = await page.request.get(
-                `/svc/ai/api/v1/entities/ai_message/list?page_size=200&page=1&filters[0][field]=conversation_uuid&filters[0][op]=%3D&filters[0][value]=${c.uuid}`,
+                `/svc/nimue/api/v1/entities/ai_message/list?page_size=200&page=1&filters[0][field]=conversation_uuid&filters[0][op]=%3D&filters[0][value]=${c.uuid}`,
               ).then(async (r) => {
                 const d = await r.text().then((t) =>
                   extJsonParse<{ rows: { role: string; content: Record<string, unknown> }[] }>(t),

@@ -79,7 +79,7 @@ export function resolvePageForPath(
 		}
 	}
 
-	// 2. module bare prefix — `/system/ai`, `/system/settings`, …
+	// 2. module bare prefix — `/system/nimue`, `/system/settings`, …
 	const prefixOwner = modules.find((m) => (m.route_prefixes ?? []).includes(pathname));
 	if (prefixOwner) {
 		const href = defaultLeafHref(prefixOwner, seg[0] ?? '');

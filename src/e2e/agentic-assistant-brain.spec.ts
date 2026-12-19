@@ -55,7 +55,7 @@ import { extJsonParse } from "@primebrick/core/ext-json";
 // The manual CDP context never inherits playwright's use.baseURL — every
 // navigation and request in this spec is absolute by construction.
 const BASE = process.env.PLAYWRIGHT_BASE_URL ?? "http://localhost:5173";
-const ASSISTANT_URL = `${BASE}/system/ai/assistant`;
+const ASSISTANT_URL = `${BASE}/system/nimue/assistant`;
 const COMPOSER = '[data-testid="agentic-chat-composer"]';
 const MESSAGE = '[data-testid="agentic-chat-message"]';
 const SESSION_ROW = '[data-testid="agentic-session-row"]';
@@ -187,7 +187,7 @@ test("B1-B7 — the real brain answers in the page and the memory survives", asy
   // Persistence rides the server write path even though inference never
   // touched the server. The conversation title derives from the first
   // user message — the marker makes truth-finding deterministic.
-  const conversationsUrl = `${BASE}/svc/ai/api/v1/entities/ai_conversation/list`;
+  const conversationsUrl = `${BASE}/svc/nimue/api/v1/entities/ai_conversation/list`;
   let conversationUuid = "";
   const persistDeadline = Date.now() + 30_000;
   for (;;) {
@@ -202,7 +202,7 @@ test("B1-B7 — the real brain answers in the page and the memory survives", asy
     if (Date.now() > persistDeadline) throw new Error("conversation never appeared server-side after completion");
     await page.waitForTimeout(1000);
   }
-  const messagesUrl = `${BASE}/svc/ai/api/v1/entities/ai_message/list?filters[0][field]=conversation_uuid&filters[0][op]=%3D&filters[0][value]=${conversationUuid}`;
+  const messagesUrl = `${BASE}/svc/nimue/api/v1/entities/ai_message/list?filters[0][field]=conversation_uuid&filters[0][op]=%3D&filters[0][value]=${conversationUuid}`;
   const msgRes = await page.request.get(messagesUrl);
   expect(msgRes.ok()).toBe(true);
   const msgData = extJsonParse<{ rows: { role: string; content: unknown }[] }>(await msgRes.text());

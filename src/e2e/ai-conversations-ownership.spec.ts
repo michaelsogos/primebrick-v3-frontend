@@ -51,7 +51,7 @@ import { WAIT_BUDGET_MS } from "./helpers/wait-budget";
 import { extJsonParse, extJsonStringify } from "@primebrick/core/ext-json";
 
 const BE_BASE = process.env.PLAYWRIGHT_BE_URL ?? "http://localhost:3001";
-const ENTITIES = `${BE_BASE}/svc/ai/api/v1/entities`;
+const ENTITIES = `${BE_BASE}/svc/nimue/api/v1/entities`;
 
 test.describe.configure({ mode: "serial" });
 test.setTimeout(120_000);

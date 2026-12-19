@@ -33,7 +33,7 @@ const BASE = "/api/v1/entities";
 const CRM_BASE = "/svc/crm/api/v1/entities";
 // ai_model / ai_cerebellum are ai-service-owned — reachable only through the
 // /svc/<service> gateway prefix, not the BE-owned /api/v1/entities root.
-const AI_BASE = "/svc/ai/api/v1/entities";
+const AI_BASE = "/svc/nimue/api/v1/entities";
 const TS = Date.now();
 const E2E_MODEL_ID = `e2e/lifecycle-${TS}`;
 const E2E_ASSISTANT_KEY = `e2e_${TS}`;
@@ -496,7 +496,7 @@ test.describe("entity CRUD over the wire", () => {
       expect(seedRes.status(), seedBody).toBe(201);
 
       for (const asset of ["ai-pages.js", "ai-pages.sha256", "ai-pages.deps.json"]) {
-        const assetRes = await page.request.get(`/svc/ai/api/v1/module-assets/${asset}`);
+        const assetRes = await page.request.get(`/svc/nimue/api/v1/module-assets/${asset}`);
         expect(assetRes.status(), `module asset ${asset}`).toBe(200);
         const bytes = await assetRes.body();
         expect(bytes.byteLength, `module asset ${asset} body`).toBeGreaterThan(0);
@@ -513,19 +513,19 @@ test.describe("entity CRUD over the wire", () => {
       page.on("pageerror", (error) => browserEvidence.push(`pageerror: ${String(error).slice(0, 300)}`));
       page.on("response", (response) => {
         const url = response.url();
-        if (url.includes("/svc/ai/")) aiResponses.push(`${response.status()} ${new URL(url).pathname}${new URL(url).search}`);
+        if (url.includes("/svc/nimue/")) aiResponses.push(`${response.status()} ${new URL(url).pathname}${new URL(url).search}`);
         if (url.includes("/entities/ai_model/list") && url.includes("deleted_records=INCLUDED")) consoleData.catalog = true;
         if (url.includes("/entities/ai_cerebellum/list")) consoleData.cerebellum = true;
       });
 
-      await page.goto("/system/ai/console", { waitUntil: "domcontentloaded" });
+      await page.goto("/system/nimue/console", { waitUntil: "domcontentloaded" });
       await expect(page.getByTestId("sidebar-profile-menu-trigger")).toBeVisible({ timeout: WAIT_BUDGET_MS });
       try {
         await expect(page.getByTestId("remote-page-content")).toBeVisible({ timeout: WAIT_BUDGET_MS });
       } catch (error) {
         const resources = await page.evaluate(() =>
           (performance.getEntriesByType("resource") as PerformanceResourceTiming[])
-            .filter((entry) => entry.name.includes("/svc/ai/") || entry.name.includes("/vendor/"))
+            .filter((entry) => entry.name.includes("/svc/nimue/") || entry.name.includes("/vendor/"))
             .map((entry) => ({
               name: entry.name.replace(window.location.origin, ""),
               duration: Math.round(entry.duration),

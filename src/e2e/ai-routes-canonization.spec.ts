@@ -10,12 +10,12 @@
  *     snake_case everywhere — the kebab exception is illegal (user 2026-12-18).
  *  2. ACCEPT GUARD SURVIVES THE RENAME — ai_chat without an explicit SSE
  *     Accept token is still refused 406 before any work.
- *  3. KEBAB DEATH — /svc/ai/api/v1/actions/ai-chat (the D2 kebab accident)
+ *  3. KEBAB DEATH — /svc/nimue/api/v1/actions/ai-chat (the D2 kebab accident)
  *     answers 404.
  *  4. LEGACY DEATHS — every legacy RPC path answers 404 through the generic
- *     proxy: /svc/ai/api/v1/ai/health|telemetry|embed|feedback,
- *     /svc/ai/api/v1/ai/docs/index-status, /svc/ai/api/v1/ai/reindex,
- *     /svc/ai/api/v1/system/docs/search|document|index.
+ *     proxy: /svc/nimue/api/v1/ai/health|telemetry|embed|feedback,
+ *     /svc/nimue/api/v1/ai/docs/index-status, /svc/nimue/api/v1/ai/reindex,
+ *     /svc/nimue/api/v1/system/docs/search|document|index.
  *  5. FEEDBACK ERASED — the feature never had a requirement or a consumer
  *     (user ratification 2026-12-18): no thumbs buttons in the chat panel,
  *     no ai_feedback table in the ai schema.
@@ -36,8 +36,8 @@ import { loginAsTestAdmin } from "./helpers/admin-login";
 import { WAIT_BUDGET_MS } from "./helpers/wait-budget";
 import { getPool } from "./helpers/db";
 
-const CHAT_ACTION = "/svc/ai/api/v1/actions/ai_chat";
-const KEBAB_CHAT = "/svc/ai/api/v1/actions/ai-chat";
+const CHAT_ACTION = "/svc/nimue/api/v1/actions/ai_chat";
+const KEBAB_CHAT = "/svc/nimue/api/v1/actions/ai-chat";
 
 // ─── Scripted brain (verbatim pattern) ───────────────────────────────────────
 
@@ -165,7 +165,7 @@ test.describe("ai routes canonization — Batch D3", () => {
   test("snake births: the docs actions answer through the proxy", async ({ page }) => {
     await bootAuthedPage(page);
 
-    const search = await page.request.post("/svc/ai/api/v1/actions/ai_docs_search", {
+    const search = await page.request.post("/svc/nimue/api/v1/actions/ai_docs_search", {
       headers: { "Content-Type": "application/json" },
       data: { query: "entities", limit: 3 },
     });
@@ -173,7 +173,7 @@ test.describe("ai routes canonization — Batch D3", () => {
     const searchData = extJsonParse<{ results: unknown[] }>(await search.text());
     expect(Array.isArray(searchData.results)).toBe(true);
 
-    const index = await page.request.post("/svc/ai/api/v1/actions/ai_docs_index", {
+    const index = await page.request.post("/svc/nimue/api/v1/actions/ai_docs_index", {
       headers: { "Content-Type": "application/json" },
       data: {},
     });
@@ -181,18 +181,18 @@ test.describe("ai routes canonization — Batch D3", () => {
     const indexData = extJsonParse<{ repos: unknown[] }>(await index.text());
     expect(Array.isArray(indexData.repos)).toBe(true);
 
-    const statusRes = await page.request.get("/svc/ai/api/v1/actions/ai_docs_index_status");
+    const statusRes = await page.request.get("/svc/nimue/api/v1/actions/ai_docs_index_status");
     expect(statusRes.status(), "ai_docs_index_status must answer").toBe(200);
 
     // Existence + validation without triggering work: malformed bodies must
     // be refused 400 — pre-fix these same probes answer 404, never 400.
-    const badDoc = await page.request.post("/svc/ai/api/v1/actions/ai_docs_document", {
+    const badDoc = await page.request.post("/svc/nimue/api/v1/actions/ai_docs_document", {
       headers: { "Content-Type": "application/json" },
       data: { wrong: "shape" },
     });
     expect(badDoc.status(), "ai_docs_document validates — 400 proves the route alive").toBe(400);
 
-    const badReindex = await page.request.post("/svc/ai/api/v1/actions/ai_docs_reindex", {
+    const badReindex = await page.request.post("/svc/nimue/api/v1/actions/ai_docs_reindex", {
       headers: { "Content-Type": "application/json" },
       data: { mode: "definitely-not-a-mode" },
     });
@@ -213,16 +213,16 @@ test.describe("ai routes canonization — Batch D3", () => {
   // ── 4. legacy deaths — every legacy RPC path 404 through the proxy ────────
 
   const LEGACY_DEATHS: { method: "GET" | "POST"; path: string }[] = [
-    { method: "GET", path: "/svc/ai/api/v1/ai/health" },
-    { method: "GET", path: "/svc/ai/api/v1/ai/telemetry" },
-    { method: "POST", path: "/svc/ai/api/v1/ai/embed" },
-    { method: "POST", path: "/svc/ai/api/v1/ai/feedback" },
-    { method: "GET", path: "/svc/ai/api/v1/ai/feedback" },
-    { method: "GET", path: "/svc/ai/api/v1/ai/docs/index-status" },
-    { method: "POST", path: "/svc/ai/api/v1/ai/reindex" },
-    { method: "POST", path: "/svc/ai/api/v1/system/docs/search" },
-    { method: "POST", path: "/svc/ai/api/v1/system/docs/document" },
-    { method: "POST", path: "/svc/ai/api/v1/system/docs/index" },
+    { method: "GET", path: "/svc/nimue/api/v1/ai/health" },
+    { method: "GET", path: "/svc/nimue/api/v1/ai/telemetry" },
+    { method: "POST", path: "/svc/nimue/api/v1/ai/embed" },
+    { method: "POST", path: "/svc/nimue/api/v1/ai/feedback" },
+    { method: "GET", path: "/svc/nimue/api/v1/ai/feedback" },
+    { method: "GET", path: "/svc/nimue/api/v1/ai/docs/index-status" },
+    { method: "POST", path: "/svc/nimue/api/v1/ai/reindex" },
+    { method: "POST", path: "/svc/nimue/api/v1/system/docs/search" },
+    { method: "POST", path: "/svc/nimue/api/v1/system/docs/document" },
+    { method: "POST", path: "/svc/nimue/api/v1/system/docs/index" },
   ];
 
   for (const { method, path } of LEGACY_DEATHS) {
@@ -254,10 +254,10 @@ test.describe("ai routes canonization — Batch D3", () => {
     await expect(page.getByTestId("ai-chat-feedback-down")).toHaveCount(0);
   });
 
-  test("feedback erased: the ai_feedback table no longer exists in the ai schema", async () => {
+  test("feedback erased: the ai_feedback table no longer exists in the nimue schema", async () => {
     const pool = getPool();
     const res = await pool.query(
-      `SELECT COUNT(*)::int AS n FROM information_schema.tables WHERE table_schema = 'ai' AND table_name = 'ai_feedback'`,
+      `SELECT COUNT(*)::int AS n FROM information_schema.tables WHERE table_schema = 'nimue' AND table_name = 'ai_feedback'`,
     );
     expect(res.rows[0].n, "the table dies with the feature — no orphan data structures").toBe(0);
   });
@@ -292,7 +292,7 @@ test.describe("ai routes canonization — Batch D3", () => {
 
   test("infra guard: module-assets keeps serving the module bundle", async ({ page }) => {
     await bootAuthedPage(page);
-    const res = await page.request.get("/svc/ai/api/v1/module-assets/ai-pages.js");
+    const res = await page.request.get("/svc/nimue/api/v1/module-assets/ai-pages.js");
     expect(res.status(), "infra routes are mechanically necessary — never touched").toBe(200);
     expect(res.headers()["content-type"] ?? "").toContain("javascript");
   });

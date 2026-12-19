@@ -67,7 +67,7 @@ test("sidebar application trigger ellipsizes left and preserves the trailing gro
 
 test("sidebar application trigger reserves the chevrons boundary on the longest owner context", async ({ page }) => {
   await page.setViewportSize({ width: 1024, height: 550 });
-  await page.goto("/system/ai/console", { waitUntil: "domcontentloaded" });
+  await page.goto("/system/nimue/console", { waitUntil: "domcontentloaded" });
   await page.evaluate(() => document.fonts.ready);
 
   const trigger = page.getByTestId("app-launcher-trigger");

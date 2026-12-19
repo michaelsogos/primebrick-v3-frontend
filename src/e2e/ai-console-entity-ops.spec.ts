@@ -31,7 +31,7 @@ import { WAIT_BUDGET_MS } from "./helpers/wait-budget";
 import { getPool } from "./helpers/db";
 import { extJsonParse } from "@primebrick/core/ext-json";
 
-const AI_BASE = "/svc/ai/api/v1/entities";
+const AI_BASE = "/svc/nimue/api/v1/entities";
 const TS = Date.now().toString(36);
 const MODEL_ID = `e2e-ops-model-${TS}`;
 const MODEL_ID_B = `e2e-ops-model-b-${TS}`;
@@ -83,7 +83,7 @@ async function openConsole(page: import("@playwright/test").Page): Promise<void>
   page.on("response", (response) => {
     if (response.url().includes("/entities/ai_model/list") && response.status() === 200) consoleData.catalog = true;
   });
-  await page.goto("/system/ai/console", { waitUntil: "domcontentloaded" });
+  await page.goto("/system/nimue/console", { waitUntil: "domcontentloaded" });
   await expect(page.getByTestId("remote-page-content")).toBeVisible({ timeout: WAIT_BUDGET_MS });
   await expect(page.getByTestId("ai-settings-models-section")).toBeVisible({ timeout: WAIT_BUDGET_MS });
   await expect.poll(() => consoleData.catalog, { timeout: WAIT_BUDGET_MS }).toBe(true);

@@ -243,7 +243,7 @@ function openChatStream(opts: {
   tools: McpToolDef[];
 }): void {
   closeStream = createSsePostStream({
-    url: '/svc/ai/api/v1/actions/ai_chat',
+    url: '/svc/nimue/api/v1/actions/ai_chat',
     body: {
       message: opts.message,
       conversation_uuid: state.currentConversationUuid,
@@ -447,7 +447,7 @@ export const aiChatStore = {
     try {
       // Canonical entity surface (Batch D1) — ownership is enforced
       // server-side; the client never states WHOSE rows it wants.
-      const res = await apiFetch('/svc/ai/api/v1/entities/ai_conversation/list?page_size=50&sort_key=last_seen_at&sort_dir=desc');
+      const res = await apiFetch('/svc/nimue/api/v1/entities/ai_conversation/list?page_size=50&sort_key=last_seen_at&sort_dir=desc');
       if (!res.ok) return;
       const data = await res.text().then((t) => extJsonParse<unknown>(t)) as { rows: AiConversation[] };
       state.conversations = data.rows ?? [];
@@ -464,8 +464,8 @@ export const aiChatStore = {
       // ride the ownership-enforced surface in parallel.
       const filter = `filters[0][field]=conversation_uuid&filters[0][op]=%3D&filters[0][value]=${uuid}`;
       const [convRes, msgsRes] = await Promise.all([
-        apiFetch(`/svc/ai/api/v1/entities/ai_conversation/${uuid}`),
-        apiFetch(`/svc/ai/api/v1/entities/ai_message/list?page_size=250&sort_key=created_at&sort_dir=asc&${filter}`),
+        apiFetch(`/svc/nimue/api/v1/entities/ai_conversation/${uuid}`),
+        apiFetch(`/svc/nimue/api/v1/entities/ai_message/list?page_size=250&sort_key=created_at&sort_dir=asc&${filter}`),
       ]);
       if (!convRes.ok || !msgsRes.ok) return;
       const msgsData = await msgsRes.text().then((t) => extJsonParse<unknown>(t)) as { rows: AiMessage[] };
@@ -622,7 +622,7 @@ export const aiChatStore = {
       // and silently 400'd: this migration is also the repair.
       const conv = state.conversations.find((c) => c.uuid === uuid);
       if (!conv) return;
-      const res = await apiFetch(`/svc/ai/api/v1/entities/ai_conversation/${uuid}?version=${conv.version}`, { method: 'DELETE' });
+      const res = await apiFetch(`/svc/nimue/api/v1/entities/ai_conversation/${uuid}?version=${conv.version}`, { method: 'DELETE' });
       if (!res.ok) return;
       state.conversations = state.conversations.filter((c) => c.uuid !== uuid);
       if (state.currentConversationUuid === uuid) {

@@ -35,7 +35,7 @@ import { simulateMachineWithoutWebGPU } from "./helpers/webgpu-absent";
  *        renders in the rebuilt transcript as the proof of what happened.
  */
 
-const ASSISTANT_URL = "/system/ai/assistant";
+const ASSISTANT_URL = "/system/nimue/assistant";
 const COMPOSER = '[data-testid="agentic-chat-composer"]';
 const MESSAGE = '[data-testid="agentic-chat-message"]';
 const SESSIONS_PANE = '[data-testid="agentic-sessions-pane"]';
@@ -45,7 +45,7 @@ const CHAT_EMPTY = '[data-testid="agentic-chat-empty"]';
 const TOOL_ELEMENT = '[data-testid="agentic-chat-tool"]';
 
 const WIRE_BUDGET_MS = WAIT_BUDGET_MS * 5;
-const CONFIG_LIST = "/svc/ai/api/v1/entities/config_entry/list";
+const CONFIG_LIST = "/svc/nimue/api/v1/entities/config_entry/list";
 
 type Page = import("@playwright/test").Page;
 
@@ -173,7 +173,7 @@ test.describe("agentic assistant — durable memory contract (L1.d)", () => {
  * (batch D1 retired the bespoke /api/v1/ai/conversations routes). */
 async function countConversationsWithMarker(page: import("@playwright/test").Page, marker: string): Promise<number> {
   const params = new URLSearchParams({ page_size: "50", page: "1" });
-  const r = await page.request.get(`/svc/ai/api/v1/entities/ai_conversation/list?${params.toString()}`);
+  const r = await page.request.get(`/svc/nimue/api/v1/entities/ai_conversation/list?${params.toString()}`);
   const d = await r.text().then((t) => extJsonParse<{ rows: { uuid: string; title: string }[] }>(t));
   return (d.rows ?? []).filter((c) => c.title?.includes(marker.slice(0, 10))).length;
 }

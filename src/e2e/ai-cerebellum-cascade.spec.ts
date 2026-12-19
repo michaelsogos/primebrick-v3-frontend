@@ -27,7 +27,7 @@ import { loginAsTestAdmin } from "./helpers/admin-login";
 import { WAIT_BUDGET_MS } from "./helpers/wait-budget";
 import { extJsonParse, extJsonStringify } from "@primebrick/core/ext-json";
 
-const AI_BASE = "/svc/ai/api/v1/entities";
+const AI_BASE = "/svc/nimue/api/v1/entities";
 
 test.describe.configure({ mode: "serial" });
 
@@ -83,7 +83,7 @@ test.describe("ai_cerebellum cascade — governed end-user contract", () => {
       if (url.includes("/entities/ai_model/list") && response.status() === 200) consoleData.catalog = true;
     });
 
-    await page.goto("/system/ai/console", { waitUntil: "domcontentloaded" });
+    await page.goto("/system/nimue/console", { waitUntil: "domcontentloaded" });
     await expect(page.getByTestId("sidebar-profile-menu-trigger")).toBeVisible({ timeout: WAIT_BUDGET_MS });
     await expect(page.getByTestId("remote-page-content")).toBeVisible({ timeout: WAIT_BUDGET_MS });
     await expect(page.getByTestId("ai-settings-models-section")).toBeVisible({ timeout: WAIT_BUDGET_MS });

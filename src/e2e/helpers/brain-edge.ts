@@ -115,7 +115,7 @@ export async function bootBrainEdge(): Promise<BrainEdgeHarness> {
       loggedIn = true;
     } catch (e) {
       lastLoginError = e;
-      await page.goto("/system/ai/assistant", { waitUntil: "domcontentloaded" }).catch(() => {});
+      await page.goto("/system/nimue/assistant", { waitUntil: "domcontentloaded" }).catch(() => {});
       const landed = await page
           .locator('[data-testid="agentic-page"]')
           .waitFor({ state: "visible", timeout: 15_000 })

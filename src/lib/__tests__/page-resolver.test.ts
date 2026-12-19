@@ -18,22 +18,22 @@ const aiModule: ModuleInfo = {
 	name: 'AI',
 	enabled: true,
 	part_of: 'system',
-	route_prefixes: ['/system/ai'],
+	route_prefixes: ['/system/nimue'],
 	nav: [
-		{ id: 'console', label_key: 'ai.nav.console', href: '/system/ai/console', default: true },
-		{ id: 'docs', label_key: 'ai.nav.docs', href: '/system/ai/docs-index' },
+		{ id: 'console', label_key: 'ai.nav.console', href: '/system/nimue/console', default: true },
+		{ id: 'docs', label_key: 'ai.nav.docs', href: '/system/nimue/docs-index' },
 	],
 	routes: [
 		{
-			route: '/system/ai/console',
+			route: '/system/nimue/console',
 			kind: 'page',
-			component_url: '/svc/ai/api/v1/module-assets/ai-pages.js',
+			component_url: '/svc/nimue/api/v1/module-assets/ai-pages.js',
 			component_format: 'esm-mount',
 		},
 		{
-			route: '/system/ai/docs-index',
+			route: '/system/nimue/docs-index',
 			kind: 'page',
-			component_url: '/svc/ai/api/v1/module-assets/ai-pages.js',
+			component_url: '/svc/nimue/api/v1/module-assets/ai-pages.js',
 			component_format: 'esm-mount',
 		},
 	] as ModuleInfo['routes'],
@@ -161,10 +161,10 @@ const MODULES: ModuleInfo[] = [
 
 describe('resolvePageForPath — declared remote routes', () => {
 	it('exact remote route resolves to remote + decl', () => {
-		const r = resolvePageForPath('/system/ai/console', MODULES);
+		const r = resolvePageForPath('/system/nimue/console', MODULES);
 		expect(r.kind).toBe('remote');
 		if (r.kind === 'remote') {
-			expect(r.decl.route).toBe('/system/ai/console');
+			expect(r.decl.route).toBe('/system/nimue/console');
 			expect(r.decl.component_url).toContain('ai-pages.js');
 			expect(r.params).toEqual({});
 		}
@@ -191,9 +191,9 @@ describe('resolvePageForPath — declared remote routes', () => {
 
 describe('resolvePageForPath — namespace roots', () => {
 	it('module bare prefix redirects to the declared default leaf', () => {
-		expect(resolvePageForPath('/system/ai', MODULES)).toEqual({
+		expect(resolvePageForPath('/system/nimue', MODULES)).toEqual({
 			kind: 'redirect',
-			href: '/system/ai/console',
+			href: '/system/nimue/console',
 		});
 		expect(resolvePageForPath('/system/settings', MODULES)).toEqual({
 			kind: 'redirect',
@@ -233,7 +233,7 @@ describe('resolvePageForPath — namespace roots', () => {
 		// First part_of:'system' module in payload order wins (settings is
 		// still first here — exclude it to prove ordering matters).
 		const r = resolvePageForPath('/system', modules.filter((m) => m.id !== 'settings'));
-		expect(r).toEqual({ kind: 'redirect', href: '/system/ai/console' });
+		expect(r).toEqual({ kind: 'redirect', href: '/system/nimue/console' });
 	});
 
 	it('prefix of an access-filtered module is denied — no leaves survive', () => {

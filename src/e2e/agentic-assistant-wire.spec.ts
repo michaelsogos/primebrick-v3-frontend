@@ -40,7 +40,7 @@ import { simulateMachineWithoutWebGPU } from "./helpers/webgpu-absent";
  *        assistant row is persisted server-side.
  */
 
-const ASSISTANT_URL = "/system/ai/assistant";
+const ASSISTANT_URL = "/system/nimue/assistant";
 const COMPOSER = '[data-testid="agentic-chat-composer"]';
 const MESSAGE = '[data-testid="agentic-chat-message"]';
 const ERROR_SURFACE = '[data-testid="agentic-chat-error"]';
@@ -56,7 +56,7 @@ const STUB_ANSWER = "Risposta dello stub cerebellum e2e";
  */
 const WIRE_BUDGET_MS = WAIT_BUDGET_MS * 5;
 
-const CONFIG_LIST = "/svc/ai/api/v1/entities/config_entry/list";
+const CONFIG_LIST = "/svc/nimue/api/v1/entities/config_entry/list";
 
 type Page = import("@playwright/test").Page;
 
@@ -88,7 +88,7 @@ function probeTcp(host: string, port: number): Promise<boolean> {
 /** Server-side truth probes ride the canonical ownership-scoped entity
  * surface — batch D1 retired the bespoke /api/v1/ai/conversations routes. */
 async function listConversations(page: Page) {
-  const res = await page.request.get("/svc/ai/api/v1/entities/ai_conversation/list?page_size=100&page=1");
+  const res = await page.request.get("/svc/nimue/api/v1/entities/ai_conversation/list?page_size=100&page=1");
   expect(res.ok()).toBeTruthy();
   const data = await res.text().then((t) => extJsonParse<{ rows: { uuid: string; title: string }[] }>(t));
   return data.rows;
@@ -96,7 +96,7 @@ async function listConversations(page: Page) {
 
 async function getConversationMessages(page: Page, uuid: string) {
   const res = await page.request.get(
-    `/svc/ai/api/v1/entities/ai_message/list?page_size=200&page=1&filters[0][field]=conversation_uuid&filters[0][op]=%3D&filters[0][value]=${uuid}`,
+    `/svc/nimue/api/v1/entities/ai_message/list?page_size=200&page=1&filters[0][field]=conversation_uuid&filters[0][op]=%3D&filters[0][value]=${uuid}`,
   );
   expect(res.ok()).toBeTruthy();
   const data = await res.text().then((t) =>
