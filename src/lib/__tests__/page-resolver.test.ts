@@ -84,17 +84,17 @@ const settingsModule: ModuleInfo = {
 };
 
 const jobModule: ModuleInfo = {
-	id: 'job',
+	id: 'chancellor',
 	name: 'Job',
 	enabled: true,
 	part_of: 'system',
-	route_prefixes: ['/system/job'],
+	route_prefixes: ['/system/chancellor'],
 	nav: [
-		{ id: 'schedules', label_key: 'job.nav.schedules', href: '/system/job/job_schedules', default: true },
+		{ id: 'schedules', label_key: 'chancellor.jobs.nav', href: '/system/chancellor/job_schedules', default: true },
 		// Host-rendered leaf — static page exists but no component_url decl.
-		{ id: 'rules', label_key: 'job.nav.triggers', href: '/system/job/job_triggers' },
+		{ id: 'rules', label_key: 'chancellor.jobs.nav_triggers', href: '/system/chancellor/job_triggers' },
 	],
-	routes: [{ route: '/system/job/job_schedules' }] as ModuleInfo['routes'],
+	routes: [{ route: '/system/chancellor/job_schedules' }] as ModuleInfo['routes'],
 };
 
 // Access-filtered OUT — the payload keeps prefixes but no leaves/routes.
@@ -205,13 +205,13 @@ describe('resolvePageForPath — namespace roots', () => {
 		const noDefault: ModuleInfo = {
 			...jobModule,
 			nav: [
-				{ id: 'a', label_key: 'x', href: '/system/job/aaa' },
-				{ id: 'b', label_key: 'x', href: '/system/job/bbb' },
+				{ id: 'a', label_key: 'x', href: '/system/chancellor/aaa' },
+				{ id: 'b', label_key: 'x', href: '/system/chancellor/bbb' },
 			],
 		};
-		expect(resolvePageForPath('/system/job', [noDefault])).toEqual({
+		expect(resolvePageForPath('/system/chancellor', [noDefault])).toEqual({
 			kind: 'redirect',
-			href: '/system/job/aaa',
+			href: '/system/chancellor/aaa',
 		});
 	});
 
@@ -322,7 +322,7 @@ describe('resolvePageForPath — contract drift + unknown', () => {
 	});
 
 	it('nav leaf without a route decl is the same contract error', () => {
-		const r = resolvePageForPath('/system/job/job_triggers', MODULES);
+		const r = resolvePageForPath('/system/chancellor/job_triggers', MODULES);
 		expect(r.kind).toBe('error');
 		if (r.kind === 'error') expect(r.error_kind).toBe('contract');
 	});

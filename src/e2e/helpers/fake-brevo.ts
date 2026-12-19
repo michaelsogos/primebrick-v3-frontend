@@ -1,17 +1,17 @@
 /**
  * Fake Brevo HTTP server for E2E tests.
  *
- * The emailsender microservice calls the Brevo REST API to send transactional
+ * The herald microservice calls the Brevo REST API to send transactional
  * emails. In E2E tests we cannot hit the real Brevo SaaS (it would send real
  * emails to fake addresses and require a paid API key). This module starts a
  * real `http.createServer` on a random port (or `FAKE_BREVO_PORT` if set) that
  * mimics Brevo's `POST /smtp/email` success response.
  *
- * The emailsender reads its Brevo config (api_endpoint, api_key, from_email)
- * from the `emailsender.providers` table. The E2E global setup upserts a row
+ * The herald reads its Brevo config (api_endpoint, api_key, from_email)
+ * from the `herald.providers` table. The E2E global setup upserts a row
  * pointing `api_endpoint` at this fake server's URL before the test run starts.
  *
- * Pattern reused from `primebrick-us-v3/emailsender/test/helpers/fake-brevo-server.ts`
+ * Pattern reused from `primebrick-us-v3/herald/test/helpers/fake-brevo-server.ts`
  * — a real TCP listener, not a vitest mock, so the full BrevoClient code path
  * (header construction, body serialization, response parsing) is exercised.
  */
@@ -44,7 +44,7 @@ export async function startFakeBrevoServer(fixedPort?: number): Promise<FakeBrev
     // Introspection for test workers: `global-state` shares nothing across
     // Playwright processes, so captures are served over HTTP — the port
     // reaches tests via the `providers.api_endpoint` row (same source the
-    // emailsender reads).
+    // herald reads).
     if (req.method === "GET" && req.url === "/__captures") {
       res.writeHead(200, { "Content-Type": "application/json" });
       res.end(extJsonStringify(receivedRequests));

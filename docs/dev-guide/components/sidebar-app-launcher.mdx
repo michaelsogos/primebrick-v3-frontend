@@ -1,6 +1,6 @@
 ---
 title: SidebarAppLauncher
-description: Finder-style three-column launcher (Apps | Modules | Pages) mounted at the top of AppSidebar — select previews the next column, the trailing CTA or Enter activates navigation.
+description: Finder-style recursive cascade launcher mounted at the top of AppSidebar — clicking descends through virtual groups, terminal leaves navigate, the viewport keeps the trailing three columns visible.
 ---
 
 # SidebarAppLauncher
@@ -9,49 +9,72 @@ description: Finder-style three-column launcher (Apps | Modules | Pages) mounted
 
 ## Purpose
 
-A sidebar menu button that shows the current `{app} / {module}` context and
-opens a `Popover` panel with three columns: **Applications** (root levels),
-**Modules** of the previewed app, and **Pages** of the previewed module under
-that app. It replaces the old root/module switchers with a single
-Finder-style cascade.
+A sidebar menu button that shows the current `{root} / {context group}`
+context and opens a `Popover` panel with a **recursive cascade** of
+arbitrary depth — not a fixed set of columns. Column 0 lists the navigable
+root levels; every further column is the children slice of the row
+selected in the previous one, where **virtual groups expand inline** and
+**terminal leaves navigate**. It replaces the old root/module switchers.
 
-Column data comes straight from `shellNav` (the module discovery payload):
-applications from `shellNav.roots`, modules from `shellNav.modulesForRoot(app)`,
-pages from `ModuleInfo.nav` filtered to the previewed app root — already
-access-filtered server-side, no second fetch. Selecting a module lazily loads
-its translation dictionary via `loadModuleTranslations`.
+The cascade consumes the projected nav forest (`projectShellNav` /
+`nav-projection.ts`): each module's recursive `nav` tree is fused into
+its root level, so module content, structural groups and virtual groups
+share one structure. Data comes straight from the access-filtered
+`shellNav` module-discovery payload — no per-module fetch; selecting a
+root lazily loads the translation dictionaries of every module that root
+touches via `loadModuleTranslations`.
 
-## Select vs activate semantics
+## Descend vs activate semantics
 
-Selection and navigation are deliberately separate (touch + keyboard parity):
+Descending and navigation are deliberately separate (touch + keyboard
+parity):
 
-- **Selecting a row** (tap / click / arrow focus) only *previews* the next
-  column — it never navigates.
-- **Activating** lives on the trailing icon-only CTA (`ArrowUpRight`), or on
-  Enter/Space for keyboard users. A page row is a leaf — its whole row IS the
-  goto.
+- **Clicking a group row only descends** — it never navigates. Root rows
+  additionally preselect the root's default visible descendant chain (the
+  `default: true` leaf path), so the surface always opens populated.
+- **Terminal leaf rows navigate** directly to their `href`.
+- Every row carries an icon-only **goto CTA** (Enter/Space for keyboard)
+  that navigates without further descending: for groups the target is the
+  group's **default visible descendant leaf** after ordering/access
+  filtering; for roots the app's declared `is_default` module home under
+  that root (`home[root]`).
 
-The activation chain follows the defaults declared in metadata:
+## Viewport and geometry contract
 
-| Row | Activation target |
-|-----|-------------------|
-| App CTA | the app's `is_default` module → its first page under that app |
-| Module CTA | the module's first page under the previewed app |
-| Page row | direct navigation to `item.href` |
+- The panel shows **at most three columns**. Deeper chains cap the
+  viewport to the trailing three column widths and scroll horizontally,
+  anchored so the deepest column is fully visible flush-right.
+- Geometry is measured layout-based (`offsetWidth` — transform-independent,
+  immune to the popover entry animation) and re-anchored on column width
+  changes by a `ResizeObserver`. The observer callback never writes layout
+  synchronously: deliveries coalesce into one `requestAnimationFrame` pass
+  per frame, which makes resize-feedback loops ("ResizeObserver loop
+  completed with undelivered notifications") impossible by construction.
+- Panel height ratchets between a minimum and maximum row count (44px
+  touch targets); within an open session it only grows — no jarring shrink
+  on preview changes — and height changes animate.
 
 ## Behavior details
 
-- The panel is always visible (even with a single app level) and opens on the
-  current route's context — preview state resets on every open.
-- Panel height ratchets between 4 and 12 rows (44px touch targets); within an
-  open session it only grows — no jarring shrink on preview changes — and
-  height changes animate.
-- Keyboard: roving tabindex per column, arrows move focus (focus previews),
-  Left/Right traverse columns with wrap, Enter/Space activates, Esc closes.
-- A keyboard-hints footer (`Kbd`) summarizes the bindings.
-- Disabled modules (`enabled === false`) render dimmed and skip activation.
+- The panel is always visible (even with a single app level) and opens on
+  the current route's full ancestor chain — the chain is seeded only at
+  open time, so post-open mouse/keyboard navigation never reapplies it.
+- The trigger label is `{root} / {context group}` — one RTL-ellipsized
+  span where the root side yields first and the group context stays
+  complete inside the chevron boundary. The trigger icon is the fixed
+  `folder-box` authored glyph, never the selected group's icon.
+- Keyboard: roving tabindex per column, arrows move focus, Left/Right
+  traverse columns, Enter/Space activates the goto CTA, Esc closes.
+  A keyboard-hints footer (`Kbd`) summarizes the bindings.
+- The **Preferiti** root is special: instead of a tree it renders the
+  favorites **path|leaf table** — an inert, non-focusable path column
+  index-aligned with a live leaf column (keyboard skips the inert column
+  by construction), so any favorite is exactly two clicks away with its
+  full source path visible. Duplicates collapse by href; orphaned
+  favorites stay stored but hidden.
+- Hidden rows (`hidden` access states) render dimmed and skip activation.
 - When `collapsed` is true the trigger shows only the app icon tile; the
-  `{app} / {module}` label and chevron hide.
+  label and chevron hide.
 
 ## Origin
 
@@ -64,18 +87,6 @@ primitives, `DynamicIcon`, `Kbd`, and `@lucide/svelte` icons.
 
 ```svelte
 <SidebarAppLauncher {collapsed} />
-```
-
-### Module activation wiring
-
-Activating a module calls `shellNav.selectModule`, then navigates to the
-module's home inside the previewed app root (`home[root]` from the discovery
-payload, else the module's first nav entry under that root).
-
-```svelte
-<button onclick={(e) => { e.stopPropagation(); void activateModule(m); }}>
-  <ArrowUpRight />
-</button>
 ```
 
 ## Props

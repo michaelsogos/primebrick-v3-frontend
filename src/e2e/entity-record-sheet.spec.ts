@@ -10,13 +10,13 @@ import { WAIT_BUDGET_MS } from "./helpers/wait-budget";
  * media queries — the panel is not the viewport). The uid badge label
  * names the record type dynamically as "{entity singular} ID".
  *
- * Surface: /system/job/schedules — `trigger_uuid` is a `type:"ref"`
+ * Surface: /system/chancellor/schedules — `trigger_uuid` is a `type:"ref"`
  * column targeting job_trigger, whose declared form uses 2 columns. */
 
 test.describe("entity.record sheet — responsive + entity id label", () => {
   test("trigger ref sheet: 1-col grid + '{entity} ID' label", async ({ page }) => {
     await loginAsTestAdmin(page);
-    await page.goto("/system/job/schedules", { waitUntil: "domcontentloaded" });
+    await page.goto("/system/chancellor/schedules", { waitUntil: "domcontentloaded" });
     await expect(page.locator("table tbody tr").first()).toBeVisible({ timeout: WAIT_BUDGET_MS });
 
     // `trigger_uuid` isn't in the default visible set — enable it via the

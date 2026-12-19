@@ -4,7 +4,7 @@
  * Flow:
  *   1. Admin logs in via UI LoginForm.
  *   2. Test admin actor creates a new user via the admin user-create page (send_invitation=true).
- *   3. Test extracts the invitation token from emailsender.sender_log.
+ *   3. Test extracts the invitation token from herald.sender_log.
  *   4. Test opens /welcome#token=<token> in a fresh incognito context.
  *   5. Welcome page verifies the token → auto-sends OTP.
  *   6. Test extracts the OTP from sender_log → enters it → verifies.
@@ -144,7 +144,7 @@ test.describe.serial("Suite A — User creation + password login", () => {
   });
 
   test("Step 2: inject known invitation token", async () => {
-    // Email delivery (emailsender + provider) is a microservice concern and is
+    // Email delivery (herald + provider) is a microservice concern and is
     // NOT part of this BE/FE E2E suite — instead of scraping the welcome link
     // from sender_log we rewrite the invitation's token_hash to a known token.
     const token = randomUUID();

@@ -44,7 +44,7 @@
   import { useSyncChannel } from '$lib/composables/useSyncChannel.svelte';
   import { useEntityList } from '$lib/composables/useEntityList.svelte';
   import { normalizePageSizeOptions } from '$lib/entity-list/page-envelope';
-  import { useSelection, Button, Badge, Toolbar, RefreshButton, DynamicIcon, toDisplayString } from '@primebrick/ui';
+  import { Divider, useSelection, Button, Badge, Toolbar, RefreshButton, DynamicIcon, toDisplayString } from '@primebrick/ui';
   import { SelectableFieldset, DeletionFilterToggle } from '@primebrick/ui';
   import { LoadingBar } from '$lib/components/ui/loading-bar';
   import * as Sortable from '$lib/components/ui/sortable';
@@ -64,7 +64,7 @@
   import { flushPendingTranslations } from '$lib/i18n/flush-pending-translations';
   import { useDictDraft } from './use-dict-draft.svelte';
   import { userProfileState } from '$lib/user-profile-store.svelte';
-  import { runEntityOp } from '$lib/entity-list/use-entity-op.svelte';
+  import { runEntityOp } from '$lib/entity-list';
   import DictRow from './DictRow.svelte';
   import { isSnakeKey } from '@primebrick/ui';
   import { suggestedKeyFor } from '$lib/i18n/dict-suggestion';
@@ -1215,7 +1215,7 @@
           onDeletionFilterModeChange={list.onDeletionFilterModeChange}
           test_id="dict-deletion-filter"
         />
-        <div class="h-6 w-px divider-primary-gradient" aria-hidden="true"></div>
+        <Divider />
       {/if}
       {#if filterableColumns.length > 0}
         <Button
@@ -1236,7 +1236,7 @@
         loading={list.rowsLoading}
         testid="dict-refresh"
       />
-      <div class="h-6 w-px divider-primary-gradient" aria-hidden="true"></div>
+      <Divider />
       {#if canCreate}
         <Button
           variant="default"

@@ -15,17 +15,17 @@ import { describe, it, expect } from 'vitest';
 import { entityApiBase, registerEntityServices, serviceApiPrefix } from '$lib/api';
 
 const CENSUS: readonly (readonly [string, string])[] = [
-  ['job_schedule', 'job'],
-  ['job_run', 'job'],
-  ['job_trigger', 'job'],
+  ['job_schedule', 'chancellor'],
+  ['job_run', 'chancellor'],
+  ['job_trigger', 'chancellor'],
   ['customer', 'crm'],
 ];
 
 describe('entity→service map (census-derived)', () => {
   it('service-owned entity resolves through the /svc proxy', () => {
     registerEntityServices(CENSUS);
-    expect(entityApiBase('job_schedule')).toBe('/svc/job/api/v1/entities/job_schedule');
-    expect(serviceApiPrefix('job_schedule')).toBe('/svc/job');
+    expect(entityApiBase('job_schedule')).toBe('/svc/chancellor/api/v1/entities/job_schedule');
+    expect(serviceApiPrefix('job_schedule')).toBe('/svc/chancellor');
   });
 
   it('unmapped entity keeps the BE-owned direct path', () => {
@@ -41,7 +41,7 @@ describe('entity→service map (census-derived)', () => {
     registerEntityServices([['user_profile', 'api'], ...CENSUS]);
     expect(entityApiBase('user_profile')).toBe('/api/v1/entities/user_profile');
     expect(serviceApiPrefix('user_profile')).toBe('');
-    expect(entityApiBase('job_schedule')).toBe('/svc/job/api/v1/entities/job_schedule');
+    expect(entityApiBase('job_schedule')).toBe('/svc/chancellor/api/v1/entities/job_schedule');
   });
 
   it('re-census swaps ownership — stale entries do not leak', () => {

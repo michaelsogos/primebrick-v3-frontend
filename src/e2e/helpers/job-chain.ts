@@ -22,8 +22,8 @@ import { purgeScheduleDecl, extJsonStringify, extJsonParse } from "./nats";
 import { createLogger } from '../../lib/observability/logger';
 
 const logger = createLogger('job-chain');
-export const JOB_API = "/svc/job/api/v1";
-export const TRIGGER_SCHEDULE_PREFIX = "jobs.schedule.job.";
+export const JOB_API = "/svc/chancellor/api/v1";
+export const TRIGGER_SCHEDULE_PREFIX = "jobs.schedule.chancellor.";
 
 // ─── Row shapes (subset — raw rows from information_schema) ────────────────
 
@@ -67,7 +67,7 @@ export interface RunRow {
 
 export async function readSchedule(subject: string): Promise<ScheduleRow | null> {
   const res = await getPool().query(
-    "SELECT * FROM job.job_schedules WHERE schedule_subject = $1",
+    "SELECT * FROM chancellor.job_schedules WHERE schedule_subject = $1",
     [subject],
   );
   return (res.rows[0] as ScheduleRow) ?? null;
@@ -75,7 +75,7 @@ export async function readSchedule(subject: string): Promise<ScheduleRow | null>
 
 export async function readRuns(scheduleSubject: string): Promise<RunRow[]> {
   const res = await getPool().query(
-    "SELECT * FROM job.job_runs WHERE schedule_subject = $1 ORDER BY fire_seq ASC",
+    "SELECT * FROM chancellor.job_runs WHERE schedule_subject = $1 ORDER BY fire_seq ASC",
     [scheduleSubject],
   );
   // node-pg returns int8 as string — coerce to real bigint so the
@@ -89,7 +89,7 @@ export async function readRuns(scheduleSubject: string): Promise<RunRow[]> {
 
 export async function readTrigger(uuid: string): Promise<{ uuid: string; name: string; deleted_at: Date | null } | null> {
   const res = await getPool().query(
-    "SELECT uuid, name, deleted_at FROM job.job_triggers WHERE uuid = $1",
+    "SELECT uuid, name, deleted_at FROM chancellor.job_triggers WHERE uuid = $1",
     [uuid],
   );
   return res.rows[0] ?? null;
@@ -196,7 +196,7 @@ export interface FireMeasurement {
   run_finished_at: number | null;
   /** Engine-reported duration (ms). */
   duration_ms: string | null;
-  /** emailsender write stamp (DB clock → ms). */
+  /** herald write stamp (DB clock → ms). */
   sender_sent_at: number | null;
   /** Brevo HTTP capture stamp (test clock, ms). */
   brevo_received_at: number | null;

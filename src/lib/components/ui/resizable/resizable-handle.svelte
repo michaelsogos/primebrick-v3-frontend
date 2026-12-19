@@ -1,4 +1,5 @@
 <script lang="ts">
+	// standards-exempt-file: raw-divider — this primitive IS the interactive drag handle: the thin line is the grip surface users drag to resize panels, never a visual separator
 	import * as ResizablePrimitive from "paneforge";
 	import { cn, type WithoutChildrenOrChild } from "$lib/utils.js";
 

@@ -19,6 +19,7 @@
  * inject fakes for either bridge.
  */
 import type { ModuleHostComponents } from '@primebrick/ui';
+import { runEntityOpLocal, type RunEntityOpArgs } from '@primebrick/ui';
 import type { useMfaStepUp } from '$lib/composables/useMfaStepUp.svelte';
 import { apiFetch } from '$lib/api';
 import { openSheet, type SheetOpenOptions } from '$lib/shell/sheets/sheet-manager.svelte';
@@ -49,5 +50,10 @@ export function buildHostComponents(
   comps.mfaStepUp ??= (requestFn, context) => stepUp.executeWithToken(requestFn, context);
   comps.openSheet ??= openSheetBridge;
   comps.hostApi ??= apiFetch;
+  // Entity-op delegation (Batch E2): remote-fired ops execute in the HOST
+  // bundle — confirm state, step-up and the one dialog host live in one
+  // realm. The target MUST be the local executor: wiring the public
+  // delegation-aware entry would recurse through the shared bridge store.
+  comps.entityOp ??= (args: unknown) => runEntityOpLocal(args as RunEntityOpArgs);
   return comps;
 }

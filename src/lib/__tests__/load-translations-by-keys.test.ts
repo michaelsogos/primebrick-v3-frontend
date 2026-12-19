@@ -51,13 +51,13 @@ describe('loadTranslationsByKeys', () => {
 
   it('fetches the cited keys once and merges rows into the dict by language', async () => {
     fetchTranslationsFind.mockResolvedValue([
-      row('job.module.name', 'en-GB', 'Process Management'),
-      row('job.module.name', 'it-IT', 'Gestione Processi'),
+      row('chancellor.module.name', 'en-GB', 'Process Management'),
+      row('chancellor.module.name', 'it-IT', 'Gestione Processi'),
     ]);
-    await loadTranslationsByKeys(['job.module.name']);
+    await loadTranslationsByKeys(['chancellor.module.name']);
     expect(fetchTranslationsFind).toHaveBeenCalledTimes(1);
-    expect(fetchTranslationsFind).toHaveBeenCalledWith(['job.module.name']);
-    expect(get(t)('job.module.name')).toBe('Process Management');
+    expect(fetchTranslationsFind).toHaveBeenCalledWith(['chancellor.module.name']);
+    expect(get(t)('chancellor.module.name')).toBe('Process Management');
   });
 
   it('lets the current-language row win over the en-GB floor', async () => {

@@ -16,8 +16,7 @@
   import {
     parseConsentParams,
     parseScopes,
-    buildApproveUrl,
-    buildDenyUrl,
+    buildAuthorizeContinuationUrl,
     type McpConsentParams,
   } from '$lib/mcp-oauth';
   import LoginForm from '$lib/components/auth/LoginForm.svelte';
@@ -27,7 +26,7 @@
   import { Bot } from '@primebrick/ui/vendor/lucide';
   import { KeyRound } from '@primebrick/ui/vendor/lucide';
   import { Info } from '@primebrick/ui/vendor/lucide';
-  import { extJsonParse } from '$lib/api-ext';
+  import { extJsonParse, extJsonStringify } from '$lib/api-ext';
 
   // ─── State ─────────────────────────────────────────────────────────────
   let consent_params = $state<McpConsentParams | null>(null);
@@ -73,20 +72,41 @@
   });
 
   // ─── Actions ───────────────────────────────────────────────────────────
-  function handleApprove() {
+  async function submitConsentDecision(decision: 'approve' | 'deny') {
+    if (!consent_params) return;
+    try {
+      const response = await apiFetch('/api/v1/auth/mcp-oauth-consent', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: extJsonStringify({ transaction_id: consent_params.transaction_id, decision }),
+      });
+      if (!response.ok) throw new Error('OAuth consent decision rejected');
+      return await response.text().then((text) =>
+        extJsonParse<{ transaction_id?: string; redirect_uri?: string }>(text),
+      );
+    } catch {
+      error = $t('app.mcp.consent.invalid_params');
+      redirecting = false;
+      return null;
+    }
+  }
+
+  async function handleApprove() {
     if (!consent_params) return;
     redirecting = true;
     redirect_message = $t('app.mcp.consent.approved');
-    const approveUrl = buildApproveUrl(consent_params, PUBLIC_API_ORIGIN);
-    window.location.href = approveUrl;
+    const result = await submitConsentDecision('approve');
+    if (!result?.transaction_id) return;
+    window.location.href = buildAuthorizeContinuationUrl(result.transaction_id, PUBLIC_API_ORIGIN);
   }
 
-  function handleDeny() {
+  async function handleDeny() {
     if (!consent_params) return;
     redirecting = true;
     redirect_message = $t('app.mcp.consent.denied');
-    const denyUrl = buildDenyUrl(consent_params);
-    window.location.href = denyUrl;
+    const result = await submitConsentDecision('deny');
+    if (!result?.redirect_uri) return;
+    window.location.href = result.redirect_uri;
   }
 
   function handleLoginSuccess() {

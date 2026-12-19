@@ -8,7 +8,8 @@
   import { isMenuSegment, type AppBreadcrumbSegment, type AppBreadcrumbMenuSegment } from '$lib/breadcrumb/types';
   import { cn } from '$lib/utils';
   import { t } from '$lib/i18n';
-  import { defaultLeafHref, shellNav } from '$lib/shell/modules-shell.svelte';
+  import { shellNav } from '$lib/shell/modules-shell.svelte';
+  import { defaultNavPath, projectShellNav } from '$lib/shell/nav-paths';
   import { APP_ROOT_ICON } from '$lib/shell/app-icons';
   import { ChevronDown } from '@primebrick/ui/vendor/lucide';
   import { DynamicIcon } from '@primebrick/ui';
@@ -31,6 +32,7 @@
     const roots = shellNav.roots;
     if (roots.length === 0) return null;
     const current = shellNav.rootForRoute(page.url.pathname);
+    const projections = projectShellNav(shellNav.modules, (key) => $t(key));
     return {
       kind: 'menu',
       label: $t(`app.nav.roots.${current}`),
@@ -39,9 +41,7 @@
       items: roots.map((r) => ({
         label: $t(`app.nav.roots.${r}`),
         icon: APP_ROOT_ICON,
-        // The root's default module → its declared `default` leaf under
-        // this root (post access-filter — first accessible leaf wins).
-        href: (defaultLeafHref(shellNav.defaultModuleForRoot(r) ?? {}, r) ?? '/') as '/',
+        href: (defaultNavPath(projections.find((p) => p.root === r)?.tree ?? [])?.leaf.href ?? '/') as '/',
         current: r === current
       }))
     };

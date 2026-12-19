@@ -1,0 +1,138 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>primebrick quality bench — measurement instrument</title>
+<style>
+  body { font-family: system-ui; margin: 24px; background: #0b1220; color: #e2e8f0; }
+  h1 { font-size: 18px; } h2 { margin-top: 18px; font-size: 14px; color: #cbd5e1; }
+  .row { margin: 6px 0; font-size: 14px; }
+  [data-bench] { display: none; padding: 2px 8px; border-radius: 4px; background: #134e4a; }
+  [data-bench].on { display: inline-block; }
+  [data-bench='failed'] { background: #7f1d1d; }
+  table { margin-top: 8px; border-collapse: collapse; width: 100%; font-size: 12px; }
+  th, td { border-bottom: 1px solid #334155; text-align: left; padding: 4px 6px; }
+  th { color: #93c5fd; font-weight: 600; }
+  .pass { color: #86efac; } .fail { color: #fca5a5; }
+  .state-done { color: #86efac; } .state-running { color: #facc15; } .state-pending { color: #94a3b8; }
+  .model { font-family: ui-monospace, monospace; color: #cbd5e1; }
+  #log { margin-top: 16px; font-family: monospace; font-size: 12px; white-space: pre-wrap; color: #94a3b8; max-height: 35vh; overflow: auto; }
+</style>
+<h1 id="title">primebrick quality bench</h1>
+<div class="row">webgpu: <span data-bench="webgpu-yes">available</span><span data-bench="webgpu-no">MISSING</span></div>
+<div class="row">model: <span data-bench="model-ready">ready</span></div>
+<div class="row">battery: <span data-bench="quality-done">done</span></div>
+<div class="row">failure: <span data-bench="failed">failed</span></div>
+<h2>Models — cumulative progress</h2>
+<table data-quality-progress-table>
+  <thead><tr><th>model</th><th>state</th><th>cells</th><th>pass</th><th>fail</th><th>+fix</th><th>median tok/s</th><th>median thinking</th><th>median ttft s</th><th>median time s</th></tr></thead>
+  <tbody id="progress"></tbody>
+</table>
+<h2>Measurements — all models</h2>
+<table data-quality-detail-table>
+  <thead><tr><th>#</th><th>model</th><th>probe</th><th>arm</th><th>lang</th><th>rep</th><th>verdict</th><th>tok/s</th><th>ttft s</th><th>time s</th><th>thinking tokens</th><th>reasons</th></tr></thead>
+  <tbody id="results"></tbody>
+</table>
+<div id="log"></div>
+<script type="module">
+  import { mergeQualityRecords, summarizeModelProgress } from "./quality-battery.mjs";
+
+  const log = (m) => { document.getElementById("log").textContent += m + "\n"; };
+  const mark = (k) => document.querySelector(`[data-bench='${k}']`)?.classList.add("on");
+  const params = new URLSearchParams(location.search);
+  const run_id = params.get("run_id") ?? "unscoped";
+
+  const escape_html = (value) => String(value ?? "").replace(/[&<>"]/g, (ch) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[ch]);
+  const short_model = (id) => String(id ?? "").split("/").pop() || String(id ?? "");
+
+  let cumulative_records = [];
+  let models = [];
+  let cells_totals = {};
+  let current_model = null;
+  window.__qualityResults = [];
+  window.__qualityError = null;
+  window.__qualityOperatorTable = null;
+  window.__qualityProgress = 0;
+  window.__qualityTotal = 0;
+  window.__qualityDone = false;
+
+  function renderTables() {
+    const progress_rows = summarizeModelProgress(cumulative_records, models, cells_totals)
+      .map((row) => ({ ...row, state: row.cells_completed >= row.cells_total ? "done" : row.model === current_model ? "running" : row.state }));
+    document.getElementById("progress").innerHTML = progress_rows.map((row) => {
+      const speed = row.median_tokens_per_sec ? row.median_tokens_per_sec.toFixed(1) : "—";
+      const thinking = row.median_thinking_tokens ?? "—";
+      const ttft = typeof row.median_ttft_ms === "number" ? (row.median_ttft_ms / 1000).toFixed(1) : "—";
+      const time = typeof row.median_total_gen_ms === "number" ? (row.median_total_gen_ms / 1000).toFixed(1) : "—";
+      return `<tr data-quality-progress-row data-quality-model="${escape_html(row.model)}"><td class="model">${escape_html(short_model(row.model))}</td><td class="state-${row.state}">${row.state}</td><td>${row.cells_completed}/${row.cells_total}</td><td class="pass">${row.passes}</td><td class="fail">${row.failures}</td><td class="pass">${row.fixes ?? 0}</td><td>${speed}</td><td>${thinking}</td><td>${ttft}</td><td>${time}</td></tr>`;
+    }).join("");
+
+    document.getElementById("results").innerHTML = cumulative_records.map((r, index) => {
+      const fixed = r.pass !== true && r.correction?.pass === true;
+      const verdict = r.pass ? "PASS" : fixed ? "PASS+fix" : "FAIL";
+      const verdict_class = r.pass || fixed ? "pass" : "fail";
+      const ttft = typeof r.ttft_ms === "number" ? (r.ttft_ms / 1000).toFixed(1) : "—";
+      const time = typeof (r.total_gen_ms ?? r.gen_ms) === "number" ? ((r.total_gen_ms ?? r.gen_ms) / 1000).toFixed(1) : "—";
+      const reasons = (r.failure_reasons ?? []).join(", ") || (r.error ?? "");
+      const fix_note = r.correction ? ` fix:${r.correction.pass ? "ok" : (r.correction.failure_reasons ?? []).join("+") || "fail"}` : "";
+      return `<tr data-quality-detail-row data-quality-model="${escape_html(r.model)}"><td>${index + 1}</td><td class="model">${escape_html(short_model(r.model))}</td><td>${escape_html(r.probe_id)}</td><td>${escape_html(r.arm ?? "?")}</td><td>${escape_html(r.lang ?? "?")}</td><td>${escape_html(r.rep)}</td><td class="${verdict_class}">${verdict}</td><td>${r.tokens_per_sec ? r.tokens_per_sec.toFixed(1) : "—"}</td><td>${ttft}</td><td>${time}</td><td>${r.thinking_tokens ?? "—"}</td><td>${escape_html(reasons + fix_note)}</td></tr>`;
+    }).join("");
+
+    window.__qualityOperatorTable = {
+      progress_rows: document.querySelectorAll("[data-quality-progress-row]").length,
+      progress_models: [...document.querySelectorAll("[data-quality-progress-row]")].map((el) => el.getAttribute("data-quality-model")),
+      detail_rows: document.querySelectorAll("[data-quality-detail-row]").length,
+      detail_models: [...document.querySelectorAll("[data-quality-detail-row]")].map((el) => el.getAttribute("data-quality-model")),
+      progress_columns: ["model", "state", "cells", "pass", "fail", "fixes", "median_tokens_per_sec", "median_thinking", "median_ttft_s", "median_time_s"],
+      detail_columns: ["#", "model", "probe", "arm", "lang", "rep", "verdict", "tokens_per_sec", "ttft_s", "time_s", "thinking_tokens", "reasons"],
+    };
+  }
+
+  // Row driver — the Node runner pushes row config imperatively after page
+  // load: resume records seed the cumulative tables, skip cells never
+  // regenerate, progress counting covers measured AND skipped cells alike.
+  window.__startRow = ({ row, skip_cells, resume_records, models: batch_models, cells_totals: totals }) => {
+    cumulative_records = mergeQualityRecords(cumulative_records, resume_records ?? []);
+    models = batch_models ?? [row.bench_id];
+    cells_totals = totals ?? {};
+    current_model = row.bench_id;
+    window.__qualityResults = [];
+    window.__qualityError = null;
+    window.__qualityProgress = 0;
+    window.__qualityTotal = (row.arms?.length ?? 3) * 2 * 4 * 3; // arms × langs × probes × reps
+    window.__qualityDone = false;
+    document.getElementById("title").textContent = `primebrick quality bench — all models — current ${row.bench_id}`;
+    renderTables();
+
+    const worker = new Worker("./quality-worker.mjs", { type: "module" });
+    worker.onmessage = (e) => {
+      const m = e.data;
+      if (m.type === "log") log(m.text);
+      if (m.type === "webgpu") mark(m.available ? "webgpu-yes" : "webgpu-no");
+      if (m.type === "model-ready") mark("model-ready");
+      if (m.type === "cell-start") log(`cell start ${m.arm ?? ""}-${m.lang ?? ""} ${m.probe_id} r${m.rep}`);
+      if (m.type === "cell-skip") {
+        window.__qualityProgress += 1;
+        window.__qualityTotal = Math.max(window.__qualityTotal, m.total ?? 0);
+      }
+      if (m.type === "cell-done") {
+        const r = m.record;
+        window.__qualityResults.push(r);
+        window.__qualityProgress += 1;
+        window.__qualityTotal = Math.max(window.__qualityTotal, m.total ?? 0);
+        cumulative_records = mergeQualityRecords(cumulative_records, [r]);
+        renderTables();
+      }
+      if (m.type === "quality-done") {
+        mark("quality-done");
+        window.__qualityDone = true;
+        const totals_match = window.__qualityTotal === 0;
+        if (totals_match) window.__qualityTotal = window.__qualityProgress;
+        renderTables();
+        log("QUALITY DONE");
+      }
+      if (m.type === "quality-error") { mark("failed"); window.__qualityError = m.text; log("ERROR " + m.text); }
+    };
+    worker.postMessage({ type: "start", row, skip_cells: skip_cells ?? [] });
+  };
+
+  renderTables();
+</script>

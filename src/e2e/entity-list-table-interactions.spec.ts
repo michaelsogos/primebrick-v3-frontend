@@ -17,12 +17,12 @@ import { WAIT_BUDGET_MS } from "./helpers/wait-budget";
  *     focused browser tab (the internal preview pane was removed — Sheets own
  *     record detail now)
  *
- * Surface: /system/job/job_schedules — host-rendered standard list
+ * Surface: /system/chancellor/job_schedules — host-rendered standard list
  * archetype, guaranteed populated (the job module registers schedules at
  * boot; jobs-pages' sparkline spec depends on the same fact).
  */
 
-const SCHEDULES = "/system/job/job_schedules";
+const SCHEDULES = "/system/chancellor/job_schedules";
 const LIST_URL = "/job_schedule/list";
 
 test.describe("entity-list-table interactions", () => {
@@ -68,9 +68,9 @@ test.describe("entity-list-table interactions", () => {
   });
 
   test("row dblclick opens the record detail route in a new focused tab", async ({ page, context }) => {
-    // job_trigger owns a kind:"detail" census decl (/system/job/job_triggers/[uuid])
+    // job_trigger owns a kind:"detail" census decl (/system/chancellor/job_triggers/[uuid])
     // — job_schedule does not, so this contract is asserted on the triggers list.
-    await page.goto("/system/job/job_triggers", { waitUntil: "domcontentloaded" });
+    await page.goto("/system/chancellor/job_triggers", { waitUntil: "domcontentloaded" });
     const firstRow = page.locator("table tbody tr[data-row-index]").first();
     await expect(firstRow).toBeVisible({ timeout: WAIT_BUDGET_MS });
 
@@ -81,7 +81,7 @@ test.describe("entity-list-table interactions", () => {
     await expect(tab).toHaveURL(/\/system\/job\/job_triggers\/[0-9a-f-]{36}/, { timeout: WAIT_BUDGET_MS });
     // The new tab must take focus — the parent stays on the list.
     await expect.poll(() => tab.evaluate(() => document.hasFocus())).toBe(true);
-    expect(page.url()).toContain("/system/job/job_triggers");
+    expect(page.url()).toContain("/system/chancellor/job_triggers");
     await tab.close();
   });
 
@@ -318,7 +318,7 @@ test.describe("entity-list-table interactions", () => {
    */
   test("pager keys navigate pages like the footer buttons", async ({ page }) => {
     // job_runs is the densest ELT list — hundreds of rows, always multi-page.
-    await page.goto("/system/job/job_runs", { waitUntil: "domcontentloaded" });
+    await page.goto("/system/chancellor/job_runs", { waitUntil: "domcontentloaded" });
     await expect(page.locator("table tbody tr[data-row-index]").first()).toBeVisible({ timeout: WAIT_BUDGET_MS });
 
     const status = page.getByTestId("elt-pagination-status");
@@ -345,13 +345,13 @@ test.describe("entity-list-table interactions", () => {
   /**
    * Insert = the toolbar NEW CTA — the same handler, whatever it does
    * (sheet, goto, popup). The triggers list is the NEW-TAB archetype:
-   * pressing Ins must open /system/job/job_triggers/create in a new tab.
+   * pressing Ins must open /system/chancellor/job_triggers/create in a new tab.
    * The legend mirrors the CTA by showing the Ins hint only when a
    * create action exists.
    */
   test("Insert key fires the toolbar NEW CTA", async ({ page, context }) => {
     await page.setViewportSize({ width: 1920, height: 900 });
-    await page.goto("/system/job/job_triggers", { waitUntil: "domcontentloaded" });
+    await page.goto("/system/chancellor/job_triggers", { waitUntil: "domcontentloaded" });
     await expect(page.locator("table tbody tr[data-row-index]").first()).toBeVisible({ timeout: WAIT_BUDGET_MS });
 
     const legend = page.getByTestId("elt-kbd-legend");

@@ -100,7 +100,7 @@ test.describe("bubble chrome — empirical DOM verification", () => {
       await enforcerDismiss.waitFor({ state: "hidden", timeout: WAIT_BUDGET_MS }).catch(() => undefined);
     }
 
-    await page.locator('a[href^="/system/"]').first().waitFor({ state: "visible", timeout: 30_000 });
+    await page.locator('a[href^="/system/"]').first().waitFor({ state: "visible" });
     const panel = page.locator(`[data-testid="${PREFIX}-panel"]`);
     for (let i = 0; i < 6; i++) {
       await page.getByTestId("app-topbar-guide-ai-cta").click({ timeout: WAIT_BUDGET_MS }).catch(() => {});

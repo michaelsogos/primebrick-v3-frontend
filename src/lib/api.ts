@@ -1,5 +1,5 @@
 import { ensureBackendOnlineOrThrow, noteGatewayFailure, probeHealth } from '$lib/backend-availability';
-import { saveRedirectUrl } from '$lib/auth/redirect-cache';
+import { goToLoginPage, saveRedirectUrl } from '$lib/auth/redirect-cache';
 import { sessionExpiredStore } from '$lib/auth/session-expired-store.svelte';
 import { hasLocalSession, isTokenExpired, triggerRefresh } from '$lib/auth/session-check';
 import { userProfileStore } from '$lib/user-profile-store.svelte';
@@ -20,9 +20,11 @@ import {
   type DbMigrationDriftResult
 } from '$lib/api-types';
 import type { PageRouteDeclaration } from '@primebrick/ui';
+import { flattenNavLeaves } from '@primebrick/core';
 import { PUBLIC_API_ORIGIN } from '$env/static/public';
 import { building, browser } from '$app/environment';
 import { extJsonParse, extJsonStringify } from '$lib/api-ext';
+import { invalidateAuthConfigCache } from "$lib/auth-config-cache";
 import { appendListFilterTerm } from '$lib/entity-list/entity-links';
 import type { FilterCondition } from '$lib/entity-list/types';
 import { getCachedETag, setCachedETag } from '@primebrick/ui/cache';
@@ -30,7 +32,7 @@ import { createLogger } from '$lib/observability/logger';
 
 const logger = createLogger('api');
 
-export type { HealthModule, HealthPayload, ModuleInfo, ModuleNav, ModuleNavLink, ServiceInfo, ConfigEntry, ConfigEntryType, AiModel } from '$lib/api-types';
+export type { HealthModule, HealthPayload, ModuleInfo, ModuleNav, ServiceInfo, ConfigEntry, ConfigEntryType, AiModel } from '$lib/api-types';
 export { ApiDatabaseUnavailableError, ApiRedisUnavailableError, ApiUnreachableError, isUnreachableHttpStatus } from '$lib/api-types';
 
 /** Avoid stale list/meta until server-side cache (e.g. Redis) is in place. */
@@ -103,6 +105,18 @@ export function entityApiBase(entity: string, service?: string): string {
   requireUnambiguous(entity, service);
   const svc = service ?? proxyService(entity);
   return svc ? `/svc/${svc}/api/v1/entities/${entity}` : `${ENTITY_API_PATH}/${entity}`;
+}
+
+/**
+ * Census accessors for the `@primebrick/ui` entity-op ownership bridge —
+ * lazy closures over the module maps, so post-`registerEntityServices`
+ * state is always the one read. Bound once at boot in host-bindings.
+ */
+export function entityServiceOf(entity: string): string | undefined {
+  return _entityService.get(entity);
+}
+export function entityIsMultiService(entity: string): boolean {
+  return _multiService.has(entity);
 }
 
 /**
@@ -262,9 +276,12 @@ export async function apiFetch(input: RequestInfo | URL, init?: RequestInit): Pr
     // webauthn/signin too: a legit 401 (e.g. credential no longer registered
     // in the IDP) must reach the caller — enqueueing it would deadlock the
     // session-expired dialog (the dialog waits on the very request being
-    // enqueued → spinner forever, error never shown).
+    // enqueued → spinner forever, error never shown). The welcome/invitation
+    // endpoints are self-contained PUBLIC flows: their 401s are functional
+    // flow errors (bad token, consumed challenge), never session signals —
+    // the caller owns them, exactly like login failures.
     const url = requestUrlString(input);
-    if (url.includes('/api/v1/auth/login') || url.includes('/api/v1/auth/refresh') || url.includes('/api/v1/auth/webauthn/signin')) {
+    if (url.includes('/api/v1/auth/login') || url.includes('/api/v1/auth/refresh') || url.includes('/api/v1/auth/webauthn/signin') || url.includes('/api/v1/auth/welcome/')) {
       // Let the 401 propagate to the caller for proper error handling
       return res;
     }
@@ -276,13 +293,23 @@ export async function apiFetch(input: RequestInfo | URL, init?: RequestInit): Pr
       // Server-side the 401 propagates as the plain failure it is, without
       // noise: the boot-log-quality spec owns the regression signal.
       if (!browser) throw new Error('No local session');
-      // No local session - open session-expired dialog instead of force-redirecting
-      logger.error('[api] No local session, opening session-expired dialog');
-      // Clear in-memory profile so the passkey dialog doesn't render
-      // on top of the session-expired dialog with stale data.
+      // No local session at all — there is NO session to "expire", so the
+      // inline dialog would lie to a first-time visitor and strand every
+      // deep link. The canonical unauthenticated boot path is the login
+      // page itself: hard-navigate with the current URL preserved as the
+      // post-login target (goToLoginPage saves + appends redirect_path).
+      // The login boot state machine covers every case from there — valid
+      // refresh cookie = silent refresh + auto-return, dead cookie = form.
+      // The inline SessionExpiredDialog survives exclusively for the
+      // expired-mirror branch below (mid-work expiry with pending state
+      // worth resuming in place).
+      if (window.location.pathname.startsWith('/login')) return res;
       userProfileStore.clear();
-      saveRedirectUrl(window.location.pathname + window.location.search);
-      return sessionExpiredStore.enqueue(input, nextInit);
+      goToLoginPage();
+      // The document is unloading — the returned promise never settles,
+      // exactly like the dialog enqueue did: callers must not continue
+      // request logic in a page that is being torn down.
+      return new Promise<Response>(() => {});
     }
 
     // Check if token is expired locally
@@ -589,7 +616,7 @@ export async function searchDocs(params: {
   oversample?: number;
   graph_max_paths?: number;
 }): Promise<DocsSearchHit[]> {
-  const res = await apiFetch('/svc/ai/api/v1/system/docs/search', {
+  const res = await apiFetch('/svc/ai/api/v1/actions/ai_docs_search', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: extJsonStringify(params),
@@ -616,7 +643,7 @@ export interface DocsIndexRepo {
 }
 
 export async function fetchDocsIndex(): Promise<DocsIndexRepo[]> {
-  const res = await apiFetch('/svc/ai/api/v1/system/docs/index', {
+  const res = await apiFetch('/svc/ai/api/v1/actions/ai_docs_index', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: extJsonStringify({}),
@@ -632,7 +659,7 @@ export async function fetchDoc(params: {
   path: string;
   repo?: string;
 }): Promise<{ repo: string; path: string; title: string; content: string; metadata: Record<string, unknown> } | null> {
-  const res = await apiFetch('/svc/ai/api/v1/system/docs/document', {
+  const res = await apiFetch('/svc/ai/api/v1/actions/ai_docs_document', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: extJsonStringify(params),
@@ -668,7 +695,10 @@ export function routesCensusFromModules(modules: readonly ModuleInfo[]): CensusR
       seen.add(r.route);
       routes.push({ ...r, module: m.id });
     }
-    for (const l of m.nav ?? []) {
+    // Leaf-only recursive flattening (core algebra) — nested leaves inside
+    // virtual groups must enter the census exactly like top-level ones,
+    // and hrefless groups never leak into route logic.
+    for (const l of flattenNavLeaves(m.nav ?? [])) {
       if (seen.has(l.href)) continue;
       seen.add(l.href);
       routes.push({ route: l.href, kind: 'page', label_key: l.label_key, module: m.id });
@@ -764,6 +794,7 @@ export async function updateConfigEntry(
     body: extJsonStringify({ entity: { ...patch, version } }),
   });
   if (!res.ok) throw new Error(`Config entry update failed (${res.status})`);
+  invalidateAuthConfigCache();
 }
 
 export async function bulkUpdateConfigEntries(
@@ -788,6 +819,7 @@ export async function bulkUpdateConfigEntries(
     throw new Error(`Config entries bulk update failed (${res.status})`);
   }
   const data = (await res.text().then((t) => extJsonParse<unknown>(t))) as { success: boolean; updated: number };
+  invalidateAuthConfigCache();
   return data.updated;
 }
 
@@ -834,7 +866,7 @@ export async function fetchModuleTranslations(moduleCode: string, language: stri
 
 /**
  * `GET /api/v1/system/translations/find` — the ONE governed cross-domain
- * translation read. `matches` are exact keys (`job.module.name`) or subtree
+ * translation read. `matches` are exact keys (`chancellor.module.name`) or subtree
  * prefixes (`job.settings.config.*`); the BE wires the filter — callers
  * never receive a full foreign dictionary. Omit `language` to get every
  * language's rows in one request (the caller layers its own fallback).

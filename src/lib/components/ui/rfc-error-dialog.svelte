@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { Dialog } from '@primebrick/ui';
+  import { Divider, Dialog } from '@primebrick/ui';
   import { BorderedDialog } from '@primebrick/ui';
   import { Button } from '@primebrick/ui';
   import { Badge } from '@primebrick/ui';
@@ -164,7 +164,7 @@
           </div>
 
           <!-- Separator -->
-          <div class="h-px bg-border"></div>
+          <Divider orientation="horizontal" tone="muted" class="mx-2" />
 
           <!-- Fake user/ticket info -->
           <div class="space-y-3">

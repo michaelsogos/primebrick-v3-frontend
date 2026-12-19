@@ -37,7 +37,7 @@
 
   /**
    * Cerebellum `name` holds an i18n KEY (e.g.
-   * 'app.smart.json.ai.cerebellum_name') — it is the assistant's display
+   * 'app.smart.json_config.ai.cerebellum_name') — it is the assistant's display
    * name and must read identical to the sheet title. $t() falls back to
    * the raw string when it isn't a key, so plain names still work.
    */

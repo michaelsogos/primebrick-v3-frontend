@@ -126,7 +126,28 @@ export default defineConfig(({ mode }) => {
 			// vite's single-threaded serving pipeline under concurrent clients,
 			// not cold transform. Kept because first-paint for a human dev opening
 			// /login on a fresh server is genuinely faster.
-			clientFiles: ['./src/routes/login/+page.svelte', './src/routes/+layout.svelte']
+			//
+			// L1.PERF (2026-12-17 — piano ai-definitiva-cerebellum.md): the login-only
+			// warmup left the rest of the graph cold — measured 20-50s first mount
+			// after every cold start, the user's morning incident. The route-glob
+			// entries below seed vite's recursive preTransformRequests crawl: every
+			// static import warms transitively at boot, while the machine is idle,
+			// instead of at the user's first click. HMR per-file invalidation is
+			// unaffected — only restart-coldness is absorbed. Dynamic imports stay
+			// cold BY DESIGN (that is what lazy means). Contract enforced by
+			// primebrick-workspace/scripts/fe-cold-mount-perf.test.mjs.
+			clientFiles: [
+				'./src/routes/login/+page.svelte',
+				'./src/routes/+layout.svelte',
+				'./src/routes/**/+page.svelte',
+				'./src/routes/**/+layout.svelte',
+				'./src/routes/**/+page.ts',
+				'./src/routes/**/+layout.ts',
+			],
+			// SSR variants are separate compilation outputs with a separate cache —
+			// a fresh browser load of any static route pays them on first hit.
+			// (No +*.server.ts files exist in this app — nothing else to seed.)
+			ssrFiles: ['./src/routes/**/+page.svelte', './src/routes/**/+layout.svelte'],
 		},
 			fs: {
 				allow: [

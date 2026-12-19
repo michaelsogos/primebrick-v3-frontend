@@ -25,17 +25,17 @@ import { loadShellNav, shellNav } from '$lib/shell/modules-shell.svelte';
 
 const MODULES = [
   {
-    id: 'job',
+    id: 'chancellor',
     name: 'Job Handler',
     enabled: true,
     icon: 'schedule',
     part_of: 'system',
-    route_prefixes: ['/system/job'],
+    route_prefixes: ['/system/chancellor'],
     is_reserved: false,
     // Access-filtered nav — job-schedules is the declared DEFAULT leaf.
     nav: [
-      { id: 'job-schedules', label_key: 'job.nav.schedules', href: '/system/job/job_schedules', default: true },
-      { id: 'rules', label_key: 'job.nav.triggers', href: '/system/job/job_triggers' },
+      { id: 'job-schedules', label_key: 'chancellor.jobs.nav', href: '/system/chancellor/job_schedules', default: true },
+      { id: 'rules', label_key: 'chancellor.jobs.nav_triggers', href: '/system/chancellor/job_triggers' },
     ],
   },
   {
@@ -60,28 +60,25 @@ const MODULES = [
     enabled: true,
     icon: 'users',
     part_of: 'crm',
-    // One foot in each shoe: own root /crm plus an extra membership
-    // under /system (multi-root prefixes — the experiment).
-    route_prefixes: ['/crm', '/system/crm'],
+    // Exactly-one-prefix (parent B2) — the multi-root membership era is
+    // retired; extra route projections are validator-rejected.
+    route_prefixes: ['/crm'],
     is_reserved: false,
     is_default: true,
+    // Recursive virtual-group anatomy — the dict leaf nests inside the
+    // settings group. Leaf-only flattening must still census it for
+    // root/module ownership; the hrefless group must never leak into
+    // route logic (the 2026-12-05 crash class, unit-level proof).
     nav: [
       { id: 'customers', label_key: 'crm.nav.customers', href: '/crm/customers', default: true },
-      { id: 'pipeline', label_key: 'crm.nav.pipeline', href: '/system/crm/pipeline' },
-    ],
-  },
-  {
-    // Sibling virtual module — discovery emits it as `{code}-settings`;
-    // its dict lives in the declaring service's translations schema.
-    id: 'crm-settings',
-    name: 'settings',
-    enabled: true,
-    icon: 'settings',
-    part_of: 'crm',
-    route_prefixes: ['/crm/settings'],
-    translations_module: 'crm',
-    nav: [
-      { id: 'customer_types', label_key: 'crm.settings.nav.customer_types', href: '/crm/settings/customer_types', default: true },
+      {
+        kind: 'group',
+        id: 'settings',
+        label_key: 'crm.settings.nav',
+        children: [
+          { id: 'customer_types', label_key: 'crm.settings.nav.customer_types', href: '/crm/settings/customer_types' },
+        ],
+      },
     ],
   },
   {
@@ -119,9 +116,9 @@ describe('resolveModuleFromRoute — longest-prefix ownership', () => {
 
   it('resolves a service-owned page to its own module under /system', () => {
     // /system/job is the job module's own prefix — it must resolve to
-    // 'job', never to settings even though both live under /system.
-    expect(shellNav.resolveModuleFromRoute('/system/job')).toBe('job');
-    expect(shellNav.resolveModuleFromRoute('/system/job/job_triggers')).toBe('job');
+    // 'chancellor', never to settings even though both live under /system.
+    expect(shellNav.resolveModuleFromRoute('/system/chancellor')).toBe('chancellor');
+    expect(shellNav.resolveModuleFromRoute('/system/chancellor/job_triggers')).toBe('chancellor');
   });
 
   it('resolves routes under a declared prefix to that prefix owner', () => {
@@ -134,14 +131,14 @@ describe('resolveModuleFromRoute — longest-prefix ownership', () => {
     expect(shellNav.resolveModuleFromRoute('/crm/pipeline')).toBe('crm');
   });
 
-  it('resolves an extra-root page to its owner — /system/crm is crm, not settings', () => {
-    // crm declares ['/crm', '/system/crm']: the pipeline page under the
-    // system app still belongs to the crm module (longest prefix wins).
-    expect(shellNav.resolveModuleFromRoute('/system/crm/pipeline')).toBe('crm');
+  it('resolves a leaf nested inside a virtual group to its owning module', () => {
+    // The dict leaf nests in crm's settings group — no separate settings
+    // owner exists anymore, the route resolves to crm by its one prefix.
+    expect(shellNav.resolveModuleFromRoute('/crm/settings/customer_types')).toBe('crm');
   });
 
   it('does not let a trailing-slash-less prefix over-match', () => {
-    // '/system/job-extra' matches neither job's '/system/job'
+    // '/system/job-extra' matches neither job's '/system/chancellor'
     // (segment-boundary rule) nor any other declared prefix → unowned.
     expect(shellNav.resolveModuleFromRoute('/system/job-extra')).toBeNull();
     // An undeclared /system subtree is unowned, not settings'.
@@ -163,24 +160,29 @@ describe('root levels — part_of grouping', () => {
     await loadShellNav();
   });
 
-  it('lists distinct roots with system first', () => {
-    expect(shellNav.roots).toEqual(['system', 'crm']);
+  it('lists distinct roots as a plain alpha membership list — display ordering is centralized', () => {
+    // The legacy system-first inversion is retired: `roots` is membership
+    // only. Display ordering (business alpha by resolved label, System
+    // last, favorites first) lives in `compareNavRootEntries` and is
+    // applied at render after the hidden/reveal merge — spec'd in
+    // nav-projection.test.ts.
+    expect(shellNav.roots).toEqual(['crm', 'system']);
   });
 
-  it('groups modules by root level — extra prefixes count as membership', () => {
-    // crm owns pages under BOTH roots: /crm (own) and /system/crm (extra).
-    expect(shellNav.modulesForRoot('system').map((m) => m.id)).toEqual(['job', 'crm', 'settings']);
-    expect(shellNav.modulesForRoot('crm').map((m) => m.id)).toEqual(['crm', 'crm-settings']);
+  it('groups modules by root level — exactly one prefix per module', () => {
+    // crm lives only under its own root now; nested leaves inside virtual
+    // groups still count for root membership (leaf-only flattening).
+    expect(shellNav.modulesForRoot('system').map((m) => m.id)).toEqual(['chancellor', 'settings']);
+    expect(shellNav.modulesForRoot('crm').map((m) => m.id)).toEqual(['crm']);
   });
 
-  it('settings-family modules always sort last within their root', () => {
-    // Convention on the emitted id — reserved `settings` and `*-settings`
-    // siblings (crm-settings) close the list whatever the registry order.
-    // Launcher column and breadcrumb module switcher share this seam.
+  it('the reserved settings module always sorts last within its root', () => {
+    // Convention on the emitted id — the `*-settings` sibling era is
+    // retired (the recursive owner tree confines settings inside each
+    // module); only the reserved `settings` module clamps last.
     expect(shellNav.modulesForRoot('system').at(-1)?.id).toBe('settings');
-    expect(shellNav.modulesForRoot('crm').at(-1)?.id).toBe('crm-settings');
     // Non-settings order is the authored registry order — untouched.
-    expect(shellNav.modulesForRoot('system').slice(0, -1).map((m) => m.id)).toEqual(['job', 'crm']);
+    expect(shellNav.modulesForRoot('system').slice(0, -1).map((m) => m.id)).toEqual(['chancellor']);
   });
 
   it('the reveal-switch disabled list keeps the same settings-last order', () => {
@@ -197,11 +199,11 @@ describe('root levels — part_of grouping', () => {
   });
 
   it('rootForRoute follows the URL, not the module registry root', () => {
-    // Same module, two apps: the breadcrumb/switcher root is where the
-    // page LIVES (/system/crm → System), not the module's part_of.
-    expect(shellNav.rootForRoute('/system/crm/pipeline')).toBe('system');
+    // The breadcrumb/switcher root is where the page LIVES — including a
+    // leaf nested inside a virtual group (the dict leaf under /crm).
+    expect(shellNav.rootForRoute('/crm/settings/customer_types')).toBe('crm');
     expect(shellNav.rootForRoute('/crm/customers')).toBe('crm');
-    expect(shellNav.rootForRoute('/system/job')).toBe('system');
+    expect(shellNav.rootForRoute('/system/chancellor')).toBe('system');
     // Unknown first segment falls back to the selected module's root.
     expect(shellNav.rootForRoute('/unclaimed/deep')).toBe('system');
   });

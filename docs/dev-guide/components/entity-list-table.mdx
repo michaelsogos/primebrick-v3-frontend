@@ -199,6 +199,7 @@ shared by table, form, and preview pages. All fields are snake_case:
 | `audited` | System audit column — rendered last |
 | `sortable`, `searchable`, `filterable`, `hideable` | Capability flags |
 | `default_visible` | `false` = selectable but hidden by default (e.g. `uuid`) |
+| `secured` | Class-fact derived from the owner service's `@FieldSecured` declaration — never authored. Marks a field-level-encrypted column; governs the masked render rule (see Cell anatomy) |
 | `badge` | Per-value `{ label_key, label_text, color }` mapping |
 | `datetime_iana_toggle` | `{ record_iana_field }` for IANA timezone toggle |
 | `tooltip`, `tooltip_priority`, `tooltip_title` | Tooltip configuration |
@@ -218,6 +219,18 @@ user shows them or picks them explicitly in the search-scope selector.
 ## Cell anatomy
 
 Cell rendering follows fixed standards no page may bypass:
+
+- **Masked secured fields dispatch FIRST — before `cell` snippets,
+  `format` and `type`.** When `column.secured === true` and the row
+  prop is absent (`undefined` — the wire strips the property entirely
+  for users lacking `fieldsecurity.<entity>.<column>.read`), the cell
+  renders a shield-lock icon in warning color with a static tooltip,
+  `data-testid="secured-field-shield"` + `data-field-key`. Never `-`,
+  never blank, never `"*****"` — those are the legitimate-empty and
+  redaction contracts, masking is neither. The rule is permission-free:
+  the FE never evaluates grants, it reads the static meta fact plus the
+  wire fact; the security judgement happens once, in the BE wire guard.
+  Cards ride the same contract — a masked field is never empty-state.
 
 - **Sheet-opening cells share `CellAffordance`.** Every cell whose click
   opens a sheet uses the same two-affordance anatomy

@@ -33,6 +33,7 @@
 	import { apiFetchExt } from '$lib/api-ext';
 	import { t } from '$lib/i18n';
 	import { buildAuditData } from '$lib/utils/audit-data';
+	import { openSheet } from '$lib/shell/sheets/sheet-manager.svelte';
 	import type { EntityMeta } from '$lib/entity-list/types';
 
 	interface Props {
@@ -109,13 +110,27 @@
 	const auditData = $derived(buildAuditData());
 
 	/** Post-commit chrome decisions — the surface already rebaselined,
-	 *  notified the parent list and cleared the draft slot. */
+	 *  notified the parent list and cleared the draft slot.
+	 *
+	 *  Display-once exception (recovery-codes pattern): when the create op
+	 *  declares `result_sheet`, the response IS a one-time reveal — the
+	 *  reveal sheet opens over the list the user lands on (sheets are
+	 *  global chrome): the post-save surface contract is untouched, the
+	 *  reveal is visible regardless of where the create was started. */
 	function onsaved(row: Record<string, unknown> | null, op: 'create' | 'update') {
 		if (window.opener) {
 			window.close();
 			return;
 		}
-		if (op === 'create') void goto(resolve(listHref as '/'));
+		if (op === 'create') {
+			const resultSheet = meta?.actions?.find((a) => a.op === 'create.single')?.result_sheet;
+			if (resultSheet && row) {
+				void goto(resolve(listHref as '/'));
+				openSheet(resultSheet, row);
+				return;
+			}
+			void goto(resolve(listHref as '/'));
+		}
 	}
 
 	/** Cancel — the surface's discard primitive (confirm → draft.clear +

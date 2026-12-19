@@ -7,7 +7,7 @@ import { WAIT_BUDGET_MS } from "./helpers/wait-budget";
  * off the target entity's display template (`${display_field}` here:
  * job_trigger.name → trigger_uuid_name).
  *
- * Contract verified end-to-end on /system/job/job_schedules:
+ * Contract verified end-to-end on /system/chancellor/job_schedules:
  *  - the list response carries `trigger_uuid_name` (no uuid fallback when
  *    the target row exists — NULL when the ref is empty).
  *  - the ref cell renders the joined display name, never the raw uuid.
@@ -15,7 +15,7 @@ import { WAIT_BUDGET_MS } from "./helpers/wait-budget";
  *  - `search_in=trigger_uuid` ILIKEs the display expression.
  */
 
-const LIST = "/svc/job/api/v1/entities/job_schedule/list";
+const LIST = "/svc/chancellor/api/v1/entities/job_schedule/list";
 
 test.describe("ref display join — job_schedule.trigger_uuid", () => {
   test("list projects trigger_uuid_name; cell shows the display name", async ({ page }) => {
@@ -29,7 +29,7 @@ test.describe("ref display join — job_schedule.trigger_uuid", () => {
     expect(named!.trigger_uuid_name).not.toBe(named!.trigger_uuid);
 
     // The cell shows the display name (ref-cell-*-text testid contract).
-    await page.goto("/system/job/job_schedules", { waitUntil: "domcontentloaded" });
+    await page.goto("/system/chancellor/job_schedules", { waitUntil: "domcontentloaded" });
     await expect(page.locator("table tbody tr").first()).toBeVisible({ timeout: WAIT_BUDGET_MS });
     await page.getByRole("button", { name: "Columns" }).first().click();
     const toggle = page.getByTestId("columns-toggle-trigger_uuid");

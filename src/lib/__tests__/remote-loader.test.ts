@@ -45,15 +45,15 @@ describe('normalizeIntegrity', () => {
 
 describe('deriveStylesheetUrl / parseSvcServiceCode', () => {
 	it('derives css from js chunk url', () => {
-		expect(deriveStylesheetUrl('/svc/job/api/v1/module-assets/pages/jobs-page.js')).toBe(
-			'/svc/job/api/v1/module-assets/pages/jobs-page.css',
+		expect(deriveStylesheetUrl('/svc/chancellor/api/v1/module-assets/pages/jobs-page.js')).toBe(
+			'/svc/chancellor/api/v1/module-assets/pages/jobs-page.css',
 		);
 	});
 	it('derives css preserving query string', () => {
 		expect(deriveStylesheetUrl('/p/x.mjs?v=3')).toBe('/p/x.css?v=3');
 	});
 	it('parses service code from /svc prefix', () => {
-		expect(parseSvcServiceCode('/svc/job/api/v1/module-assets/pages/jobs-page.js')).toBe('job');
+		expect(parseSvcServiceCode('/svc/chancellor/api/v1/module-assets/pages/jobs-page.js')).toBe('chancellor');
 	});
 	it('returns undefined outside /svc', () => {
 		expect(parseSvcServiceCode('/api/v1/module-assets/x.js')).toBeUndefined();
@@ -62,8 +62,8 @@ describe('deriveStylesheetUrl / parseSvcServiceCode', () => {
 
 describe('deriveDepsManifestUrl', () => {
 	it('derives deps manifest from js chunk url', () => {
-		expect(deriveDepsManifestUrl('/svc/job/api/v1/module-assets/pages/jobs-page.js')).toBe(
-			'/svc/job/api/v1/module-assets/pages/jobs-page.deps.json',
+		expect(deriveDepsManifestUrl('/svc/chancellor/api/v1/module-assets/pages/jobs-page.js')).toBe(
+			'/svc/chancellor/api/v1/module-assets/pages/jobs-page.deps.json',
 		);
 	});
 	it('handles .mjs and preserves query string', () => {
@@ -82,7 +82,7 @@ describe('sha256Hex', () => {
 
 describe('ensureStylesheet', () => {
 	it('injects a deduped stylesheet link', () => {
-		const url = '/svc/job/api/v1/module-assets/pages/jobs-page.css';
+		const url = '/svc/chancellor/api/v1/module-assets/pages/jobs-page.css';
 		const a = ensureStylesheet(url);
 		const b = ensureStylesheet(url);
 		expect(b).toBe(a);
@@ -93,7 +93,7 @@ describe('ensureStylesheet', () => {
 });
 
 describe('loadRemoteModule', () => {
-	const url = '/svc/job/api/v1/module-assets/pages/jobs-page.js';
+	const url = '/svc/chancellor/api/v1/module-assets/pages/jobs-page.js';
 	const mod = { mountPage: () => ({}) };
 	/** URL-aware fetch: `.deps.json` 404s (self-contained chunk), else `body`. */
 	const fetchJs =
@@ -188,7 +188,7 @@ describe('loadRemoteModule', () => {
 });
 
 describe('loadRemoteModule — vendor handshake', () => {
-	const url = '/svc/job/api/v1/module-assets/pages/jobs-page.js';
+	const url = '/svc/chancellor/api/v1/module-assets/pages/jobs-page.js';
 	const mod = { mountPage: () => ({}) };
 	const manifest = extJsonStringify({
 		svelte: { url: '/vendor/svelte.js', version: '5.57.2' },
@@ -330,8 +330,8 @@ describe('resolveMountable / disposeMounted', () => {
 });
 
 describe('sibling .sha256 — content-addressed loads', () => {
-	const url = '/svc/job/api/v1/module-assets/pages/jobs-page.js';
-	const shaUrl = '/svc/job/api/v1/module-assets/pages/jobs-page.sha256';
+	const url = '/svc/chancellor/api/v1/module-assets/pages/jobs-page.js';
+	const shaUrl = '/svc/chancellor/api/v1/module-assets/pages/jobs-page.sha256';
 	const mod = { mountPage: () => ({}) };
 
 	/** Server double: `.deps.json` 404s; `.sha256` + chunk come from `state`. */

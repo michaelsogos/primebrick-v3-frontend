@@ -10,7 +10,7 @@
  *     the exact response the BE proxy emits for a dead service (apiFetch
  *     throws ApiUnreachableError);
  *   - the mapper viewer needs no fetch — a service down removes its
- *     module from `GET /api/v1/modules`, so the spec strips `emailsender`
+ *     module from `GET /api/v1/modules`, so the spec strips `herald`
  *     from the discovery payload (the same shape an unregister produces).
  *
  * Verified in it-IT — the locale the watermark is reported in.
@@ -24,14 +24,14 @@ import { extJsonStringify, extJsonParse } from '@primebrick/core/ext-json';
 test.use({ actionTimeout: 5000 });
 
 const MAP = {
-  requestId: { kind: "inject", inject: "uuid" },
-  templateCode: { kind: "const", value: "e2e_unreach_probe" },
+  request_id: { kind: "inject", inject: "uuid" },
+  template_code: { kind: "const", value: "e2e_unreach_probe" },
   to: { kind: "list", items: [{ kind: "const", value: "unreach@example.com" }] },
   variables: {
     kind: "map",
     entries: { customer_name: { kind: "path", path: "$.entity.after.display_name" } },
   },
-  languageIso: {
+  language_iso: {
     kind: "meta",
     meta: "actor_locale",
     fallback: [{ kind: "const", value: "en-US" }],
@@ -76,7 +76,7 @@ async function enableColumn(page: import("@playwright/test").Page, key: string) 
 test.describe("service unreachable watermark", () => {
   /**
    * job_schedule.trigger_uuid is `type:"ref"` → job_trigger — a job-owned
-   * entity reached through `/svc/job`. A 502 on its meta fetch must name
+   * entity reached through `/svc/chancellor`. A 502 on its meta fetch must name
    * BOTH the service (module census still knows `job`) and the entity.
    */
   test("entity.record — owning service down → hero interpolates service + entity", async ({
@@ -87,17 +87,17 @@ test.describe("service unreachable watermark", () => {
     const { uuid } = await declareTrigger(page.request, {
       name: `e2e-unreach-sched-${Date.now()}`,
       schedule_spec: "@every 5m",
-      target_subject: "emailsender.send",
+      target_subject: "herald.send.email",
       run_as: "author",
       payload_map: MAP,
     });
 
     try {
-      await page.route("**/svc/job/api/v1/entities/job_trigger/meta**", (route) =>
+      await page.route("**/svc/chancellor/api/v1/entities/job_trigger/meta**", (route) =>
         route.fulfill(SERVICE_OFFLINE_502),
       );
 
-      await page.goto("/system/job/job_schedules", { waitUntil: "domcontentloaded" });
+      await page.goto("/system/chancellor/job_schedules", { waitUntil: "domcontentloaded" });
       await expect(page.locator("table")).toBeVisible();
       await enableColumn(page, "trigger_uuid");
 
@@ -130,7 +130,7 @@ test.describe("service unreachable watermark", () => {
     const { uuid } = await declareTrigger(page.request, {
       name: `e2e-unreach-generic-${Date.now()}`,
       schedule_spec: "@every 5m",
-      target_subject: "emailsender.send",
+      target_subject: "herald.send.email",
       run_as: "author",
       payload_map: MAP,
     });
@@ -140,7 +140,7 @@ test.describe("service unreachable watermark", () => {
         route.fulfill(SERVICE_OFFLINE_502),
       );
 
-      await page.goto("/system/job/job_schedules", { waitUntil: "domcontentloaded" });
+      await page.goto("/system/chancellor/job_schedules", { waitUntil: "domcontentloaded" });
       await expect(page.locator("table")).toBeVisible();
       await enableColumn(page, "trigger_uuid");
 
@@ -167,7 +167,7 @@ test.describe("service unreachable watermark", () => {
   /**
    * The mapper viewer renders from the row itself — its only census
    * dependency is the callable decl for `row.target_subject`. Stripping
-   * `emailsender` from `/api/v1/modules` is exactly the shape a dead
+   * `herald` from `/api/v1/modules` is exactly the shape a dead
    * service produces; the sheet must then watermark the outage instead
    * of silently degrading to schema-less rows.
    */
@@ -178,7 +178,7 @@ test.describe("service unreachable watermark", () => {
     await page.route("**/api/v1/modules**", async (route) => {
       const res = await route.fetch();
       const body = (await res.text().then((t) => extJsonParse<unknown>(t))) as { modules?: { id?: string }[] };
-      body.modules = (body.modules ?? []).filter((m) => m.id !== "emailsender");
+      body.modules = (body.modules ?? []).filter((m) => m.id !== "herald");
       await route.fulfill({ response: res, json: body });
     });
     await loginAsTestAdmin(page);
@@ -186,13 +186,13 @@ test.describe("service unreachable watermark", () => {
     const { uuid } = await declareTrigger(page.request, {
       name: `e2e-unreach-mapper-${Date.now()}`,
       event_subject: "events.crm.customer.on.changed",
-      target_subject: "emailsender.send",
+      target_subject: "herald.send.email",
       run_as: "author",
       payload_map: MAP,
     });
 
     try {
-      await page.goto("/system/job/job_triggers", { waitUntil: "domcontentloaded" });
+      await page.goto("/system/chancellor/job_triggers", { waitUntil: "domcontentloaded" });
       await expect(page.locator("table")).toBeVisible();
       await enableColumn(page, "payload_map");
 
@@ -204,8 +204,8 @@ test.describe("service unreachable watermark", () => {
       await expect(hero).toBeVisible();
       // Service name falls back to the subject's owner code; entity is
       // the raw callable subject — both interpolated, neither raw key.
-      await expect(hero).toContainText("emailsender");
-      await expect(hero).toContainText("emailsender.send");
+      await expect(hero).toContainText("herald");
+      await expect(hero).toContainText("herald.send.email");
       await expect(hero).toContainText(/non è al momento raggiungibile/);
       // The endpoint badges still render — source/dest identity stays.
       await expect(page.getByTestId("mapper-viewer-dest-event")).toBeVisible();
@@ -227,17 +227,17 @@ test.describe("service unreachable watermark", () => {
     const { uuid } = await declareTrigger(page.request, {
       name: `e2e-unreach-history-${Date.now()}`,
       schedule_spec: "@every 5m",
-      target_subject: "emailsender.send",
+      target_subject: "herald.send.email",
       run_as: "author",
       payload_map: MAP,
     });
 
     try {
-      await page.route("**/svc/job/api/v1/entities/job_trigger/*/audit**", (route) =>
+      await page.route("**/svc/chancellor/api/v1/entities/job_trigger/*/audit**", (route) =>
         route.fulfill(SERVICE_OFFLINE_502),
       );
 
-      await page.goto("/system/job/job_schedules", { waitUntil: "domcontentloaded" });
+      await page.goto("/system/chancellor/job_schedules", { waitUntil: "domcontentloaded" });
       await expect(page.locator("table")).toBeVisible();
       await enableColumn(page, "trigger_uuid");
 

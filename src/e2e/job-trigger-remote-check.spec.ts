@@ -36,7 +36,7 @@ test.describe.configure({ mode: "serial" });
 async function insertTrigger(name: string): Promise<string> {
   const pool = getPool();
   const res = await pool.query(
-    "INSERT INTO job.job_triggers (name, target_subject, run_as) VALUES ($1, 'jobs.due.user.e2e.test', 'system') RETURNING uuid",
+    "INSERT INTO chancellor.job_triggers (name, target_subject, run_as) VALUES ($1, 'jobs.due.user.e2e.test', 'system') RETURNING uuid",
     [name],
   );
   return res.rows[0].uuid as string;
@@ -44,7 +44,7 @@ async function insertTrigger(name: string): Promise<string> {
 
 async function deleteTriggers(): Promise<void> {
   const pool = getPool();
-  await pool.query("DELETE FROM job.job_triggers WHERE name = ANY($1)", [[TAKEN_NAME, OTHER_NAME]]);
+  await pool.query("DELETE FROM chancellor.job_triggers WHERE name = ANY($1)", [[TAKEN_NAME, OTHER_NAME]]);
 }
 
 test.describe("job_trigger name availability — remote check autowire", () => {
@@ -60,7 +60,7 @@ test.describe("job_trigger name availability — remote check autowire", () => {
 
   test("create surface — taken name is not-valid + blocks submit; fresh name clears", async ({ page }) => {
     await loginAsTestAdmin(page);
-    await page.goto("/system/job/job_triggers/create", { waitUntil: "domcontentloaded" });
+    await page.goto("/system/chancellor/job_triggers/create", { waitUntil: "domcontentloaded" });
     await expect(page.getByTestId("entity-form-surface")).toBeVisible();
 
     const nameField = page.getByTestId("entity-form-field-name");
@@ -88,12 +88,12 @@ test.describe("job_trigger name availability — remote check autowire", () => {
 
   test("update surface — own persisted name is not a self-collision", async ({ page }) => {
     const pool = getPool();
-    const taken = await pool.query("SELECT uuid FROM job.job_triggers WHERE name = $1", [TAKEN_NAME]);
+    const taken = await pool.query("SELECT uuid FROM chancellor.job_triggers WHERE name = $1", [TAKEN_NAME]);
     const uuid = taken.rows[0]?.uuid as string;
     expect(uuid).toBeTruthy();
 
     await loginAsTestAdmin(page);
-    await page.goto(`/system/job/job_triggers/${uuid}`, { waitUntil: "domcontentloaded" });
+    await page.goto(`/system/chancellor/job_triggers/${uuid}`, { waitUntil: "domcontentloaded" });
     await expect(page.getByTestId("entity-form-surface")).toBeVisible();
 
     const nameField = page.getByTestId("entity-form-field-name");

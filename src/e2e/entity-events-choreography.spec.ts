@@ -6,7 +6,7 @@
  *     → a SECOND job_trigger created via the entity API makes the job
  *       service's DAL auto-emit `events.job.job_trigger.<uuid>` (schema 1)
  *     → the durable consumer delivers it → dispatch → due trampoline
- *     → a `job.job_runs` row lands `dispatched`.
+ *     → a `chancellor.job_runs` row lands `dispatched`.
  *
  * PRODUCT CONTRACT under test (not implementation intent):
  *   - `events.<svc>.<entity>.>` subjects are census-declared emits — the
@@ -35,7 +35,7 @@ import { extJsonParse } from '@primebrick/core/ext-json';
 const TS = Date.now();
 const TRIG_NAME = `e2e-evt-choreo-${TS}`;
 const DUMMY_NAME = `e2e-evt-dummy-${TS}`;
-const JOB_BASE = "/svc/job/api/v1/entities";
+const JOB_BASE = "/svc/chancellor/api/v1/entities";
 const EVENT_SUBJECT = "events.job.job_trigger.>";
 const EVENTS_STREAM = "ENTITY_EVENTS";
 
@@ -54,14 +54,14 @@ test.describe("entity events choreography — trigger authored in the browser", 
   }) => {
     await loginAsTestAdmin(page);
 
-    await page.goto("/system/job/job_triggers", { waitUntil: "domcontentloaded" });
-    await expect(page.locator("table")).toBeVisible({ timeout: 30000 });
+    await page.goto("/system/chancellor/job_triggers", { waitUntil: "domcontentloaded" });
+    await expect(page.locator("table")).toBeVisible();
     const [popup] = await Promise.all([
       context.waitForEvent("page", { timeout: 15000 }),
       page.getByTestId("entity-create-cta").click(),
     ]);
     await popup.waitForLoadState("domcontentloaded");
-    await expect(popup.getByTestId("entity-form-surface")).toBeVisible({ timeout: 30000 });
+    await expect(popup.getByTestId("entity-form-surface")).toBeVisible();
 
     await popup.getByTestId("entity-form-field-name").locator("input").fill(TRIG_NAME);
 
@@ -230,7 +230,7 @@ test.describe("entity events choreography — trigger authored in the browser", 
     const postedFilter = typeof postedRaw === "string" ? extJsonParse<unknown>(postedRaw) : postedRaw;
     expect(postedFilter).toEqual([{ field: "event.action", op: "eq", value: "create" }]);
     await popup.waitForEvent("close", { timeout: 15000 });
-    await expect(page.locator("table")).toContainText(TRIG_NAME, { timeout: 15000 });
+    await expect(page.locator("table")).toContainText(TRIG_NAME);
 
     // Resolve uuid+version of the row we just created.
     const listRes = await page.request.get(
@@ -306,7 +306,7 @@ test.describe("entity events choreography — trigger authored in the browser", 
       .toBe(true);
     const evt = streamPayload!.event as Record<string, unknown>;
     expect(evt.schema).toBe(2);
-    expect(evt.service).toBe("job");
+    expect(evt.service).toBe("chancellor");
     expect(evt.entity).toBe("job_trigger");
     expect(evt.action).toBe("create");
     expect(evt.uuid).toBe(dummyUuid);
@@ -321,7 +321,7 @@ test.describe("entity events choreography — trigger authored in the browser", 
       .poll(
         async () => {
           const r = await pool.query(
-            `SELECT uuid, target_subject, status, run_as FROM job.job_runs
+            `SELECT uuid, target_subject, status, run_as FROM chancellor.job_runs
              WHERE target_subject = 'crm.emit_fake_event' AND created_at > $1`,
             [t0],
           );
@@ -343,7 +343,7 @@ test.describe("entity events choreography — trigger authored in the browser", 
     //    the ctl broadcast evicts them from liveTriggers too (a raw SQL
     //    delete would leave stale watchers firing on our bulk_delete).
     const { rows: orphans } = await pool.query<{ uuid: string; version: number }>(
-      `SELECT uuid, version FROM job.job_triggers WHERE name LIKE 'e2e-evt-bulk-%' AND deleted_at IS NULL`,
+      `SELECT uuid, version FROM chancellor.job_triggers WHERE name LIKE 'e2e-evt-bulk-%' AND deleted_at IS NULL`,
     );
     for (const o of orphans) {
       await page.request.delete(`${JOB_BASE}/job_trigger/${o.uuid}?version=${o.version}`);
@@ -406,7 +406,7 @@ test.describe("entity events choreography — trigger authored in the browser", 
       )
       .toBe(true);
     const { rows: vers } = await pool.query<{ uuid: string; version: number }>(
-      `SELECT uuid, version FROM job.job_triggers WHERE uuid = ANY($1)`,
+      `SELECT uuid, version FROM chancellor.job_triggers WHERE uuid = ANY($1)`,
       [[d1.uuid, d2.uuid]],
     );
     const versionOf = (uuid: string) => vers.find((r) => r.uuid === uuid)!.version;
@@ -465,7 +465,7 @@ test.describe("entity events choreography — trigger authored in the browser", 
       .poll(
         async () => {
           const r = await pool.query(
-            `SELECT uuid FROM job.job_runs WHERE trigger_uuid = $1 AND created_at > $2`,
+            `SELECT uuid FROM chancellor.job_runs WHERE trigger_uuid = $1 AND created_at > $2`,
             [watcher.uuid, t0],
           );
           return r.rows.length;

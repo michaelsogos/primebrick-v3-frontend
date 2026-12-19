@@ -1,5 +1,5 @@
 /**
- * Remote sheet end-to-end — `job.runDetail` declared in job-handler's
+ * Remote sheet end-to-end — `chancellor.runDetail` declared in job-handler's
  * nav.sheets[] must resolve through /modules discovery, mount its ESM
  * chunk inside the host sheet surface, receive props, call its owning
  * service via ctx.api, and close via ctx.sheet.close().
@@ -46,9 +46,9 @@ async function openRemoteSheet(page: import('@playwright/test').Page, key: strin
     .toBe(key);
 }
 
-test('remote sheet job.runDetail mounts and loads its run', async ({ page }) => {
+test('remote sheet chancellor.runDetail mounts and loads its run', async ({ page }) => {
   await loginAsTestAdmin(page);
-  await page.goto('/system/job/job_runs', { waitUntil: 'domcontentloaded' });
+  await page.goto('/system/chancellor/job_runs', { waitUntil: 'domcontentloaded' });
   await page.getByTestId('sidebar-profile-menu-trigger').waitFor({ state: 'visible', timeout: 15_000 });
   // Let the app settle so every shell module URL is in the resource buffer.
   await page.waitForTimeout(2000);
@@ -56,12 +56,12 @@ test('remote sheet job.runDetail mounts and loads its run', async ({ page }) => 
   // Live fixture — any existing run works (the dev DB is reseeded over
   // time; a hardcoded uuid rots with it).
   const run = await page.request
-    .get('/svc/job/api/v1/entities/job_run/list?page=1&page_size=1')
+    .get('/svc/chancellor/api/v1/entities/job_run/list?page=1&page_size=1')
     .then((r) => r.text().then((t) => extJsonParse<{ rows?: Array<{ uuid?: string; trigger?: string }> }>(t)))
     .then((b) => (b.rows?.[0] ?? null) as { uuid?: string; trigger?: string } | null);
   expect(run?.uuid, 'at least one job_run row exists').toBeTruthy();
 
-  await openRemoteSheet(page, 'job.runDetail', { run_uuid: run!.uuid! });
+  await openRemoteSheet(page, 'chancellor.runDetail', { run_uuid: run!.uuid! });
 
   // Remote mount surface appears inside the host sheet.
   const mount = page.getByTestId('remote-sheet-mount');
@@ -74,7 +74,7 @@ test('remote sheet job.runDetail mounts and loads its run', async ({ page }) => 
   await expect(mount).toContainText(run!.uuid!);
 
   // ws-bound fetch works — the remote called its owning service through ctx.api.
-  const res = await page.request.get(`/svc/job/api/v1/entities/job_run/${run!.uuid!}`);
+  const res = await page.request.get(`/svc/chancellor/api/v1/entities/job_run/${run!.uuid!}`);
   expect(res.status()).toBe(200);
 
   // ctx.sheet.close() — the content drives the host-owned frame.
@@ -84,7 +84,7 @@ test('remote sheet job.runDetail mounts and loads its run', async ({ page }) => 
 
 test('unknown sheet key is rejected — no empty surface', async ({ page }) => {
   await loginAsTestAdmin(page);
-  await page.goto('/system/job/job_runs', { waitUntil: 'domcontentloaded' });
+  await page.goto('/system/chancellor/job_runs', { waitUntil: 'domcontentloaded' });
   await page.getByTestId('sidebar-profile-menu-trigger').waitFor({ state: 'visible', timeout: 15_000 });
   await page.waitForTimeout(2000);
   const url = await sheetManager(page);

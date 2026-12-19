@@ -19,6 +19,14 @@ import { extJsonParse } from '@primebrick/core/ext-json';
 import { WAIT_BUDGET_MS } from "./helpers/wait-budget";
 const DICT_URL = "/crm/settings/customer_link_types";
 const API = "/svc/crm/api/v1/entities/customer_link_type";
+const TRASH_ARROW_UP_ALT1_PATHS = [
+  "M11 12v4h4",
+  "M12 20a5 5 0 0 0 9-3 4.5 4.5 0 0 0-4.5-4.5 4.82 4.82 0 0 0-3.41 1.41L11 16",
+  "M19 6v3",
+  "M3 6h18",
+  "M5 6v14a2 2 0 0 0 2 2h1.5",
+  "M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2",
+];
 let seq = 0;
 const tmpCode = () => `e2e_gate_${Date.now().toString(36)}_${seq++}`;
 const tmpLabel = (code: string) => `crm.entities.customer_link_type.rows.${code}`;
@@ -214,7 +222,11 @@ test.describe("entity-op confirm gate — dict surfaces", () => {
 
     const target = tempRow(page, code);
     await expect(target).toBeVisible();
-    await target.getByTestId("dict-row-restore").click();
+    const rowRestoreCta = target.getByTestId("dict-row-restore");
+    await expect(
+      rowRestoreCta.locator("svg path").evaluateAll((nodes) => nodes.map((n) => n.getAttribute("d"))),
+    ).resolves.toEqual(TRASH_ARROW_UP_ALT1_PATHS);
+    await rowRestoreCta.click();
 
     const dialog = page.getByRole("dialog");
     await expect(dialog).toBeVisible();
@@ -256,6 +268,9 @@ test.describe("entity-op confirm gate — dict surfaces", () => {
     await target.getByRole("checkbox").click();
     const bulkRestoreCta = page.getByTestId("entity-bulk-restore");
     await expect(bulkRestoreCta).toBeVisible();
+    await expect(
+      bulkRestoreCta.locator("svg path").evaluateAll((nodes) => nodes.map((n) => n.getAttribute("d"))),
+    ).resolves.toEqual(TRASH_ARROW_UP_ALT1_PATHS);
     await bulkRestoreCta.click();
 
     const dialog = page.getByRole("dialog");
@@ -280,12 +295,12 @@ test.describe("entity-op confirm gate — dict surfaces", () => {
 // ============================================================================
 // ELT surfaces — the same construction guarantee on the standard
 // EntityListTable (row dropdown menu + bulk toolbar). Fixture: an
-// `email_template` row on the emailsender service (Deletable entity,
+// `email_template` row on the herald service (Deletable entity,
 // two-field create).
 // ============================================================================
 
-const TPL_URL = "/system/emailsender/templates";
-const TPL_API = "/svc/emailsender/api/v1/entities/email_template";
+const TPL_URL = "/system/herald/templates";
+const TPL_API = "/svc/herald/api/v1/entities/email_template";
 
 function watchTpl(page: Page) {
   const counts = { del: 0, bulkDelete: 0, restore: 0 };
@@ -371,11 +386,11 @@ async function searchTpl(page: Page, code: string) {
 // ---- job_trigger fixture — the only service entity exposing the full
 // op set (delete/restore/bulkDelete/bulkRestore) on a standard ELT page.
 // `target_subject` is validated against census.callables → the real
-// `emailsender.send` is used; with no schedule/event the trigger never
+// `herald.send.email` is used; with no schedule/event the trigger never
 // arms, so no email can ever leave. ----
 
-const TRIGGERS_URL = "/system/job/job_triggers";
-const TRIGGERS_API = "/svc/job/api/v1/entities/job_trigger";
+const TRIGGERS_URL = "/system/chancellor/job_triggers";
+const TRIGGERS_API = "/svc/chancellor/api/v1/entities/job_trigger";
 
 function watchTrigger(page: Page) {
   const counts = { del: 0, bulkDelete: 0, restore: 0 };
@@ -404,13 +419,13 @@ async function createTempTrigger(page: Page, name: string): Promise<{ uuid: stri
         // A declared emit that cannot fire inside the E2E window —
         // subscribes to nothing that happens, sends nothing anywhere.
         event_subject: "events.crm.customer.on.high_value",
-        target_subject: "emailsender.send",
+        target_subject: "herald.send.email",
         run_as: "author",
         // Required callable payload fields, const-bound — the trigger has
         // no schedule/event so it can never arm, let alone send.
         payload_map: {
-          templateCode: { kind: "const", value: "e2e_probe" },
-          languageIso: { kind: "const", value: "en" },
+          template_code: { kind: "const", value: "e2e_probe" },
+          language_iso: { kind: "const", value: "en" },
           to: { kind: "const", value: "e2e@example.invalid" },
         },
       },

@@ -235,6 +235,7 @@
                   variant="ghost" 
                   size="icon-sm" 
                   aria-label={$t('system.entities.list.row_actions')}
+                  data-testid="row-actions-trigger"
                   title={$t('system.entities.list.row_actions')}
                   onclick={(e) => {
                     e.stopPropagation();
@@ -284,6 +285,7 @@
                   <DropdownMenu.Item
                     onclick={(e) => { e.stopPropagation(); if (isDisabled) return; handleCustomAction(action, row); }}
                     class={isDisabled ? 'opacity-50 cursor-not-allowed pointer-events-none' : actionColorClass(action.color)}
+                    data-testid={`row-action-${action.action_name}`}
                   >
                     <div class="flex items-center gap-2">
                       {#if action.icon}<DynamicIcon name={action.icon} size={16} />{/if}

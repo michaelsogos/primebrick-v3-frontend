@@ -1,7 +1,7 @@
 import type { ModuleInfo } from '$lib/api-types';
+import { flattenNavLeaves } from '@primebrick/core';
 import {
   defaultLeafHref,
-  flattenNavLeaves,
   resolveModuleIdFromPrefixes,
 } from '$lib/shell/modules-shell.svelte';
 

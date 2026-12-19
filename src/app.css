@@ -1,6 +1,6 @@
 @import "tailwindcss";
 
-@source inline("{border-primary-gradient,border-primary-gradient-popover,border-primary-gradient-soft,border-readonly,border-disabled,border-destructive-gradient,border-destructive-gradient-soft,border-warning-gradient,border-warning-gradient-soft,border-warning-gradient-popover,border-info-gradient,border-info-gradient-popover,border-info-gradient-soft,border-success-gradient,border-success-gradient-popover,border-success-gradient-soft,border-destructive-gradient-popover,border-neutral-gradient-popover,border-violet-gradient,border-violet-gradient-soft,border-violet-gradient-popover,dialog-bump,hover-border-primary-gradient-soft,bg-primary-gradient-soft,border-left-primary-gradient-soft,divider-primary-gradient,text-primary-gradient,hr-primary-gradient,border-primary-gradient-bottom,border-primary-gradient-tl,bg-range-primary-gradient,bg-range-destructive-gradient,bg-range-warning-gradient,bg-range-info-gradient,bg-range-success-gradient,shadow-selected-primary}");
+@source inline("{border-primary-gradient,border-primary-gradient-popover,border-primary-gradient-soft,border-readonly,border-disabled,border-destructive-gradient,border-destructive-gradient-soft,border-warning-gradient,border-warning-gradient-soft,border-warning-gradient-popover,border-info-gradient,border-info-gradient-popover,border-info-gradient-soft,border-success-gradient,border-success-gradient-popover,border-success-gradient-soft,border-destructive-gradient-popover,border-neutral-gradient-popover,border-violet-gradient,border-violet-gradient-soft,border-violet-gradient-popover,dialog-bump,hover-border-primary-gradient-soft,bg-primary-gradient-soft,border-left-primary-gradient-soft,text-primary-gradient,border-primary-gradient-bottom,border-primary-gradient-tl,bg-range-primary-gradient,bg-range-destructive-gradient,bg-range-warning-gradient,bg-range-info-gradient,bg-range-success-gradient,shadow-selected-primary}");
 
 /* Meta-driven `fill-*` utilities: entity-meta `sparkline.series[].color`
    declares Tailwind classes that live ONLY in the DB — the content scan can
@@ -241,24 +241,7 @@
   pointer-events: none;
 }
 
-/**
- * Vertical gradient divider (sky-400 → indigo-400 at 50% opacity, top → bottom).
- * Branded replacement for `bg-border/60` on 1px-wide vertical separators in
- * toolbars/footers. Same visual weight as the old grey divider but with the
- * Primebrick gradient identity. Use on elements with `w-px` and a fixed height.
- */
-@utility divider-primary-gradient {
-  background: linear-gradient(to bottom, rgba(56, 189, 248, 0.5), rgba(129, 140, 248, 0.5));
-}
 
-/**
- * Horizontal gradient line (sky-400 → indigo-400, left → right),
- * matching the PB logo gradient. Use on 1px-tall full-width elements
- * as a branded replacement for `border-b` / `<hr>`.
- */
-@utility hr-primary-gradient {
-  background: linear-gradient(to right, #38bdf8, #818cf8);
-}
 
 /**
  * Slider RANGE gradient fills (left → right), same color pairs as the

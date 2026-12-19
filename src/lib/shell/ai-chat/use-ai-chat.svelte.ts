@@ -27,9 +27,11 @@ const logger = createLogger('use-ai-chat.svelte');
 export interface AiConversation {
   uuid: string;
   title: string;
-  user_uuid: string;
+  created_by: string;
   created_at: string;
   updated_at: string;
+  /** Optimistic-lock truth — required by the canonical delete wire. */
+  version: number | bigint;
 }
 
 export interface AiMessage {
@@ -49,8 +51,6 @@ export interface AiMessage {
   created_at: string;
   /** Citations from search_docs tool calls (assistant messages only). */
   citations?: AiCitation[];
-  /** User feedback for this message (assistant messages only). */
-  feedback?: 'up' | 'down' | null;
 }
 
 /** A documentation citation from a search_docs tool result. */
@@ -226,7 +226,6 @@ function commitStreamingText(extra?: { tool_calls?: StoredToolCall[] }): void {
     },
     created_at: new SvelteDate().toISOString(),
     citations: state.streamingCitations.length > 0 ? state.streamingCitations : undefined,
-    feedback: null,
   };
   state.messages = [...state.messages, assistantMsg];
   state.streamingText = '';
@@ -244,7 +243,7 @@ function openChatStream(opts: {
   tools: McpToolDef[];
 }): void {
   closeStream = createSsePostStream({
-    url: '/api/v1/ai/chat',
+    url: '/svc/ai/api/v1/actions/ai_chat',
     body: {
       message: opts.message,
       conversation_uuid: state.currentConversationUuid,
@@ -446,10 +445,12 @@ export const aiChatStore = {
   /** Load the user's conversation list from the BE. */
   async loadConversations(): Promise<void> {
     try {
-      const res = await apiFetch('/api/v1/ai/conversations');
+      // Canonical entity surface (Batch D1) — ownership is enforced
+      // server-side; the client never states WHOSE rows it wants.
+      const res = await apiFetch('/svc/ai/api/v1/entities/ai_conversation/list?page_size=50&sort_key=last_seen_at&sort_dir=desc');
       if (!res.ok) return;
-      const data = await res.text().then((t) => extJsonParse<unknown>(t)) as { conversations: AiConversation[] };
-      state.conversations = data.conversations ?? [];
+      const data = await res.text().then((t) => extJsonParse<unknown>(t)) as { rows: AiConversation[] };
+      state.conversations = data.rows ?? [];
     } catch (err) {
       logger.error('[ai-chat] Failed to load conversations:', err);
     }
@@ -458,11 +459,18 @@ export const aiChatStore = {
   /** Load a conversation and its messages. */
   async loadConversation(uuid: string): Promise<void> {
     try {
-      const res = await apiFetch(`/api/v1/ai/conversations/${uuid}`);
-      if (!res.ok) return;
-      const data = await res.text().then((t) => extJsonParse<unknown>(t)) as { conversation: AiConversation; messages: AiMessage[] };
+      // Two-call composite read (Batch D1 — the industry-consensus shape:
+      // collections live behind their own URL, never embedded). Both calls
+      // ride the ownership-enforced surface in parallel.
+      const filter = `filters[0][field]=conversation_uuid&filters[0][op]=%3D&filters[0][value]=${uuid}`;
+      const [convRes, msgsRes] = await Promise.all([
+        apiFetch(`/svc/ai/api/v1/entities/ai_conversation/${uuid}`),
+        apiFetch(`/svc/ai/api/v1/entities/ai_message/list?page_size=250&sort_key=created_at&sort_dir=asc&${filter}`),
+      ]);
+      if (!convRes.ok || !msgsRes.ok) return;
+      const msgsData = await msgsRes.text().then((t) => extJsonParse<unknown>(t)) as { rows: AiMessage[] };
       state.currentConversationUuid = uuid;
-      state.messages = data.messages ?? [];
+      state.messages = msgsData.rows ?? [];
       state.error = null;
     } catch (err) {
       logger.error('[ai-chat] Failed to load conversation:', err);
@@ -609,7 +617,12 @@ export const aiChatStore = {
   /** Delete a conversation. */
   async deleteConversation(uuid: string): Promise<void> {
     try {
-      const res = await apiFetch(`/api/v1/ai/conversations/${uuid}`, { method: 'DELETE' });
+      // Canonical delete (Batch D1) — the optimistic-lock version rides the
+      // query string like every entity write. The legacy wire never sent it
+      // and silently 400'd: this migration is also the repair.
+      const conv = state.conversations.find((c) => c.uuid === uuid);
+      if (!conv) return;
+      const res = await apiFetch(`/svc/ai/api/v1/entities/ai_conversation/${uuid}?version=${conv.version}`, { method: 'DELETE' });
       if (!res.ok) return;
       state.conversations = state.conversations.filter((c) => c.uuid !== uuid);
       if (state.currentConversationUuid === uuid) {
@@ -620,31 +633,4 @@ export const aiChatStore = {
     }
   },
 
-  /**
-   * Submit feedback (thumbs up/down) for an assistant message.
-   * Updates the message's `feedback` field optimistically and POSTs to the BE.
-   */
-  async submitFeedback(messageUuid: string, rating: 'up' | 'down'): Promise<void> {
-    // Optimistic update.
-    state.messages = state.messages.map((m) =>
-      m.uuid === messageUuid ? { ...m, feedback: rating } : m,
-    );
-    try {
-      await apiFetch('/api/v1/ai/feedback', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: extJsonStringify({
-          message_uuid: messageUuid,
-          conversation_uuid: state.currentConversationUuid,
-          rating,
-        }),
-      });
-    } catch (err) {
-      logger.error('[ai-chat] Failed to submit feedback:', err);
-      // Revert optimistic update on error.
-      state.messages = state.messages.map((m) =>
-        m.uuid === messageUuid ? { ...m, feedback: null } : m,
-      );
-    }
-  },
 };

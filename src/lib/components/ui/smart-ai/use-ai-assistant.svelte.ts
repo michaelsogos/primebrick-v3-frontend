@@ -30,7 +30,7 @@ import { apiFetch } from '$lib/api';
 import { useAiCerebellum } from '@primebrick/ui';
 import { resolveEffectiveParams, type EffectiveAiParams } from '@primebrick/ui';
 import type { AiCerebellum } from '$lib/api-types';
-import AiWorker from '$lib/ai/ai-worker.ts?worker';
+import AiWorker from '@primebrick/ui/ai/ai-worker?worker';
 import type {
   AiAction,
   AiAssistantHooks,

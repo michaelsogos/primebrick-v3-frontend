@@ -15,9 +15,9 @@ import { WAIT_BUDGET_MS } from "./helpers/wait-budget";
  * shell would show zero headers; one that rebuilt its own chrome would
  * show two.
  *
- *   - list archetype:      /system/job/job_triggers            (EntityTablePage)
- *   - form archetype:      /system/job/job_triggers/create     (EntityFormPage pilot)
- *   - remote page:         /system/job/job_schedules/create (esm chunk)
+ *   - list archetype:      /system/chancellor/job_triggers            (EntityTablePage)
+ *   - form archetype:      /system/chancellor/job_triggers/create     (EntityFormPage pilot)
+ *   - remote page:         /system/chancellor/job_schedules/create (esm chunk)
  *   - custom pages:        /system/settings/migrations, /system/settings/credentials
  *
  * The reserved presence slot must exist on every header — the
@@ -33,9 +33,9 @@ const HEADER = "[data-testid='page-header']";
 const PRESENCE = "[data-testid='page-header-presence']";
 
 const SURFACES: Array<{ name: string; route: string }> = [
-  { name: "list archetype", route: "/system/job/job_triggers" },
-  { name: "form archetype", route: "/system/job/job_triggers/create" },
-  { name: "remote page", route: "/system/job/job_schedules/create" },
+  { name: "list archetype", route: "/system/chancellor/job_triggers" },
+  { name: "form archetype", route: "/system/chancellor/job_triggers/create" },
+  { name: "remote page", route: "/system/chancellor/job_schedules/create" },
   { name: "custom page (migrations)", route: "/system/settings/migrations" },
   { name: "custom page (credentials)", route: "/system/settings/credentials" },
 ];

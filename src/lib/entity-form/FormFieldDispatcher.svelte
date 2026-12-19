@@ -33,7 +33,7 @@
 		PayloadOptionsSource,
 		SequenceDirective,
 	} from '@primebrick/ui';
-	import { toDisplayString, numericKindOf, uomUnitSymbol, UNIT_CATEGORIES, languageOptions, type MetaColumnUomKind } from '@primebrick/ui';
+	import { toDisplayString, numericKindOf, uomUnitSymbol, UNIT_CATEGORIES, languageOptions, type MetaColumnUomKind, isEntityBackedOptionsSource, fetchVocabRows, deriveVocabOptions } from '@primebrick/ui';
 	import type { NumericUomSpec } from '@primebrick/ui';
 	import type { Decimal } from '@primebrick/ui';
 	import { currencySymbol } from '$lib/currency';
@@ -77,6 +77,7 @@
 		depDisabled,
 		depOptionsFilter,
 		depPivotSignature,
+		depPivotValue,
 		depResetsOnPivotChange,
 	} from './depends-on';
 	import { ruleJsonCompletions } from './rule-schema-completions';
@@ -132,6 +133,11 @@
 		/** Badge-option values the page disables live (closed-vocab option
 		 *  policy — e.g. `user` when a trigger has no event source). */
 		disabledBadgeValues?: string[];
+		/** Per-value human-language reason WHY a badge option is disabled —
+		 *  i18n keys, translated here via $t exactly like the badge labels and
+		 *  rendered by the control as a visible hint line under the greyed
+		 *  option (never a silent grey, never wire jargon). */
+		disabledBadgeReasons?: Record<string, string>;
 		/** Placement-level read-only — white-bg readonly chrome. */
 		readonly?: boolean;
 		/** Surface/dependency-level disabled — muted disabled chrome. */
@@ -190,6 +196,7 @@
 		sourceEmit,
 		controlProps,
 		disabledBadgeValues,
+		disabledBadgeReasons,
 		readonly = false,
 		disabled = false,
 		timezone = $bindable(),
@@ -249,12 +256,16 @@
 		'role_multi',
 		'payload_map',
 		'badge',
+		// badge+jsonb — the closed-vocabulary array editor (value SET):
+		// same ComboSelect-multi template the filter surface owns.
+		'badge_multi',
 		'textarea',
 		'number',
 		'email',
 		'url',
 		'phone',
 		'entity_ref',
+		'entity_vocab',
 		'color',
 		'date',
 		'text',
@@ -277,6 +288,7 @@
 		'subject_combo_multi',
 		'boolean_tristate',
 		'entity_ref',
+		'entity_vocab_multi',
 		'actor_multi',
 		'textarea',
 		'number',
@@ -323,6 +335,7 @@
 		// audit actor column declared type:"ref" still filters through the
 		// entity's own audit-writers vocabulary, never a paged entity combo.
 		if (column.options_source === 'audit.actors') return 'actor_multi';
+		if (isEntityBackedOptionsSource(column.options_source)) return 'entity_vocab_multi';
 		if (column.type === 'ref' && column.ref?.entity) return 'entity_ref';
 		if (column.type === 'ref_count') return 'number';
 		if (
@@ -372,6 +385,10 @@
 		// Authored `options_source` wins over the structural type — a jsonb
 		// `roles` array still renders the roles multi-combo, never the JSON
 		// editor (same precedence `resolveFilterControl` already declares).
+		// The entity-backed object shape is the client-dictionary vocabulary:
+		// distinct source-column values, client-complete, cascade-scoped by
+		// `depends_on` exactly like every other dependent field.
+		if (isEntityBackedOptionsSource(column.options_source)) return 'entity_vocab';
 		if (column.options_source === 'system.roles') return 'role_multi';
 		// `iana.tzones` — the client-side IANA vocabulary (closed; the same
 		// `Intl.supportedValuesOf("timeZone")` list the date dropper feeds).
@@ -389,6 +406,12 @@
 		// `rule_filter` wins over the jsonb fallback — a RuleFilter[]
 		// column renders the guided composer, never raw JSON first.
 		if (format === 'rule_filter') return 'rule_filter';
+		// A declared badge vocabulary wins over the jsonb fallback — the
+		// value is a CLOSED set, never raw JSON: jsonb-array storage renders
+		// the multi-combo (s3_credential permissions first consumer), scalar
+		// storage the single pick. Same precedence `options_source` owns.
+		if (column.type === 'badge' && column.badge?.values)
+			return column.pg_type === 'jsonb' ? 'badge_multi' : 'badge';
 		if (format === 'json' || column.pg_type === 'jsonb' || column.pg_type === 'json') return 'json';
 		if (format === 'nats_subject') {
 			return column.options_source === 'census.emits' ||
@@ -412,7 +435,12 @@
 			format === 'time'
 		)
 			return 'date';
-		if (column.type === 'badge') return 'badge';
+		// Badge columns whose physical storage is a jsonb array carry a VALUE
+		// SET, not one value — the multi-combo composer (same badgeOptions the
+		// single badge and the filter surface already share), never the JSON
+		// editor: a closed vocabulary never edits as raw text (roles/iana/lang
+		// precedents). First consumer: s3_credential permissions.
+		if (column.type === 'badge') return column.pg_type === 'jsonb' ? 'badge_multi' : 'badge';
 		return 'text';
 	}
 
@@ -427,6 +455,7 @@
 					value,
 					label: v.label_text ?? (v.label_key ? $t(v.label_key) : value),
 					color: v.color,
+					...(disabledBadgeReasons?.[value] ? { disabled_reason: $t(disabledBadgeReasons[value]) } : {}),
 				}))
 			: [],
 	);
@@ -734,6 +763,32 @@
 		}
 	});
 
+	// Auto-select-single — the governed arch-wide semantic (user-ratified
+	// 2026-12-15, lane C): when a `filter_field` cascade scope leaves
+	// EXACTLY ONE possible option, the dependent's value converges to it —
+	// the degenerate no-choice case; multi-option scopes stay a deliberate
+	// user selection forever. Uniform across vocabulary families: the
+	// client-complete entity_vocab reads its derived options, the
+	// server-paged entity_ref converges when the scoped `/list` resolves
+	// to exactly one row. The pivot must carry a value — an unpicked
+	// pivot never converges anything. Ordering: this effect is registered
+	// AFTER the reset above, so a pivot switch composes wipe → converge
+	// in the same flush — the stale value never survives even one frame.
+	$effect(() => {
+		if (!dep || dep.filter_field === undefined) return;
+		const pivot = depPivotValue(dep, record);
+		if (pivot === undefined || pivot === null || pivot === '') return;
+		if (control === 'entity_vocab') {
+			const opts = vocabOptions;
+			if (opts.length === 1 && value !== opts[0].value) value = opts[0].value;
+		} else if (control === 'entity_ref') {
+			const opts = entityRef.state.options;
+			if (entityRef.state.total === 1 && opts.length === 1 && value !== opts[0].value) {
+				value = opts[0].value;
+			}
+		}
+	});
+
 	/** `type:"ref"` options — server-paged combobox delegate over
 	 *  `col.ref.entity`'s `/list`, scoped by `depends_on.filter_field`
 	 *  when declared (no-op unless the surface resolves `entity_ref`).
@@ -760,6 +815,63 @@
 	 *  fetch, never every dispatcher instance. */
 	const systemRoles = useActiveRoles({
 		enabled: () => column.options_source === 'system.roles',
+	});
+
+	/** Entity-backed `options_source` — the client-dictionary vocabulary:
+	 *  the source entity's COMPLETE row set fetched once through the shared
+	 *  vendored cache (same globalThis rows the remote sheets read — one
+	 *  row set per service+entity across both realms), options derived
+	 *  client-side by the shared pure function. Lazy-gated: only a column
+	 *  authored with the object shape fires the fetch. Reset-on-pivot and
+	 *  disabled-until-pivot arrive free from the generic `depends_on`
+	 *  machinery above — the dispatcher owns the cascade semantics here,
+	 *  exactly like for server-shaped refs. */
+	const entityBacked = $derived(
+		isEntityBackedOptionsSource(column.options_source) ? column.options_source : undefined,
+	);
+	let vocabRows = $state<Record<string, unknown>[] | undefined>(undefined);
+	let vocabLoading = $state(false);
+	$effect(() => {
+		const source = entityBacked;
+		if (!source) return;
+		let cancelled = false;
+		vocabLoading = true;
+		// Host-realm fetch override: the service slots are bound only for a
+		// handful of services at boot, while the host reaches every service
+		// through its apiFetch plumbing — `/svc/<code>` prefix for module
+		// services, bare path for BE-owned entities. The cache key is
+		// unchanged — host and remote share the one row set.
+		const svc = service ?? 'host';
+		const prefix = service ? `/svc/${service}` : '';
+		const api = (path: string, init?: Parameters<typeof apiFetch>[1]) => apiFetch(`${prefix}${path}`, init);
+		fetchVocabRows(svc, source.entity, api)
+			.then((rows) => {
+				if (!cancelled) {
+					vocabRows = rows;
+					vocabLoading = false;
+				}
+			})
+			.catch((err) => {
+				if (!cancelled) {
+					vocabLoading = false;
+					logger.error(`[FormFieldDispatcher] vocab rows fetch failed for ${svc}/${source.entity}:`, err);
+				}
+			});
+		return () => {
+			cancelled = true;
+		};
+	});
+	/** The scoped distinct options — `depends_on.filter_field` scopes the
+	 *  derivation client-side on the form surface (the edge is form-scope
+	 *  by contract; the filter surface renders the complete vocabulary for
+	 *  its IN semantics). */
+	const vocabOptions = $derived.by(() => {
+		if (!entityBacked || !vocabRows) return [];
+		const scope =
+			dep?.filter_field !== undefined
+				? { filter_field: dep.filter_field as string, pivot_value: depPivotValue(dep, record) }
+				: undefined;
+		return deriveVocabOptions(vocabRows, entityBacked, scope);
 	});
 
 	/** `options_source:"iana.tzones"` — closed client-side vocabulary;
@@ -1363,6 +1475,9 @@
 		isOptionDisabled={disabledBadgeValues?.length
 			? (raw) => disabledBadgeValues.includes((raw as { value?: string }).value ?? '')
 			: undefined}
+		disabledToggle
+		disabledReasonField="disabled_reason"
+		data-testid={`entity-form-control-${column.key}`}
 		display="badge"
 		{placeholder}
 		disabled={effectiveLocked}
@@ -1455,6 +1570,26 @@
 		valueField="value"
 		labelField="label"
 		flagField="_flag"
+		{placeholder}
+		disabled={effectiveLocked}
+		{...controlProps}
+	/>
+{:else if control === 'entity_vocab' || control === 'entity_vocab_multi'}
+	<!-- Entity-backed client dictionary — the client-complete counterpart
+	     of the ref branch above: options are the DISTINCT source-column
+	     values derived locally (never a server round-trip per pick), the
+	     cascade semantics are the shared `depends_on` machinery — the
+	     disabled-until-pivot gate and the pivot-change reset are already
+	     owned upstream, exactly like for refs. Form stores the single
+	     value; the filter surface feeds IN semantics (multi). -->
+	{@const vocabBind = control === 'entity_vocab' ? stringValue : arrayValue}
+	<ComboSelect
+		mode={control === 'entity_vocab' ? 'single' : 'multi'}
+		bind:value={vocabBind.value}
+		options={vocabOptions}
+		valueField="value"
+		labelField="label"
+		loading={vocabLoading}
 		{placeholder}
 		disabled={effectiveLocked}
 		{...controlProps}
