@@ -17,6 +17,7 @@
 	import { t } from '$lib/i18n';
 	import type { CensusRoute } from '$lib/api';
 	import ExplorerTreeBranch from './ExplorerTreeBranch.svelte';
+	import ShareDialog from './ShareDialog.svelte';
 
 	let { decl }: { decl: CensusRoute } = $props();
 
@@ -43,6 +44,11 @@
 	let new_folder_name = $state('');
 	let delete_confirm_open = $state(false);
 	let file_input = $state<HTMLInputElement | null>(null);
+	let share_target = $state<{ uuid: string; name: string } | null>(null);
+	// nav mode: 'disk' is the personal tree browsing; 'shared' is the
+	// "Condivisi con me" discovery read-model (S-SHARE Q2=A ratifica).
+	let nav_mode = $state<'disk' | 'shared'>('disk');
+	let shared_rows = $state<Array<{ kind: string; object_uuid?: string; name: string; rights?: string[] }>>([]);
 
 	async function call<T>(action: string, body: Record<string, unknown>): Promise<T | null> {
 		const res = await apiFetch(`/svc/${service}/api/v1/actions/${action}`, {
@@ -71,6 +77,28 @@
 		} finally {
 			loading_list = false;
 		}
+	}
+
+	async function loadShared() {
+		loading_list = true;
+		try {
+			const r = await call<{ items: Array<{ kind: string; object_uuid?: string; name: string; rights?: string[] }> }>('files_shared_with_me', {});
+			shared_rows = r?.items ?? [];
+		} finally {
+			loading_list = false;
+		}
+	}
+
+	function openShared() {
+		nav_mode = 'shared';
+		selected_uuid = null;
+		void loadShared();
+	}
+
+	function backToDisk() {
+		nav_mode = 'disk';
+		selected_uuid = null;
+		invalidate();
 	}
 
 	function invalidate() {
@@ -159,6 +187,7 @@
 				data-testid="tree-disk-{disk.uuid}"
 				class="flex w-full place-items-center gap-1 px-1 py-0.5 text-sm rounded hover:bg-muted {current_prefix === '' ? 'bg-muted font-medium' : ''}"
 				onclick={() => {
+					backToDisk();
 					current_prefix = '';
 				}}
 			>
@@ -168,6 +197,14 @@
 		<TreeView.Root class="mt-1">
 			<ExplorerTreeBranch prefix="" {service} bind:current_prefix {refresh_token} />
 		</TreeView.Root>
+		<button
+			type="button"
+			data-testid="explorer-nav-shared"
+			class="mt-3 flex w-full place-items-center gap-1 px-1 py-0.5 text-sm rounded hover:bg-muted border-t pt-2 {nav_mode === 'shared' ? 'bg-muted font-medium' : ''}"
+			onclick={openShared}
+		>
+			{$t('avalon.files.shared_with_me')}
+		</button>
 	</aside>
 
 	<!-- main pane — toolbar + the current-folder view -->
@@ -251,7 +288,40 @@
 		{/if}
 
 		<div class="flex-1 overflow-y-auto" data-testid="explorer-listing">
-			{#if loading_list && rows.length === 0}
+			{#if nav_mode === 'shared'}
+				{#if loading_list && shared_rows.length === 0}
+					<div class="p-4 text-sm text-muted-foreground">{$t('app.common.loading')}</div>
+				{:else if shared_rows.length === 0}
+					<div class="p-4 text-sm text-muted-foreground">{$t('avalon.files.shared_empty')}</div>
+				{:else}
+					<table class="w-full text-sm">
+						<thead>
+							<tr class="border-b text-left text-muted-foreground">
+								<th class="px-3 py-2 font-medium">{$t('avalon.files.column_name')}</th>
+								<th class="px-3 py-2 font-medium w-48">{$t('avalon.files.column_rights')}</th>
+							</tr>
+						</thead>
+						<tbody>
+							{#each shared_rows as row (row.object_uuid ?? row.name)}
+								<tr class="border-b hover:bg-muted {selected_uuid === row.object_uuid ? 'bg-muted' : ''}">
+									<td class="px-1 py-1">
+										<button
+											type="button"
+											class="w-full text-left px-2 py-1 rounded-sm"
+											onclick={() => {
+												selected_uuid = row.object_uuid ?? null;
+											}}
+										>
+											{row.name}
+										</button>
+									</td>
+									<td class="px-3 py-2 text-muted-foreground">{(row.rights ?? []).join(', ')}</td>
+								</tr>
+							{/each}
+						</tbody>
+					</table>
+				{/if}
+			{:else if loading_list && rows.length === 0}
 				<div class="p-4 text-sm text-muted-foreground">{$t('app.common.loading')}</div>
 			{:else if rows.length === 0}
 				<div class="p-4 text-sm text-muted-foreground">{$t('avalon.files.empty')}</div>
@@ -266,7 +336,7 @@
 					</thead>
 					<tbody>
 						{#each rows as row (row.uuid)}
-							<tr class="border-b hover:bg-muted {selected_uuid === row.uuid ? 'bg-muted' : ''}">
+							<tr class="border-b hover:bg-muted {selected_uuid === row.uuid ? 'bg-muted' : ''}" data-testid="row-{row.name}">
 								<td class="px-1 py-1">
 									<button
 										type="button"
@@ -279,7 +349,21 @@
 									</button>
 								</td>
 								<td class="px-3 py-2 text-muted-foreground">{formatSize(row.size_bytes)}</td>
-								<td class="px-3 py-2 text-muted-foreground">{row.mime ?? ''}</td>
+								<td class="px-3 py-2 text-muted-foreground">
+									<span class="flex items-center justify-between gap-1">
+										{row.mime ?? ''}
+										<button
+											type="button"
+											data-testid="share-open-{row.name}"
+											class="px-1.5 py-0.5 text-xs rounded border hover:bg-background"
+											onclick={() => {
+												share_target = { uuid: row.uuid, name: row.name };
+											}}
+										>
+											{$t('avalon.files.share.open')}
+										</button>
+									</span>
+								</td>
 							</tr>
 						{/each}
 					</tbody>
@@ -288,3 +372,14 @@
 		</div>
 	</div>
 </div>
+
+{#if share_target}
+	<ShareDialog
+		{service}
+		target={share_target}
+		onclose={() => {
+			share_target = null;
+			invalidate();
+		}}
+	/>
+{/if}
