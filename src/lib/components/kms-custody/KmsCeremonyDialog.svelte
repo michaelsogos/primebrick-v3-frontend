@@ -32,7 +32,7 @@
   import { CopyButton } from '@primebrick/ui';
   import { Stepper } from '@primebrick/ui';
   import { Spinner } from '$lib/components/ui/spinner';
-  import { Vault } from '@primebrick/ui/vendor/lucide';
+  import { RotateCcwKey } from '@primebrick/ui/vendor/lucide';
   import { ShieldCheck } from '@primebrick/ui/vendor/lucide';
   import { Mail } from '@primebrick/ui/vendor/lucide';
   import { CircleCheck } from '@primebrick/ui/vendor/lucide';
@@ -329,13 +329,13 @@
 <BorderedDialog
   bind:open
   severity="primary"
-  class="sm:max-w-xl"
+  class="sm:max-w-2xl"
   interactOutsideBehavior="ignore"
 >
   <div data-testid="kms-ceremony-dialog">
     <Dialog.Header>
       <Dialog.Title class="flex items-center gap-2">
-        <Vault class="size-5 text-primary" />
+        <RotateCcwKey class="size-5 text-primary" />
         {$t(effectiveKind === 'rotation' ? 'system.settings.custody.dialog.rotation.title' : 'system.settings.custody.dialog.title')}
       </Dialog.Title>
     </Dialog.Header>
