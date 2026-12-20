@@ -125,6 +125,7 @@
 </script>
 
 <BorderedDialog bind:open severity="primary" tone="soft" class="sm:max-w-md"
+  interactOutsideBehavior="ignore"
   onOpenAutoFocus={(e: Event) => {
     // Focus the OTP hidden input so the user can type/paste without the mouse.
     e.preventDefault();

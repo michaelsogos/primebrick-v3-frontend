@@ -154,8 +154,17 @@ async function handleRFC7807Error(res: Response): Promise<Response> {
     if (contentType?.includes('application/json')) {
       // Clone before reading so the caller can still access the body
       const errorData = await res.clone().text().then((t) => extJsonParse<Record<string, unknown>>(t));
+      // MFA_STEP_UP_REQUIRED is ceremony control-flow, NEVER an error (user
+      // directive 2026-12-20): the step-up dialog IS the handling surface —
+      // toasting it would paint a warning behind the very dialog that absorbs
+      // it. The exemption keys on the dedicated internal_code — surgical by
+      // construction, never a blanket 403 suppression: a genuine
+      // permission-denied keeps toasting (the spec's negative control).
+      const isStepUpControlFlow =
+        errorData?.internal_code === 'MFA_STEP_UP_REQUIRED' ||
+        (errorData?.extra as Record<string, unknown> | undefined)?.mfa_step_up_required === true;
       // Check if it looks like RFC7807 format (has type, title, status)
-      if (errorData.type && errorData.title && errorData.status) {
+      if (errorData.type && errorData.title && errorData.status && !isStepUpControlFlow) {
         pushNotification(errorData as Parameters<typeof pushNotification>[0]);
       }
     }
