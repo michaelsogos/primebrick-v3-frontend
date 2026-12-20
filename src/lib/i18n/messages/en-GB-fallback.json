@@ -677,6 +677,7 @@
   "app.nav.root_level": "Application",
   "app.nav.roots.crm": "CRM",
   "app.nav.roots.system": "System",
+  "app.nav.roots.avalon": "Avalon",
   "app.nav.show_all": "Show all",
   "app.notifications.aria": "Notifications",
   "app.org.acme": "ACME",
