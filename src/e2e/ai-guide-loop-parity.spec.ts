@@ -9,7 +9,7 @@
  *   - every model stage's raw output is captured via the composable's
  *     `[ai-raw]` console.debug (fires per stream_complete — preflights too)
  *   - worker postMessage hook counts `generate` calls + embed queries
- *   - real /svc/ai/api/v1/actions/ai_docs_search + /api/v1/system/routes (no mocks)
+ *   - real /svc/nimue/api/v1/actions/ai_docs_search + /api/v1/system/routes (no mocks)
  *   - per-stage wall time = delta between `generate` post and next [ai-raw]
  *
  * Parity assertions vs baseline v1 (`guide-loop-baseline-v1-results.md`):
@@ -166,7 +166,7 @@ test.describe("Guide agentic loop — WebGPU parity vs CPU baseline", () => {
       const origFetch = window.fetch;
       window.fetch = async (input: RequestInfo | URL, init?: RequestInit) => {
         const url = typeof input === "string" ? input : input instanceof Request ? input.url : input.toString();
-        if (url.includes("/svc/ai/api/v1/actions/ai_docs_search")) {
+        if (url.includes("/svc/nimue/api/v1/actions/ai_docs_search")) {
           w.__loop_debug!.docs_search_calls++;
           // The raw request body, verbatim — wire parsing lives Node-side
           // (the ext-json codec does not exist inside evaluate'd code).

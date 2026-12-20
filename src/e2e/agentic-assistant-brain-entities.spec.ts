@@ -34,7 +34,7 @@ import { bootBrainEdge, BRAIN_BASE } from "./helpers/brain-edge";
  * profile with the model already cached.
  */
 
-const ASSISTANT_URL = `${BRAIN_BASE}/system/ai/assistant`;
+const ASSISTANT_URL = `${BRAIN_BASE}/system/nimue/assistant`;
 const COMPOSER = '[data-testid="agentic-chat-composer"]';
 const MESSAGE = '[data-testid="agentic-chat-message"]';
 const BRAIN_STATUS = '[data-testid="agentic-brain-status"]';

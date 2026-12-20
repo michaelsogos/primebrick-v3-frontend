@@ -252,6 +252,7 @@
                 <DropdownMenu.Item
                   onclick={(e) => { e.stopPropagation(); if (isRowDeleted(row)) return; onEditRow(row); }}
                   class={isRowDeleted(row) ? 'opacity-50 cursor-not-allowed pointer-events-none' : actionColorClass(editChrome?.color)}
+                  data-testid="row-action-edit"
                 >
                   <div class="flex items-center gap-2">
                     {#if editChrome?.icon}
@@ -297,7 +298,7 @@
               {#if isRowDeleted(row) ? entityRowActions?.restore !== false : entityRowActions?.delete !== false}
                 {#if isRowDeleted(row)}
                   {@const chrome = entityRowActions?.restore_chrome}
-                  <DropdownMenu.Item onclick={(e) => { e.stopPropagation(); onRestoreRow(row); }} class={actionColorClass(chrome?.color) || 'text-warning'}>
+                  <DropdownMenu.Item onclick={(e) => { e.stopPropagation(); onRestoreRow(row); }} class={actionColorClass(chrome?.color) || 'text-warning'} data-testid="row-action-restore">
                     <div class="flex items-center gap-2">
                       {#if chrome?.icon}
                         <DynamicIcon name={chrome.icon} class="size-4" />
@@ -309,7 +310,7 @@
                   </DropdownMenu.Item>
                 {:else}
                   {@const chrome = entityRowActions?.delete_chrome}
-                  <DropdownMenu.Item onclick={(e) => { e.stopPropagation(); onDeleteRow(row); }} class={actionColorClass(chrome?.color) || 'text-destructive'}>
+                  <DropdownMenu.Item onclick={(e) => { e.stopPropagation(); onDeleteRow(row); }} class={actionColorClass(chrome?.color) || 'text-destructive'} data-testid="row-action-delete">
                     <div class="flex items-center gap-2">
                       {#if chrome?.icon}
                         <DynamicIcon name={chrome.icon} class="size-4" />

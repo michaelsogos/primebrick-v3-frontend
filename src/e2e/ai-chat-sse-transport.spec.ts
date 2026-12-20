@@ -3,7 +3,7 @@
  * streaming contract through the ONE service proxy.
  *
  * End-user results encoded here (never the mechanism):
- *  1. TRANSPORT TRUTH — POST /svc/ai/api/v1/actions/ai_chat streams SSE
+ *  1. TRANSPORT TRUTH — POST /svc/nimue/api/v1/actions/ai_chat streams SSE
  *     INCREMENTALLY through the generic service proxy: events arrive in
  *     separate network reads, never as one end-of-world blob (proof that
  *     the proxy pipes instead of buffering).
@@ -31,7 +31,7 @@ import { loginAsTestAdmin } from "./helpers/admin-login";
 import { WAIT_BUDGET_MS } from "./helpers/wait-budget";
 
 const CONFIG_LIST = "/api/v1/system/config_entries/list";
-const CHAT_ACTION = "/svc/ai/api/v1/actions/ai_chat";
+const CHAT_ACTION = "/svc/nimue/api/v1/actions/ai_chat";
 const LEGACY_CHAT = "/api/v1/ai/chat";
 
 // ─── Scripted brain (verbatim pattern — cadence parameterized) ──────────────
@@ -233,10 +233,10 @@ test.describe("ai chat SSE transport — Batch D2", () => {
 
   test("survivors: non-streaming actions ride the generic proxy after the special proxy dies", async ({ page }) => {
     await bootAuthedPage(page);
-    const statusRes = await page.request.get("/svc/ai/api/v1/actions/ai_docs_index_status");
+    const statusRes = await page.request.get("/svc/nimue/api/v1/actions/ai_docs_index_status");
     expect(statusRes.status(), "index-status must survive on the generic proxy at its canonical path").toBe(200);
 
-    const searchRes = await page.request.post("/svc/ai/api/v1/actions/ai_docs_search", {
+    const searchRes = await page.request.post("/svc/nimue/api/v1/actions/ai_docs_search", {
       headers: { "Content-Type": "application/json" },
       data: { query: "entities", limit: 1 },
     });

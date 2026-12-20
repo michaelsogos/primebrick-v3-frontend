@@ -1,0 +1,46 @@
+<script lang="ts">
+	/**
+	 * ExplorerTreeFolder — one folder row of the explorer tree. Owns its own
+	 * expansion state; the row click selects the folder as the listing filter
+	 * AND expands it (the Windows-Explorer filter-controller gesture, P2.2).
+	 * Children mount only while expanded — lazy branches by construction.
+	 */
+	import { TreeView } from '@primebrick/ui';
+	import ExplorerTreeBranch from './ExplorerTreeBranch.svelte';
+
+	let {
+		folder,
+		service,
+		current_prefix = $bindable(''),
+		refresh_token = 0,
+	}: {
+		folder: { name: string; prefix: string };
+		service: string;
+		current_prefix?: string;
+		refresh_token?: number;
+	} = $props();
+
+	let open = $state(false);
+
+	const selected = $derived(current_prefix === folder.prefix);
+
+	function select() {
+		current_prefix = folder.prefix;
+		open = true;
+	}
+</script>
+
+<div data-testid="tree-folder-{folder.name}" role="treeitem" aria-selected={selected}>
+	<TreeView.Folder
+		name={folder.name}
+		bind:open
+		onclick={select}
+		class="w-full px-1 py-0.5 text-sm rounded hover:bg-muted {selected ? 'bg-muted font-medium' : ''}"
+	>
+		{#snippet children()}
+			{#if open}
+				<ExplorerTreeBranch prefix={folder.prefix} {service} bind:current_prefix {refresh_token} />
+			{/if}
+		{/snippet}
+	</TreeView.Folder>
+</div>

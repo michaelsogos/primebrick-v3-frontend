@@ -25,7 +25,7 @@ interface ServedMetaProbe {
 }
 import { WAIT_BUDGET_MS } from "./helpers/wait-budget";
 
-const AI_ENTITIES = "/svc/ai/api/v1/entities";
+const AI_ENTITIES = "/svc/nimue/api/v1/entities";
 
 test.describe("ai entities meta contract + nav:false (Batch B)", () => {
   test("ai_model standard pages are dead: unreachable+redirected, no sidebar leaf, API alive", async ({ page }) => {
@@ -37,9 +37,9 @@ test.describe("ai entities meta contract + nav:false (Batch B)", () => {
     //    nonexistence (access-guard doctrine), the user is notified and
     //    redirected to the module's safe page. The standard CRUD surface
     //    never renders. ────────────────────────────────────────────────────
-    await page.goto("/system/ai/ai_models", { waitUntil: "domcontentloaded" });
+    await page.goto("/system/nimue/ai_models", { waitUntil: "domcontentloaded" });
     await page.waitForURL(
-      (url) => !url.pathname.startsWith("/system/ai/ai_models"),
+      (url) => !url.pathname.startsWith("/system/nimue/ai_models"),
       { timeout: WAIT_BUDGET_MS },
     );
     await expect(
@@ -48,17 +48,17 @@ test.describe("ai entities meta contract + nav:false (Batch B)", () => {
     ).toHaveCount(0);
 
     // ── same death for the create page ───────────────────────────────────
-    await page.goto("/system/ai/ai_models/create", { waitUntil: "domcontentloaded" });
+    await page.goto("/system/nimue/ai_models/create", { waitUntil: "domcontentloaded" });
     await page.waitForURL(
-      (url) => !url.pathname.startsWith("/system/ai/ai_models"),
+      (url) => !url.pathname.startsWith("/system/nimue/ai_models"),
       { timeout: WAIT_BUDGET_MS },
     );
 
     // ── the sidebar carries no leaf pointing at the dead surface ─────────
-    await page.goto("/system/ai/console", { waitUntil: "domcontentloaded" });
+    await page.goto("/system/nimue/console", { waitUntil: "domcontentloaded" });
     await page.waitForTimeout(500); // sidebar settle — leaf list is runtime-derived
     await expect(
-      page.locator("a[href='/system/ai/ai_models']"),
+      page.locator("a[href='/system/nimue/ai_models']"),
       "no sidebar leaf may point at the dead standard list",
     ).toHaveCount(0);
 

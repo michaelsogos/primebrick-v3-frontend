@@ -19,6 +19,7 @@
   import { Button } from '@primebrick/ui';
   import { Spinner } from '$lib/components/ui/spinner';
   import { Vault } from '@primebrick/ui/vendor/lucide';
+  import { RotateCcwKey } from '@primebrick/ui/vendor/lucide';
   import { ShieldCheck } from '@primebrick/ui/vendor/lucide';
   import { TriangleAlert } from '@primebrick/ui/vendor/lucide';
   import { Hourglass } from '@primebrick/ui/vendor/lucide';
@@ -85,12 +86,17 @@
 
   const status = $derived(pageState.kind === 'ok' ? pageState.status : null);
   // The tri-state is derived from ground truth, mutually exclusive by
-  // construction: sealed wins over pending (the commit may land while a
-  // stale pending observation still lingers in the volatile store).
+  // construction: PENDING wins over sealed — a rotation ceremony is pending
+  // on an already-sealed platform BY DEFINITION (you rotate what is sealed),
+  // so the inverse precedence hid every rotation resumption behind the
+  // sealed card: the operator could never re-enter a live rotation. The
+  // stale-volatile edge the old precedence guarded (commit landed, volatile
+  // not yet scrubbed) is a milliseconds-wide backend race, never worth
+  // losing the resumption surface for.
   const custodyState = $derived.by<'unsealed' | 'pending' | 'sealed' | null>(() => {
     if (!status) return null;
-    if (status.anchor_sealed) return 'sealed';
     if (status.ceremony !== null) return 'pending';
+    if (status.anchor_sealed) return 'sealed';
     return 'unsealed';
   });
 
@@ -136,7 +142,10 @@
     void fetchStatus();
     const offConnectivity = onConnectivityRestored(() => void fetchStatus());
     const poll = setInterval(() => {
-      if (status?.rotation) void fetchStatus();
+      // rotation sweeps AND the unreachable window both heal themselves —
+      // a transient restart must never strand the dashboard on the banner
+      // until a manual refresh (prova-del-9 evidence, 2026-12-20).
+      if (status?.rotation || pageState.kind === 'unreachable') void fetchStatus();
     }, 5000);
     return () => {
       offConnectivity();
@@ -177,7 +186,7 @@
       </div>
 
     {:else if pageState.kind === 'unreachable'}
-      <div class="rounded-md border border-amber-500/25 bg-amber-500/10 p-4 flex items-center gap-3">
+      <div class="rounded-md border border-amber-500/25 bg-amber-500/10 p-4 flex items-center gap-3" data-testid="custody-service-unreachable">
         <CloudOff class="size-5 text-amber-600 dark:text-amber-400 shrink-0" />
         <p class="text-sm text-amber-700 dark:text-amber-300">
           {$t('system.settings.custody.service_starting')}
@@ -307,8 +316,8 @@
         </p>
         {#if !status?.rotation && status?.ceremony === null}
           <div>
-            <Button data-testid="custody-rotation-start" onclick={startRotation} variant="outline">
-              <Vault class="size-4 mr-2" />
+            <Button data-testid="custody-rotation-start" onclick={startRotation}>
+              <RotateCcwKey class="size-4 mr-2" />
               {$t('system.settings.custody.rotation.cta')}
             </Button>
           </div>

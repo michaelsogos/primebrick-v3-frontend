@@ -7,7 +7,7 @@ import { simulateMachineWithoutWebGPU } from "./helpers/webgpu-absent";
 /**
  * Agentic assistant page — the end-user contract (Part AE L1.SEC).
  *
- * The page at /system/ai/assistant is a remote module-owned page riding the
+ * The page at /system/nimue/assistant is a remote module-owned page riding the
  * RemotePageMount machinery. This spec exists because of a real incident:
  * the morning after the chrome landed, the real admin user found every ai
  * page stuck in infinite loading — and NOTHING in the suite would ever have
@@ -24,12 +24,12 @@ import { simulateMachineWithoutWebGPU } from "./helpers/webgpu-absent";
  *   4. a non-admin WITHOUT the access grant never sees the nav leaf and
  *      never mounts the page — direct navigation ends in an honest denial
  *      (403 error surface), NEVER an infinite spinner;
- *   5. regression: /system/ai/console — the sibling page in the same chunk
+ *   5. regression: /system/nimue/console — the sibling page in the same chunk
  *      — still mounts for an admin.
  */
 
-const ASSISTANT_URL = "/system/ai/assistant";
-const CONSOLE_URL = "/system/ai/console";
+const ASSISTANT_URL = "/system/nimue/assistant";
+const CONSOLE_URL = "/system/nimue/console";
 const PAGE = '[data-testid="agentic-page"]';
 const COMPOSER = '[data-testid="agentic-chat-composer"]';
 const EMPTY_STATE = '[data-testid="agentic-chat-empty"]';

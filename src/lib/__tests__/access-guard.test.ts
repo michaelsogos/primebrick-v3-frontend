@@ -49,10 +49,10 @@ const aiModule: ModuleInfo = {
   name: 'AI',
   enabled: true,
   part_of: 'system',
-  route_prefixes: ['/system/ai'],
+  route_prefixes: ['/system/nimue'],
   accessible: false,
   nav: [],
-  nav_hidden: [{ id: 'console', label_key: 'ai.nav.console', href: '/system/ai/console' }],
+  nav_hidden: [{ id: 'console', label_key: 'ai.nav.console', href: '/system/nimue/console' }],
 };
 
 const MODULES: ModuleInfo[] = [settingsModule, jobModule, aiModule];
@@ -84,8 +84,8 @@ describe('isRouteAccessible — access-filtered census', () => {
   });
 
   it('denies every path of an accessible:false module — including its prefix', () => {
-    expect(isRouteAccessible('/system/ai', MODULES)).toBe(false);
-    expect(isRouteAccessible('/system/ai/console', MODULES)).toBe(false);
+    expect(isRouteAccessible('/system/nimue', MODULES)).toBe(false);
+    expect(isRouteAccessible('/system/nimue/console', MODULES)).toBe(false);
   });
 
   it('bare prefixes are open — the root shim resolves the default leaf', () => {
@@ -101,7 +101,7 @@ describe('safePageFor — fallback resolution', () => {
   });
 
   it('fully-inaccessible module falls to the root default module leaf', () => {
-    expect(safePageFor('/system/ai/console', MODULES)).toBe('/system/settings/profile');
+    expect(safePageFor('/system/nimue/console', MODULES)).toBe('/system/settings/profile');
   });
 
   it('unowned path resolves to /', () => {

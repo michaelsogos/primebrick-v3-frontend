@@ -78,7 +78,7 @@ test.describe("host chrome (PageHeader)", () => {
     // The real remote-mounted route — ai-pages.js esm-mount chunk. The job
     // module no longer owns a remote PAGE (manual schedule arming was
     // absorbed into triggers; its only remote surface is the run sheet).
-    await page.goto("/system/ai/console", { waitUntil: "domcontentloaded" });
+    await page.goto("/system/nimue/console", { waitUntil: "domcontentloaded" });
 
     await expect(page.locator(HEADER)).toHaveCount(1);
     await expect(page.locator(TITLE)).toBeVisible();

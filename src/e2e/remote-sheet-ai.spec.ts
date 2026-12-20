@@ -79,7 +79,7 @@ async function closeSheet(page: import('@playwright/test').Page) {
 }
 
 async function aiEntityRows(page: import('@playwright/test').Page, entity: string) {
-  const res = await page.request.get(`/svc/ai/api/v1/entities/${entity}/list?page_size=5`);
+  const res = await page.request.get(`/svc/nimue/api/v1/entities/${entity}/list?page_size=5`);
   expect(res.status(), `${entity} list reachable`).toBe(200);
   const body = (await res.text().then((t) => extJsonParse<unknown>(t))) as { rows: Record<string, unknown>[] };
   return body.rows;
@@ -91,13 +91,13 @@ test.beforeEach(async ({ page }) => {
   // URL fetched at layout mount would be evicted before the helper polls.
   await page.addInitScript(() => performance.setResourceTimingBufferSize(8192));
   await loginAsTestAdmin(page);
-  await page.goto('/system/ai', { waitUntil: 'domcontentloaded' });
+  await page.goto('/system/nimue', { waitUntil: 'domcontentloaded' });
   await page.getByTestId('sidebar-profile-menu-trigger').waitFor({ state: 'visible', timeout: 15_000 });
   // Let the app settle so every shell module URL is in the resource buffer.
   await page.waitForTimeout(2000);
 });
 
-test('remote page mounts ai-pages.js content on /system/ai', async ({ page }) => {
+test('remote page mounts ai-pages.js content on /system/nimue', async ({ page }) => {
   // The remote page chunk loads through the same module-assets route as the
   // sheets — a degraded service 502/503s it. Assert the content root mounts.
   await expect(page.getByTestId('remote-page-content')).toBeVisible({ timeout: 30_000 });
