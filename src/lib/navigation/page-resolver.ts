@@ -47,7 +47,7 @@ export type ResolvedPage =
 	| { kind: 'remote'; decl: CensusRoute; params: Record<string, string> }
 	| {
 			kind: 'archetype';
-			archetype: 'entity_form' | 'entity_dict' | 'entity_list';
+			archetype: 'entity_form' | 'entity_dict' | 'entity_list' | 'explorer';
 			decl: CensusRoute;
 			params: Record<string, string>;
 	  }
@@ -117,6 +117,18 @@ export function resolvePageForPath(
 				return {
 					kind: 'archetype',
 					archetype: 'entity_list',
+					decl,
+					params: extractTemplateParams(decl.route, pathname),
+				};
+			}
+			// explorer — host-rendered file explorer archetype
+			// (feature-drive-file-explorer): service declares kind explorer +
+			// page_props.explorer contract; the host mounts ExplorerPage wired
+			// to the service's files_* RPC surface. Zero remote chunks.
+			if (decl.kind === 'explorer') {
+				return {
+					kind: 'archetype',
+					archetype: 'explorer',
 					decl,
 					params: extractTemplateParams(decl.route, pathname),
 				};
