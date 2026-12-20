@@ -142,7 +142,10 @@
     void fetchStatus();
     const offConnectivity = onConnectivityRestored(() => void fetchStatus());
     const poll = setInterval(() => {
-      if (status?.rotation) void fetchStatus();
+      // rotation sweeps AND the unreachable window both heal themselves —
+      // a transient restart must never strand the dashboard on the banner
+      // until a manual refresh (prova-del-9 evidence, 2026-12-20).
+      if (status?.rotation || pageState.kind === 'unreachable') void fetchStatus();
     }, 5000);
     return () => {
       offConnectivity();
@@ -183,7 +186,7 @@
       </div>
 
     {:else if pageState.kind === 'unreachable'}
-      <div class="rounded-md border border-amber-500/25 bg-amber-500/10 p-4 flex items-center gap-3">
+      <div class="rounded-md border border-amber-500/25 bg-amber-500/10 p-4 flex items-center gap-3" data-testid="custody-service-unreachable">
         <CloudOff class="size-5 text-amber-600 dark:text-amber-400 shrink-0" />
         <p class="text-sm text-amber-700 dark:text-amber-300">
           {$t('system.settings.custody.service_starting')}

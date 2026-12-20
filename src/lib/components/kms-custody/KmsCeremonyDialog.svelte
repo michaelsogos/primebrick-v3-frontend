@@ -430,7 +430,7 @@
 
           {:else if stepDefs[index]?.id === 'passphrase'}
             <div class="space-y-4 py-2" data-testid="ceremony-step-passphrase">
-              <p class="text-sm text-muted-foreground">
+              <p class="text-sm text-muted-foreground" data-testid="ceremony-vl1-disclaimer">
                 {$t(effectiveKind === 'rotation' ? 'system.settings.custody.dialog.rotation.vl1_explanation' : 'system.settings.custody.dialog.vl1_explanation')}
               </p>
               {#if passphraseLoading && !passphrase}
