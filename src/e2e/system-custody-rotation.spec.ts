@@ -66,6 +66,7 @@ import {
 } from "./helpers/test-users";
 import { generateTotp } from "./helpers/totp";
 import { getPool } from "./helpers/db";
+import { assertDestructiveSpecGuard, testMailbox } from "./helpers/dev-stack-guard";
 import { WAIT_BUDGET_MS } from "./helpers/wait-budget";
 import { extJsonParse, extJsonStringify } from "@primebrick/core/ext-json";
 
@@ -78,10 +79,11 @@ const CRM = "/svc/crm/api/v1/entities/customer";
 
 /** Rotation custodians — deliberately DIFFERENT people than genesis:
  *  custodian refresh is free-form by derivation D9.6. */
+assertDestructiveSpecGuard("system-custody-rotation");
 const ROTATION_CUSTODIANS = [
-  `e2e-rot-custodian-1-${Date.now()}@example.com`,
-  `e2e-rot-custodian-2-${Date.now()}@example.com`,
-  `e2e-rot-custodian-3-${Date.now()}@example.com`,
+  testMailbox(`e2erotcustodian1-${Date.now()}`),
+  testMailbox(`e2erotcustodian2-${Date.now()}`),
+  testMailbox(`e2erotcustodian3-${Date.now()}`),
 ];
 
 /** Least privilege on purpose: the custody access leaf, the ratified
@@ -100,9 +102,9 @@ const OPERATOR_PERMISSIONS = [
 
 const TS = Date.now();
 const PRE_ROTATION_NAME = `E2E RotPre ${TS}`;
-const PRE_ROTATION_EMAIL = `e2e-rot-pre-${TS}@example.com`;
+const PRE_ROTATION_EMAIL = testMailbox(`e2erotpre-${TS}`);
 const POST_ROTATION_NAME = `E2E RotPost ${TS}`;
-const POST_ROTATION_EMAIL = `e2e-rot-post-${TS}@example.com`;
+const POST_ROTATION_EMAIL = testMailbox(`e2erotpost-${TS}`);
 
 let totpSecret = "";
 let kmsProc: ChildProcess | null = null;

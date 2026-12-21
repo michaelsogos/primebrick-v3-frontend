@@ -53,6 +53,7 @@ import {
 } from "./helpers/test-users";
 import { generateTotp } from "./helpers/totp";
 import { getPool } from "./helpers/db";
+import { assertDestructiveSpecGuard, testMailbox } from "./helpers/dev-stack-guard";
 import { WAIT_BUDGET_MS } from "./helpers/wait-budget";
 import { extJsonParse, extJsonStringify } from "@primebrick/core/ext-json";
 
@@ -64,10 +65,11 @@ const KMS_DIR = join(dirname(fileURLToPath(import.meta.url)), "..", "..", "..", 
 /** Custodian mailboxes — the dev mailbox is fake-brevo; the codes the
  *  operator pastes are read from the real rendered emails, exactly like a
  *  custodian reading their own mail client. */
+assertDestructiveSpecGuard("system-custody-ceremony");
 const CUSTODIANS = [
-  `e2e-custodian-1-${Date.now()}@example.com`,
-  `e2e-custodian-2-${Date.now()}@example.com`,
-  `e2e-custodian-3-${Date.now()}@example.com`,
+  testMailbox(`e2ecustodian1-${Date.now()}`),
+  testMailbox(`e2ecustodian2-${Date.now()}`),
+  testMailbox(`e2ecustodian3-${Date.now()}`),
 ];
 
 /** The operator holds exactly what the ceremony needs — least privilege on
