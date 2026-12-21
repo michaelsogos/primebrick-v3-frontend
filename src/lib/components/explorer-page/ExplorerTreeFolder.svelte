@@ -2,7 +2,8 @@
 	/**
 	 * ExplorerTreeFolder — one folder row of the explorer tree. Owns its own
 	 * expansion state; the row click selects the folder as the listing filter
-	 * AND expands it (the Windows-Explorer filter-controller gesture, P2.2).
+	 * — expansion is the primitive's native collapsible toggle, never forced
+	 * (force+toggle = permanently closed rows, measured 2026-12-21).
 	 * Children mount only while expanded — lazy branches by construction.
 	 */
 	import { TreeView } from '@primebrick/ui';
@@ -26,7 +27,6 @@
 
 	function select() {
 		current_prefix = folder.prefix;
-		open = true;
 	}
 </script>
 

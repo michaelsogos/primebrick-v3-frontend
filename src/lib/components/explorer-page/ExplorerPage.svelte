@@ -11,7 +11,7 @@
 	 * is the documented evolution, blocked on permission semantics of generic
 	 * entity endpoints (personal users never hold admin entity perms).
 	 */
-	import { TreeView, Input } from '@primebrick/ui';
+	import { TreeView, Input, DynamicIcon } from '@primebrick/ui';
 	import { apiFetch } from '$lib/api';
 	import { extJsonParse, extJsonStringify } from '$lib/api-ext';
 	import type { RFC7807Error } from '$lib/errors/rfc7807';
@@ -29,15 +29,28 @@
 		uuid: string;
 		key: string;
 		name: string;
-		size_bytes: number | null;
+		// ext-json codec doctrine: every integer is always bigint — PG bigint
+		// columns never arrive as number, typing them so is a lie that crashes
+		// on the first arithmetic touch (measured 2026-12-22: `bytes / 1024`
+		// TypeError on files ≥ 1 KiB, small files survive because `<` and
+		// template interpolation are cross-type safe)
+		size_bytes: bigint | number | null;
 		mime: string | null;
 		visibility: string;
 		updated_at: string | null;
 	};
-	type Disk = { uuid: string; name: string };
+	type SharedItem = {
+		kind: string;
+		object_uuid?: string;
+		namespace_uuid?: string;
+		prefix?: string;
+		key?: string;
+		name: string;
+		rights?: string[];
+		via?: string;
+	};
 
 	let current_prefix = $state('');
-	let disk = $state<Disk | null>(null);
 	let rows = $state<Row[]>([]);
 	let selected_uuid = $state<string | null>(null);
 	let loading_list = $state(false);
@@ -50,7 +63,12 @@
 	// nav mode: 'disk' is the personal tree browsing; 'shared' is the
 	// "Condivisi con me" discovery read-model (S-SHARE Q2=A ratifica).
 	let nav_mode = $state<'disk' | 'shared'>('disk');
-	let shared_rows = $state<Array<{ kind: string; object_uuid?: string; name: string; rights?: string[] }>>([]);
+	let shared_rows = $state<SharedItem[]>([]);
+	// the two tree roots (P2.1 ratified: namespaces are DISKS at root level,
+	// never the technical disk name) — personal open at first load exactly
+	// like the root branch was always mounted before conformance.
+	let personal_open = $state(true);
+	let shared_open = $state(false);
 
 	async function call<T>(action: string, body: Record<string, unknown>): Promise<T | null> {
 		const res = await apiFetch(`/svc/${service}/api/v1/actions/${action}`, {
@@ -66,11 +84,6 @@
 		return extJsonParse<T>(await res.text());
 	}
 
-	async function loadDisk() {
-		const r = await call<{ disk: Disk }>('files_tree', { prefix: '' });
-		if (r?.disk) disk = r.disk;
-	}
-
 	async function loadList() {
 		loading_list = true;
 		try {
@@ -82,39 +95,70 @@
 	}
 
 	async function loadShared() {
-		loading_list = true;
-		try {
-			const r = await call<{ items: Array<{ kind: string; object_uuid?: string; name: string; rights?: string[] }> }>('files_shared_with_me', {});
-			shared_rows = r?.items ?? [];
-		} finally {
-			loading_list = false;
-		}
+		const r = await call<{ items: SharedItem[] }>('files_shared_with_me', {});
+		shared_rows = r?.items ?? [];
 	}
 
-	function openShared() {
-		nav_mode = 'shared';
-		selected_uuid = null;
-		void loadShared();
-	}
-
-	function backToDisk() {
+	// the root gestures — the ratified filter-controller at disk level.
+	// selection never touches expansion: the collapsible toggle is the
+	// primitive's native semantics (click toggles) — forcing open here
+	// would be undone by the internal toggle firing after the handler
+	// (measured 2026-12-21: force+toggle = permanently closed rows)
+	function selectPersonalRoot() {
 		nav_mode = 'disk';
+		current_prefix = '';
 		selected_uuid = null;
 		invalidate();
+	}
+
+	function selectSharedRoot() {
+		nav_mode = 'shared';
+		selected_uuid = null;
+	}
+
+	// shared leaf selection mirrors the listing-row click exactly (the tree
+	// is the same discovery read-model projected as a tree, never new semantics)
+	function selectSharedFile(item: SharedItem) {
+		nav_mode = 'shared';
+		selected_uuid = item.object_uuid ?? null;
+	}
+
+	// the second root's children projected from the flat discovery payload:
+	// folder grants become folder nodes carrying their inherited files
+	// (namespace+prefix containment), direct file grants are root-level leaves
+	const shared_folders = $derived(shared_rows.filter((r) => r.kind === 'folder'));
+	const shared_direct_files = $derived(shared_rows.filter((r) => r.kind === 'file' && r.via === 'direct'));
+	function sharedFolderFiles(folder: SharedItem): SharedItem[] {
+		return shared_rows.filter(
+			(r) =>
+				r.kind === 'file' &&
+				r.via !== 'direct' &&
+				r.namespace_uuid === folder.namespace_uuid &&
+				typeof r.key === 'string' &&
+				typeof folder.prefix === 'string' &&
+				r.key.startsWith(folder.prefix),
+		);
 	}
 
 	function invalidate() {
 		refresh_token += 1;
 		void loadList();
+		void loadShared();
 	}
 
+	// first load: the shared root's children — the tree is fully populated
+	// from the start, never on first-click discovery (the listing's first
+	// load is covered by the filter-controller effect below)
 	$effect(() => {
-		void loadDisk();
+		void loadShared();
 	});
 
-	// the filter-controller binding: changing the tree selection reloads the listing
+	// the filter-controller binding: changing the tree selection reloads the
+	// listing — and any personal-tree selection is by construction a return
+	// to disk mode (only the personal branch ever writes current_prefix)
 	$effect(() => {
 		void current_prefix;
+		nav_mode = 'disk';
 		selected_uuid = null;
 		void loadList();
 	});
@@ -172,41 +216,77 @@
 		}
 	}
 
-	function formatSize(bytes: number | null): string {
+	function formatSize(bytes: bigint | number | null): string {
 		if (bytes == null) return '';
-		if (bytes < 1024) return `${bytes} B`;
-		if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
-		return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
+		// display-only conversion: file sizes fit Number safe range by many
+		// orders of magnitude; bigint arithmetic would still need Number for
+		// toFixed — the formatting boundary is the honest conversion point
+		const n = Number(bytes);
+		if (n < 1024) return `${n} B`;
+		if (n < 1024 * 1024) return `${(n / 1024).toFixed(1)} KB`;
+		return `${(n / (1024 * 1024)).toFixed(1)} MB`;
 	}
 </script>
 
 <div class="flex flex-1 min-h-0" data-testid="explorer-page">
-	<!-- tree pane — the filter-controller -->
+	<!-- tree pane — the filter-controller; the roots are the product
+	     sections (P2.1 ratified: disks at root level, never technical names) -->
 	<aside class="w-64 shrink-0 border-r overflow-y-auto p-2" data-testid="explorer-tree">
-		{#if disk}
-			<button
-				type="button"
-				data-testid="tree-disk-{disk.uuid}"
-				class="flex w-full place-items-center gap-1 px-1 py-0.5 text-sm rounded hover:bg-muted {current_prefix === '' ? 'bg-muted font-medium' : ''}"
-				onclick={() => {
-					backToDisk();
-					current_prefix = '';
-				}}
-			>
-				{disk.name}
-			</button>
-		{/if}
-		<TreeView.Root class="mt-1">
-			<ExplorerTreeBranch prefix="" {service} bind:current_prefix {refresh_token} />
+		<TreeView.Root>
+			<div data-testid="tree-root-personal" role="treeitem" aria-selected={nav_mode === 'disk'}>
+				<TreeView.Folder
+					name={$t('avalon.nav.files_personal')}
+					bind:open={personal_open}
+					onclick={selectPersonalRoot}
+					class="w-full px-1 py-0.5 text-sm rounded hover:bg-muted {nav_mode === 'disk' && current_prefix === '' ? 'bg-muted font-medium' : ''}"
+				>
+					{#snippet icon()}
+						<DynamicIcon name="folder-user" size={16} />
+					{/snippet}
+					{#if personal_open}
+						<ExplorerTreeBranch prefix="" {service} bind:current_prefix {refresh_token} />
+					{/if}
+				</TreeView.Folder>
+			</div>
+			<div data-testid="tree-root-shared" role="treeitem" aria-selected={nav_mode === 'shared'}>
+				<TreeView.Folder
+					name={$t('avalon.files.shared_with_me')}
+					bind:open={shared_open}
+					onclick={selectSharedRoot}
+					class="w-full px-1 py-0.5 text-sm rounded hover:bg-muted {nav_mode === 'shared' ? 'bg-muted font-medium' : ''}"
+				>
+					{#snippet icon()}
+						<DynamicIcon name="folder-users" size={16} />
+					{/snippet}
+					{#if shared_open}
+						{#each shared_folders as folder (`${folder.namespace_uuid}:${folder.prefix}`)}
+							<div data-testid="tree-shared-folder-{folder.name}" role="treeitem" aria-selected="false">
+								<TreeView.Folder name={folder.name} class="w-full px-1 py-0.5 text-sm rounded hover:bg-muted">
+									{#each sharedFolderFiles(folder) as f (f.object_uuid)}
+										<TreeView.File
+											name={f.name}
+											data-testid="tree-shared-file-{f.name}"
+											class="w-full px-1 py-0.5 text-sm rounded hover:bg-muted {selected_uuid === f.object_uuid ? 'bg-muted font-medium' : ''}"
+											onclick={() => selectSharedFile(f)}
+										/>
+									{/each}
+								</TreeView.Folder>
+							</div>
+						{/each}
+						{#each shared_direct_files as f (f.object_uuid)}
+							<div role="treeitem" aria-selected={selected_uuid === f.object_uuid}>
+								<TreeView.File
+									name={f.name}
+									data-testid="tree-shared-file-{f.name}"
+									class="w-full px-1 py-0.5 text-sm rounded hover:bg-muted {selected_uuid === f.object_uuid ? 'bg-muted font-medium' : ''}"
+									onclick={() => selectSharedFile(f)}
+								/>
+							</div>
+						{/each}
+					{/if}
+				</TreeView.Folder>
+			</div>
 		</TreeView.Root>
-		<button
-			type="button"
-			data-testid="explorer-nav-shared"
-			class="mt-3 flex w-full place-items-center gap-1 px-1 py-0.5 text-sm rounded hover:bg-muted border-t pt-2 {nav_mode === 'shared' ? 'bg-muted font-medium' : ''}"
-			onclick={openShared}
-		>
-			{$t('avalon.files.shared_with_me')}
-		</button>
 	</aside>
 
 	<!-- main pane — toolbar + the current-folder view -->
