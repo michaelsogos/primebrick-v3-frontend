@@ -153,7 +153,7 @@ test("B1-B7 — the real brain answers in the page and the memory survives", asy
   // reading that would measure the echo of the question, never the answer.
   const assistantBubble = page.locator(`${MESSAGE}[data-role="assistant"]`).last();
   const streamDeadline = Date.now() + TURN_BUDGET_MS;
-  let finalText = "";
+  let finalText: string;
   for (;;) {
     const text = (await assistantBubble.textContent().catch(() => "")) ?? "";
     const streaming = await assistantBubble.getAttribute("data-streaming").catch(() => null);
@@ -188,7 +188,7 @@ test("B1-B7 — the real brain answers in the page and the memory survives", asy
   // touched the server. The conversation title derives from the first
   // user message — the marker makes truth-finding deterministic.
   const conversationsUrl = `${BASE}/svc/nimue/api/v1/entities/ai_conversation/list`;
-  let conversationUuid = "";
+  let conversationUuid: string;
   const persistDeadline = Date.now() + 30_000;
   for (;;) {
     const res = await page.request.get(conversationsUrl);
