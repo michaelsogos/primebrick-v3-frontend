@@ -117,8 +117,19 @@ async function loadIdpConfig(): Promise<IdpConfig> {
   if (!clientSecret) {
     throw new Error("[E2E] idp_client_secret unavailable in config_entries AND casdoor application rows");
   }
+  // Host-side translation (docker-dev cutover 2026-12-20, mirror of
+  // primebrick-workspace/scripts/test-auth-actor.mjs): the runtime config
+  // rows are container-shaped — lancelot runs in a prime-bricks container
+  // and reaches infra by container name or the universal docker-dev
+  // address. This harness runs on the HOST, where the same infra is
+  // reachable through the loopback-published ports at the same port
+  // numbers. The translation is mechanical and behavior-preserving:
+  // localhost/127.0.0.1 pass through untouched; container-only names
+  // (primebrick-*) and host.docker.internal map onto the host loopback.
+  const rawEndpoint = String(map.idp_endpoint).replace(/\/$/, "");
+  const endpoint = rawEndpoint.replace(/^(\w+:\/\/)(host\.docker\.internal|primebrick-[a-z0-9-]+)(?=[:/])/i, "$1" + "127.0.0.1");
   return {
-    endpoint: String(map.idp_endpoint).replace(/\/$/, ""),
+    endpoint,
     clientId: map.idp_client_id,
     clientSecret,
     org: map.idp_organization,
