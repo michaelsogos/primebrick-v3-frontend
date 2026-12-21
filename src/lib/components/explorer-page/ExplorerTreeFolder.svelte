@@ -37,10 +37,8 @@
 		onclick={select}
 		class="w-full px-1 py-0.5 text-sm rounded hover:bg-muted {selected ? 'bg-muted font-medium' : ''}"
 	>
-		{#snippet children()}
-			{#if open}
-				<ExplorerTreeBranch prefix={folder.prefix} {service} bind:current_prefix {refresh_token} />
-			{/if}
-		{/snippet}
+		{#if open}
+			<ExplorerTreeBranch prefix={folder.prefix} {service} bind:current_prefix {refresh_token} />
+		{/if}
 	</TreeView.Folder>
 </div>

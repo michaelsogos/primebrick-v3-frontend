@@ -78,7 +78,7 @@ function headers(cookie: string): Record<string, string> {
 async function apiGet(cookie: string, path: string): Promise<{ status: number; body: unknown }> {
   const res = await fetch(`${ENTITIES}${path}`, { headers: headers(cookie) });
   const text = await res.text();
-  let body: unknown = null;
+  let body: unknown;
   try { body = extJsonParse(text); } catch { body = text; }
   return { status: res.status, body };
 }

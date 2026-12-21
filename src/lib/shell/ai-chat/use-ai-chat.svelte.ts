@@ -17,7 +17,7 @@ import { SvelteDate } from 'svelte/reactivity';
 import { apiFetch, callMcpTool, listMcpTools, type McpToolDef } from '$lib/api';
 import { createSsePostStream, parseSseData } from '$lib/sse/create-sse-connection';
 import { invokeClientTool, type ClientToolResult } from './client-tool-registry';
-import { extJsonParse, extJsonStringify } from '$lib/api-ext';
+import { extJsonParse } from '$lib/api-ext';
 import { createLogger } from '$lib/observability/logger';
 
 const logger = createLogger('use-ai-chat.svelte');

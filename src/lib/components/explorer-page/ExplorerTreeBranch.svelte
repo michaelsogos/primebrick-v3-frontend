@@ -6,6 +6,7 @@
 	 * channel for uploads, deletes and folder creation.
 	 */
 	import { apiFetch } from '$lib/api';
+	import { extJsonParse, extJsonStringify } from '$lib/api-ext';
 	import ExplorerTreeFolder from './ExplorerTreeFolder.svelte';
 
 	type Folder = { name: string; prefix: string };
@@ -28,9 +29,9 @@
 		const res = await apiFetch(`/svc/${service}/api/v1/actions/files_tree`, {
 			method: 'POST',
 			headers: { 'content-type': 'application/json' },
-			body: JSON.stringify({ prefix }),
+			body: extJsonStringify({ prefix }),
 		});
-		const body = res.ok ? ((await res.json()) as { folders?: Folder[] }) : null;
+		const body = res.ok ? extJsonParse<{ folders?: Folder[] }>(await res.text()) : null;
 		folders = body?.folders ?? [];
 	}
 

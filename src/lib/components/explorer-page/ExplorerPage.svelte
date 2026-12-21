@@ -11,8 +11,10 @@
 	 * is the documented evolution, blocked on permission semantics of generic
 	 * entity endpoints (personal users never hold admin entity perms).
 	 */
-	import { TreeView } from '@primebrick/ui';
+	import { TreeView, Input } from '@primebrick/ui';
 	import { apiFetch } from '$lib/api';
+	import { extJsonParse, extJsonStringify } from '$lib/api-ext';
+	import type { RFC7807Error } from '$lib/errors/rfc7807';
 	import { pushNotification } from '$lib/errors/app-errors';
 	import { t } from '$lib/i18n';
 	import type { CensusRoute } from '$lib/api';
@@ -54,14 +56,14 @@
 		const res = await apiFetch(`/svc/${service}/api/v1/actions/${action}`, {
 			method: 'POST',
 			headers: { 'content-type': 'application/json' },
-			body: JSON.stringify(body),
+			body: extJsonStringify(body),
 		});
 		if (!res.ok) {
-			const err = await res.json().catch(() => null);
+			const err = await res.text().then((t) => extJsonParse<RFC7807Error>(t)).catch(() => null);
 			pushNotification(err ?? { impact: 'HIGH', message: `${action} failed (${res.status})` });
 			return null;
 		}
-		return (await res.json()) as T;
+		return extJsonParse<T>(await res.text());
 	}
 
 	async function loadDisk() {
@@ -129,7 +131,7 @@
 			if (!init?.upload_url) continue;
 			const put = await apiFetch(init.upload_url, { method: 'PUT', body: file });
 			if (!put.ok) {
-				const err = await put.json().catch(() => null);
+				const err = await put.text().then((t) => extJsonParse<RFC7807Error>(t)).catch(() => null);
 				pushNotification(err ?? { impact: 'HIGH', message: `upload failed (${put.status})` });
 			}
 		}
@@ -222,8 +224,8 @@
 			</button>
 			<label class="px-2 py-1 text-sm rounded border hover:bg-muted cursor-pointer" data-testid="explorer-upload">
 				{$t('avalon.files.upload')}
-				<input
-					bind:this={file_input}
+				<Input
+					bind:ref={file_input}
 					type="file"
 					multiple
 					class="hidden"
@@ -255,7 +257,7 @@
 
 		{#if new_folder_open}
 			<div class="flex items-center gap-2 border-b px-3 py-2 bg-muted/40">
-				<input
+				<Input
 					type="text"
 					data-testid="explorer-new-folder-name"
 					class="px-2 py-1 text-sm rounded border bg-background"

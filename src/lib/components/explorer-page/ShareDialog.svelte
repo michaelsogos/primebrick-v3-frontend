@@ -8,7 +8,10 @@
 	 *    burn-after-first-read option, creator list + revoke (Q5=A), copyable
 	 *    url + optional Herald delivery (Q7=A)
 	 */
+	import { Input, Checkbox, ComboSelect } from '@primebrick/ui';
 	import { apiFetch } from '$lib/api';
+	import { extJsonParse, extJsonStringify } from '$lib/api-ext';
+	import type { RFC7807Error } from '$lib/errors/rfc7807';
 	import { pushNotification } from '$lib/errors/app-errors';
 	import { t } from '$lib/i18n';
 
@@ -63,14 +66,14 @@
 		const res = await apiFetch(`/svc/${service}/api/v1/actions/${action}`, {
 			method: 'POST',
 			headers: { 'content-type': 'application/json' },
-			body: JSON.stringify(body),
+			body: extJsonStringify(body),
 		});
 		if (!res.ok) {
-			const err = await res.json().catch(() => null);
+			const err = await res.text().then((t) => extJsonParse<RFC7807Error>(t)).catch(() => null);
 			pushNotification(err ?? { impact: 'HIGH', message: `${action} failed (${res.status})` });
 			return null;
 		}
-		return (await res.json()) as T;
+		return extJsonParse<T>(await res.text());
 	}
 
 	async function loadAll() {
@@ -96,10 +99,10 @@
 			const res = await apiFetch(`/api/v1/actions/share_grantee_resolve`, {
 				method: 'POST',
 				headers: { 'content-type': 'application/json' },
-				body: JSON.stringify({ grantee_type, query: q }),
+				body: extJsonStringify({ grantee_type, query: q }),
 			});
 			if (!res.ok) return;
-			const json = (await res.json()) as { resolved: { uuid: string; display: string } | null };
+			const json = extJsonParse<{ resolved: { uuid: string; display: string } | null }>(await res.text());
 			resolved_display = json.resolved ? json.resolved.display : null;
 		}, 350);
 		return () => clearTimeout(handle);
@@ -113,10 +116,10 @@
 			const res = await apiFetch(`/api/v1/actions/share_grantee_resolve`, {
 				method: 'POST',
 				headers: { 'content-type': 'application/json' },
-				body: JSON.stringify({ grantee_type, query: q }),
+				body: extJsonStringify({ grantee_type, query: q }),
 			});
 			if (!res.ok) return;
-			const json = (await res.json()) as { resolved: { uuid: string; display: string } | null };
+			const json = extJsonParse<{ resolved: { uuid: string; display: string } | null }>(await res.text());
 			if (!json.resolved) {
 				pushNotification({ impact: 'HIGH', message: $t('avalon.files.share.grantee_not_found') });
 				return;
@@ -201,12 +204,17 @@
 		<div class="mt-4">
 			<h3 class="text-sm font-medium text-muted-foreground">{$t('avalon.files.share.grants_section')}</h3>
 			<div class="mt-2 flex items-center gap-2">
-				<select bind:value={grantee_type} class="px-2 py-1 text-sm rounded border bg-background" data-testid="share-grantee-type">
-					<option value="user">{$t('avalon.files.share.type_user')}</option>
-					<option value="org">{$t('avalon.files.share.type_org')}</option>
-					<option value="team">{$t('avalon.files.share.type_team')}</option>
-				</select>
-				<input
+				<ComboSelect
+					mode="single"
+					bind:value={grantee_type}
+					data-testid="share-grantee-type"
+					options={[
+						{ value: 'user', label: $t('avalon.files.share.type_user') },
+						{ value: 'org', label: $t('avalon.files.share.type_org') },
+						{ value: 'team', label: $t('avalon.files.share.type_team') },
+					]}
+				/>
+				<Input
 					type="text"
 					data-testid="share-grantee-input"
 					class="flex-1 px-2 py-1 text-sm rounded border bg-background"
@@ -221,19 +229,19 @@
 			{/if}
 			<div class="mt-2 flex items-center gap-3 text-sm">
 				<label class="flex items-center gap-1">
-					<input type="checkbox" data-testid="share-right-read" bind:checked={right_read} />
+					<Checkbox tone="primary" data-testid="share-right-read" bind:checked={right_read} />
 					{$t('avalon.files.share.right_read')}
 				</label>
 				<label class="flex items-center gap-1">
-					<input type="checkbox" data-testid="share-right-write" bind:checked={right_write} />
+					<Checkbox tone="primary" data-testid="share-right-write" bind:checked={right_write} />
 					{$t('avalon.files.share.right_write')}
 				</label>
 				<label class="flex items-center gap-1">
-					<input type="checkbox" data-testid="share-right-delete" bind:checked={right_delete} />
+					<Checkbox tone="primary" data-testid="share-right-delete" bind:checked={right_delete} />
 					{$t('avalon.files.share.right_delete')}
 				</label>
 				<label class="flex items-center gap-1">
-					<input type="checkbox" data-testid="share-right-share" bind:checked={right_share} />
+					<Checkbox tone="primary" data-testid="share-right-share" bind:checked={right_share} />
 					{$t('avalon.files.share.right_share')}
 				</label>
 			</div>
@@ -268,14 +276,14 @@
 			<div class="mt-2 flex items-center gap-2 text-sm">
 				<label class="flex items-center gap-1">
 					{$t('avalon.files.share.expires_at')}
-					<input type="datetime-local" data-testid="share-link-expires" class="px-2 py-1 rounded border bg-background" bind:value={link_expires} />
+					<Input type="datetime-local" data-testid="share-link-expires" class="px-2 py-1 rounded border bg-background" bind:value={link_expires} />
 				</label>
 				<label class="flex items-center gap-1">
-					<input type="checkbox" data-testid="share-link-burn" bind:checked={link_burn} />
+					<Checkbox tone="primary" data-testid="share-link-burn" bind:checked={link_burn} />
 					{$t('avalon.files.share.burn_after_read')}
 				</label>
 			</div>
-			<input
+			<Input
 				type="text"
 				data-testid="share-link-recipients"
 				class="mt-2 w-full px-2 py-1 text-sm rounded border bg-background"

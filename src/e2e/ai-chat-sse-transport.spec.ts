@@ -26,11 +26,10 @@
 import { test, expect, type Page } from "@playwright/test";
 import { createServer, type Server } from "node:http";
 import { connect as tcpConnect } from "node:net";
-import { extJsonStringify, extJsonParse } from "@primebrick/core/ext-json";
+import { extJsonStringify } from "@primebrick/core/ext-json";
 import { loginAsTestAdmin } from "./helpers/admin-login";
 import { WAIT_BUDGET_MS } from "./helpers/wait-budget";
 
-const CONFIG_LIST = "/api/v1/system/config_entries/list";
 const CHAT_ACTION = "/svc/nimue/api/v1/actions/ai_chat";
 const LEGACY_CHAT = "/api/v1/ai/chat";
 
@@ -92,12 +91,6 @@ async function startScriptedBrain(port: number, wordCadenceMs: number): Promise<
   return { server };
 }
 
-async function getBrainUrl(page: Page): Promise<URL> {
-  const res = await page.request.get(CONFIG_LIST);
-  const data = extJsonParse<{ config_entries: { key: string; value: string | null }[] }>(await res.text());
-  const row = data.config_entries.find((r) => r.key === "llm_base_url");
-  return new URL(row?.value ?? "http://localhost:8080/v1");
-}
 
 // ─── The spec ────────────────────────────────────────────────────────────────
 

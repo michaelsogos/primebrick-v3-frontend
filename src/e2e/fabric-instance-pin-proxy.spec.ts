@@ -1,6 +1,7 @@
 import { test, expect } from "@playwright/test";
 import { loginAsTestAdmin } from "./helpers/admin-login";
 import { execFileSync } from "node:child_process";
+import { extJsonParse } from "@primebrick/core/ext-json";
 import net from "node:net";
 
 /**
@@ -65,7 +66,7 @@ test.describe("fabric instance-pin via BE proxy — the user-traffic plane", () 
     // Replica-of-platform lane boot — identical shape to the fabric mother
     // spec (image/mounts/env/cmd copied from the live platform container).
     const img = shq("docker", ["inspect", PLATFORM, "--format", "{{.Config.Image}}"]);
-    const cmd = JSON.parse(shq("docker", ["inspect", PLATFORM, "--format", "{{json .Config.Cmd}}"]));
+    const cmd = extJsonParse<string[]>(shq("docker", ["inspect", PLATFORM, "--format", "{{json .Config.Cmd}}"]));
     const workdir = shq("docker", ["inspect", PLATFORM, "--format", "{{.Config.WorkingDir}}"]);
     const lanePort = await freePort();
     const advertise = `http://host.docker.internal:${lanePort}`;
@@ -114,7 +115,7 @@ test.describe("fabric instance-pin via BE proxy — the user-traffic plane", () 
     // 1. unpinned — herd semantics: some online instance answers, 200.
     const unpinned = await page.request.get("/svc/herald/health");
     expect(unpinned.status(), "unpinned proxy call must succeed").toBe(200);
-    const unpinnedBody = await unpinned.json();
+    const unpinnedBody = extJsonParse<{ instance_id: string }>(await unpinned.text());
     expect([platformIid, laneIid]).toContain(unpinnedBody.instance_id);
 
     // 2. pinned to the LANE instance — deliverability forced to the replica.
@@ -122,7 +123,7 @@ test.describe("fabric instance-pin via BE proxy — the user-traffic plane", () 
       headers: { "x-pb-instance-pin": laneIid },
     });
     expect(laneRes.status(), "pin to lane must succeed").toBe(200);
-    const laneBody = await laneRes.json();
+    const laneBody = extJsonParse<{ instance_id: string }>(await laneRes.text());
     expect(laneBody.instance_id, "the answer must come from EXACTLY the pinned lane instance").toBe(laneIid);
 
     // 3. pinned to the PLATFORM instance — symmetric proof the pin selects.
@@ -130,7 +131,7 @@ test.describe("fabric instance-pin via BE proxy — the user-traffic plane", () 
       headers: { "x-pb-instance-pin": platformIid },
     });
     expect(platRes.status(), "pin to platform must succeed").toBe(200);
-    const platBody = await platRes.json();
+    const platBody = extJsonParse<{ instance_id: string }>(await platRes.text());
     expect(platBody.instance_id, "the answer must come from EXACTLY the pinned platform instance").toBe(platformIid);
 
     // 4. pin to a nonexistent instance — explicit 502, never silent fallback.
@@ -138,7 +139,7 @@ test.describe("fabric instance-pin via BE proxy — the user-traffic plane", () 
       headers: { "x-pb-instance-pin": BOGUS_PIN },
     });
     expect(bogusRes.status(), "bogus pin must error explicitly").toBe(502);
-    const bogusBody = await bogusRes.json();
+    const bogusBody = extJsonParse<{ internal_code: string }>(await bogusRes.text());
     expect(bogusBody.internal_code).toBe("PIN_INSTANCE_UNAVAILABLE");
   });
 });

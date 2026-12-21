@@ -105,7 +105,6 @@
   const recipientsValid = $derived(recipients.every((r) => EMAIL_RE.test(r.trim())));
   const effectiveKind = $derived<'genesis' | 'rotation'>(pending?.kind ?? kind);
   const confirmedCount = $derived(vl2Rows.filter((r) => r.confirmed).length);
-  const thresholdMet = $derived(confirmedCount >= COMMIT_THRESHOLD);
 
   const stepDefs = $derived([
     { id: 'recipients', title: $t('system.settings.custody.dialog.step_recipients') },

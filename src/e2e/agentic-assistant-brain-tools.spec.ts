@@ -109,7 +109,7 @@ test("T1-T5 — the browser brain acts through tools, confirmed by the user, nev
   // grammar: no `{"action"`, no `"text":` keys, no trailing braces.
   const assistantBubble = page.locator(`${MESSAGE}[data-role="assistant"]`).last();
   const textDeadline = Date.now() + TURN_BUDGET_MS;
-  let finalText = "";
+  let finalText: string;
   for (;;) {
     const text = (await assistantBubble.textContent().catch(() => "")) ?? "";
     const streaming = await assistantBubble.getAttribute("data-streaming").catch(() => null);
@@ -131,7 +131,7 @@ test("T1-T5 — the browser brain acts through tools, confirmed by the user, nev
   await composer.press("Enter");
   const plainBubble = page.locator(`${MESSAGE}[data-role="assistant"]`).last();
   const plainDeadline = Date.now() + TURN_BUDGET_MS;
-  let plainText = "";
+  let plainText: string;
   for (;;) {
     const text = (await plainBubble.textContent().catch(() => "")) ?? "";
     const streaming = await plainBubble.getAttribute("data-streaming").catch(() => null);
