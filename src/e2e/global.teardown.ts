@@ -9,7 +9,7 @@
  * each suite's `afterAll` hook, not here — suites own their own data.
  */
 import { getBrevoProviderSnapshot, getFakeBrevo } from "./helpers/global-state";
-import { closePool, restoreBrevoProvider } from "./helpers/db";
+import { closePool, restoreBrevoProvider, deleteBrevoSentinel } from "./helpers/db";
 import { destroyE2eAdminActor, destroyE2eCollabActor, destroyE2eMfaActor, destroyE2eUserActor, destroyE2eWorkerAdminActor } from "./helpers/test-users";
 import { MAX_CONCURRENT_CLIENTS } from "./helpers/parallelism-budget";
 import { createLogger } from '../lib/observability/logger';
@@ -65,6 +65,7 @@ export default async function globalTeardown(): Promise<void> {
   if (fakeBrevo && providerSnapshot) {
     try {
       await restoreBrevoProvider(providerSnapshot, fakeBrevo.url);
+      deleteBrevoSentinel();
       logger.info("[globalTeardown] Previous Brevo provider configuration restored.");
     } catch (e) {
       logger.error("[globalTeardown] Brevo provider changed during E2E; refused to overwrite it:", e);

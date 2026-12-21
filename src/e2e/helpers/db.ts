@@ -229,6 +229,111 @@ export async function restoreBrevoProvider(
 }
 
 /**
+ * ─── Anti-ratchet sentinel (2026-12-21 incident) ───────────────────────────
+ * The ratchet: setup snapshots → upserts fake → run killed → no teardown →
+ * fake persists → next snapshot captures THE FAKE → the real configuration is
+ * lost irreversibly (measured: the live Brevo key overwritten by the literal
+ * string "fake", delivery dead until manual restore).
+ *
+ * The sentinel kills it by construction: the pre-test snapshot is written to
+ * DISK before the fake upsert; the next setup run finds it and self-heals
+ * before anything else. The guarded snapshot REFUSES to capture fixture
+ * identity as if it were real — silent capture is the incident itself.
+ * Contract spec: scripts/brevo-ratchet.test.mjs.
+ */
+import { writeFileSync, readFileSync, existsSync, unlinkSync, mkdirSync } from "fs";
+import { join, dirname } from "path";
+import { fileURLToPath } from "url";
+
+const repoRoot = join(dirname(fileURLToPath(import.meta.url)), "..", "..", "..");
+export const SENTINEL_PATH = join(repoRoot, "temp", "e2e-brevo-provider-sentinel.json");
+
+export interface BrevoSentinel {
+  exists: boolean;
+  uuid?: string;
+  api_key_ciphertext?: string | null;
+  api_endpoint?: string | null;
+  from_email?: string | null;
+  written_at: string;
+}
+
+export function writeBrevoSentinel(snapshot: Record<string, unknown>): void {
+  mkdirSync(dirname(SENTINEL_PATH), { recursive: true });
+  writeFileSync(SENTINEL_PATH, JSON.stringify({ ...snapshot, written_at: new Date().toISOString() }), "utf8");
+}
+
+export function readBrevoSentinel(): BrevoSentinel | null {
+  if (!existsSync(SENTINEL_PATH)) return null;
+  try {
+    return JSON.parse(readFileSync(SENTINEL_PATH, "utf8")) as BrevoSentinel;
+  } catch {
+    return null;
+  }
+}
+
+export function deleteBrevoSentinel(): void {
+  if (existsSync(SENTINEL_PATH)) unlinkSync(SENTINEL_PATH);
+}
+
+/** Fixture identity marker — the same one restoreBrevoProvider guards on. */
+const FIXTURE_FROM_EMAIL = "test@primebrick.local";
+
+/**
+ * Self-heal: if a sentinel exists, a previous run died mid-test — restore the
+ * real configuration from it BEFORE anything else, then consume the sentinel.
+ * Restore is ciphertext-verbatim (FLE-safe: same subject, same DEK — no
+ * plaintext ever involved). Handles both the pre-existing-row case (UPDATE)
+ * and the no-row-before case (the fixture row gets hard-deleted).
+ */
+export async function selfHealBrevoProviderIfNeeded(): Promise<boolean> {
+  const sentinel = readBrevoSentinel();
+  if (!sentinel) return false;
+  const pool = getPool();
+  if (sentinel.exists === true && sentinel.uuid) {
+    const { rows } = await pool.query<{ uuid: string }>(
+      `SELECT uuid FROM herald.providers WHERE uuid = $1`, [sentinel.uuid]);
+    if (rows.length === 1) {
+      await pool.query(
+        `UPDATE herald.providers SET api_endpoint = $1, from_email = $2, updated_at = now(), version = version + 1 WHERE uuid = $3`,
+        [sentinel.api_endpoint, sentinel.from_email, sentinel.uuid]);
+      if (sentinel.api_key_ciphertext) {
+        await pool.query(`UPDATE herald.providers_pii SET api_key = $1 WHERE entity_uuid = $2`,
+          [sentinel.api_key_ciphertext, sentinel.uuid]);
+      }
+    }
+  } else if (sentinel.exists === false) {
+    // no row existed before the run — the fixture row is test residue, delete it.
+    // STRICT shape contract (2026-12-21 spec-incident): a malformed sentinel
+    // (exists undefined) falls through BOTH branches inert — consuming it can
+    // never destroy a real row. Destruction requires an explicit false.
+    await pool.query(`DELETE FROM herald.providers_pii WHERE entity_uuid IN (SELECT uuid FROM herald.providers WHERE provider = 'brevo' AND from_email = $1)`, [FIXTURE_FROM_EMAIL]);
+    await pool.query(`DELETE FROM herald.providers WHERE provider = 'brevo' AND from_email = $1`, [FIXTURE_FROM_EMAIL]);
+  }
+  deleteBrevoSentinel();
+  return true;
+}
+
+/**
+ * The anti-ratchet guarded snapshot — the ONLY snapshot path setup may use.
+ * Refuses loudly when the row carries fixture identity and no sentinel can
+ * explain it: capturing the fake as if real IS the incident, so it must be
+ * impossible by construction. Self-heals first when a sentinel exists.
+ */
+export async function snapshotBrevoProviderGuarded(): Promise<FakeBrevoProviderSnapshot> {
+  await selfHealBrevoProviderIfNeeded();
+  const snap = await snapshotBrevoProvider();
+  if (snap.exists && snap.from_email === FIXTURE_FROM_EMAIL) {
+    throw new Error(
+      `[E2E] ANTI-RATCHET REFUSAL: the brevo provider row carries fixture identity ` +
+      `(${FIXTURE_FROM_EMAIL}) with no sentinel to explain it — the real configuration ` +
+      `is unrecoverable automatically. Restore it manually (restore-provider-key.ts ` +
+      `precedent in herald) before running tests. Never patched over silently.`,
+    );
+  }
+  return snap;
+}
+
+/**
  * Write the fake Brevo provider row THROUGH THE GOVERNED ENTITY API — the
  * only correct write path post-FLE (the service seals `api_key` service-side
  * into `providers_pii`). `authCookie` is the session cookie of an ephemeral
