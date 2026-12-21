@@ -37,3 +37,6 @@ docs/.obsidian/
 static/vendor/
 public/vpat/lighthouse/*.report.html
 .eslintcache
+
+# e2e anti-ratchet sentinel + local run state (contains ciphertext snapshots — never commit)
+temp/

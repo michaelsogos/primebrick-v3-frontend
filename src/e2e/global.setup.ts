@@ -17,8 +17,9 @@
 import { startFakeBrevoServer } from "./helpers/fake-brevo";
 import {
   getPool,
-  snapshotBrevoProvider,
+  snapshotBrevoProviderGuarded,
   upsertFakeBrevoProvider,
+  writeBrevoSentinel,
 } from "./helpers/db";
 import { setBrevoProviderSnapshot, setFakeBrevo } from "./helpers/global-state";
 import { createE2eAdminActor, createE2eCollabActor, createE2eMfaActor, createE2eUserActor, createE2eWorkerAdminActor, loginE2eActorCookie } from "./helpers/test-users";
@@ -142,7 +143,13 @@ export default async function globalSetup(): Promise<void> {
   try {
     if (!workerOneCreds) throw new Error("worker-1 actor credentials missing — cannot authenticate the fixture write");
     const fixtureCookie = await loginE2eActorCookie(workerOneCreds.username, workerOneCreds.password);
-    setBrevoProviderSnapshot(await snapshotBrevoProvider());
+    // anti-ratchet (2026-12-21 incident): the guarded snapshot self-heals any
+    // previous killed run first and refuses to capture fixture identity; the
+    // sentinel hits disk BEFORE the fake upsert so any kill leaves recovery
+    // possible — the real configuration can never be silently eaten again.
+    const snap = await snapshotBrevoProviderGuarded();
+    setBrevoProviderSnapshot(snap);
+    writeBrevoSentinel(snap);
     await upsertFakeBrevoProvider(fakeBrevo.url, fixtureCookie);
     logger.info("[globalSetup] Upserted fake Brevo provider row through the governed entity API.");
   } catch (err) {
