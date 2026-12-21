@@ -9,6 +9,8 @@
 	 *    url + optional Herald delivery (Q7=A)
 	 */
 	import { apiFetch } from '$lib/api';
+	import { extJsonParse, extJsonStringify } from '$lib/api-ext';
+	import type { RFC7807Error } from '$lib/errors/rfc7807';
 	import { pushNotification } from '$lib/errors/app-errors';
 	import { t } from '$lib/i18n';
 
@@ -63,14 +65,14 @@
 		const res = await apiFetch(`/svc/${service}/api/v1/actions/${action}`, {
 			method: 'POST',
 			headers: { 'content-type': 'application/json' },
-			body: JSON.stringify(body),
+			body: extJsonStringify(body),
 		});
 		if (!res.ok) {
-			const err = await res.json().catch(() => null);
+			const err = await res.text().then((t) => extJsonParse<RFC7807Error>(t)).catch(() => null);
 			pushNotification(err ?? { impact: 'HIGH', message: `${action} failed (${res.status})` });
 			return null;
 		}
-		return (await res.json()) as T;
+		return extJsonParse<T>(await res.text());
 	}
 
 	async function loadAll() {
@@ -96,10 +98,10 @@
 			const res = await apiFetch(`/api/v1/actions/share_grantee_resolve`, {
 				method: 'POST',
 				headers: { 'content-type': 'application/json' },
-				body: JSON.stringify({ grantee_type, query: q }),
+				body: extJsonStringify({ grantee_type, query: q }),
 			});
 			if (!res.ok) return;
-			const json = (await res.json()) as { resolved: { uuid: string; display: string } | null };
+			const json = extJsonParse<{ resolved: { uuid: string; display: string } | null }>(await res.text());
 			resolved_display = json.resolved ? json.resolved.display : null;
 		}, 350);
 		return () => clearTimeout(handle);
@@ -113,10 +115,10 @@
 			const res = await apiFetch(`/api/v1/actions/share_grantee_resolve`, {
 				method: 'POST',
 				headers: { 'content-type': 'application/json' },
-				body: JSON.stringify({ grantee_type, query: q }),
+				body: extJsonStringify({ grantee_type, query: q }),
 			});
 			if (!res.ok) return;
-			const json = (await res.json()) as { resolved: { uuid: string; display: string } | null };
+			const json = extJsonParse<{ resolved: { uuid: string; display: string } | null }>(await res.text());
 			if (!json.resolved) {
 				pushNotification({ impact: 'HIGH', message: $t('avalon.files.share.grantee_not_found') });
 				return;

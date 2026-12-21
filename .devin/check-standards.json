@@ -180,6 +180,7 @@
     "crm",
     "emailsender",
     "chancellor",
-    "webhook"
+    "webhook",
+    "avalon"
   ]
 }
