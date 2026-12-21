@@ -1,6 +1,7 @@
 import { test, expect, type Page } from "@playwright/test";
 import { loginAsTestAdmin } from "./helpers/admin-login";
 import { WAIT_BUDGET_MS } from "./helpers/wait-budget";
+import { extJsonStringify } from "@primebrick/core/ext-json";
 
 /**
  * python-brick-citizenship — W3.4, the final end-user proof of the polyglot
@@ -225,7 +226,7 @@ test.describe("W3.4 — python brick browser citizenship", () => {
     const missingCore = core.filter((c) => !comparison.pyEntityPaths.includes(c));
     expect(
       missingCore,
-      `the core entity surface is complete on the python brick — pyPaths=${JSON.stringify(comparison.pyEntityPaths)}`,
+      `the core entity surface is complete on the python brick — pyPaths=${extJsonStringify(comparison.pyEntityPaths)}`,
     ).toEqual([]);
     expect(comparison.pyListStatus).toBe(200);
     expect(comparison.crmListStatus).toBe(200);

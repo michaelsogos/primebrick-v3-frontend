@@ -121,6 +121,7 @@
         "e2e/"
       ],
       "allowPaths": [
+        "e2e/agentic-assistant-brain-entities.spec.ts",
         "e2e/agentic-assistant-brain-tools.spec.ts",
         "e2e/agentic-assistant-brain.spec.ts",
         "e2e/ai-bubble-chrome.spec.ts",
@@ -167,7 +168,9 @@
     },
     "ext-json": {
       "allowPaths": [
-        "lib/components/ui/smart-ai/llm-control-parse.ts"
+        "lib/components/ui/smart-ai/llm-control-parse.ts",
+        "e2e/agentic-assistant-brain-entities.spec.ts",
+        "e2e/python-brick-citizenship.spec.ts"
       ]
     },
     "raw-divider": {}

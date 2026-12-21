@@ -15,7 +15,7 @@
 import { createHash } from "crypto";
 import { Pool, type PoolClient } from "pg";
 
-import { extJsonStringify } from '@primebrick/core/ext-json';
+import { extJsonStringify, extJsonParse } from '@primebrick/core/ext-json';
 export const DATABASE_URL =
   process.env.DATABASE_URL ??
   "postgres://primebrick:primebrick_dev@127.0.0.1:5432/primebrick";
@@ -259,13 +259,13 @@ export interface BrevoSentinel {
 
 export function writeBrevoSentinel(snapshot: Record<string, unknown>): void {
   mkdirSync(dirname(SENTINEL_PATH), { recursive: true });
-  writeFileSync(SENTINEL_PATH, JSON.stringify({ ...snapshot, written_at: new Date().toISOString() }), "utf8");
+  writeFileSync(SENTINEL_PATH, extJsonStringify({ ...snapshot, written_at: new Date().toISOString() }), "utf8");
 }
 
 export function readBrevoSentinel(): BrevoSentinel | null {
   if (!existsSync(SENTINEL_PATH)) return null;
   try {
-    return JSON.parse(readFileSync(SENTINEL_PATH, "utf8")) as BrevoSentinel;
+    return extJsonParse<BrevoSentinel>(readFileSync(SENTINEL_PATH, "utf8"));
   } catch {
     return null;
   }
