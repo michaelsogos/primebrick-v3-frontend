@@ -6,7 +6,7 @@
 	 * (force+toggle = permanently closed rows, measured 2026-12-21).
 	 * Children mount only while expanded — lazy branches by construction.
 	 */
-	import { TreeView } from '@primebrick/ui';
+	import { TreeView, menuListHoverNeutral, menuListSelectedSurfaceDropdownClasses } from '@primebrick/ui';
 	import ExplorerTreeBranch from './ExplorerTreeBranch.svelte';
 
 	let {
@@ -28,6 +28,13 @@
 	function select() {
 		current_prefix = folder.prefix;
 	}
+
+	// the platform menu-row chrome (same ratification as the roots in
+	// ExplorerPage): neutral hover, primary-gradient border when selected
+	const chrome = $derived(
+		`w-full px-1 py-0.5 text-sm rounded-md border border-transparent ${menuListHoverNeutral}` +
+			(selected ? ` ${menuListSelectedSurfaceDropdownClasses}` : ''),
+	);
 </script>
 
 <div data-testid="tree-folder-{folder.name}" role="treeitem" aria-selected={selected}>
@@ -35,7 +42,7 @@
 		name={folder.name}
 		bind:open
 		onclick={select}
-		class="w-full px-1 py-0.5 text-sm rounded hover:bg-muted {selected ? 'bg-muted font-medium' : ''}"
+		class={chrome}
 	>
 		{#if open}
 			<ExplorerTreeBranch prefix={folder.prefix} {service} bind:current_prefix {refresh_token} />

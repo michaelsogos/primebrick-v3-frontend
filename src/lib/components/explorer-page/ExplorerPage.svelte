@@ -11,7 +11,15 @@
 	 * is the documented evolution, blocked on permission semantics of generic
 	 * entity endpoints (personal users never hold admin entity perms).
 	 */
-	import { TreeView, Input, DynamicIcon } from '@primebrick/ui';
+	import {
+		TreeView,
+		Input,
+		DynamicIcon,
+		SplitPaneView,
+		Divider,
+		menuListHoverNeutral,
+		menuListSelectedSurfaceDropdownClasses,
+	} from '@primebrick/ui';
 	import { apiFetch } from '$lib/api';
 	import { extJsonParse, extJsonStringify } from '$lib/api-ext';
 	import type { RFC7807Error } from '$lib/errors/rfc7807';
@@ -70,6 +78,34 @@
 	let personal_open = $state(true);
 	let shared_open = $state(false);
 
+	// the shared-section filter — the tree is only-folders by ratification
+	// (2026-12-23: "nel tree appaiono SOLO LE CARTELLE"), so the shared root
+	// and each shared folder are pure FILTERS over the discovery payload:
+	// root = everything shared, folder = the inherited content of that grant
+	type SharedFilter = { kind: 'root' } | { kind: 'folder'; namespace_uuid: string; prefix: string };
+	let shared_filter = $state<SharedFilter>({ kind: 'root' });
+
+	// the SplitPaneView layout — the platform primitive (same engine as the
+	// agentic page): tree starts at 300px (user ratification), clamped so it
+	// can never vanish nor starve the listing; drag commits live in `sizes`
+	const EXPLORER_SPECS = [
+		{ min: 15, max: 50 },
+		{ min: 45, max: 85 },
+	];
+	let split_sizes = $state([26, 74]);
+	let page_el = $state<HTMLElement | null>(null);
+	let width_initialized = false;
+
+	// the tree rows wear the platform menu-row chrome (user ratification:
+	// "primary border inset gradient selector used in menus and dropdowns" —
+	// the verbatim tokens of menu-row-chrome.ts, zero invention): neutral
+	// hover pill, selected = primary-gradient border surface, transparent
+	// border at rest so selection never reflows the layout
+	function rowChrome(selected: boolean): string {
+		const base = `w-full px-1 py-0.5 text-sm rounded-md border border-transparent ${menuListHoverNeutral}`;
+		return selected ? `${base} ${menuListSelectedSurfaceDropdownClasses}` : base;
+	}
+
 	async function call<T>(action: string, body: Record<string, unknown>): Promise<T | null> {
 		const res = await apiFetch(`/svc/${service}/api/v1/actions/${action}`, {
 			method: 'POST',
@@ -113,6 +149,13 @@
 
 	function selectSharedRoot() {
 		nav_mode = 'shared';
+		shared_filter = { kind: 'root' };
+		selected_uuid = null;
+	}
+
+	function selectSharedFolder(folder: SharedItem) {
+		nav_mode = 'shared';
+		shared_filter = { kind: 'folder', namespace_uuid: folder.namespace_uuid ?? '', prefix: folder.prefix ?? '' };
 		selected_uuid = null;
 	}
 
@@ -140,6 +183,21 @@
 		);
 	}
 
+	// the listing is the filter applied to the discovery payload — the tree
+	// never carries files, it only decides WHAT the pane loads (P2.3 binding)
+	const shared_view_rows = $derived(
+		shared_filter.kind === 'root'
+			? shared_rows
+			: shared_rows.filter(
+					(r) =>
+						r.kind === 'file' &&
+						r.via !== 'direct' &&
+						r.namespace_uuid === (shared_filter as { namespace_uuid: string }).namespace_uuid &&
+						typeof r.key === 'string' &&
+						r.key.startsWith((shared_filter as { prefix: string }).prefix),
+				),
+	);
+
 	function invalidate() {
 		refresh_token += 1;
 		void loadList();
@@ -151,6 +209,18 @@
 	// load is covered by the filter-controller effect below)
 	$effect(() => {
 		void loadShared();
+	});
+
+	// the 300px starting width (user ratification) translated into the pane
+	// percentage of the real container — measured once at mount, then the
+	// user's drag owns the sizes
+	$effect(() => {
+		if (!page_el || width_initialized) return;
+		const w = page_el.clientWidth;
+		if (w <= 0) return;
+		width_initialized = true;
+		const pct = Math.min(50, Math.max(15, (300 / w) * 100));
+		split_sizes = [pct, 100 - pct];
 	});
 
 	// the filter-controller binding: changing the tree selection reloads the
@@ -228,69 +298,69 @@
 	}
 </script>
 
-<div class="flex flex-1 min-h-0" data-testid="explorer-page">
-	<!-- tree pane — the filter-controller; the roots are the product
-	     sections (P2.1 ratified: disks at root level, never technical names) -->
-	<aside class="w-64 shrink-0 border-r overflow-y-auto p-2" data-testid="explorer-tree">
+<div class="flex flex-1 min-h-0" data-testid="explorer-page" bind:this={page_el}>
+	<SplitPaneView bind:sizes={split_sizes} specs={EXPLORER_SPECS} panes={[treePane, contentPane]} class="flex-1" />
+</div>
+
+{#snippet treePane()}
+	<aside class="h-full w-full overflow-y-auto overflow-x-hidden p-2" data-testid="explorer-tree">
 		<TreeView.Root>
-			<div data-testid="tree-root-personal" role="treeitem" aria-selected={nav_mode === 'disk'}>
-				<TreeView.Folder
-					name={$t('avalon.nav.files_personal')}
-					bind:open={personal_open}
-					onclick={selectPersonalRoot}
-					class="w-full px-1 py-0.5 text-sm rounded hover:bg-muted {nav_mode === 'disk' && current_prefix === '' ? 'bg-muted font-medium' : ''}"
-				>
-					{#snippet icon()}
-						<DynamicIcon name="folder-user" size={16} />
-					{/snippet}
-					{#if personal_open}
-						<ExplorerTreeBranch prefix="" {service} bind:current_prefix {refresh_token} />
-					{/if}
-				</TreeView.Folder>
-			</div>
-			<div data-testid="tree-root-shared" role="treeitem" aria-selected={nav_mode === 'shared'}>
+			<!-- virtual spaces ALWAYS ON TOP (user ratification 2026-12-23):
+			     smart sections first, the divider, then the real disks -->
+			<div data-testid="tree-root-shared" role="treeitem" aria-selected={nav_mode === 'shared' && shared_filter.kind === 'root'}>
 				<TreeView.Folder
 					name={$t('avalon.files.shared_with_me')}
 					bind:open={shared_open}
 					onclick={selectSharedRoot}
-					class="w-full px-1 py-0.5 text-sm rounded hover:bg-muted {nav_mode === 'shared' ? 'bg-muted font-medium' : ''}"
+					class={rowChrome(nav_mode === 'shared' && shared_filter.kind === 'root')}
 				>
 					{#snippet icon()}
-						<DynamicIcon name="folder-users" size={16} />
+						<DynamicIcon name="folder-users" size={20} />
 					{/snippet}
 					{#if shared_open}
+						<!-- ONLY FOLDERS in the tree, always — a file is not a filter
+						     and can never be a tree node (user ratification 2026-12-23);
+						     shared folder nodes are pure filters over the pane -->
 						{#each shared_folders as folder (`${folder.namespace_uuid}:${folder.prefix}`)}
-							<div data-testid="tree-shared-folder-{folder.name}" role="treeitem" aria-selected="false">
-								<TreeView.Folder name={folder.name} class="w-full px-1 py-0.5 text-sm rounded hover:bg-muted">
-									{#each sharedFolderFiles(folder) as f (f.object_uuid)}
-										<TreeView.File
-											name={f.name}
-											data-testid="tree-shared-file-{f.name}"
-											class="w-full px-1 py-0.5 text-sm rounded hover:bg-muted {selected_uuid === f.object_uuid ? 'bg-muted font-medium' : ''}"
-											onclick={() => selectSharedFile(f)}
-										/>
-									{/each}
-								</TreeView.Folder>
-							</div>
-						{/each}
-						{#each shared_direct_files as f (f.object_uuid)}
-							<div role="treeitem" aria-selected={selected_uuid === f.object_uuid}>
-								<TreeView.File
-									name={f.name}
-									data-testid="tree-shared-file-{f.name}"
-									class="w-full px-1 py-0.5 text-sm rounded hover:bg-muted {selected_uuid === f.object_uuid ? 'bg-muted font-medium' : ''}"
-									onclick={() => selectSharedFile(f)}
+							<div
+								data-testid="tree-shared-folder-{folder.name}"
+								role="treeitem"
+								aria-selected={nav_mode === 'shared' && shared_filter.kind === 'folder' && shared_filter.namespace_uuid === folder.namespace_uuid && shared_filter.prefix === folder.prefix}
+							>
+								<TreeView.Folder
+									name={folder.name}
+									onclick={() => selectSharedFolder(folder)}
+									class={rowChrome(nav_mode === 'shared' && shared_filter.kind === 'folder' && shared_filter.namespace_uuid === folder.namespace_uuid && shared_filter.prefix === folder.prefix)}
 								/>
 							</div>
 						{/each}
 					{/if}
 				</TreeView.Folder>
 			</div>
+
+			<Divider orientation="horizontal" tone="muted" data-testid="tree-section-divider" class="my-1.5" />
+
+			<div data-testid="tree-root-personal" role="treeitem" aria-selected={nav_mode === 'disk'}>
+				<TreeView.Folder
+					name={$t('avalon.nav.files_personal')}
+					bind:open={personal_open}
+					onclick={selectPersonalRoot}
+					class={rowChrome(nav_mode === 'disk' && current_prefix === '')}
+				>
+					{#snippet icon()}
+						<DynamicIcon name="folder-user" size={20} />
+					{/snippet}
+					{#if personal_open}
+						<ExplorerTreeBranch prefix="" {service} bind:current_prefix {refresh_token} />
+					{/if}
+				</TreeView.Folder>
+			</div>
 		</TreeView.Root>
 	</aside>
+{/snippet}
 
-	<!-- main pane — toolbar + the current-folder view -->
-	<div class="flex flex-1 flex-col min-w-0">
+{#snippet contentPane()}
+	<div class="flex h-full flex-1 flex-col min-w-0">
 		<div class="flex items-center gap-2 border-b px-3 py-2">
 			<button
 				type="button"
@@ -371,9 +441,9 @@
 
 		<div class="flex-1 overflow-y-auto" data-testid="explorer-listing">
 			{#if nav_mode === 'shared'}
-				{#if loading_list && shared_rows.length === 0}
+				{#if loading_list && shared_view_rows.length === 0}
 					<div class="p-4 text-sm text-muted-foreground">{$t('app.common.loading')}</div>
-				{:else if shared_rows.length === 0}
+				{:else if shared_view_rows.length === 0}
 					<div class="p-4 text-sm text-muted-foreground">{$t('avalon.files.shared_empty')}</div>
 				{:else}
 					<table class="w-full text-sm">
@@ -384,7 +454,7 @@
 							</tr>
 						</thead>
 						<tbody>
-							{#each shared_rows as row (row.object_uuid ?? row.name)}
+							{#each shared_view_rows as row (row.object_uuid ?? row.name)}
 								<tr class="border-b hover:bg-muted {selected_uuid === row.object_uuid ? 'bg-muted' : ''}">
 									<td class="px-1 py-1">
 										<button
@@ -453,7 +523,7 @@
 			{/if}
 		</div>
 	</div>
-</div>
+{/snippet}
 
 {#if share_target}
 	<ShareDialog
