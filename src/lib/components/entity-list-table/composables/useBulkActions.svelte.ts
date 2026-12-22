@@ -44,6 +44,12 @@ export interface BulkActionsOptions {
   /** Rows matching the current filters — the 'all' scope count shown by
    *  the bulk dialogs' Choicebox. */
   total?: () => number | bigint;
+  /** Consumer-owned handlers for bulk custom actions — consulted FIRST,
+   *  before the endpoint dispatch (the exact mirror of the row custom-action
+   *  doctrine): entity-CRUD ops ride meta.actions endpoints, but consumers
+   *  whose operations are NOT entity CRUD (the explorer's bytepath RPCs)
+   *  declare the action in meta and own the gesture themselves. */
+  bulkCustomActionHandlers?: () => Record<string, (action: BulkCustomAction) => void> | undefined;
   onBulkActionStart?: () => void;
   onBulkActionComplete?: () => void;
   onBulkActionError?: (error: Error) => void;
@@ -75,6 +81,7 @@ export function useBulkActions(options: BulkActionsOptions) {
     advancedFilters: advancedFiltersFn,
     entities_ns: entitiesNsFn,
     total: totalFn,
+    bulkCustomActionHandlers: getBulkCustomActionHandlers,
     onBulkActionStart,
     onBulkActionComplete,
     onBulkActionError,
@@ -334,6 +341,15 @@ export function useBulkActions(options: BulkActionsOptions) {
    * call uniformly.
    */
   async function handleBulkCustomAction(action: BulkCustomAction) {
+    // consumer-handler-first — the exact mirror of the row custom-action
+    // doctrine (useRowActions.handleCustomAction): when the consumer owns
+    // the gesture the endpoint machine is never consulted
+    const consumerHandler = getBulkCustomActionHandlers?.()?.[action.action_name];
+    if (consumerHandler) {
+      if (action.requires_selection !== false && selectedKeysFn().length === 0) return;
+      consumerHandler(action);
+      return;
+    }
     const ep = findActionEndpoint(getActions?.(), action.action_name);
     if (!ep) {
       pushNotification({

@@ -60,7 +60,7 @@
   {#snippet left()}
   <!-- Left side: Row range + Selection Counter -->
   <div class="flex flex-wrap items-center gap-x-3 gap-y-1">
-    <RangeLabel start={footerRangeStart} end={footerRangeEnd} total={footerRangeTotal} />
+    <RangeLabel start={footerRangeStart} end={footerRangeEnd} total={footerRangeTotal} test_id="elt-range-label" />
     {#if rowSelectionEnabled && selectionCount > 0}
       <SelectionCounter
         selectionCount={selectionCount}

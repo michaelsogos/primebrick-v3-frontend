@@ -62,12 +62,14 @@
 
 	let current_prefix = $state('');
 	let rows = $state<Row[]>([]);
-	let selected_uuid = $state<string | null>(null);
 	let loading_list = $state(false);
 	let refresh_token = $state(0);
 	let new_folder_open = $state(false);
 	let new_folder_name = $state('');
 	let delete_confirm_open = $state(false);
+	// the delete confirm operates on the machine selection — one row from the
+	// row menu or many from the bulk action (round-6: the machine owns selection)
+	let delete_targets = $state<ExplorerFileRow[]>([]);
 	let file_input = $state<HTMLInputElement | null>(null);
 	let share_target = $state<{ uuid: string; name: string } | null>(null);
 	// nav mode: 'disk' is the personal tree browsing; 'shared' is the
@@ -145,27 +147,23 @@
 	function selectPersonalRoot() {
 		nav_mode = 'disk';
 		current_prefix = '';
-		selected_uuid = null;
 		invalidate();
 	}
 
 	function selectSharedRoot() {
 		nav_mode = 'shared';
 		shared_filter = { kind: 'root' };
-		selected_uuid = null;
 	}
 
 	function selectSharedFolder(folder: { namespace_uuid?: string; prefix?: string }) {
 		nav_mode = 'shared';
 		shared_filter = { kind: 'folder', namespace_uuid: folder.namespace_uuid ?? '', prefix: folder.prefix ?? '' };
-		selected_uuid = null;
 	}
 
 	// shared leaf selection mirrors the listing-row click exactly (the tree
 	// is the same discovery read-model projected as a tree, never new semantics)
 	function selectSharedFile(item: SharedItem) {
 		nav_mode = 'shared';
-		selected_uuid = item.object_uuid ?? null;
 	}
 
 	// the shared projection — PERFECT nesting, zero exceptions (user
@@ -337,7 +335,6 @@
 	$effect(() => {
 		void current_prefix;
 		nav_mode = 'disk';
-		selected_uuid = null;
 		void loadList();
 	});
 
@@ -372,9 +369,11 @@
 		}
 	}
 
-	async function downloadSelected() {
-		if (!selected_uuid) return;
-		const r = await call<{ download_url: string; name: string }>('files_download_init', { object_uuid: selected_uuid });
+	// round-6: every operation is row-scoped and fired by the ELT machine —
+	// the meta declares the action, the machine renders the gesture, these
+	// handlers own the bytepath RPCs
+	async function downloadRow(row: ExplorerFileRow) {
+		const r = await call<{ download_url: string; name: string }>('files_download_init', { object_uuid: String(row.uuid ?? row.object_uuid ?? '') });
 		if (!r?.download_url) return;
 		const a = document.createElement('a');
 		a.href = r.download_url;
@@ -384,14 +383,22 @@
 		a.remove();
 	}
 
-	async function deleteSelected() {
-		if (!selected_uuid) return;
-		const r = await call('files_delete', { object_uuid: selected_uuid });
-		if (r) {
-			delete_confirm_open = false;
-			selected_uuid = null;
-			invalidate();
+	function shareRow(row: ExplorerFileRow) {
+		share_target = { uuid: String(row.uuid ?? row.object_uuid ?? ''), name: row.name };
+	}
+
+	function askDeleteRows(rows: ExplorerFileRow[]) {
+		delete_targets = rows;
+		delete_confirm_open = true;
+	}
+
+	async function deleteConfirmed() {
+		for (const row of delete_targets) {
+			await call('files_delete', { object_uuid: String(row.uuid ?? row.object_uuid ?? '') });
 		}
+		delete_confirm_open = false;
+		delete_targets = [];
+		invalidate();
 	}
 
 	function formatSize(bytes: bigint | number | null): string {
@@ -465,83 +472,18 @@
 
 {#snippet contentPane()}
 	<div class="flex h-full flex-1 flex-col min-w-0">
-		<div class="flex items-center gap-2 border-b px-3 py-2">
-			<button
-				type="button"
-				data-testid="explorer-new-folder"
-				class="px-2 py-1 text-sm rounded border hover:bg-muted"
-				onclick={() => {
-					new_folder_open = !new_folder_open;
-				}}
-			>
-				{$t('avalon.files.new_folder')}
-			</button>
-			<label class="px-2 py-1 text-sm rounded border hover:bg-muted cursor-pointer" data-testid="explorer-upload">
-				{$t('avalon.files.upload')}
-				<Input
-					bind:ref={file_input}
-					type="file"
-					multiple
-					class="hidden"
-					data-testid="explorer-upload-input"
-					onchange={(e) => onUploadFiles(e.currentTarget.files)}
-				/>
-			</label>
-			<button
-				type="button"
-				data-testid="explorer-download"
-				class="px-2 py-1 text-sm rounded border hover:bg-muted disabled:opacity-40"
-				disabled={!selected_uuid}
-				onclick={downloadSelected}
-			>
-				{$t('avalon.files.download')}
-			</button>
-			<button
-				type="button"
-				data-testid="explorer-delete"
-				class="px-2 py-1 text-sm rounded border hover:bg-muted disabled:opacity-40"
-				disabled={!selected_uuid}
-				onclick={() => {
-					delete_confirm_open = true;
-				}}
-			>
-				{$t('avalon.files.delete')}
-			</button>
-		</div>
-
-		{#if new_folder_open}
-			<div class="flex items-center gap-2 border-b px-3 py-2 bg-muted/40">
-				<Input
-					type="text"
-					data-testid="explorer-new-folder-name"
-					class="px-2 py-1 text-sm rounded border bg-background"
-					placeholder={$t('avalon.files.new_folder_placeholder')}
-					bind:value={new_folder_name}
-				/>
-				<button
-					type="button"
-					data-testid="explorer-new-folder-confirm"
-					class="px-2 py-1 text-sm rounded border hover:bg-muted"
-					onclick={createFolder}
-				>
-					{$t('avalon.files.create')}
-				</button>
-			</div>
-		{/if}
-
-		{#if delete_confirm_open}
-			<div class="flex items-center gap-2 border-b px-3 py-2 bg-destructive/10">
-				<span class="text-sm">{$t('avalon.files.delete_confirm')}</span>
-				<button
-					type="button"
-					data-testid="explorer-delete-confirm"
-					class="px-2 py-1 text-sm rounded border border-destructive hover:bg-destructive/20"
-					onclick={deleteSelected}
-				>
-					{$t('avalon.files.delete')}
-				</button>
-			</div>
-		{/if}
+		<!-- round-6 ratification: the slice-1 action bar is DEAD — every
+		     operation lives inside the meta-driven ELT machine. This input is
+		     pure invisible machinery: the create CTA in the ELT chrome clicks
+		     it; the native file picker is the only piece the browser owns -->
+		<Input
+			bind:ref={file_input}
+			type="file"
+			multiple
+			class="hidden"
+			data-testid="explorer-upload-input"
+			onchange={(e) => onUploadFiles(e.currentTarget.files)}
+		/>
 
 		<div class="flex-1 min-h-0 overflow-y-auto" data-testid="explorer-listing">
 			<!-- the pane IS the meta-driven EntityListTable (user verbatim
@@ -556,33 +498,86 @@
 				<div class="p-4 text-sm text-muted-foreground">{$t('avalon.files.empty')}</div>
 			{:else}
 				<ExplorerFileTable
-					rows={elt_rows}
-					rowsLoading={loading_list}
-					onRefresh={invalidate}
-					onSelectionChange={(k) => {
-						selected_uuid = k;
-					}}
-				>
-					{#snippet rowActions({ row }: { row: ExplorerFileRow })}
-						{#if nav_mode !== 'shared'}
-							<button
-								type="button"
-								data-testid="share-open-{row.name}"
-								class="px-1.5 py-0.5 text-xs rounded border hover:bg-background"
-								onclick={(e) => {
-									e.stopPropagation();
-									share_target = { uuid: String(row.uuid ?? ''), name: row.name };
-								}}
-							>
-								{$t('avalon.files.share.open')}
-							</button>
-						{/if}
-					{/snippet}
-				</ExplorerFileTable>
+				rows={elt_rows}
+				rowsLoading={loading_list}
+				onRefresh={invalidate}
+				onUpload={() => file_input?.click()}
+				onNewFolder={() => {
+					new_folder_open = true;
+				}}
+				onDownloadRow={downloadRow}
+				onShareRow={nav_mode === 'shared' ? undefined : shareRow}
+				onDeleteRows={nav_mode === 'shared' ? undefined : askDeleteRows}
+				readonly={nav_mode === 'shared'}
+				context_key={nav_mode === 'shared' ? `shared:${extJsonStringify(shared_filter)}` : `disk:${current_prefix}`}
+			/>
 			{/if}
 		</div>
 	</div>
 {/snippet}
+
+{#if new_folder_open}
+	<div class="fixed inset-0 z-50 flex items-center justify-center bg-black/40" data-testid="explorer-new-folder-dialog">
+		<div class="w-96 rounded-lg border bg-background p-4 shadow-xl">
+			<div class="mb-3 text-sm font-semibold">{$t('avalon.files.new_folder')}</div>
+			<Input
+				type="text"
+				data-testid="explorer-new-folder-name"
+				class="px-2 py-1 text-sm rounded border bg-background w-full"
+				placeholder={$t('avalon.files.new_folder_placeholder')}
+				bind:value={new_folder_name}
+			/>
+			<div class="mt-3 flex justify-end gap-2">
+				<button
+					type="button"
+					class="px-2 py-1 text-sm rounded border hover:bg-muted"
+					onclick={() => {
+						new_folder_open = false;
+						new_folder_name = '';
+					}}
+				>
+					{$t('app.common.cancel')}
+				</button>
+				<button
+					type="button"
+					data-testid="explorer-new-folder-confirm"
+					class="px-2 py-1 text-sm rounded border hover:bg-muted"
+					onclick={createFolder}
+				>
+					{$t('avalon.files.create')}
+				</button>
+			</div>
+		</div>
+	</div>
+{/if}
+
+{#if delete_confirm_open}
+	<div class="fixed inset-0 z-50 flex items-center justify-center bg-black/40" data-testid="explorer-delete-dialog">
+		<div class="w-96 rounded-lg border bg-background p-4 shadow-xl">
+			<div class="mb-3 text-sm">{$t('avalon.files.delete_confirm')}</div>
+			<div class="flex justify-end gap-2">
+				<button
+					type="button"
+					class="px-2 py-1 text-sm rounded border hover:bg-muted"
+					onclick={() => {
+						delete_confirm_open = false;
+						delete_targets = [];
+					}}
+				>
+					{$t('app.common.cancel')}
+				</button>
+				<button
+					type="button"
+					data-testid="explorer-delete-confirm"
+					class="px-2 py-1 text-sm rounded border border-destructive text-destructive hover:bg-destructive/20"
+					onclick={deleteConfirmed}
+				>
+					{$t('avalon.files.delete')}
+				</button>
+			</div>
+		</div>
+	</div>
+{/if}
 
 {#if share_target}
 	<ShareDialog
