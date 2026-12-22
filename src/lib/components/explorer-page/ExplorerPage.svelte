@@ -27,6 +27,8 @@
 	import { t } from '$lib/i18n';
 	import type { CensusRoute } from '$lib/api';
 	import ExplorerTreeBranch from './ExplorerTreeBranch.svelte';
+	import ExplorerSharedFolder, { type SharedNode } from './ExplorerSharedFolder.svelte';
+	import ExplorerFileTable, { type ExplorerFileRow } from './ExplorerFileTable.svelte';
 	import ShareDialog from './ShareDialog.svelte';
 
 	let { decl }: { decl: CensusRoute } = $props();
@@ -153,7 +155,7 @@
 		selected_uuid = null;
 	}
 
-	function selectSharedFolder(folder: SharedItem) {
+	function selectSharedFolder(folder: { namespace_uuid?: string; prefix?: string }) {
 		nav_mode = 'shared';
 		shared_filter = { kind: 'folder', namespace_uuid: folder.namespace_uuid ?? '', prefix: folder.prefix ?? '' };
 		selected_uuid = null;
@@ -166,22 +168,79 @@
 		selected_uuid = item.object_uuid ?? null;
 	}
 
-	// the second root's children projected from the flat discovery payload:
-	// folder grants become folder nodes carrying their inherited files
-	// (namespace+prefix containment), direct file grants are root-level leaves
-	const shared_folders = $derived(shared_rows.filter((r) => r.kind === 'folder'));
-	const shared_direct_files = $derived(shared_rows.filter((r) => r.kind === 'file' && r.via === 'direct'));
-	function sharedFolderFiles(folder: SharedItem): SharedItem[] {
-		return shared_rows.filter(
-			(r) =>
-				r.kind === 'file' &&
-				r.via !== 'direct' &&
-				r.namespace_uuid === folder.namespace_uuid &&
-				typeof r.key === 'string' &&
-				typeof folder.prefix === 'string' &&
-				r.key.startsWith(folder.prefix),
-		);
+	// the shared projection — PERFECT nesting, zero exceptions (user
+	// ratification 2026-12-23): the flat discovery payload projects into a
+	// real folder trie. Folder grants are the root nodes of their own trees;
+	// every inherited file contributes its intermediate segments as nested
+	// folder nodes (never itself — files are not filters); grants nested
+	// inside other grants nest by prefix containment. Empty grants project
+	// too — they carry the "Cartella Vuota!" leaf through the node contract
+	function projectSharedTree(rows: SharedItem[]): SharedNode[] {
+		const grants = rows.filter((r) => r.kind === 'folder' && typeof r.prefix === 'string' && typeof r.namespace_uuid === 'string');
+		const inherited = rows.filter((r) => r.kind === 'file' && r.via !== 'direct' && typeof r.key === 'string');
+		const roots: SharedNode[] = [];
+		const byKey = new Map<string, SharedNode>();
+		function ensureNode(namespace_uuid: string, prefix: string): SharedNode {
+			const id = `${namespace_uuid}:${prefix}`;
+			const existing = byKey.get(id);
+			if (existing) return existing;
+			const segments = prefix.split('/').filter(Boolean);
+			const node: SharedNode = {
+				name: segments[segments.length - 1] ?? prefix,
+				prefix,
+				namespace_uuid,
+				children: [],
+				has_files: false,
+			};
+			byKey.set(id, node);
+			return node;
+		}
+		// every grant is a node; containment decides parentage — the parent is
+		// the longest other-prefix (same namespace) that strictly contains it
+		for (const g of grants) {
+			ensureNode(g.namespace_uuid as string, g.prefix as string);
+		}
+		for (const f of inherited) {
+			const ownerGrant = grants
+				.filter((g) => g.namespace_uuid === f.namespace_uuid && (f.key as string).startsWith(g.prefix as string))
+				.sort((a, b) => (b.prefix as string).length - (a.prefix as string).length)[0];
+			if (!ownerGrant) continue;
+			const rel = (f.key as string).slice((ownerGrant.prefix as string).length);
+			const segs = rel.split('/').filter(Boolean);
+			// intermediate segments (all but the filename) are nested folders
+			let acc = ownerGrant.prefix as string;
+			for (let i = 0; i < segs.length - 1; i++) {
+				acc = `${acc}${segs[i]}/`;
+				ensureNode(ownerGrant.namespace_uuid as string, acc);
+			}
+			// the file lives directly inside its own directory — content proof
+			const dir = acc;
+			const dirNode = byKey.get(`${ownerGrant.namespace_uuid}:${dir}`) ?? (dir === ownerGrant.prefix ? byKey.get(`${ownerGrant.namespace_uuid}:${ownerGrant.prefix}`) : undefined);
+			if (dirNode) dirNode.has_files = true;
+			// files directly at the grant root mark the grant node too
+			if (segs.length === 1) {
+				const rootNode = byKey.get(`${ownerGrant.namespace_uuid}:${ownerGrant.prefix}`);
+				if (rootNode) rootNode.has_files = true;
+			}
+		}
+		// parentage resolution: sort nodes deepest-first is unnecessary — the
+		// parent of every node is the longest strictly-containing other prefix
+		const all = [...byKey.values()];
+		for (const node of all) {
+			const parent = all
+				.filter((c) => c !== node && c.namespace_uuid === node.namespace_uuid && node.prefix.startsWith(c.prefix) && c.prefix !== node.prefix)
+				.sort((a, b) => b.prefix.length - a.prefix.length)[0];
+			if (parent) parent.children.push(node);
+			else roots.push(node);
+		}
+		const sortRec = (nodes: SharedNode[]) => {
+			nodes.sort((a, b) => a.name.localeCompare(b.name));
+			for (const n of nodes) sortRec(n.children);
+		};
+		sortRec(roots);
+		return roots;
 	}
+	const shared_tree = $derived(projectSharedTree(shared_rows));
 
 	// the listing is the filter applied to the discovery payload — the tree
 	// never carries files, it only decides WHAT the pane loads (P2.3 binding)
@@ -198,6 +257,23 @@
 				),
 	);
 
+
+	// the ELT adapter normalization — ONE row shape for both worlds: personal
+	// rows carry uuid, shared rows carry object_uuid; the controlled table
+	// keys on row_key, everything else passes through (snake_case raw shapes,
+	// never field-by-field rebuilding beyond the real key conversion)
+	function normalizeFileRows(input: Record<string, unknown>[]): ExplorerFileRow[] {
+		return input.map((r) => ({
+			...r,
+			row_key: String(r.uuid ?? r.object_uuid ?? r.key ?? r.name),
+			name: String(r.name ?? ''),
+			size_bytes: (r.size_bytes as number | null) ?? null,
+			mime: (r.mime as string | null) ?? null,
+			updated_at: (r.updated_at as string | null) ?? null,
+		})) as ExplorerFileRow[];
+	}
+	const elt_rows = $derived(normalizeFileRows(nav_mode === 'shared' ? (shared_view_rows as unknown as Record<string, unknown>[]) : (rows as unknown as Record<string, unknown>[])));
+
 	function invalidate() {
 		refresh_token += 1;
 		void loadList();
@@ -213,12 +289,44 @@
 
 	// the 300px starting width (user ratification) translated into the pane
 	// percentage of the real container — measured once at mount, then the
-	// user's drag owns the sizes
+	// user's drag owns the sizes AND THEY PERSIST (ratification 2026-12-23:
+	// "la voglio ovviamente") — the canonical platform pattern censused in
+	// nimue agentic-layout.ts: snake_case JSON in localStorage, validated
+	// against the pane specs at restore, never trusted blind
+	const SPLIT_STORAGE_KEY = 'primebrick.explorer.split_sizes';
+	function restorePersistedSizes(): number[] | null {
+		try {
+			const raw = localStorage.getItem(SPLIT_STORAGE_KEY);
+			if (!raw) return null;
+			const parsed = extJsonParse<unknown>(raw) as { sizes?: unknown };
+			const sizes = parsed?.sizes;
+			if (!Array.isArray(sizes) || sizes.length !== 2) return null;
+			const [a, b] = sizes;
+			if (typeof a !== 'number' || typeof b !== 'number' || !Number.isFinite(a) || !Number.isFinite(b)) return null;
+			if (a < EXPLORER_SPECS[0].min - 1 || a > EXPLORER_SPECS[0].max + 1) return null;
+			if (Math.abs(a + b - 100) > 2) return null;
+			return [a, b];
+		} catch {
+			return null;
+		}
+	}
+	function persistSizes(sizes: number[]) {
+		try {
+			localStorage.setItem(SPLIT_STORAGE_KEY, extJsonStringify({ sizes }));
+		} catch {
+			// storage full/blocked never breaks the layout — persistence is progressive enhancement
+		}
+	}
 	$effect(() => {
 		if (!page_el || width_initialized) return;
 		const w = page_el.clientWidth;
 		if (w <= 0) return;
 		width_initialized = true;
+		const persisted = restorePersistedSizes();
+		if (persisted) {
+			split_sizes = persisted;
+			return;
+		}
 		const pct = Math.min(50, Math.max(15, (300 / w) * 100));
 		split_sizes = [pct, 100 - pct];
 	});
@@ -299,7 +407,7 @@
 </script>
 
 <div class="flex flex-1 min-h-0" data-testid="explorer-page" bind:this={page_el}>
-	<SplitPaneView bind:sizes={split_sizes} specs={EXPLORER_SPECS} panes={[treePane, contentPane]} class="flex-1" />
+	<SplitPaneView bind:sizes={split_sizes} specs={EXPLORER_SPECS} panes={[treePane, contentPane]} oncommit={persistSizes} class="flex-1" />
 </div>
 
 {#snippet treePane()}
@@ -321,19 +429,13 @@
 					{#if shared_open}
 						<!-- ONLY FOLDERS in the tree, always — a file is not a filter
 						     and can never be a tree node (user ratification 2026-12-23);
-						     shared folder nodes are pure filters over the pane -->
-						{#each shared_folders as folder (`${folder.namespace_uuid}:${folder.prefix}`)}
-							<div
-								data-testid="tree-shared-folder-{folder.name}"
-								role="treeitem"
-								aria-selected={nav_mode === 'shared' && shared_filter.kind === 'folder' && shared_filter.namespace_uuid === folder.namespace_uuid && shared_filter.prefix === folder.prefix}
-							>
-								<TreeView.Folder
-									name={folder.name}
-									onclick={() => selectSharedFolder(folder)}
-									class={rowChrome(nav_mode === 'shared' && shared_filter.kind === 'folder' && shared_filter.namespace_uuid === folder.namespace_uuid && shared_filter.prefix === folder.prefix)}
-								/>
-							</div>
+						     the shared projection nests PERFECTLY like the personal tree -->
+						{#each shared_tree as node (`${node.namespace_uuid}:${node.prefix}`)}
+							<ExplorerSharedFolder
+								{node}
+								selected_prefix={nav_mode === 'shared' && shared_filter.kind === 'folder' ? `${shared_filter.namespace_uuid}:${shared_filter.prefix}` : ''}
+								onselect={selectSharedFolder}
+							/>
 						{/each}
 					{/if}
 				</TreeView.Folder>
@@ -441,87 +543,42 @@
 			</div>
 		{/if}
 
-		<div class="flex-1 overflow-y-auto" data-testid="explorer-listing">
-			{#if nav_mode === 'shared'}
-				{#if loading_list && shared_view_rows.length === 0}
-					<div class="p-4 text-sm text-muted-foreground">{$t('app.common.loading')}</div>
-				{:else if shared_view_rows.length === 0}
-					<div class="p-4 text-sm text-muted-foreground">{$t('avalon.files.shared_empty')}</div>
-				{:else}
-					<table class="w-full text-sm">
-						<thead>
-							<tr class="border-b text-left text-muted-foreground">
-								<th class="px-3 py-2 font-medium">{$t('avalon.files.column_name')}</th>
-								<th class="px-3 py-2 font-medium w-48">{$t('avalon.files.column_rights')}</th>
-							</tr>
-						</thead>
-						<tbody>
-							{#each shared_view_rows as row (row.object_uuid ?? row.name)}
-								<tr class="border-b hover:bg-muted {selected_uuid === row.object_uuid ? 'bg-muted' : ''}">
-									<td class="px-1 py-1">
-										<button
-											type="button"
-											class="w-full text-left px-2 py-1 rounded-sm"
-											onclick={() => {
-												selected_uuid = row.object_uuid ?? null;
-											}}
-										>
-											{row.name}
-										</button>
-									</td>
-									<td class="px-3 py-2 text-muted-foreground">{(row.rights ?? []).join(', ')}</td>
-								</tr>
-							{/each}
-						</tbody>
-					</table>
-				{/if}
-			{:else if loading_list && rows.length === 0}
-				<div class="p-4 text-sm text-muted-foreground">{$t('app.common.loading')}</div>
-			{:else if rows.length === 0}
+		<div class="flex-1 min-h-0 overflow-y-auto" data-testid="explorer-listing">
+			<!-- the pane IS the meta-driven EntityListTable (user verbatim
+			     2026-12-23) — the slice-1 plain tables are dead; the adapter owns
+			     search/sort/pagination client-side at personal scale, selection
+			     bridges back to the page action bar while exactly one row is
+			     selected, the share affordance rides the rowActions injection
+			     point so the S5 share surface never regresses -->
+			{#if nav_mode === 'shared' && shared_view_rows.length === 0 && !loading_list}
+				<div class="p-4 text-sm text-muted-foreground">{$t('avalon.files.shared_empty')}</div>
+			{:else if nav_mode !== 'shared' && rows.length === 0 && !loading_list}
 				<div class="p-4 text-sm text-muted-foreground">{$t('avalon.files.empty')}</div>
 			{:else}
-				<table class="w-full text-sm">
-					<thead>
-						<tr class="border-b text-left text-muted-foreground">
-							<th class="px-3 py-2 font-medium">{$t('avalon.files.column_name')}</th>
-							<th class="px-3 py-2 font-medium w-28">{$t('avalon.files.column_size')}</th>
-							<th class="px-3 py-2 font-medium w-48">{$t('avalon.files.column_type')}</th>
-						</tr>
-					</thead>
-					<tbody>
-						{#each rows as row (row.uuid)}
-							<tr class="border-b hover:bg-muted {selected_uuid === row.uuid ? 'bg-muted' : ''}" data-testid="row-{row.name}">
-								<td class="px-1 py-1">
-									<button
-										type="button"
-										class="w-full text-left px-2 py-1 rounded-sm"
-										onclick={() => {
-											selected_uuid = row.uuid;
-										}}
-									>
-										{row.name}
-									</button>
-								</td>
-								<td class="px-3 py-2 text-muted-foreground">{formatSize(row.size_bytes)}</td>
-								<td class="px-3 py-2 text-muted-foreground">
-									<span class="flex items-center justify-between gap-1">
-										{row.mime ?? ''}
-										<button
-											type="button"
-											data-testid="share-open-{row.name}"
-											class="px-1.5 py-0.5 text-xs rounded border hover:bg-background"
-											onclick={() => {
-												share_target = { uuid: row.uuid, name: row.name };
-											}}
-										>
-											{$t('avalon.files.share.open')}
-										</button>
-									</span>
-								</td>
-							</tr>
-						{/each}
-					</tbody>
-				</table>
+				<ExplorerFileTable
+					rows={elt_rows}
+					rowsLoading={loading_list}
+					onRefresh={invalidate}
+					onSelectionChange={(k) => {
+						selected_uuid = k;
+					}}
+				>
+					{#snippet rowActions({ row }: { row: ExplorerFileRow })}
+						{#if nav_mode !== 'shared'}
+							<button
+								type="button"
+								data-testid="share-open-{row.name}"
+								class="px-1.5 py-0.5 text-xs rounded border hover:bg-background"
+								onclick={(e) => {
+									e.stopPropagation();
+									share_target = { uuid: String(row.uuid ?? ''), name: row.name };
+								}}
+							>
+								{$t('avalon.files.share.open')}
+							</button>
+						{/if}
+					{/snippet}
+				</ExplorerFileTable>
 			{/if}
 		</div>
 	</div>
