@@ -41,24 +41,17 @@
 		`w-full px-1 py-0.5 text-sm rounded-md border border-transparent ${menuListHoverNeutral}` +
 			(selected ? ` ${menuListSelectedSurfaceDropdownClasses}` : ''),
 	);
-	// the empty leaf is tree content — it earns the chevron exactly like real
-	// children do; a files-only node earns NOTHING (zero-exception doctrine)
-	const expandable = $derived(node.children.length > 0 || (!node.has_files && node.children.length === 0));
 </script>
 
 <div data-testid="tree-shared-folder-{node.name}" role="treeitem" aria-selected={selected}>
-	{#if expandable}
-		<TreeView.Folder name={node.name} bind:open onclick={() => onselect(node)} {selected} class={chrome}>
-			{#if open}
-				{#each node.children as child (`${child.namespace_uuid}:${child.prefix}`)}
-					<ExplorerSharedFolder node={child} {selected_prefix} {onselect} />
-				{/each}
-				{#if node.children.length === 0 && !node.has_files}
-					<div data-testid="tree-empty-leaf" role="treeitem" aria-selected="false" aria-disabled="true" class="px-1 py-0.5 pl-7 text-sm italic text-muted-foreground select-none">Cartella Vuota!</div>
-				{/if}
+	<TreeView.Folder name={node.name} bind:open onclick={() => onselect(node)} {selected} class={chrome}>
+		{#if open}
+			{#each node.children as child (`${child.namespace_uuid}:${child.prefix}`)}
+				<ExplorerSharedFolder node={child} {selected_prefix} {onselect} />
+			{/each}
+			{#if node.children.length === 0 && !node.has_files}
+				<div data-testid="tree-empty-leaf" role="treeitem" aria-selected="false" aria-disabled="true" class="px-1 py-0.5 pl-7 text-sm italic text-muted-foreground select-none">Cartella Vuota!</div>
 			{/if}
-		</TreeView.Folder>
-	{:else}
-		<TreeView.Folder name={node.name} onclick={() => onselect(node)} {selected} class={chrome} />
-	{/if}
+		{/if}
+	</TreeView.Folder>
 </div>
