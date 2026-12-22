@@ -42,6 +42,7 @@
 		name={folder.name}
 		bind:open
 		onclick={select}
+		{selected}
 		class={chrome}
 	>
 		{#if open}
