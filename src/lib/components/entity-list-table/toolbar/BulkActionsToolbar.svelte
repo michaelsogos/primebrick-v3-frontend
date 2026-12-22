@@ -299,6 +299,7 @@
         <Button
           {...actionChromeButtonProps(action)}
           size="xs"
+          data-testid={`bulk-custom-action-${action.action_name}`}
           onclick={() => onBulkCustomAction?.(action)}
           disabled={action.requires_selection !== false && selectedKeys.length === 0}
         >

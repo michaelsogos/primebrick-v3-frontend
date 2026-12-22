@@ -15,7 +15,7 @@
 		current_prefix = $bindable(''),
 		refresh_token = 0,
 	}: {
-		folder: { name: string; prefix: string };
+		folder: { name: string; prefix: string; has_subfolders?: boolean };
 		service: string;
 		current_prefix?: string;
 		refresh_token?: number;
@@ -38,15 +38,25 @@
 </script>
 
 <div data-testid="tree-folder-{folder.name}" role="treeitem" aria-selected={selected}>
-	<TreeView.Folder
-		name={folder.name}
-		bind:open
-		onclick={select}
-		{selected}
-		class={chrome}
-	>
-		{#if open}
-			<ExplorerTreeBranch prefix={folder.prefix} {service} bind:current_prefix {refresh_token} />
-		{/if}
-	</TreeView.Folder>
+	<!-- the chevron contract (user verbatim round-6): children — and with
+	     them the chevron — exist ONLY when the folder carries navigable
+	     content (at least one subfolder, proven server-side); a leaf
+	     container never fakes the affordance -->
+	{#if folder.has_subfolders}
+		<TreeView.Folder
+			name={folder.name}
+			bind:open
+			onclick={select}
+			{selected}
+			class={chrome}
+		>
+			{#if open}
+				<ExplorerTreeBranch prefix={folder.prefix} {service} bind:current_prefix {refresh_token} />
+			{/if}
+		</TreeView.Folder>
+	{:else}
+		<!-- leaf row: the open state stays bound so the glyph never starts
+		     open — it can never toggle anyway (no expandable content) -->
+		<TreeView.Folder name={folder.name} bind:open onclick={select} {selected} class={chrome} />
+	{/if}
 </div>

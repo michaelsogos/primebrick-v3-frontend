@@ -44,14 +44,17 @@
 </script>
 
 <div data-testid="tree-shared-folder-{node.name}" role="treeitem" aria-selected={selected}>
-	<TreeView.Folder name={node.name} bind:open onclick={() => onselect(node)} {selected} class={chrome}>
-		{#if open}
-			{#each node.children as child (`${child.namespace_uuid}:${child.prefix}`)}
-				<ExplorerSharedFolder node={child} {selected_prefix} {onselect} />
-			{/each}
-			{#if node.children.length === 0 && !node.has_files}
-				<div data-testid="tree-empty-leaf" role="treeitem" aria-selected="false" aria-disabled="true" class="px-1 py-0.5 pl-7 text-sm italic text-muted-foreground select-none">Cartella Vuota!</div>
+	<!-- same chevron contract as the personal tree: children only when
+	     navigable content exists — the fake leaf is extinct here too -->
+	{#if node.children.length > 0}
+		<TreeView.Folder name={node.name} bind:open onclick={() => onselect(node)} {selected} class={chrome}>
+			{#if open}
+				{#each node.children as child (`${child.namespace_uuid}:${child.prefix}`)}
+					<ExplorerSharedFolder node={child} {selected_prefix} {onselect} />
+				{/each}
 			{/if}
-		{/if}
-	</TreeView.Folder>
+		</TreeView.Folder>
+	{:else}
+		<TreeView.Folder name={node.name} bind:open onclick={() => onselect(node)} {selected} class={chrome} />
+	{/if}
 </div>

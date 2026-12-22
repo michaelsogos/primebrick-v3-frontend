@@ -20,7 +20,6 @@
 	 * pagination are pure derivations over the current folder payload, the
 	 * same algebra the backend already applies when slicing pages.
 	 */
-	import type { Snippet } from 'svelte';
 	import { EntityListTable } from '$lib/components/entity-list-table';
 	import { TableCell } from '$lib/components/entity-list-table/table';
 	import type { CellArgs } from '$lib/components/entity-list-table/types';
@@ -39,19 +38,34 @@
 		rowsLoading = false,
 		error = null,
 		onRefresh,
-		onSelectionChange,
-		rowActions,
+		onUpload,
+		onNewFolder,
+		onDownloadRow,
+		onShareRow,
+		onDeleteRows,
+		readonly = false,
+		context_key = '',
 	}: {
 		rows: ExplorerFileRow[];
 		rowsLoading?: boolean;
 		error?: string | null;
 		onRefresh: () => void;
-		/** the bridge to the page's single-select action bar — the ELT owns a
-		 *  multi-select model; while exactly one row is selected the page's
-		 *  download/delete/share actions keep operating on it (zero-regression
-		 *  adapter, the row-ops-through-ELT chrome is the documented evolution) */
-		onSelectionChange?: (row_key: string | null) => void;
-		rowActions?: Snippet<[{ row: ExplorerFileRow }]>;
+		/** the operations — owned by the page (bytepath RPCs), declared in the
+		 *  synthesized meta below and fired by the ELT machine itself (round-6
+		 *  ratification: operations live INSIDE the meta-driven chrome, the
+		 *  slice-1 action bar is dead) */
+		onUpload: () => void;
+		onNewFolder: () => void;
+		onDownloadRow: (row: ExplorerFileRow) => void;
+		onShareRow?: (row: ExplorerFileRow) => void;
+		onDeleteRows?: (rows: ExplorerFileRow[]) => void;
+		/** the folder/mode identity — selection is context-scoped (Windows
+		 *  doctrine): navigating elsewhere clears it, refreshing never does */
+		context_key?: string;
+		/** shared-mode read model: no creation gestures, no delete — the only
+		 *  operation the foreign-content inbox carries is download (the per-row
+		 *  rights design pass is documented open scope) */
+		readonly?: boolean;
 	} = $props();
 
 	// the synthesized meta — the exact shape the served entity meta would
@@ -65,6 +79,42 @@
 	];
 	const columnKeys = columns.map((c) => c.key);
 
+	// ── the meta-driven operations machine (round-6) — every operation the
+	// explorer owns is DECLARED here in the exact shape served meta would
+	// carry; the ELT renders and gates the CTAs, the consumer handlers below
+	// own the bytepath gestures. `create.single` enabled powers the upload
+	// CTA — uploading IS the row-creation op of the listed entity (files);
+	// creating a folder is a context operation on the current prefix, never
+	// a row of the listing — hence a custom action, not the create CTA.
+	const entityActions = [
+		{ op: 'create.single', permissions: [], enabled: true },
+	];
+	const rowCustomActions = $derived([
+		{ action_name: 'download', translation_key: 'avalon.files.download', icon: 'download' },
+		...(onShareRow ? [{ action_name: 'share', translation_key: 'avalon.files.share.open', icon: 'share-2' }] : []),
+		...(onDeleteRows ? [{ action_name: 'delete', translation_key: 'avalon.files.delete', icon: 'trash-2', color: 'destructive' as const }] : []),
+	]);
+	const bulkCustomActions = $derived(
+		readonly
+			? []
+			: [
+					{ action_name: 'new_folder', translation_key: 'avalon.files.new_folder', icon: 'folder-plus', requires_selection: false },
+					...(onDeleteRows ? [{ action_name: 'delete_bulk', translation_key: 'avalon.files.delete', icon: 'trash-2', color: 'destructive' as const, requires_selection: true }] : []),
+				],
+	);
+	const customActionHandlers: Record<string, (row: ExplorerFileRow) => void> = {
+		download: (row) => onDownloadRow(row),
+		share: (row) => onShareRow?.(row),
+		delete: (row) => onDeleteRows?.([row]),
+	};
+	const bulkCustomActionHandlers = {
+		new_folder: () => onNewFolder(),
+		delete_bulk: () => {
+			const selected = rows.filter((r) => selectedKeys.includes(r.row_key));
+			if (selected.length > 0) onDeleteRows?.(selected);
+		},
+	};
+
 	// ---- the client-side list engine — every piece of state the controlled
 	// component expects, derived over the folder payload
 	let page = $state(1);
@@ -75,6 +125,18 @@
 	let sortDir = $state<SortDir>('asc');
 	let visibleKeys = $state<string[]>([...columnKeys]);
 	let selectedKeys = $state<string[]>([]);
+
+	// selection is context-scoped — a context switch clears it exactly once
+	// per switch (the guard compares, never loops)
+	// initialized empty on purpose: the first run syncs the real context —
+	// the selection starts empty anyway, so the sync-clear is a no-op
+	let last_context = $state('');
+	$effect(() => {
+		if (context_key !== last_context) {
+			last_context = context_key;
+			selectedKeys = [];
+		}
+	});
 
 	const searched = $derived.by(() => {
 		const needle = search.trim().toLocaleLowerCase();
@@ -109,12 +171,6 @@
 	$effect(() => {
 		void search;
 		page = 1;
-	});
-
-	// the selection bridge — the page's action bar lives on single-select
-	// until the row ops migrate into the ELT chrome
-	$effect(() => {
-		onSelectionChange?.(selectedKeys.length === 1 ? selectedKeys[0] : null);
 	});
 
 
@@ -164,8 +220,14 @@
 	{selectedKeys}
 	onSelectedKeysChange={(k) => (selectedKeys = k)}
 	{onRefresh}
-	rowActionsEnabled={false}
-	{rowActions}
+	rowActionsEnabled={true}
+	{entityActions}
+	entityCustomActions={rowCustomActions}
+	{customActionHandlers}
+	entityBulkCustomActions={bulkCustomActions}
+	{bulkCustomActionHandlers}
+	onCreateAction={readonly ? undefined : onUpload}
+	create_cta={{ label_key: 'avalon.files.upload', icon: 'upload' }}
 >
 	{#snippet cell({ row, column, datetimeIanaModeByKey, sparklineData }: CellArgs<ExplorerFileRow>)}
 		{#if column.key === 'size_bytes'}
