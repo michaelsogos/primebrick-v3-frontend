@@ -485,7 +485,7 @@
 			onchange={(e) => onUploadFiles(e.currentTarget.files)}
 		/>
 
-		<div class="flex-1 min-h-0 overflow-y-auto" data-testid="explorer-listing">
+		<div class="flex flex-col flex-1 min-h-0 overflow-y-auto" data-testid="explorer-listing">
 			<!-- the pane IS the meta-driven EntityListTable (user verbatim
 			     2026-12-23) — the slice-1 plain tables are dead; the adapter owns
 			     search/sort/pagination client-side at personal scale, selection
