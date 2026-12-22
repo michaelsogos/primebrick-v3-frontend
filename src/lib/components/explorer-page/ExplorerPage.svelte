@@ -312,6 +312,7 @@
 					name={$t('avalon.files.shared_with_me')}
 					bind:open={shared_open}
 					onclick={selectSharedRoot}
+					selected={nav_mode === 'shared' && shared_filter.kind === 'root'}
 					class={rowChrome(nav_mode === 'shared' && shared_filter.kind === 'root')}
 				>
 					{#snippet icon()}
@@ -345,6 +346,7 @@
 					name={$t('avalon.nav.files_personal')}
 					bind:open={personal_open}
 					onclick={selectPersonalRoot}
+					selected={nav_mode === 'disk' && current_prefix === ''}
 					class={rowChrome(nav_mode === 'disk' && current_prefix === '')}
 				>
 					{#snippet icon()}
