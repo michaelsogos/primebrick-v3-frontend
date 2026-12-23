@@ -23,7 +23,7 @@
 	import { EntityListTable } from '$lib/components/entity-list-table';
 	import { TableCell } from '$lib/components/entity-list-table/table';
 	import type { CellArgs } from '$lib/components/entity-list-table/types';
-	import type { MetaColumn, SortDir, RowCustomAction, BulkCustomAction } from '$lib/entity-list/types';
+	import type { MetaColumn, SortDir, RowCustomAction, BulkCustomAction, EntityAction } from '$lib/entity-list/types';
 
 	export type ExplorerFileRow = Record<string, unknown> & {
 		row_key: string;
@@ -84,14 +84,14 @@
 	type ServedColumn = MetaColumn & { default_visible?: boolean };
 	const columns = $derived(((meta?.columns as ServedColumn[] | undefined) ?? []) as MetaColumn[]);
 	const columnKeys = $derived(columns.map((c) => c.key));
+	// the actions pass through WHOLE — endpoint, label_key, icon, color,
+	// confirm_key are the machine's dispatch+chrome vocabulary: narrowing
+	// them away forces the entity-convention fallback URL, which for the
+	// drive (a bytepath surface, never an entity pipeline) simply 404s
 	const entityActions = $derived(
-		((meta?.actions as { op: string; permissions?: string[]; enabled?: boolean }[] | undefined) ?? [])
-			.filter((a) => !readonly || (!a.op.startsWith('delete') && !a.op.startsWith('create') && !a.op.startsWith('update')))
-			.map((a) => ({
-				op: a.op,
-				permissions: a.permissions ?? [],
-				enabled: a.enabled === true,
-			})),
+		((meta?.actions as EntityAction[] | undefined) ?? []).filter(
+			(a) => !readonly || (!a.op.startsWith('delete') && !a.op.startsWith('create') && !a.op.startsWith('update')),
+		),
 	);
 	const rowCustomActions = $derived(
 		(((meta?.table as { row_custom_actions?: unknown[] } | undefined)?.row_custom_actions ?? []) as RowCustomAction[]).filter(
@@ -204,6 +204,7 @@
 
 <EntityListTable
 	uid="row_key"
+	entity="file"
 	translationKey="file"
 	entities_ns="avalon"
 	{columns}
