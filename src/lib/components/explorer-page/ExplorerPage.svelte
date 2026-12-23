@@ -22,7 +22,7 @@
 		toDisplayString,
 	} from '@primebrick/ui';
 	import { SvelteMap } from 'svelte/reactivity';
-	import { apiFetch } from '$lib/api';
+	import { apiFetch, laneService } from '$lib/api';
 	import { extJsonParse, extJsonStringify } from '$lib/api-ext';
 	import type { RFC7807Error } from '$lib/errors/rfc7807';
 	import { pushNotification } from '$lib/errors/app-errors';
@@ -35,7 +35,10 @@
 
 	let { decl }: { decl: CensusRoute } = $props();
 
-	const service = $derived(decl.module);
+	// laneService: the single lane-aware interception (api.ts) — in a lane
+	// vite boot every /svc construction for this module rides the lane
+	// instance; absent the lane env it is the identity, byte-identical.
+	const service = $derived(laneService(decl.module));
 
 	type Row = {
 		uuid: string;
