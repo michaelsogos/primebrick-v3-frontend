@@ -696,7 +696,7 @@
           "column": 0
         },
         "end": {
-          "line": 187,
+          "line": 188,
           "column": 0
         }
       },
@@ -1174,7 +1174,7 @@
           "column": 0
         },
         "end": {
-          "line": 205,
+          "line": 206,
           "column": 0
         }
       },
@@ -14970,7 +14970,7 @@
           "column": 0
         },
         "end": {
-          "line": 341,
+          "line": 343,
           "column": 0
         }
       },
@@ -18100,6 +18100,257 @@
     }
   },
   {
+    "file": "src/lib/components/entity-list-table/dialogs/VaultEntryHistoryDialog.svelte",
+    "component": "VaultEntryHistoryDialog",
+    "data": {
+      "source": {
+        "start": {
+          "line": 1,
+          "column": 0
+        },
+        "end": {
+          "line": 150,
+          "column": 0
+        }
+      },
+      "syntaxMode": "runes",
+      "scriptLanguage": "ts",
+      "props": [
+        {
+          "name": "open",
+          "kind": "let",
+          "bindable": true,
+          "type": "boolean",
+          "typeSource": "typescript",
+          "isFunction": false,
+          "isFunctionDeclaration": false,
+          "isRequired": true,
+          "constant": false,
+          "reactive": true,
+          "source": {
+            "start": {
+              "line": 39,
+              "column": 4
+            },
+            "end": {
+              "line": 39,
+              "column": 22
+            }
+          }
+        },
+        {
+          "name": "onOpenChange",
+          "kind": "let",
+          "type": "(open: boolean) => void",
+          "typeSource": "typescript",
+          "isFunction": true,
+          "isFunctionDeclaration": false,
+          "isRequired": false,
+          "constant": false,
+          "reactive": false,
+          "source": {
+            "start": {
+              "line": 40,
+              "column": 4
+            },
+            "end": {
+              "line": 40,
+              "column": 16
+            }
+          }
+        },
+        {
+          "name": "row",
+          "kind": "let",
+          "type": "TRow | null",
+          "typeSource": "typescript",
+          "isFunction": false,
+          "isFunctionDeclaration": false,
+          "isRequired": true,
+          "constant": false,
+          "reactive": false,
+          "source": {
+            "start": {
+              "line": 41,
+              "column": 4
+            },
+            "end": {
+              "line": 41,
+              "column": 7
+            }
+          }
+        },
+        {
+          "name": "chrome",
+          "kind": "let",
+          "type": "ActionChrome",
+          "typeSource": "typescript",
+          "isFunction": false,
+          "isFunctionDeclaration": false,
+          "isRequired": false,
+          "constant": false,
+          "reactive": false,
+          "source": {
+            "start": {
+              "line": 42,
+              "column": 4
+            },
+            "end": {
+              "line": 42,
+              "column": 10
+            }
+          }
+        }
+      ],
+      "moduleExports": [],
+      "slots": [],
+      "events": [],
+      "typedefs": [],
+      "generics": [
+        "TRow",
+        "TRow extends Record<string, unknown>"
+      ],
+      "contexts": [],
+      "diagnostics": []
+    }
+  },
+  {
+    "file": "src/lib/components/entity-list-table/dialogs/VaultEntryWriteDialog.svelte",
+    "component": "VaultEntryWriteDialog",
+    "data": {
+      "source": {
+        "start": {
+          "line": 1,
+          "column": 0
+        },
+        "end": {
+          "line": 268,
+          "column": 0
+        }
+      },
+      "syntaxMode": "runes",
+      "scriptLanguage": "ts",
+      "props": [
+        {
+          "name": "open",
+          "kind": "let",
+          "bindable": true,
+          "type": "boolean",
+          "typeSource": "typescript",
+          "isFunction": false,
+          "isFunctionDeclaration": false,
+          "isRequired": true,
+          "constant": false,
+          "reactive": true,
+          "source": {
+            "start": {
+              "line": 39,
+              "column": 4
+            },
+            "end": {
+              "line": 39,
+              "column": 22
+            }
+          }
+        },
+        {
+          "name": "onOpenChange",
+          "kind": "let",
+          "type": "(open: boolean) => void",
+          "typeSource": "typescript",
+          "isFunction": true,
+          "isFunctionDeclaration": false,
+          "isRequired": false,
+          "constant": false,
+          "reactive": false,
+          "source": {
+            "start": {
+              "line": 40,
+              "column": 4
+            },
+            "end": {
+              "line": 40,
+              "column": 16
+            }
+          }
+        },
+        {
+          "name": "row",
+          "kind": "let",
+          "type": "TRow | null",
+          "typeSource": "typescript",
+          "isFunction": false,
+          "isFunctionDeclaration": false,
+          "isRequired": true,
+          "constant": false,
+          "reactive": false,
+          "source": {
+            "start": {
+              "line": 41,
+              "column": 4
+            },
+            "end": {
+              "line": 41,
+              "column": 7
+            }
+          }
+        },
+        {
+          "name": "syncChannel",
+          "kind": "let",
+          "type": "string",
+          "typeSource": "typescript",
+          "isFunction": false,
+          "isFunctionDeclaration": false,
+          "isRequired": true,
+          "constant": false,
+          "reactive": false,
+          "source": {
+            "start": {
+              "line": 42,
+              "column": 4
+            },
+            "end": {
+              "line": 42,
+              "column": 15
+            }
+          }
+        },
+        {
+          "name": "chrome",
+          "kind": "let",
+          "type": "ActionChrome",
+          "typeSource": "typescript",
+          "isFunction": false,
+          "isFunctionDeclaration": false,
+          "isRequired": false,
+          "constant": false,
+          "reactive": false,
+          "source": {
+            "start": {
+              "line": 43,
+              "column": 4
+            },
+            "end": {
+              "line": 43,
+              "column": 10
+            }
+          }
+        }
+      ],
+      "moduleExports": [],
+      "slots": [],
+      "events": [],
+      "typedefs": [],
+      "generics": [
+        "TRow",
+        "TRow extends Record<string, unknown>"
+      ],
+      "contexts": [],
+      "diagnostics": []
+    }
+  },
+  {
     "file": "src/lib/components/entity-list-table/EntityListTable.svelte",
     "component": "EntityListTable",
     "data": {
@@ -18109,7 +18360,7 @@
           "column": 0
         },
         "end": {
-          "line": 943,
+          "line": 945,
           "column": 0
         }
       },
@@ -19034,7 +19285,7 @@
           }
         },
         {
-          "name": "entityActions",
+          "name": "bulkCustomActionHandlers",
           "kind": "let",
           "typeSource": "unknown",
           "isFunction": false,
@@ -19049,6 +19300,26 @@
             },
             "end": {
               "line": 97,
+              "column": 28
+            }
+          }
+        },
+        {
+          "name": "entityActions",
+          "kind": "let",
+          "typeSource": "unknown",
+          "isFunction": false,
+          "isFunctionDeclaration": false,
+          "isRequired": true,
+          "constant": false,
+          "reactive": false,
+          "source": {
+            "start": {
+              "line": 98,
+              "column": 4
+            },
+            "end": {
+              "line": 98,
               "column": 17
             }
           }
@@ -19064,11 +19335,11 @@
           "reactive": false,
           "source": {
             "start": {
-              "line": 98,
+              "line": 99,
               "column": 4
             },
             "end": {
-              "line": 98,
+              "line": 99,
               "column": 24
             }
           }
@@ -19084,11 +19355,11 @@
           "reactive": false,
           "source": {
             "start": {
-              "line": 99,
+              "line": 100,
               "column": 4
             },
             "end": {
-              "line": 99,
+              "line": 100,
               "column": 18
             }
           }
@@ -19104,11 +19375,11 @@
           "reactive": false,
           "source": {
             "start": {
-              "line": 100,
+              "line": 101,
               "column": 4
             },
             "end": {
-              "line": 100,
+              "line": 101,
               "column": 14
             }
           }
@@ -19124,11 +19395,11 @@
           "reactive": false,
           "source": {
             "start": {
-              "line": 101,
+              "line": 102,
               "column": 4
             },
             "end": {
-              "line": 101,
+              "line": 102,
               "column": 16
             }
           }
@@ -19145,11 +19416,11 @@
           "reactive": false,
           "source": {
             "start": {
-              "line": 102,
+              "line": 103,
               "column": 4
             },
             "end": {
-              "line": 102,
+              "line": 103,
               "column": 36
             }
           }
@@ -19172,11 +19443,11 @@
           "reactive": false,
           "source": {
             "start": {
-              "line": 103,
+              "line": 104,
               "column": 4
             },
             "end": {
-              "line": 103,
+              "line": 104,
               "column": 21
             }
           }
@@ -19192,11 +19463,11 @@
           "reactive": false,
           "source": {
             "start": {
-              "line": 104,
+              "line": 105,
               "column": 4
             },
             "end": {
-              "line": 104,
+              "line": 105,
               "column": 24
             }
           }
@@ -19212,11 +19483,11 @@
           "reactive": false,
           "source": {
             "start": {
-              "line": 105,
+              "line": 106,
               "column": 4
             },
             "end": {
-              "line": 105,
+              "line": 106,
               "column": 18
             }
           }
@@ -19239,11 +19510,11 @@
           "reactive": false,
           "source": {
             "start": {
-              "line": 106,
+              "line": 107,
               "column": 4
             },
             "end": {
-              "line": 106,
+              "line": 107,
               "column": 24
             }
           }
@@ -19259,11 +19530,11 @@
           "reactive": false,
           "source": {
             "start": {
-              "line": 107,
+              "line": 108,
               "column": 4
             },
             "end": {
-              "line": 107,
+              "line": 108,
               "column": 27
             }
           }
@@ -19288,11 +19559,11 @@
           "reactive": true,
           "source": {
             "start": {
-              "line": 108,
+              "line": 109,
               "column": 4
             },
             "end": {
-              "line": 108,
+              "line": 109,
               "column": 73
             }
           }
@@ -19308,11 +19579,11 @@
           "reactive": false,
           "source": {
             "start": {
-              "line": 109,
+              "line": 110,
               "column": 4
             },
             "end": {
-              "line": 109,
+              "line": 110,
               "column": 30
             }
           }
@@ -19335,11 +19606,11 @@
           "reactive": false,
           "source": {
             "start": {
-              "line": 110,
+              "line": 111,
               "column": 4
             },
             "end": {
-              "line": 110,
+              "line": 111,
               "column": 22
             }
           }
@@ -19362,11 +19633,11 @@
           "reactive": false,
           "source": {
             "start": {
-              "line": 111,
+              "line": 112,
               "column": 4
             },
             "end": {
-              "line": 111,
+              "line": 112,
               "column": 25
             }
           }
@@ -19382,11 +19653,11 @@
           "reactive": false,
           "source": {
             "start": {
-              "line": 112,
+              "line": 113,
               "column": 4
             },
             "end": {
-              "line": 112,
+              "line": 113,
               "column": 18
             }
           }
@@ -19409,11 +19680,11 @@
           "reactive": false,
           "source": {
             "start": {
-              "line": 113,
+              "line": 114,
               "column": 4
             },
             "end": {
-              "line": 113,
+              "line": 114,
               "column": 22
             }
           }
@@ -19437,11 +19708,11 @@
           "reactive": true,
           "source": {
             "start": {
-              "line": 114,
+              "line": 115,
               "column": 4
             },
             "end": {
-              "line": 114,
+              "line": 115,
               "column": 79
             }
           }
@@ -19465,11 +19736,11 @@
           "reactive": true,
           "source": {
             "start": {
-              "line": 115,
+              "line": 116,
               "column": 4
             },
             "end": {
-              "line": 115,
+              "line": 116,
               "column": 41
             }
           }
@@ -19485,11 +19756,11 @@
           "reactive": false,
           "source": {
             "start": {
-              "line": 116,
+              "line": 117,
               "column": 4
             },
             "end": {
-              "line": 116,
+              "line": 117,
               "column": 8
             }
           }
@@ -19505,11 +19776,11 @@
           "reactive": false,
           "source": {
             "start": {
-              "line": 117,
+              "line": 118,
               "column": 4
             },
             "end": {
-              "line": 117,
+              "line": 118,
               "column": 19
             }
           }
@@ -19525,11 +19796,11 @@
           "reactive": false,
           "source": {
             "start": {
-              "line": 118,
+              "line": 119,
               "column": 4
             },
             "end": {
-              "line": 118,
+              "line": 119,
               "column": 19
             }
           }
@@ -19545,11 +19816,11 @@
           "reactive": false,
           "source": {
             "start": {
-              "line": 119,
+              "line": 120,
               "column": 4
             },
             "end": {
-              "line": 119,
+              "line": 120,
               "column": 13
             }
           }
@@ -19565,11 +19836,11 @@
           "reactive": false,
           "source": {
             "start": {
-              "line": 120,
+              "line": 121,
               "column": 4
             },
             "end": {
-              "line": 120,
+              "line": 121,
               "column": 13
             }
           }
@@ -19585,11 +19856,11 @@
           "reactive": false,
           "source": {
             "start": {
-              "line": 121,
+              "line": 122,
               "column": 4
             },
             "end": {
-              "line": 121,
+              "line": 122,
               "column": 18
             }
           }
@@ -19605,11 +19876,11 @@
           "reactive": false,
           "source": {
             "start": {
-              "line": 122,
+              "line": 123,
               "column": 4
             },
             "end": {
-              "line": 122,
+              "line": 123,
               "column": 20
             }
           }
@@ -20252,8 +20523,8 @@
         {
           "component": "src/lib/components/entity-list-table/EntityListTable.svelte",
           "kind": "prop-unknown-type",
-          "name": "entityActions",
-          "message": "Prop \"entityActions\" type could not be inferred; falling back to \"any\".",
+          "name": "bulkCustomActionHandlers",
+          "message": "Prop \"bulkCustomActionHandlers\" type could not be inferred; falling back to \"any\".",
           "source": {
             "start": {
               "line": 97,
@@ -20261,6 +20532,22 @@
             },
             "end": {
               "line": 97,
+              "column": 28
+            }
+          }
+        },
+        {
+          "component": "src/lib/components/entity-list-table/EntityListTable.svelte",
+          "kind": "prop-unknown-type",
+          "name": "entityActions",
+          "message": "Prop \"entityActions\" type could not be inferred; falling back to \"any\".",
+          "source": {
+            "start": {
+              "line": 98,
+              "column": 4
+            },
+            "end": {
+              "line": 98,
               "column": 17
             }
           }
@@ -20272,11 +20559,11 @@
           "message": "Prop \"customActionHandlers\" type could not be inferred; falling back to \"any\".",
           "source": {
             "start": {
-              "line": 98,
+              "line": 99,
               "column": 4
             },
             "end": {
-              "line": 98,
+              "line": 99,
               "column": 24
             }
           }
@@ -20288,11 +20575,11 @@
           "message": "Prop \"onCreateAction\" type could not be inferred; falling back to \"any\".",
           "source": {
             "start": {
-              "line": 99,
+              "line": 100,
               "column": 4
             },
             "end": {
-              "line": 99,
+              "line": 100,
               "column": 18
             }
           }
@@ -20304,11 +20591,11 @@
           "message": "Prop \"create_cta\" type could not be inferred; falling back to \"any\".",
           "source": {
             "start": {
-              "line": 100,
+              "line": 101,
               "column": 4
             },
             "end": {
-              "line": 100,
+              "line": 101,
               "column": 14
             }
           }
@@ -20320,11 +20607,11 @@
           "message": "Prop \"onEditAction\" type could not be inferred; falling back to \"any\".",
           "source": {
             "start": {
-              "line": 101,
+              "line": 102,
               "column": 4
             },
             "end": {
-              "line": 101,
+              "line": 102,
               "column": 16
             }
           }
@@ -20336,11 +20623,11 @@
           "message": "Prop \"onRowDblClick\" type could not be inferred; falling back to \"any\".",
           "source": {
             "start": {
-              "line": 102,
+              "line": 103,
               "column": 4
             },
             "end": {
-              "line": 102,
+              "line": 103,
               "column": 36
             }
           }
@@ -20352,11 +20639,11 @@
           "message": "Prop \"onFilterValuesChange\" type could not be inferred; falling back to \"any\".",
           "source": {
             "start": {
-              "line": 104,
+              "line": 105,
               "column": 4
             },
             "end": {
-              "line": 104,
+              "line": 105,
               "column": 24
             }
           }
@@ -20368,11 +20655,11 @@
           "message": "Prop \"onResetFilters\" type could not be inferred; falling back to \"any\".",
           "source": {
             "start": {
-              "line": 105,
+              "line": 106,
               "column": 4
             },
             "end": {
-              "line": 105,
+              "line": 106,
               "column": 18
             }
           }
@@ -20384,11 +20671,11 @@
           "message": "Prop \"onAdvancedFiltersChange\" type could not be inferred; falling back to \"any\".",
           "source": {
             "start": {
-              "line": 107,
+              "line": 108,
               "column": 4
             },
             "end": {
-              "line": 107,
+              "line": 108,
               "column": 27
             }
           }
@@ -20400,11 +20687,11 @@
           "message": "Prop \"onDeletionFilterModeChange\" type could not be inferred; falling back to \"any\".",
           "source": {
             "start": {
-              "line": 109,
+              "line": 110,
               "column": 4
             },
             "end": {
-              "line": 109,
+              "line": 110,
               "column": 30
             }
           }
@@ -20416,11 +20703,11 @@
           "message": "Prop \"onPresetChange\" type could not be inferred; falling back to \"any\".",
           "source": {
             "start": {
-              "line": 112,
+              "line": 113,
               "column": 4
             },
             "end": {
-              "line": 112,
+              "line": 113,
               "column": 18
             }
           }
@@ -20432,11 +20719,11 @@
           "message": "Prop \"cell\" type could not be inferred; falling back to \"any\".",
           "source": {
             "start": {
-              "line": 116,
+              "line": 117,
               "column": 4
             },
             "end": {
-              "line": 116,
+              "line": 117,
               "column": 8
             }
           }
@@ -20448,11 +20735,11 @@
           "message": "Prop \"metaLoadingView\" type could not be inferred; falling back to \"any\".",
           "source": {
             "start": {
-              "line": 117,
+              "line": 118,
               "column": 4
             },
             "end": {
-              "line": 117,
+              "line": 118,
               "column": 19
             }
           }
@@ -20464,11 +20751,11 @@
           "message": "Prop \"rowsLoadingView\" type could not be inferred; falling back to \"any\".",
           "source": {
             "start": {
-              "line": 118,
+              "line": 119,
               "column": 4
             },
             "end": {
-              "line": 118,
+              "line": 119,
               "column": 19
             }
           }
@@ -20480,11 +20767,11 @@
           "message": "Prop \"emptyView\" type could not be inferred; falling back to \"any\".",
           "source": {
             "start": {
-              "line": 119,
+              "line": 120,
               "column": 4
             },
             "end": {
-              "line": 119,
+              "line": 120,
               "column": 13
             }
           }
@@ -20496,11 +20783,11 @@
           "message": "Prop \"errorView\" type could not be inferred; falling back to \"any\".",
           "source": {
             "start": {
-              "line": 120,
+              "line": 121,
               "column": 4
             },
             "end": {
-              "line": 120,
+              "line": 121,
               "column": 13
             }
           }
@@ -20512,11 +20799,11 @@
           "message": "Prop \"loadingMessage\" type could not be inferred; falling back to \"any\".",
           "source": {
             "start": {
-              "line": 121,
+              "line": 122,
               "column": 4
             },
             "end": {
-              "line": 121,
+              "line": 122,
               "column": 18
             }
           }
@@ -20528,11 +20815,11 @@
           "message": "Prop \"noRecordsMessage\" type could not be inferred; falling back to \"any\".",
           "source": {
             "start": {
-              "line": 122,
+              "line": 123,
               "column": 4
             },
             "end": {
-              "line": 122,
+              "line": 123,
               "column": 20
             }
           }
@@ -20878,7 +21165,7 @@
           "column": 0
         },
         "end": {
-          "line": 623,
+          "line": 700,
           "column": 5
         }
       },
@@ -20897,11 +21184,11 @@
           "reactive": false,
           "source": {
             "start": {
-              "line": 30,
+              "line": 31,
               "column": 4
             },
             "end": {
-              "line": 30,
+              "line": 31,
               "column": 7
             }
           }
@@ -20918,11 +21205,11 @@
           "reactive": false,
           "source": {
             "start": {
-              "line": 31,
+              "line": 32,
               "column": 4
             },
             "end": {
-              "line": 31,
+              "line": 32,
               "column": 10
             }
           }
@@ -20939,11 +21226,11 @@
           "reactive": false,
           "source": {
             "start": {
-              "line": 32,
+              "line": 33,
               "column": 4
             },
             "end": {
-              "line": 32,
+              "line": 33,
               "column": 25
             }
           }
@@ -20960,11 +21247,11 @@
           "reactive": false,
           "source": {
             "start": {
-              "line": 33,
+              "line": 34,
               "column": 4
             },
             "end": {
-              "line": 33,
+              "line": 34,
               "column": 17
             }
           }
@@ -20978,11 +21265,11 @@
           "slot_props": "{\n  row: TRow;\n  column: MetaColumn;\n}",
           "source": {
             "start": {
-              "line": 271,
+              "line": 330,
               "column": 2
             },
             "end": {
-              "line": 271,
+              "line": 330,
               "column": 40
             }
           }
@@ -21008,7 +21295,7 @@
           "column": 0
         },
         "end": {
-          "line": 313,
+          "line": 314,
           "column": 0
         }
       },
@@ -21651,11 +21938,11 @@
           "slot_props": "Record<string, never>",
           "source": {
             "start": {
-              "line": 309,
+              "line": 310,
               "column": 28
             },
             "end": {
-              "line": 309,
+              "line": 310,
               "column": 56
             }
           }
@@ -21678,7 +21965,7 @@
           "column": 0
         },
         "end": {
-          "line": 164,
+          "line": 165,
           "column": 0
         }
       },
@@ -23193,7 +23480,7 @@
           "column": 0
         },
         "end": {
-          "line": 347,
+          "line": 351,
           "column": 0
         }
       },
@@ -24030,6 +24317,770 @@
     }
   },
   {
+    "file": "src/lib/components/explorer-page/ExplorerFileTable.svelte",
+    "component": "ExplorerFileTable",
+    "data": {
+      "source": {
+        "start": {
+          "line": 1,
+          "column": 0
+        },
+        "end": {
+          "line": 255,
+          "column": 0
+        }
+      },
+      "syntaxMode": "runes",
+      "scriptLanguage": "ts",
+      "props": [
+        {
+          "name": "meta",
+          "kind": "let",
+          "type": "Record<string, unknown> | null",
+          "typeSource": "typescript",
+          "isFunction": false,
+          "isFunctionDeclaration": false,
+          "isRequired": true,
+          "constant": false,
+          "reactive": false,
+          "source": {
+            "start": {
+              "line": 37,
+              "column": 2
+            },
+            "end": {
+              "line": 37,
+              "column": 6
+            }
+          }
+        },
+        {
+          "name": "rows",
+          "kind": "let",
+          "type": "ExplorerFileRow[]",
+          "typeSource": "typescript",
+          "isFunction": false,
+          "isFunctionDeclaration": false,
+          "isRequired": true,
+          "constant": false,
+          "reactive": false,
+          "source": {
+            "start": {
+              "line": 38,
+              "column": 2
+            },
+            "end": {
+              "line": 38,
+              "column": 6
+            }
+          }
+        },
+        {
+          "name": "rowsLoading",
+          "kind": "let",
+          "type": "boolean",
+          "typeSource": "typescript",
+          "value": "false",
+          "defaultValue": {
+            "raw": "false",
+            "kind": "literal",
+            "value": false
+          },
+          "isFunction": false,
+          "isFunctionDeclaration": false,
+          "isRequired": false,
+          "constant": false,
+          "reactive": false,
+          "source": {
+            "start": {
+              "line": 39,
+              "column": 2
+            },
+            "end": {
+              "line": 39,
+              "column": 21
+            }
+          }
+        },
+        {
+          "name": "error",
+          "kind": "let",
+          "type": "string | null",
+          "typeSource": "typescript",
+          "value": "null",
+          "defaultValue": {
+            "raw": "null",
+            "kind": "literal",
+            "value": null
+          },
+          "isFunction": false,
+          "isFunctionDeclaration": false,
+          "isRequired": false,
+          "constant": false,
+          "reactive": false,
+          "source": {
+            "start": {
+              "line": 40,
+              "column": 2
+            },
+            "end": {
+              "line": 40,
+              "column": 14
+            }
+          }
+        },
+        {
+          "name": "onRefresh",
+          "kind": "let",
+          "type": "() => void",
+          "typeSource": "typescript",
+          "isFunction": true,
+          "isFunctionDeclaration": false,
+          "isRequired": true,
+          "constant": false,
+          "reactive": false,
+          "source": {
+            "start": {
+              "line": 41,
+              "column": 2
+            },
+            "end": {
+              "line": 41,
+              "column": 11
+            }
+          }
+        },
+        {
+          "name": "onUpload",
+          "kind": "let",
+          "type": "() => void",
+          "typeSource": "typescript",
+          "isFunction": true,
+          "isFunctionDeclaration": false,
+          "isRequired": true,
+          "constant": false,
+          "reactive": false,
+          "source": {
+            "start": {
+              "line": 42,
+              "column": 2
+            },
+            "end": {
+              "line": 42,
+              "column": 10
+            }
+          }
+        },
+        {
+          "name": "onNewFolder",
+          "kind": "let",
+          "type": "() => void",
+          "typeSource": "typescript",
+          "isFunction": true,
+          "isFunctionDeclaration": false,
+          "isRequired": true,
+          "constant": false,
+          "reactive": false,
+          "source": {
+            "start": {
+              "line": 43,
+              "column": 2
+            },
+            "end": {
+              "line": 43,
+              "column": 13
+            }
+          }
+        },
+        {
+          "name": "onDownloadRow",
+          "kind": "let",
+          "type": "(row: ExplorerFileRow) => void",
+          "typeSource": "typescript",
+          "isFunction": true,
+          "isFunctionDeclaration": false,
+          "isRequired": true,
+          "constant": false,
+          "reactive": false,
+          "source": {
+            "start": {
+              "line": 44,
+              "column": 2
+            },
+            "end": {
+              "line": 44,
+              "column": 15
+            }
+          }
+        },
+        {
+          "name": "onShareRow",
+          "kind": "let",
+          "type": "(row: ExplorerFileRow) => void",
+          "typeSource": "typescript",
+          "isFunction": true,
+          "isFunctionDeclaration": false,
+          "isRequired": false,
+          "constant": false,
+          "reactive": false,
+          "source": {
+            "start": {
+              "line": 45,
+              "column": 2
+            },
+            "end": {
+              "line": 45,
+              "column": 12
+            }
+          }
+        },
+        {
+          "name": "readonly",
+          "kind": "let",
+          "type": "boolean",
+          "typeSource": "typescript",
+          "value": "false",
+          "defaultValue": {
+            "raw": "false",
+            "kind": "literal",
+            "value": false
+          },
+          "isFunction": false,
+          "isFunctionDeclaration": false,
+          "isRequired": false,
+          "constant": false,
+          "reactive": false,
+          "source": {
+            "start": {
+              "line": 46,
+              "column": 2
+            },
+            "end": {
+              "line": 46,
+              "column": 18
+            }
+          }
+        },
+        {
+          "name": "context_key",
+          "kind": "let",
+          "type": "string",
+          "typeSource": "typescript",
+          "value": "''",
+          "defaultValue": {
+            "raw": "''",
+            "kind": "literal",
+            "value": ""
+          },
+          "isFunction": false,
+          "isFunctionDeclaration": false,
+          "isRequired": false,
+          "constant": false,
+          "reactive": false,
+          "source": {
+            "start": {
+              "line": 47,
+              "column": 2
+            },
+            "end": {
+              "line": 47,
+              "column": 18
+            }
+          }
+        }
+      ],
+      "moduleExports": [],
+      "slots": [],
+      "events": [],
+      "typedefs": [],
+      "generics": null,
+      "contexts": [],
+      "diagnostics": []
+    }
+  },
+  {
+    "file": "src/lib/components/explorer-page/ExplorerPage.svelte",
+    "component": "ExplorerPage",
+    "data": {
+      "source": {
+        "start": {
+          "line": 1,
+          "column": 0
+        },
+        "end": {
+          "line": 560,
+          "column": 0
+        }
+      },
+      "syntaxMode": "runes",
+      "scriptLanguage": "ts",
+      "props": [
+        {
+          "name": "decl",
+          "kind": "let",
+          "type": "CensusRoute",
+          "typeSource": "typescript",
+          "isFunction": false,
+          "isFunctionDeclaration": false,
+          "isRequired": true,
+          "constant": false,
+          "reactive": false,
+          "source": {
+            "start": {
+              "line": 36,
+              "column": 7
+            },
+            "end": {
+              "line": 36,
+              "column": 11
+            }
+          }
+        }
+      ],
+      "moduleExports": [],
+      "slots": [],
+      "events": [],
+      "typedefs": [],
+      "generics": null,
+      "contexts": [],
+      "diagnostics": []
+    }
+  },
+  {
+    "file": "src/lib/components/explorer-page/ExplorerSharedFolder.svelte",
+    "component": "ExplorerSharedFolder",
+    "data": {
+      "source": {
+        "start": {
+          "line": 1,
+          "column": 0
+        },
+        "end": {
+          "line": 61,
+          "column": 0
+        }
+      },
+      "syntaxMode": "runes",
+      "scriptLanguage": "ts",
+      "props": [
+        {
+          "name": "node",
+          "kind": "let",
+          "type": "SharedNode",
+          "typeSource": "typescript",
+          "isFunction": false,
+          "isFunctionDeclaration": false,
+          "isRequired": true,
+          "constant": false,
+          "reactive": false,
+          "source": {
+            "start": {
+              "line": 28,
+              "column": 2
+            },
+            "end": {
+              "line": 28,
+              "column": 6
+            }
+          }
+        },
+        {
+          "name": "selected_prefix",
+          "kind": "let",
+          "type": "string",
+          "typeSource": "typescript",
+          "value": "''",
+          "defaultValue": {
+            "raw": "''",
+            "kind": "literal",
+            "value": ""
+          },
+          "isFunction": false,
+          "isFunctionDeclaration": false,
+          "isRequired": false,
+          "constant": false,
+          "reactive": false,
+          "source": {
+            "start": {
+              "line": 29,
+              "column": 2
+            },
+            "end": {
+              "line": 29,
+              "column": 22
+            }
+          }
+        },
+        {
+          "name": "onselect",
+          "kind": "let",
+          "type": "(node: SharedNode) => void",
+          "typeSource": "typescript",
+          "isFunction": true,
+          "isFunctionDeclaration": false,
+          "isRequired": true,
+          "constant": false,
+          "reactive": false,
+          "source": {
+            "start": {
+              "line": 30,
+              "column": 2
+            },
+            "end": {
+              "line": 30,
+              "column": 10
+            }
+          }
+        }
+      ],
+      "moduleExports": [],
+      "slots": [],
+      "events": [],
+      "typedefs": [],
+      "generics": null,
+      "contexts": [],
+      "diagnostics": []
+    }
+  },
+  {
+    "file": "src/lib/components/explorer-page/ExplorerTreeBranch.svelte",
+    "component": "ExplorerTreeBranch",
+    "data": {
+      "source": {
+        "start": {
+          "line": 1,
+          "column": 0
+        },
+        "end": {
+          "line": 47,
+          "column": 0
+        }
+      },
+      "syntaxMode": "runes",
+      "scriptLanguage": "ts",
+      "props": [
+        {
+          "name": "prefix",
+          "kind": "let",
+          "type": "string",
+          "typeSource": "typescript",
+          "isFunction": false,
+          "isFunctionDeclaration": false,
+          "isRequired": true,
+          "constant": false,
+          "reactive": false,
+          "source": {
+            "start": {
+              "line": 15,
+              "column": 2
+            },
+            "end": {
+              "line": 15,
+              "column": 8
+            }
+          }
+        },
+        {
+          "name": "service",
+          "kind": "let",
+          "type": "string",
+          "typeSource": "typescript",
+          "isFunction": false,
+          "isFunctionDeclaration": false,
+          "isRequired": true,
+          "constant": false,
+          "reactive": false,
+          "source": {
+            "start": {
+              "line": 16,
+              "column": 2
+            },
+            "end": {
+              "line": 16,
+              "column": 9
+            }
+          }
+        },
+        {
+          "name": "current_prefix",
+          "kind": "let",
+          "bindable": true,
+          "type": "string",
+          "typeSource": "typescript",
+          "value": "''",
+          "defaultValue": {
+            "raw": "''",
+            "kind": "literal",
+            "value": ""
+          },
+          "isFunction": false,
+          "isFunctionDeclaration": false,
+          "isRequired": false,
+          "constant": false,
+          "reactive": true,
+          "source": {
+            "start": {
+              "line": 17,
+              "column": 2
+            },
+            "end": {
+              "line": 17,
+              "column": 32
+            }
+          }
+        },
+        {
+          "name": "refresh_token",
+          "kind": "let",
+          "type": "number",
+          "typeSource": "typescript",
+          "value": "0",
+          "defaultValue": {
+            "raw": "0",
+            "kind": "literal",
+            "value": 0
+          },
+          "isFunction": false,
+          "isFunctionDeclaration": false,
+          "isRequired": false,
+          "constant": false,
+          "reactive": false,
+          "source": {
+            "start": {
+              "line": 18,
+              "column": 2
+            },
+            "end": {
+              "line": 18,
+              "column": 19
+            }
+          }
+        }
+      ],
+      "moduleExports": [],
+      "slots": [],
+      "events": [],
+      "typedefs": [],
+      "generics": null,
+      "contexts": [],
+      "diagnostics": []
+    }
+  },
+  {
+    "file": "src/lib/components/explorer-page/ExplorerTreeFolder.svelte",
+    "component": "ExplorerTreeFolder",
+    "data": {
+      "source": {
+        "start": {
+          "line": 1,
+          "column": 0
+        },
+        "end": {
+          "line": 63,
+          "column": 0
+        }
+      },
+      "syntaxMode": "runes",
+      "scriptLanguage": "ts",
+      "props": [
+        {
+          "name": "folder",
+          "kind": "let",
+          "type": "{ name: string; prefix: string; has_subfolders?: boolean }",
+          "typeSource": "typescript",
+          "isFunction": false,
+          "isFunctionDeclaration": false,
+          "isRequired": true,
+          "constant": false,
+          "reactive": false,
+          "source": {
+            "start": {
+              "line": 13,
+              "column": 2
+            },
+            "end": {
+              "line": 13,
+              "column": 8
+            }
+          }
+        },
+        {
+          "name": "service",
+          "kind": "let",
+          "type": "string",
+          "typeSource": "typescript",
+          "isFunction": false,
+          "isFunctionDeclaration": false,
+          "isRequired": true,
+          "constant": false,
+          "reactive": false,
+          "source": {
+            "start": {
+              "line": 14,
+              "column": 2
+            },
+            "end": {
+              "line": 14,
+              "column": 9
+            }
+          }
+        },
+        {
+          "name": "current_prefix",
+          "kind": "let",
+          "bindable": true,
+          "type": "string",
+          "typeSource": "typescript",
+          "value": "''",
+          "defaultValue": {
+            "raw": "''",
+            "kind": "literal",
+            "value": ""
+          },
+          "isFunction": false,
+          "isFunctionDeclaration": false,
+          "isRequired": false,
+          "constant": false,
+          "reactive": true,
+          "source": {
+            "start": {
+              "line": 15,
+              "column": 2
+            },
+            "end": {
+              "line": 15,
+              "column": 32
+            }
+          }
+        },
+        {
+          "name": "refresh_token",
+          "kind": "let",
+          "type": "number",
+          "typeSource": "typescript",
+          "value": "0",
+          "defaultValue": {
+            "raw": "0",
+            "kind": "literal",
+            "value": 0
+          },
+          "isFunction": false,
+          "isFunctionDeclaration": false,
+          "isRequired": false,
+          "constant": false,
+          "reactive": false,
+          "source": {
+            "start": {
+              "line": 16,
+              "column": 2
+            },
+            "end": {
+              "line": 16,
+              "column": 19
+            }
+          }
+        }
+      ],
+      "moduleExports": [],
+      "slots": [],
+      "events": [],
+      "typedefs": [],
+      "generics": null,
+      "contexts": [],
+      "diagnostics": []
+    }
+  },
+  {
+    "file": "src/lib/components/explorer-page/ShareDialog.svelte",
+    "component": "ShareDialog",
+    "data": {
+      "source": {
+        "start": {
+          "line": 1,
+          "column": 0
+        },
+        "end": {
+          "line": 331,
+          "column": 0
+        }
+      },
+      "syntaxMode": "runes",
+      "scriptLanguage": "ts",
+      "props": [
+        {
+          "name": "service",
+          "kind": "let",
+          "type": "string",
+          "typeSource": "typescript",
+          "isFunction": false,
+          "isFunctionDeclaration": false,
+          "isRequired": true,
+          "constant": false,
+          "reactive": false,
+          "source": {
+            "start": {
+              "line": 19,
+              "column": 2
+            },
+            "end": {
+              "line": 19,
+              "column": 9
+            }
+          }
+        },
+        {
+          "name": "target",
+          "kind": "let",
+          "type": "{ uuid: string; name: string }",
+          "typeSource": "typescript",
+          "isFunction": false,
+          "isFunctionDeclaration": false,
+          "isRequired": true,
+          "constant": false,
+          "reactive": false,
+          "source": {
+            "start": {
+              "line": 20,
+              "column": 2
+            },
+            "end": {
+              "line": 20,
+              "column": 8
+            }
+          }
+        },
+        {
+          "name": "onclose",
+          "kind": "let",
+          "type": "() => void",
+          "typeSource": "typescript",
+          "isFunction": true,
+          "isFunctionDeclaration": false,
+          "isRequired": true,
+          "constant": false,
+          "reactive": false,
+          "source": {
+            "start": {
+              "line": 21,
+              "column": 2
+            },
+            "end": {
+              "line": 21,
+              "column": 9
+            }
+          }
+        }
+      ],
+      "moduleExports": [],
+      "slots": [],
+      "events": [],
+      "typedefs": [],
+      "generics": null,
+      "contexts": [],
+      "diagnostics": []
+    }
+  },
+  {
     "file": "src/lib/components/FormPageLayout.svelte",
     "component": "FormPageLayout",
     "data": {
@@ -24302,6 +25353,157 @@
             "end": {
               "line": 10,
               "column": 32
+            }
+          }
+        }
+      ],
+      "moduleExports": [],
+      "slots": [],
+      "events": [],
+      "typedefs": [],
+      "generics": null,
+      "contexts": [],
+      "diagnostics": []
+    }
+  },
+  {
+    "file": "src/lib/components/kms-custody/KmsCeremonyDialog.svelte",
+    "component": "KmsCeremonyDialog",
+    "data": {
+      "source": {
+        "start": {
+          "line": 1,
+          "column": 0
+        },
+        "end": {
+          "line": 495,
+          "column": 0
+        }
+      },
+      "syntaxMode": "runes",
+      "scriptLanguage": "ts",
+      "props": [
+        {
+          "name": "open",
+          "kind": "let",
+          "bindable": true,
+          "type": "boolean",
+          "typeSource": "typescript",
+          "value": "false",
+          "defaultValue": {
+            "raw": "false",
+            "kind": "literal",
+            "value": false
+          },
+          "isFunction": false,
+          "isFunctionDeclaration": false,
+          "isRequired": false,
+          "constant": false,
+          "reactive": true,
+          "source": {
+            "start": {
+              "line": 62,
+              "column": 4
+            },
+            "end": {
+              "line": 62,
+              "column": 27
+            }
+          }
+        },
+        {
+          "name": "kind",
+          "kind": "let",
+          "type": "'genesis' | 'rotation'",
+          "typeSource": "typescript",
+          "value": "'genesis'",
+          "defaultValue": {
+            "raw": "'genesis'",
+            "kind": "literal",
+            "value": "genesis"
+          },
+          "isFunction": false,
+          "isFunctionDeclaration": false,
+          "isRequired": false,
+          "constant": false,
+          "reactive": false,
+          "source": {
+            "start": {
+              "line": 63,
+              "column": 4
+            },
+            "end": {
+              "line": 63,
+              "column": 20
+            }
+          }
+        },
+        {
+          "name": "pending",
+          "kind": "let",
+          "type": "PendingObservation | null",
+          "typeSource": "typescript",
+          "value": "null",
+          "defaultValue": {
+            "raw": "null",
+            "kind": "literal",
+            "value": null
+          },
+          "isFunction": false,
+          "isFunctionDeclaration": false,
+          "isRequired": false,
+          "constant": false,
+          "reactive": false,
+          "source": {
+            "start": {
+              "line": 64,
+              "column": 4
+            },
+            "end": {
+              "line": 64,
+              "column": 18
+            }
+          }
+        },
+        {
+          "name": "oncompleted",
+          "kind": "let",
+          "type": "() => void",
+          "typeSource": "typescript",
+          "isFunction": true,
+          "isFunctionDeclaration": false,
+          "isRequired": false,
+          "constant": false,
+          "reactive": false,
+          "source": {
+            "start": {
+              "line": 65,
+              "column": 4
+            },
+            "end": {
+              "line": 65,
+              "column": 15
+            }
+          }
+        },
+        {
+          "name": "onclosed",
+          "kind": "let",
+          "type": "() => void",
+          "typeSource": "typescript",
+          "isFunction": true,
+          "isFunctionDeclaration": false,
+          "isRequired": false,
+          "constant": false,
+          "reactive": false,
+          "source": {
+            "start": {
+              "line": 66,
+              "column": 4
+            },
+            "end": {
+              "line": 66,
+              "column": 12
             }
           }
         }
@@ -41641,7 +42843,7 @@
           "column": 0
         },
         "end": {
-          "line": 17,
+          "line": 19,
           "column": 0
         }
       },
@@ -41679,11 +42881,11 @@
           "slot_props": "Record<string, never>",
           "source": {
             "start": {
-              "line": 15,
+              "line": 17,
               "column": 1
             },
             "end": {
-              "line": 15,
+              "line": 17,
               "column": 21
             }
           }
@@ -41692,6 +42894,10 @@
       "events": [],
       "typedefs": [],
       "generics": null,
+      "rest_props": {
+        "type": "Element",
+        "name": "div"
+      },
       "contexts": [],
       "diagnostics": []
     }

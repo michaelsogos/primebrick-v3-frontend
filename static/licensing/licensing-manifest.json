@@ -3,9 +3,9 @@
   "platform": "any",
   "generator": "@primebrick/licensing-engine",
   "counts": {
-    "total": 434,
+    "total": 536,
     "families": {
-      "permissive": 432,
+      "permissive": 534,
       "font": 1,
       "weak-copyleft": 1
     }
@@ -134,6 +134,22 @@
       "resolution": "declared",
       "copyright": "copyright owner or entity authorized by",
       "upstreamUrl": "git://github.com/Chevrotain/chevrotain",
+      "obligations": [
+        "notice",
+        "license-text"
+      ]
+    },
+    {
+      "packageKey": "@chevrotain/types@11.1.2",
+      "name": "@chevrotain/types",
+      "version": "11.1.2",
+      "licenseDeclared": "Apache-2.0",
+      "licenseConcluded": "Apache-2.0",
+      "family": "permissive",
+      "overlay": false,
+      "resolution": "declared",
+      "copyright": "copyright owner or entity authorized by",
+      "upstreamUrl": "https://chevrotain.io/documentation/",
       "obligations": [
         "notice",
         "license-text"
@@ -604,22 +620,6 @@
       ]
     },
     {
-      "packageKey": "@jridgewell/sourcemap-codec@1.5.5",
-      "name": "@jridgewell/sourcemap-codec",
-      "version": "1.5.5",
-      "licenseDeclared": "MIT",
-      "licenseConcluded": "MIT",
-      "family": "permissive",
-      "overlay": false,
-      "resolution": "declared",
-      "copyright": "Copyright 2024 Justin Ridgewell <justin@ridgewell.name>",
-      "upstreamUrl": "https://github.com/jridgewell/sourcemaps/tree/main/packages/sourcemap-codec",
-      "obligations": [
-        "notice",
-        "license-text"
-      ]
-    },
-    {
       "packageKey": "@jridgewell/sourcemap-codec@1.6.0",
       "name": "@jridgewell/sourcemap-codec",
       "version": "1.6.0",
@@ -742,6 +742,22 @@
       "resolution": "declared",
       "copyright": "Copyright (C) 2024 by Marijn Haverbeke <marijn@haverbeke.berlin>",
       "upstreamUrl": "https://code.haverbeke.berlin/marijn/find-cluster-break",
+      "obligations": [
+        "notice",
+        "license-text"
+      ]
+    },
+    {
+      "packageKey": "@mermaid-js/parser@1.2.0",
+      "name": "@mermaid-js/parser",
+      "version": "1.2.0",
+      "licenseDeclared": "MIT",
+      "licenseConcluded": "MIT",
+      "family": "permissive",
+      "overlay": false,
+      "resolution": "declared",
+      "copyright": "Copyright (c) 2023 Yokozuna59",
+      "upstreamUrl": "https://github.com/mermaid-js/mermaid/tree/develop/packages/mermaid/parser/#readme",
       "obligations": [
         "notice",
         "license-text"
@@ -1003,9 +1019,41 @@
       ]
     },
     {
+      "packageKey": "@shikijs/core@3.23.0",
+      "name": "@shikijs/core",
+      "version": "3.23.0",
+      "licenseDeclared": "MIT",
+      "licenseConcluded": "MIT",
+      "family": "permissive",
+      "overlay": false,
+      "resolution": "declared",
+      "copyright": "Copyright (c) 2021 Pine Wu",
+      "upstreamUrl": "https://github.com/shikijs/shiki#readme",
+      "obligations": [
+        "notice",
+        "license-text"
+      ]
+    },
+    {
       "packageKey": "@shikijs/core@4.5.0",
       "name": "@shikijs/core",
       "version": "4.5.0",
+      "licenseDeclared": "MIT",
+      "licenseConcluded": "MIT",
+      "family": "permissive",
+      "overlay": false,
+      "resolution": "declared",
+      "copyright": "Copyright (c) 2021 Pine Wu",
+      "upstreamUrl": "https://github.com/shikijs/shiki#readme",
+      "obligations": [
+        "notice",
+        "license-text"
+      ]
+    },
+    {
+      "packageKey": "@shikijs/engine-javascript@3.23.0",
+      "name": "@shikijs/engine-javascript",
+      "version": "3.23.0",
       "licenseDeclared": "MIT",
       "licenseConcluded": "MIT",
       "family": "permissive",
@@ -1035,9 +1083,41 @@
       ]
     },
     {
+      "packageKey": "@shikijs/engine-oniguruma@3.23.0",
+      "name": "@shikijs/engine-oniguruma",
+      "version": "3.23.0",
+      "licenseDeclared": "MIT",
+      "licenseConcluded": "MIT",
+      "family": "permissive",
+      "overlay": false,
+      "resolution": "declared",
+      "copyright": "Copyright (c) 2021 Pine Wu",
+      "upstreamUrl": "https://github.com/shikijs/shiki#readme",
+      "obligations": [
+        "notice",
+        "license-text"
+      ]
+    },
+    {
       "packageKey": "@shikijs/engine-oniguruma@4.5.0",
       "name": "@shikijs/engine-oniguruma",
       "version": "4.5.0",
+      "licenseDeclared": "MIT",
+      "licenseConcluded": "MIT",
+      "family": "permissive",
+      "overlay": false,
+      "resolution": "declared",
+      "copyright": "Copyright (c) 2021 Pine Wu",
+      "upstreamUrl": "https://github.com/shikijs/shiki#readme",
+      "obligations": [
+        "notice",
+        "license-text"
+      ]
+    },
+    {
+      "packageKey": "@shikijs/langs@3.23.0",
+      "name": "@shikijs/langs",
+      "version": "3.23.0",
       "licenseDeclared": "MIT",
       "licenseConcluded": "MIT",
       "family": "permissive",
@@ -1083,9 +1163,57 @@
       ]
     },
     {
+      "packageKey": "@shikijs/themes@3.23.0",
+      "name": "@shikijs/themes",
+      "version": "3.23.0",
+      "licenseDeclared": "MIT",
+      "licenseConcluded": "MIT",
+      "family": "permissive",
+      "overlay": false,
+      "resolution": "declared",
+      "copyright": "Copyright (c) 2021 Pine Wu",
+      "upstreamUrl": "https://github.com/shikijs/shiki#readme",
+      "obligations": [
+        "notice",
+        "license-text"
+      ]
+    },
+    {
       "packageKey": "@shikijs/themes@4.5.0",
       "name": "@shikijs/themes",
       "version": "4.5.0",
+      "licenseDeclared": "MIT",
+      "licenseConcluded": "MIT",
+      "family": "permissive",
+      "overlay": false,
+      "resolution": "declared",
+      "copyright": "Copyright (c) 2021 Pine Wu",
+      "upstreamUrl": "https://github.com/shikijs/shiki#readme",
+      "obligations": [
+        "notice",
+        "license-text"
+      ]
+    },
+    {
+      "packageKey": "@shikijs/themes@4.6.1",
+      "name": "@shikijs/themes",
+      "version": "4.6.1",
+      "licenseDeclared": "MIT",
+      "licenseConcluded": "MIT",
+      "family": "permissive",
+      "overlay": false,
+      "resolution": "declared",
+      "copyright": "Copyright (c) 2021 Pine Wu",
+      "upstreamUrl": "https://github.com/shikijs/shiki#readme",
+      "obligations": [
+        "notice",
+        "license-text"
+      ]
+    },
+    {
+      "packageKey": "@shikijs/types@3.23.0",
+      "name": "@shikijs/types",
+      "version": "3.23.0",
       "licenseDeclared": "MIT",
       "licenseConcluded": "MIT",
       "family": "permissive",
@@ -1115,9 +1243,41 @@
       ]
     },
     {
+      "packageKey": "@shikijs/types@4.6.1",
+      "name": "@shikijs/types",
+      "version": "4.6.1",
+      "licenseDeclared": "MIT",
+      "licenseConcluded": "MIT",
+      "family": "permissive",
+      "overlay": false,
+      "resolution": "declared",
+      "copyright": "Copyright (c) 2021 Pine Wu",
+      "upstreamUrl": "https://github.com/shikijs/shiki#readme",
+      "obligations": [
+        "notice",
+        "license-text"
+      ]
+    },
+    {
       "packageKey": "@shikijs/vscode-textmate@10.0.2",
       "name": "@shikijs/vscode-textmate",
       "version": "10.0.2",
+      "licenseDeclared": "MIT",
+      "licenseConcluded": "MIT",
+      "family": "permissive",
+      "overlay": false,
+      "resolution": "declared",
+      "copyright": "Copyright (c) Microsoft Corporation",
+      "upstreamUrl": "https://github.com/shikijs/vscode-textmate",
+      "obligations": [
+        "notice",
+        "license-text"
+      ]
+    },
+    {
+      "packageKey": "@shikijs/vscode-textmate@10.1.0",
+      "name": "@shikijs/vscode-textmate",
+      "version": "10.1.0",
       "licenseDeclared": "MIT",
       "licenseConcluded": "MIT",
       "family": "permissive",
@@ -1189,6 +1349,37 @@
       "resolution": "declared",
       "copyright": "Copyright (c) 2024 Colin McDonnell",
       "upstreamUrl": "https://standardschema.dev",
+      "obligations": [
+        "notice",
+        "license-text"
+      ]
+    },
+    {
+      "packageKey": "@streamdown-svelte/plugin-core@1.0.0",
+      "name": "@streamdown-svelte/plugin-core",
+      "version": "1.0.0",
+      "licenseDeclared": "MIT",
+      "licenseConcluded": "MIT",
+      "family": "permissive",
+      "overlay": false,
+      "resolution": "declared",
+      "copyright": "Copyright (c) 2024 Arnaud Derbey",
+      "obligations": [
+        "notice",
+        "license-text"
+      ]
+    },
+    {
+      "packageKey": "@streamdown-svelte/remend@1.3.0",
+      "name": "@streamdown-svelte/remend",
+      "version": "1.3.0",
+      "licenseDeclared": "Apache-2.0",
+      "licenseConcluded": "Apache-2.0",
+      "family": "permissive",
+      "overlay": false,
+      "resolution": "declared",
+      "copyright": "copyright owner or entity authorized by",
+      "upstreamUrl": "https://github.com/PacificStudio/streamdown-svelte",
       "obligations": [
         "notice",
         "license-text"
@@ -1771,6 +1962,22 @@
       ]
     },
     {
+      "packageKey": "@types/debug@4.1.13",
+      "name": "@types/debug",
+      "version": "4.1.13",
+      "licenseDeclared": "MIT",
+      "licenseConcluded": "MIT",
+      "family": "permissive",
+      "overlay": false,
+      "resolution": "declared",
+      "copyright": "Copyright (c) Microsoft Corporation.",
+      "upstreamUrl": "https://github.com/DefinitelyTyped/DefinitelyTyped/tree/master/types/debug",
+      "obligations": [
+        "notice",
+        "license-text"
+      ]
+    },
+    {
       "packageKey": "@types/estree@1.0.9",
       "name": "@types/estree",
       "version": "1.0.9",
@@ -1835,6 +2042,22 @@
       ]
     },
     {
+      "packageKey": "@types/katex@0.16.8",
+      "name": "@types/katex",
+      "version": "0.16.8",
+      "licenseDeclared": "MIT",
+      "licenseConcluded": "MIT",
+      "family": "permissive",
+      "overlay": false,
+      "resolution": "declared",
+      "copyright": "Copyright (c) Microsoft Corporation.",
+      "upstreamUrl": "https://github.com/DefinitelyTyped/DefinitelyTyped/tree/master/types/katex",
+      "obligations": [
+        "notice",
+        "license-text"
+      ]
+    },
+    {
       "packageKey": "@types/mdast@4.0.4",
       "name": "@types/mdast",
       "version": "4.0.4",
@@ -1851,9 +2074,41 @@
       ]
     },
     {
+      "packageKey": "@types/ms@2.1.0",
+      "name": "@types/ms",
+      "version": "2.1.0",
+      "licenseDeclared": "MIT",
+      "licenseConcluded": "MIT",
+      "family": "permissive",
+      "overlay": false,
+      "resolution": "declared",
+      "copyright": "Copyright (c) Microsoft Corporation.",
+      "upstreamUrl": "https://github.com/DefinitelyTyped/DefinitelyTyped/tree/master/types/ms",
+      "obligations": [
+        "notice",
+        "license-text"
+      ]
+    },
+    {
       "packageKey": "@types/node@24.13.3",
       "name": "@types/node",
       "version": "24.13.3",
+      "licenseDeclared": "MIT",
+      "licenseConcluded": "MIT",
+      "family": "permissive",
+      "overlay": false,
+      "resolution": "declared",
+      "copyright": "Copyright (c) Microsoft Corporation.",
+      "upstreamUrl": "https://github.com/DefinitelyTyped/DefinitelyTyped/tree/master/types/node",
+      "obligations": [
+        "notice",
+        "license-text"
+      ]
+    },
+    {
+      "packageKey": "@types/node@24.19.4",
+      "name": "@types/node",
+      "version": "24.19.4",
       "licenseDeclared": "MIT",
       "licenseConcluded": "MIT",
       "family": "permissive",
@@ -2232,9 +2487,9 @@
       ]
     },
     {
-      "packageKey": "axios@1.18.1",
+      "packageKey": "axios@1.20.0",
       "name": "axios",
-      "version": "1.18.1",
+      "version": "1.20.0",
       "licenseDeclared": "MIT",
       "licenseConcluded": "MIT",
       "family": "permissive",
@@ -2258,6 +2513,22 @@
       "resolution": "declared",
       "copyright": "copyright owner or entity authorized by",
       "upstreamUrl": "https://github.com/A11yance/axobject-query#readme",
+      "obligations": [
+        "notice",
+        "license-text"
+      ]
+    },
+    {
+      "packageKey": "bail@2.0.2",
+      "name": "bail",
+      "version": "2.0.2",
+      "licenseDeclared": "MIT",
+      "licenseConcluded": "MIT",
+      "family": "permissive",
+      "overlay": false,
+      "resolution": "declared",
+      "copyright": "Copyright (c) 2015 Titus Wormer <tituswormer@gmail.com>",
+      "upstreamUrl": "wooorm/bail",
       "obligations": [
         "notice",
         "license-text"
@@ -2417,6 +2688,22 @@
       "resolution": "declared",
       "copyright": "Copyright (c) 2015 Titus Wormer <tituswormer@gmail.com>",
       "upstreamUrl": "wooorm/character-entities-legacy",
+      "obligations": [
+        "notice",
+        "license-text"
+      ]
+    },
+    {
+      "packageKey": "character-entities@2.0.2",
+      "name": "character-entities",
+      "version": "2.0.2",
+      "licenseDeclared": "MIT",
+      "licenseConcluded": "MIT",
+      "family": "permissive",
+      "overlay": false,
+      "resolution": "declared",
+      "copyright": "Copyright (c) 2015 Titus Wormer <tituswormer@gmail.com>",
+      "upstreamUrl": "wooorm/character-entities",
       "obligations": [
         "notice",
         "license-text"
@@ -3495,6 +3782,22 @@
       ]
     },
     {
+      "packageKey": "decode-named-character-reference@1.3.0",
+      "name": "decode-named-character-reference",
+      "version": "1.3.0",
+      "licenseDeclared": "MIT",
+      "licenseConcluded": "MIT",
+      "family": "permissive",
+      "overlay": false,
+      "resolution": "declared",
+      "copyright": "Copyright (c) Titus Wormer <tituswormer@gmail.com>",
+      "upstreamUrl": "wooorm/decode-named-character-reference",
+      "obligations": [
+        "notice",
+        "license-text"
+      ]
+    },
+    {
       "packageKey": "deepmerge@4.3.1",
       "name": "deepmerge",
       "version": "4.3.1",
@@ -3804,6 +4107,22 @@
       ]
     },
     {
+      "packageKey": "entities@9.0.0",
+      "name": "entities",
+      "version": "9.0.0",
+      "licenseDeclared": "BSD-2-Clause",
+      "licenseConcluded": "BSD-2-Clause",
+      "family": "permissive",
+      "overlay": false,
+      "resolution": "declared",
+      "copyright": "Copyright (c) Felix Böhm",
+      "upstreamUrl": "https://github.com/fb55/entities",
+      "obligations": [
+        "notice",
+        "license-text"
+      ]
+    },
+    {
       "packageKey": "es-define-property@1.0.1",
       "name": "es-define-property",
       "version": "1.0.1",
@@ -3900,6 +4219,22 @@
       ]
     },
     {
+      "packageKey": "escape-string-regexp@5.0.0",
+      "name": "escape-string-regexp",
+      "version": "5.0.0",
+      "licenseDeclared": "MIT",
+      "licenseConcluded": "MIT",
+      "family": "permissive",
+      "overlay": false,
+      "resolution": "declared",
+      "copyright": "Copyright (c) Sindre Sorhus <sindresorhus@gmail.com> (https://sindresorhus.com)",
+      "upstreamUrl": "sindresorhus/escape-string-regexp",
+      "obligations": [
+        "notice",
+        "license-text"
+      ]
+    },
+    {
       "packageKey": "esm-env@1.2.2",
       "name": "esm-env",
       "version": "1.2.2",
@@ -3926,6 +4261,22 @@
       "resolution": "declared",
       "copyright": "Copyright (c) 2023-2025 [these people](https://github.com/sveltejs/esrap/graphs/contributors)",
       "upstreamUrl": "https://github.com/sveltejs/esrap",
+      "obligations": [
+        "notice",
+        "license-text"
+      ]
+    },
+    {
+      "packageKey": "extend@3.0.2",
+      "name": "extend",
+      "version": "3.0.2",
+      "licenseDeclared": "MIT",
+      "licenseConcluded": "MIT",
+      "family": "permissive",
+      "overlay": false,
+      "resolution": "declared",
+      "copyright": "Copyright (c) 2014 Stefan Thomas",
+      "upstreamUrl": "https://github.com/justmoon/node-extend",
       "obligations": [
         "notice",
         "license-text"
@@ -4060,9 +4411,9 @@
       ]
     },
     {
-      "packageKey": "follow-redirects@1.16.0",
+      "packageKey": "follow-redirects@1.16.1",
       "name": "follow-redirects",
-      "version": "1.16.0",
+      "version": "1.16.1",
       "licenseDeclared": "MIT",
       "licenseConcluded": "MIT",
       "family": "permissive",
@@ -4134,6 +4485,22 @@
       "resolution": "declared",
       "copyright": "Copyright (c) 2013 Raynos.",
       "upstreamUrl": "https://github.com/Raynos/function-bind",
+      "obligations": [
+        "notice",
+        "license-text"
+      ]
+    },
+    {
+      "packageKey": "get-east-asian-width@1.7.0",
+      "name": "get-east-asian-width",
+      "version": "1.7.0",
+      "licenseDeclared": "MIT",
+      "licenseConcluded": "MIT",
+      "family": "permissive",
+      "overlay": false,
+      "resolution": "declared",
+      "copyright": "Copyright (c) Sindre Sorhus <sindresorhus@gmail.com> (https://sindresorhus.com)",
+      "upstreamUrl": "sindresorhus/get-east-asian-width",
       "obligations": [
         "notice",
         "license-text"
@@ -4267,6 +4634,118 @@
       ]
     },
     {
+      "packageKey": "hast-util-from-dom@5.0.1",
+      "name": "hast-util-from-dom",
+      "version": "5.0.1",
+      "licenseDeclared": "ISC",
+      "licenseConcluded": "ISC",
+      "family": "permissive",
+      "overlay": false,
+      "resolution": "declared",
+      "copyright": "Copyright (c) Keith McKnight <keith@mcknig.ht>",
+      "upstreamUrl": "syntax-tree/hast-util-from-dom",
+      "obligations": [
+        "notice",
+        "license-text"
+      ]
+    },
+    {
+      "packageKey": "hast-util-from-html-isomorphic@2.0.0",
+      "name": "hast-util-from-html-isomorphic",
+      "version": "2.0.0",
+      "licenseDeclared": "MIT",
+      "licenseConcluded": "MIT",
+      "family": "permissive",
+      "overlay": false,
+      "resolution": "declared",
+      "copyright": "Copyright (c) 2023 Remco Haszing <remcohaszing@gmail.com>",
+      "upstreamUrl": "syntax-tree/hast-util-from-html-isomorphic",
+      "obligations": [
+        "notice",
+        "license-text"
+      ]
+    },
+    {
+      "packageKey": "hast-util-from-html@2.1.0",
+      "name": "hast-util-from-html",
+      "version": "2.1.0",
+      "licenseDeclared": "MIT",
+      "licenseConcluded": "MIT",
+      "family": "permissive",
+      "overlay": false,
+      "resolution": "declared",
+      "copyright": "Copyright (c) Titus Wormer <tituswormer@gmail.com>",
+      "upstreamUrl": "syntax-tree/hast-util-from-html",
+      "obligations": [
+        "notice",
+        "license-text"
+      ]
+    },
+    {
+      "packageKey": "hast-util-from-parse5@8.0.3",
+      "name": "hast-util-from-parse5",
+      "version": "8.0.3",
+      "licenseDeclared": "MIT",
+      "licenseConcluded": "MIT",
+      "family": "permissive",
+      "overlay": false,
+      "resolution": "declared",
+      "copyright": "Copyright (c) Titus Wormer <tituswormer@gmail.com>",
+      "upstreamUrl": "syntax-tree/hast-util-from-parse5",
+      "obligations": [
+        "notice",
+        "license-text"
+      ]
+    },
+    {
+      "packageKey": "hast-util-parse-selector@4.0.0",
+      "name": "hast-util-parse-selector",
+      "version": "4.0.0",
+      "licenseDeclared": "MIT",
+      "licenseConcluded": "MIT",
+      "family": "permissive",
+      "overlay": false,
+      "resolution": "declared",
+      "copyright": "Copyright (c) 2016 Titus Wormer <tituswormer@gmail.com>",
+      "upstreamUrl": "syntax-tree/hast-util-parse-selector",
+      "obligations": [
+        "notice",
+        "license-text"
+      ]
+    },
+    {
+      "packageKey": "hast-util-raw@9.1.0",
+      "name": "hast-util-raw",
+      "version": "9.1.0",
+      "licenseDeclared": "MIT",
+      "licenseConcluded": "MIT",
+      "family": "permissive",
+      "overlay": false,
+      "resolution": "declared",
+      "copyright": "Copyright (c) Titus Wormer <tituswormer@gmail.com>",
+      "upstreamUrl": "syntax-tree/hast-util-raw",
+      "obligations": [
+        "notice",
+        "license-text"
+      ]
+    },
+    {
+      "packageKey": "hast-util-sanitize@5.0.2",
+      "name": "hast-util-sanitize",
+      "version": "5.0.2",
+      "licenseDeclared": "MIT",
+      "licenseConcluded": "MIT",
+      "family": "permissive",
+      "overlay": false,
+      "resolution": "declared",
+      "copyright": "Copyright (c) Titus Wormer <tituswormer@gmail.com>",
+      "upstreamUrl": "syntax-tree/hast-util-sanitize",
+      "obligations": [
+        "notice",
+        "license-text"
+      ]
+    },
+    {
       "packageKey": "hast-util-to-html@9.0.5",
       "name": "hast-util-to-html",
       "version": "9.0.5",
@@ -4283,6 +4762,38 @@
       ]
     },
     {
+      "packageKey": "hast-util-to-parse5@8.0.1",
+      "name": "hast-util-to-parse5",
+      "version": "8.0.1",
+      "licenseDeclared": "MIT",
+      "licenseConcluded": "MIT",
+      "family": "permissive",
+      "overlay": false,
+      "resolution": "declared",
+      "copyright": "Copyright (c) Titus Wormer <tituswormer@gmail.com>",
+      "upstreamUrl": "syntax-tree/hast-util-to-parse5",
+      "obligations": [
+        "notice",
+        "license-text"
+      ]
+    },
+    {
+      "packageKey": "hast-util-to-text@4.0.5",
+      "name": "hast-util-to-text",
+      "version": "4.0.5",
+      "licenseDeclared": "MIT",
+      "licenseConcluded": "MIT",
+      "family": "permissive",
+      "overlay": false,
+      "resolution": "declared",
+      "copyright": "Copyright (c) Titus Wormer <tituswormer@gmail.com>",
+      "upstreamUrl": "syntax-tree/hast-util-to-text",
+      "obligations": [
+        "notice",
+        "license-text"
+      ]
+    },
+    {
       "packageKey": "hast-util-whitespace@3.0.0",
       "name": "hast-util-whitespace",
       "version": "3.0.0",
@@ -4293,6 +4804,22 @@
       "resolution": "declared",
       "copyright": "Copyright (c) 2016 Titus Wormer <tituswormer@gmail.com>",
       "upstreamUrl": "syntax-tree/hast-util-whitespace",
+      "obligations": [
+        "notice",
+        "license-text"
+      ]
+    },
+    {
+      "packageKey": "hastscript@9.0.1",
+      "name": "hastscript",
+      "version": "9.0.1",
+      "licenseDeclared": "MIT",
+      "licenseConcluded": "MIT",
+      "family": "permissive",
+      "overlay": false,
+      "resolution": "declared",
+      "copyright": "Copyright (c) Titus Wormer <tituswormer@gmail.com>",
+      "upstreamUrl": "syntax-tree/hastscript",
       "obligations": [
         "notice",
         "license-text"
@@ -4532,6 +5059,22 @@
       "resolution": "declared",
       "copyright": "Copyright (c) 2015 Michaël Zasso",
       "upstreamUrl": "https://github.com/image-js/iobuffer#readme",
+      "obligations": [
+        "notice",
+        "license-text"
+      ]
+    },
+    {
+      "packageKey": "is-plain-obj@4.1.0",
+      "name": "is-plain-obj",
+      "version": "4.1.0",
+      "licenseDeclared": "MIT",
+      "licenseConcluded": "MIT",
+      "family": "permissive",
+      "overlay": false,
+      "resolution": "declared",
+      "copyright": "Copyright (c) Sindre Sorhus <sindresorhus@gmail.com> (https://sindresorhus.com)",
+      "upstreamUrl": "sindresorhus/is-plain-obj",
       "obligations": [
         "notice",
         "license-text"
@@ -4808,6 +5351,22 @@
       ]
     },
     {
+      "packageKey": "longest-streak@3.1.0",
+      "name": "longest-streak",
+      "version": "3.1.0",
+      "licenseDeclared": "MIT",
+      "licenseConcluded": "MIT",
+      "family": "permissive",
+      "overlay": false,
+      "resolution": "declared",
+      "copyright": "Copyright (c) 2015 Titus Wormer <mailto:tituswormer@gmail.com>",
+      "upstreamUrl": "wooorm/longest-streak",
+      "obligations": [
+        "notice",
+        "license-text"
+      ]
+    },
+    {
       "packageKey": "lz-string@1.5.0",
       "name": "lz-string",
       "version": "1.5.0",
@@ -4850,6 +5409,22 @@
       "resolution": "declared",
       "copyright": "Copyright 2018 Rich Harris",
       "upstreamUrl": "https://github.com/Rich-Harris/magic-string",
+      "obligations": [
+        "notice",
+        "license-text"
+      ]
+    },
+    {
+      "packageKey": "markdown-table@3.0.4",
+      "name": "markdown-table",
+      "version": "3.0.4",
+      "licenseDeclared": "MIT",
+      "licenseConcluded": "MIT",
+      "family": "permissive",
+      "overlay": false,
+      "resolution": "declared",
+      "copyright": "Copyright (c) Titus Wormer <tituswormer@gmail.com>",
+      "upstreamUrl": "wooorm/markdown-table",
       "obligations": [
         "notice",
         "license-text"
@@ -4904,6 +5479,182 @@
       ]
     },
     {
+      "packageKey": "mdast-util-find-and-replace@3.0.2",
+      "name": "mdast-util-find-and-replace",
+      "version": "3.0.2",
+      "licenseDeclared": "MIT",
+      "licenseConcluded": "MIT",
+      "family": "permissive",
+      "overlay": false,
+      "resolution": "declared",
+      "copyright": "Copyright (c) Titus Wormer <tituswormer@gmail.com>",
+      "upstreamUrl": "syntax-tree/mdast-util-find-and-replace",
+      "obligations": [
+        "notice",
+        "license-text"
+      ]
+    },
+    {
+      "packageKey": "mdast-util-from-markdown@2.0.2",
+      "name": "mdast-util-from-markdown",
+      "version": "2.0.2",
+      "licenseDeclared": "MIT",
+      "licenseConcluded": "MIT",
+      "family": "permissive",
+      "overlay": false,
+      "resolution": "declared",
+      "copyright": "Copyright (c) Titus Wormer <tituswormer@gmail.com>",
+      "upstreamUrl": "syntax-tree/mdast-util-from-markdown",
+      "obligations": [
+        "notice",
+        "license-text"
+      ]
+    },
+    {
+      "packageKey": "mdast-util-gfm-autolink-literal@2.0.1",
+      "name": "mdast-util-gfm-autolink-literal",
+      "version": "2.0.1",
+      "licenseDeclared": "MIT",
+      "licenseConcluded": "MIT",
+      "family": "permissive",
+      "overlay": false,
+      "resolution": "declared",
+      "copyright": "Copyright (c) 2020 Titus Wormer <tituswormer@gmail.com>",
+      "upstreamUrl": "syntax-tree/mdast-util-gfm-autolink-literal",
+      "obligations": [
+        "notice",
+        "license-text"
+      ]
+    },
+    {
+      "packageKey": "mdast-util-gfm-footnote@2.1.0",
+      "name": "mdast-util-gfm-footnote",
+      "version": "2.1.0",
+      "licenseDeclared": "MIT",
+      "licenseConcluded": "MIT",
+      "family": "permissive",
+      "overlay": false,
+      "resolution": "declared",
+      "copyright": "Copyright (c) Titus Wormer <tituswormer@gmail.com>",
+      "upstreamUrl": "syntax-tree/mdast-util-gfm-footnote",
+      "obligations": [
+        "notice",
+        "license-text"
+      ]
+    },
+    {
+      "packageKey": "mdast-util-gfm-strikethrough@2.0.0",
+      "name": "mdast-util-gfm-strikethrough",
+      "version": "2.0.0",
+      "licenseDeclared": "MIT",
+      "licenseConcluded": "MIT",
+      "family": "permissive",
+      "overlay": false,
+      "resolution": "declared",
+      "copyright": "Copyright (c) 2020 Titus Wormer <tituswormer@gmail.com>",
+      "upstreamUrl": "syntax-tree/mdast-util-gfm-strikethrough",
+      "obligations": [
+        "notice",
+        "license-text"
+      ]
+    },
+    {
+      "packageKey": "mdast-util-gfm-strikethrough@2.0.1",
+      "name": "mdast-util-gfm-strikethrough",
+      "version": "2.0.1",
+      "licenseDeclared": "MIT",
+      "licenseConcluded": "MIT",
+      "family": "permissive",
+      "overlay": false,
+      "resolution": "declared",
+      "copyright": "Copyright (c) Titus Wormer <tituswormer@gmail.com>",
+      "upstreamUrl": "syntax-tree/mdast-util-gfm-strikethrough",
+      "obligations": [
+        "notice",
+        "license-text"
+      ]
+    },
+    {
+      "packageKey": "mdast-util-gfm-table@2.0.0",
+      "name": "mdast-util-gfm-table",
+      "version": "2.0.0",
+      "licenseDeclared": "MIT",
+      "licenseConcluded": "MIT",
+      "family": "permissive",
+      "overlay": false,
+      "resolution": "declared",
+      "copyright": "Copyright (c) 2020 Titus Wormer <tituswormer@gmail.com>",
+      "upstreamUrl": "syntax-tree/mdast-util-gfm-table",
+      "obligations": [
+        "notice",
+        "license-text"
+      ]
+    },
+    {
+      "packageKey": "mdast-util-gfm-task-list-item@2.0.0",
+      "name": "mdast-util-gfm-task-list-item",
+      "version": "2.0.0",
+      "licenseDeclared": "MIT",
+      "licenseConcluded": "MIT",
+      "family": "permissive",
+      "overlay": false,
+      "resolution": "declared",
+      "copyright": "Copyright (c) 2020 Titus Wormer <tituswormer@gmail.com>",
+      "upstreamUrl": "syntax-tree/mdast-util-gfm-task-list-item",
+      "obligations": [
+        "notice",
+        "license-text"
+      ]
+    },
+    {
+      "packageKey": "mdast-util-gfm@3.1.0",
+      "name": "mdast-util-gfm",
+      "version": "3.1.0",
+      "licenseDeclared": "MIT",
+      "licenseConcluded": "MIT",
+      "family": "permissive",
+      "overlay": false,
+      "resolution": "declared",
+      "copyright": "Copyright (c) Titus Wormer <tituswormer@gmail.com>",
+      "upstreamUrl": "syntax-tree/mdast-util-gfm",
+      "obligations": [
+        "notice",
+        "license-text"
+      ]
+    },
+    {
+      "packageKey": "mdast-util-math@3.0.0",
+      "name": "mdast-util-math",
+      "version": "3.0.0",
+      "licenseDeclared": "MIT",
+      "licenseConcluded": "MIT",
+      "family": "permissive",
+      "overlay": false,
+      "resolution": "declared",
+      "copyright": "Copyright (c) 2020 Titus Wormer <tituswormer@gmail.com>",
+      "upstreamUrl": "syntax-tree/mdast-util-math",
+      "obligations": [
+        "notice",
+        "license-text"
+      ]
+    },
+    {
+      "packageKey": "mdast-util-phrasing@4.1.0",
+      "name": "mdast-util-phrasing",
+      "version": "4.1.0",
+      "licenseDeclared": "MIT",
+      "licenseConcluded": "MIT",
+      "family": "permissive",
+      "overlay": false,
+      "resolution": "declared",
+      "copyright": "Copyright (c) 2017 Titus Wormer <tituswormer@gmail.com>",
+      "upstreamUrl": "syntax-tree/mdast-util-phrasing",
+      "obligations": [
+        "notice",
+        "license-text"
+      ]
+    },
+    {
       "packageKey": "mdast-util-to-hast@13.2.1",
       "name": "mdast-util-to-hast",
       "version": "13.2.1",
@@ -4914,6 +5665,70 @@
       "resolution": "declared",
       "copyright": "Copyright (c) 2016 Titus Wormer <tituswormer@gmail.com>",
       "upstreamUrl": "syntax-tree/mdast-util-to-hast",
+      "obligations": [
+        "notice",
+        "license-text"
+      ]
+    },
+    {
+      "packageKey": "mdast-util-to-markdown-cjk-friendly-gfm-strikethrough@1.0.3",
+      "name": "mdast-util-to-markdown-cjk-friendly-gfm-strikethrough",
+      "version": "1.0.3",
+      "licenseDeclared": "MIT",
+      "licenseConcluded": "MIT",
+      "family": "permissive",
+      "overlay": false,
+      "resolution": "declared",
+      "copyright": "Copyright (c) 2025 Tatsunori Uchino <tats.u@live.jp>",
+      "upstreamUrl": "https://github.com/tats-u/markdown-cjk-friendly",
+      "obligations": [
+        "notice",
+        "license-text"
+      ]
+    },
+    {
+      "packageKey": "mdast-util-to-markdown-cjk-friendly@1.0.3",
+      "name": "mdast-util-to-markdown-cjk-friendly",
+      "version": "1.0.3",
+      "licenseDeclared": "MIT",
+      "licenseConcluded": "MIT",
+      "family": "permissive",
+      "overlay": false,
+      "resolution": "declared",
+      "copyright": "Copyright (c) 2025 Tatsunori Uchino <tats.u@live.jp>",
+      "upstreamUrl": "https://github.com/tats-u/markdown-cjk-friendly",
+      "obligations": [
+        "notice",
+        "license-text"
+      ]
+    },
+    {
+      "packageKey": "mdast-util-to-markdown@2.1.2",
+      "name": "mdast-util-to-markdown",
+      "version": "2.1.2",
+      "licenseDeclared": "MIT",
+      "licenseConcluded": "MIT",
+      "family": "permissive",
+      "overlay": false,
+      "resolution": "declared",
+      "copyright": "Copyright (c) Titus Wormer <tituswormer@gmail.com>",
+      "upstreamUrl": "syntax-tree/mdast-util-to-markdown",
+      "obligations": [
+        "notice",
+        "license-text"
+      ]
+    },
+    {
+      "packageKey": "mdast-util-to-string@4.0.0",
+      "name": "mdast-util-to-string",
+      "version": "4.0.0",
+      "licenseDeclared": "MIT",
+      "licenseConcluded": "MIT",
+      "family": "permissive",
+      "overlay": false,
+      "resolution": "declared",
+      "copyright": "Copyright (c) 2015 Titus Wormer <tituswormer@gmail.com>",
+      "upstreamUrl": "syntax-tree/mdast-util-to-string",
       "obligations": [
         "notice",
         "license-text"
@@ -4951,6 +5766,22 @@
       ]
     },
     {
+      "packageKey": "mermaid@11.16.0",
+      "name": "mermaid",
+      "version": "11.16.0",
+      "licenseDeclared": "MIT",
+      "licenseConcluded": "MIT",
+      "family": "permissive",
+      "overlay": false,
+      "resolution": "declared",
+      "copyright": "Copyright (c) 2014 - 2022 Knut Sveidqvist",
+      "upstreamUrl": "https://github.com/mermaid-js/mermaid",
+      "obligations": [
+        "notice",
+        "license-text"
+      ]
+    },
+    {
       "packageKey": "mermaid@12.1.0",
       "name": "mermaid",
       "version": "12.1.0",
@@ -4961,6 +5792,278 @@
       "resolution": "declared",
       "copyright": "Copyright (c) 2014 - 2022 Knut Sveidqvist",
       "upstreamUrl": "https://github.com/mermaid-js/mermaid",
+      "obligations": [
+        "notice",
+        "license-text"
+      ]
+    },
+    {
+      "packageKey": "micromark-core-commonmark@2.0.3",
+      "name": "micromark-core-commonmark",
+      "version": "2.0.3",
+      "licenseDeclared": "MIT",
+      "licenseConcluded": "MIT",
+      "family": "permissive",
+      "overlay": false,
+      "resolution": "declared",
+      "copyright": "Copyright (c) Titus Wormer <tituswormer@gmail.com>",
+      "upstreamUrl": "https://github.com/micromark/micromark/tree/main/packages/micromark-core-commonmark",
+      "obligations": [
+        "notice",
+        "license-text"
+      ]
+    },
+    {
+      "packageKey": "micromark-extension-cjk-friendly-gfm-strikethrough@2.0.2",
+      "name": "micromark-extension-cjk-friendly-gfm-strikethrough",
+      "version": "2.0.2",
+      "licenseDeclared": "MIT",
+      "licenseConcluded": "MIT",
+      "family": "permissive",
+      "overlay": false,
+      "resolution": "declared",
+      "copyright": "Copyright (c) 2025 Tatsunori Uchino <tats.u@live.jp>",
+      "upstreamUrl": "https://github.com/tats-u/markdown-cjk-friendly",
+      "obligations": [
+        "notice",
+        "license-text"
+      ]
+    },
+    {
+      "packageKey": "micromark-extension-cjk-friendly-util@3.0.2",
+      "name": "micromark-extension-cjk-friendly-util",
+      "version": "3.0.2",
+      "licenseDeclared": "MIT",
+      "licenseConcluded": "MIT",
+      "family": "permissive",
+      "overlay": false,
+      "resolution": "declared",
+      "copyright": "Copyright (c) 2025 Tatsunori Uchino <tats.u@live.jp>",
+      "upstreamUrl": "https://github.com/tats-u/markdown-cjk-friendly",
+      "obligations": [
+        "notice",
+        "license-text"
+      ]
+    },
+    {
+      "packageKey": "micromark-extension-cjk-friendly@2.0.3",
+      "name": "micromark-extension-cjk-friendly",
+      "version": "2.0.3",
+      "licenseDeclared": "MIT",
+      "licenseConcluded": "MIT",
+      "family": "permissive",
+      "overlay": false,
+      "resolution": "declared",
+      "copyright": "Copyright (c) 2025 Tatsunori Uchino <tats.u@live.jp>",
+      "upstreamUrl": "https://github.com/tats-u/markdown-cjk-friendly",
+      "obligations": [
+        "notice",
+        "license-text"
+      ]
+    },
+    {
+      "packageKey": "micromark-extension-gfm-autolink-literal@2.1.0",
+      "name": "micromark-extension-gfm-autolink-literal",
+      "version": "2.1.0",
+      "licenseDeclared": "MIT",
+      "licenseConcluded": "MIT",
+      "family": "permissive",
+      "overlay": false,
+      "resolution": "declared",
+      "copyright": "Copyright (c) 2020 Titus Wormer <tituswormer@gmail.com>",
+      "upstreamUrl": "micromark/micromark-extension-gfm-autolink-literal",
+      "obligations": [
+        "notice",
+        "license-text"
+      ]
+    },
+    {
+      "packageKey": "micromark-extension-gfm-footnote@2.1.0",
+      "name": "micromark-extension-gfm-footnote",
+      "version": "2.1.0",
+      "licenseDeclared": "MIT",
+      "licenseConcluded": "MIT",
+      "family": "permissive",
+      "overlay": false,
+      "resolution": "declared",
+      "copyright": "Copyright (c) 2021 Titus Wormer <tituswormer@gmail.com>",
+      "upstreamUrl": "micromark/micromark-extension-gfm-footnote",
+      "obligations": [
+        "notice",
+        "license-text"
+      ]
+    },
+    {
+      "packageKey": "micromark-extension-gfm-strikethrough@2.1.0",
+      "name": "micromark-extension-gfm-strikethrough",
+      "version": "2.1.0",
+      "licenseDeclared": "MIT",
+      "licenseConcluded": "MIT",
+      "family": "permissive",
+      "overlay": false,
+      "resolution": "declared",
+      "copyright": "Copyright (c) 2020 Titus Wormer <tituswormer@gmail.com>",
+      "upstreamUrl": "micromark/micromark-extension-gfm-strikethrough",
+      "obligations": [
+        "notice",
+        "license-text"
+      ]
+    },
+    {
+      "packageKey": "micromark-extension-gfm-table@2.1.1",
+      "name": "micromark-extension-gfm-table",
+      "version": "2.1.1",
+      "licenseDeclared": "MIT",
+      "licenseConcluded": "MIT",
+      "family": "permissive",
+      "overlay": false,
+      "resolution": "declared",
+      "copyright": "Copyright (c) Titus Wormer <tituswormer@gmail.com>",
+      "upstreamUrl": "micromark/micromark-extension-gfm-table",
+      "obligations": [
+        "notice",
+        "license-text"
+      ]
+    },
+    {
+      "packageKey": "micromark-extension-gfm-tagfilter@2.0.0",
+      "name": "micromark-extension-gfm-tagfilter",
+      "version": "2.0.0",
+      "licenseDeclared": "MIT",
+      "licenseConcluded": "MIT",
+      "family": "permissive",
+      "overlay": false,
+      "resolution": "declared",
+      "copyright": "Copyright (c) 2020 Titus Wormer <tituswormer@gmail.com>",
+      "upstreamUrl": "micromark/micromark-extension-gfm-tagfilter",
+      "obligations": [
+        "notice",
+        "license-text"
+      ]
+    },
+    {
+      "packageKey": "micromark-extension-gfm-task-list-item@2.1.0",
+      "name": "micromark-extension-gfm-task-list-item",
+      "version": "2.1.0",
+      "licenseDeclared": "MIT",
+      "licenseConcluded": "MIT",
+      "family": "permissive",
+      "overlay": false,
+      "resolution": "declared",
+      "copyright": "Copyright (c) 2020 Titus Wormer <tituswormer@gmail.com>",
+      "upstreamUrl": "micromark/micromark-extension-gfm-task-list-item",
+      "obligations": [
+        "notice",
+        "license-text"
+      ]
+    },
+    {
+      "packageKey": "micromark-extension-gfm@3.0.0",
+      "name": "micromark-extension-gfm",
+      "version": "3.0.0",
+      "licenseDeclared": "MIT",
+      "licenseConcluded": "MIT",
+      "family": "permissive",
+      "overlay": false,
+      "resolution": "declared",
+      "copyright": "Copyright (c) 2020 Titus Wormer <tituswormer@gmail.com>",
+      "upstreamUrl": "micromark/micromark-extension-gfm",
+      "obligations": [
+        "notice",
+        "license-text"
+      ]
+    },
+    {
+      "packageKey": "micromark-extension-math@3.1.0",
+      "name": "micromark-extension-math",
+      "version": "3.1.0",
+      "licenseDeclared": "MIT",
+      "licenseConcluded": "MIT",
+      "family": "permissive",
+      "overlay": false,
+      "resolution": "declared",
+      "copyright": "Copyright (c) 2020 Titus Wormer <tituswormer@gmail.com>",
+      "upstreamUrl": "micromark/micromark-extension-math",
+      "obligations": [
+        "notice",
+        "license-text"
+      ]
+    },
+    {
+      "packageKey": "micromark-factory-destination@2.0.1",
+      "name": "micromark-factory-destination",
+      "version": "2.0.1",
+      "licenseDeclared": "MIT",
+      "licenseConcluded": "MIT",
+      "family": "permissive",
+      "overlay": false,
+      "resolution": "declared",
+      "copyright": "Copyright (c) Titus Wormer <tituswormer@gmail.com>",
+      "upstreamUrl": "https://github.com/micromark/micromark/tree/main/packages/micromark-factory-destination",
+      "obligations": [
+        "notice",
+        "license-text"
+      ]
+    },
+    {
+      "packageKey": "micromark-factory-label@2.0.1",
+      "name": "micromark-factory-label",
+      "version": "2.0.1",
+      "licenseDeclared": "MIT",
+      "licenseConcluded": "MIT",
+      "family": "permissive",
+      "overlay": false,
+      "resolution": "declared",
+      "copyright": "Copyright (c) Titus Wormer <tituswormer@gmail.com>",
+      "upstreamUrl": "https://github.com/micromark/micromark/tree/main/packages/micromark-factory-label",
+      "obligations": [
+        "notice",
+        "license-text"
+      ]
+    },
+    {
+      "packageKey": "micromark-factory-space@2.0.1",
+      "name": "micromark-factory-space",
+      "version": "2.0.1",
+      "licenseDeclared": "MIT",
+      "licenseConcluded": "MIT",
+      "family": "permissive",
+      "overlay": false,
+      "resolution": "declared",
+      "copyright": "Copyright (c) Titus Wormer <tituswormer@gmail.com>",
+      "upstreamUrl": "https://github.com/micromark/micromark/tree/main/packages/micromark-factory-space",
+      "obligations": [
+        "notice",
+        "license-text"
+      ]
+    },
+    {
+      "packageKey": "micromark-factory-title@2.0.1",
+      "name": "micromark-factory-title",
+      "version": "2.0.1",
+      "licenseDeclared": "MIT",
+      "licenseConcluded": "MIT",
+      "family": "permissive",
+      "overlay": false,
+      "resolution": "declared",
+      "copyright": "Copyright (c) Titus Wormer <tituswormer@gmail.com>",
+      "upstreamUrl": "https://github.com/micromark/micromark/tree/main/packages/micromark-factory-title",
+      "obligations": [
+        "notice",
+        "license-text"
+      ]
+    },
+    {
+      "packageKey": "micromark-factory-whitespace@2.0.1",
+      "name": "micromark-factory-whitespace",
+      "version": "2.0.1",
+      "licenseDeclared": "MIT",
+      "licenseConcluded": "MIT",
+      "family": "permissive",
+      "overlay": false,
+      "resolution": "declared",
+      "copyright": "Copyright (c) Titus Wormer <tituswormer@gmail.com>",
+      "upstreamUrl": "https://github.com/micromark/micromark/tree/main/packages/micromark-factory-whitespace",
       "obligations": [
         "notice",
         "license-text"
@@ -4983,6 +6086,86 @@
       ]
     },
     {
+      "packageKey": "micromark-util-chunked@2.0.1",
+      "name": "micromark-util-chunked",
+      "version": "2.0.1",
+      "licenseDeclared": "MIT",
+      "licenseConcluded": "MIT",
+      "family": "permissive",
+      "overlay": false,
+      "resolution": "declared",
+      "copyright": "Copyright (c) Titus Wormer <tituswormer@gmail.com>",
+      "upstreamUrl": "https://github.com/micromark/micromark/tree/main/packages/micromark-util-chunked",
+      "obligations": [
+        "notice",
+        "license-text"
+      ]
+    },
+    {
+      "packageKey": "micromark-util-classify-character@2.0.1",
+      "name": "micromark-util-classify-character",
+      "version": "2.0.1",
+      "licenseDeclared": "MIT",
+      "licenseConcluded": "MIT",
+      "family": "permissive",
+      "overlay": false,
+      "resolution": "declared",
+      "copyright": "Copyright (c) Titus Wormer <tituswormer@gmail.com>",
+      "upstreamUrl": "https://github.com/micromark/micromark/tree/main/packages/micromark-util-classify-character",
+      "obligations": [
+        "notice",
+        "license-text"
+      ]
+    },
+    {
+      "packageKey": "micromark-util-combine-extensions@2.0.1",
+      "name": "micromark-util-combine-extensions",
+      "version": "2.0.1",
+      "licenseDeclared": "MIT",
+      "licenseConcluded": "MIT",
+      "family": "permissive",
+      "overlay": false,
+      "resolution": "declared",
+      "copyright": "Copyright (c) Titus Wormer <tituswormer@gmail.com>",
+      "upstreamUrl": "https://github.com/micromark/micromark/tree/main/packages/micromark-util-combine-extensions",
+      "obligations": [
+        "notice",
+        "license-text"
+      ]
+    },
+    {
+      "packageKey": "micromark-util-decode-numeric-character-reference@2.0.2",
+      "name": "micromark-util-decode-numeric-character-reference",
+      "version": "2.0.2",
+      "licenseDeclared": "MIT",
+      "licenseConcluded": "MIT",
+      "family": "permissive",
+      "overlay": false,
+      "resolution": "declared",
+      "copyright": "Copyright (c) Titus Wormer <tituswormer@gmail.com>",
+      "upstreamUrl": "https://github.com/micromark/micromark/tree/main/packages/micromark-util-decode-numeric-character-reference",
+      "obligations": [
+        "notice",
+        "license-text"
+      ]
+    },
+    {
+      "packageKey": "micromark-util-decode-string@2.0.1",
+      "name": "micromark-util-decode-string",
+      "version": "2.0.1",
+      "licenseDeclared": "MIT",
+      "licenseConcluded": "MIT",
+      "family": "permissive",
+      "overlay": false,
+      "resolution": "declared",
+      "copyright": "Copyright (c) Titus Wormer <tituswormer@gmail.com>",
+      "upstreamUrl": "https://github.com/micromark/micromark/tree/main/packages/micromark-util-decode-string",
+      "obligations": [
+        "notice",
+        "license-text"
+      ]
+    },
+    {
       "packageKey": "micromark-util-encode@2.0.1",
       "name": "micromark-util-encode",
       "version": "2.0.1",
@@ -4999,6 +6182,54 @@
       ]
     },
     {
+      "packageKey": "micromark-util-html-tag-name@2.0.1",
+      "name": "micromark-util-html-tag-name",
+      "version": "2.0.1",
+      "licenseDeclared": "MIT",
+      "licenseConcluded": "MIT",
+      "family": "permissive",
+      "overlay": false,
+      "resolution": "declared",
+      "copyright": "Copyright (c) Titus Wormer <tituswormer@gmail.com>",
+      "upstreamUrl": "https://github.com/micromark/micromark/tree/main/packages/micromark-util-html-tag-name",
+      "obligations": [
+        "notice",
+        "license-text"
+      ]
+    },
+    {
+      "packageKey": "micromark-util-normalize-identifier@2.0.1",
+      "name": "micromark-util-normalize-identifier",
+      "version": "2.0.1",
+      "licenseDeclared": "MIT",
+      "licenseConcluded": "MIT",
+      "family": "permissive",
+      "overlay": false,
+      "resolution": "declared",
+      "copyright": "Copyright (c) Titus Wormer <tituswormer@gmail.com>",
+      "upstreamUrl": "https://github.com/micromark/micromark/tree/main/packages/micromark-util-normalize-identifier",
+      "obligations": [
+        "notice",
+        "license-text"
+      ]
+    },
+    {
+      "packageKey": "micromark-util-resolve-all@2.0.1",
+      "name": "micromark-util-resolve-all",
+      "version": "2.0.1",
+      "licenseDeclared": "MIT",
+      "licenseConcluded": "MIT",
+      "family": "permissive",
+      "overlay": false,
+      "resolution": "declared",
+      "copyright": "Copyright (c) Titus Wormer <tituswormer@gmail.com>",
+      "upstreamUrl": "https://github.com/micromark/micromark/tree/main/packages/micromark-util-resolve-all",
+      "obligations": [
+        "notice",
+        "license-text"
+      ]
+    },
+    {
       "packageKey": "micromark-util-sanitize-uri@2.0.1",
       "name": "micromark-util-sanitize-uri",
       "version": "2.0.1",
@@ -5009,6 +6240,22 @@
       "resolution": "declared",
       "copyright": "Copyright (c) Titus Wormer <tituswormer@gmail.com>",
       "upstreamUrl": "https://github.com/micromark/micromark/tree/main/packages/micromark-util-sanitize-uri",
+      "obligations": [
+        "notice",
+        "license-text"
+      ]
+    },
+    {
+      "packageKey": "micromark-util-subtokenize@2.1.0",
+      "name": "micromark-util-subtokenize",
+      "version": "2.1.0",
+      "licenseDeclared": "MIT",
+      "licenseConcluded": "MIT",
+      "family": "permissive",
+      "overlay": false,
+      "resolution": "declared",
+      "copyright": "Copyright (c) Titus Wormer <tituswormer@gmail.com>",
+      "upstreamUrl": "https://github.com/micromark/micromark/tree/main/packages/micromark-util-subtokenize",
       "obligations": [
         "notice",
         "license-text"
@@ -5041,6 +6288,22 @@
       "resolution": "declared",
       "copyright": "Copyright (c) Titus Wormer <tituswormer@gmail.com>",
       "upstreamUrl": "https://github.com/micromark/micromark/tree/main/packages/micromark-util-types",
+      "obligations": [
+        "notice",
+        "license-text"
+      ]
+    },
+    {
+      "packageKey": "micromark@4.0.2",
+      "name": "micromark",
+      "version": "4.0.2",
+      "licenseDeclared": "MIT",
+      "licenseConcluded": "MIT",
+      "family": "permissive",
+      "overlay": false,
+      "resolution": "declared",
+      "copyright": "Copyright (c) Titus Wormer <tituswormer@gmail.com>",
+      "upstreamUrl": "https://github.com/micromark/micromark/tree/main/packages/micromark",
       "obligations": [
         "notice",
         "license-text"
@@ -5317,6 +6580,22 @@
       ]
     },
     {
+      "packageKey": "parse5@8.1.1",
+      "name": "parse5",
+      "version": "8.1.1",
+      "licenseDeclared": "MIT",
+      "licenseConcluded": "MIT",
+      "family": "permissive",
+      "overlay": false,
+      "resolution": "declared",
+      "copyright": "Copyright (c) 2013-2019 Ivan Nikulin (ifaaan@gmail.com, https://github.com/inikulin)",
+      "upstreamUrl": "https://parse5.js.org",
+      "obligations": [
+        "notice",
+        "license-text"
+      ]
+    },
+    {
       "packageKey": "path-data-parser@0.1.0",
       "name": "path-data-parser",
       "version": "0.1.0",
@@ -5375,22 +6654,6 @@
       "resolution": "declared",
       "copyright": "Copyright (c) 2021-2024 Oleksii Raspopov, Kostiantyn Denysov, Anton Verinov",
       "upstreamUrl": "alexeyraspopov/picocolors",
-      "obligations": [
-        "notice",
-        "license-text"
-      ]
-    },
-    {
-      "packageKey": "picomatch@4.0.5",
-      "name": "picomatch",
-      "version": "4.0.5",
-      "licenseDeclared": "MIT",
-      "licenseConcluded": "MIT",
-      "family": "permissive",
-      "overlay": false,
-      "resolution": "declared",
-      "copyright": "Copyright (c) 2017-present, Jon Schlinkert.",
-      "upstreamUrl": "https://github.com/micromatch/picomatch",
       "obligations": [
         "notice",
         "license-text"
@@ -5669,6 +6932,196 @@
       ]
     },
     {
+      "packageKey": "rehype-harden@1.1.12",
+      "name": "rehype-harden",
+      "version": "1.1.12",
+      "licenseDeclared": "MIT",
+      "licenseConcluded": "MIT",
+      "family": "permissive",
+      "overlay": false,
+      "resolution": "declared",
+      "copyright": "Copyright (c) 2025 Vercel Inc.",
+      "upstreamUrl": "https://github.com/vercel-labs/markdown-sanitizers#readme",
+      "obligations": [
+        "notice",
+        "license-text"
+      ]
+    },
+    {
+      "packageKey": "rehype-katex@7.0.1",
+      "name": "rehype-katex",
+      "version": "7.0.1",
+      "licenseDeclared": "MIT",
+      "licenseConcluded": "MIT",
+      "family": "permissive",
+      "overlay": false,
+      "resolution": "declared",
+      "upstreamUrl": "https://github.com/remarkjs/remark-math/tree/main/packages/rehype-katex",
+      "obligations": [
+        "notice",
+        "license-text"
+      ]
+    },
+    {
+      "packageKey": "rehype-raw@7.0.0",
+      "name": "rehype-raw",
+      "version": "7.0.0",
+      "licenseDeclared": "MIT",
+      "licenseConcluded": "MIT",
+      "family": "permissive",
+      "overlay": false,
+      "resolution": "declared",
+      "copyright": "Copyright (c) 2016 Titus Wormer <tituswormer@gmail.com>",
+      "upstreamUrl": "rehypejs/rehype-raw",
+      "obligations": [
+        "notice",
+        "license-text"
+      ]
+    },
+    {
+      "packageKey": "rehype-sanitize@6.0.0",
+      "name": "rehype-sanitize",
+      "version": "6.0.0",
+      "licenseDeclared": "MIT",
+      "licenseConcluded": "MIT",
+      "family": "permissive",
+      "overlay": false,
+      "resolution": "declared",
+      "copyright": "Copyright (c) 2016 Titus Wormer <tituswormer@gmail.com>",
+      "upstreamUrl": "rehypejs/rehype-sanitize",
+      "obligations": [
+        "notice",
+        "license-text"
+      ]
+    },
+    {
+      "packageKey": "rehype-stringify@10.0.1",
+      "name": "rehype-stringify",
+      "version": "10.0.1",
+      "licenseDeclared": "MIT",
+      "licenseConcluded": "MIT",
+      "family": "permissive",
+      "overlay": false,
+      "resolution": "declared",
+      "copyright": "Copyright (c) Titus Wormer",
+      "upstreamUrl": "https://github.com/rehypejs/rehype",
+      "obligations": [
+        "notice",
+        "license-text"
+      ]
+    },
+    {
+      "packageKey": "remark-cjk-friendly-gfm-strikethrough@2.3.4",
+      "name": "remark-cjk-friendly-gfm-strikethrough",
+      "version": "2.3.4",
+      "licenseDeclared": "MIT",
+      "licenseConcluded": "MIT",
+      "family": "permissive",
+      "overlay": false,
+      "resolution": "declared",
+      "copyright": "Copyright (c) 2025 Tatsunori Uchino <tats.u@live.jp>",
+      "upstreamUrl": "https://github.com/tats-u/markdown-cjk-friendly",
+      "obligations": [
+        "notice",
+        "license-text"
+      ]
+    },
+    {
+      "packageKey": "remark-cjk-friendly@2.3.5",
+      "name": "remark-cjk-friendly",
+      "version": "2.3.5",
+      "licenseDeclared": "MIT",
+      "licenseConcluded": "MIT",
+      "family": "permissive",
+      "overlay": false,
+      "resolution": "declared",
+      "copyright": "Copyright (c) 2025 Tatsunori Uchino <tats.u@live.jp>",
+      "upstreamUrl": "https://github.com/tats-u/markdown-cjk-friendly",
+      "obligations": [
+        "notice",
+        "license-text"
+      ]
+    },
+    {
+      "packageKey": "remark-gfm@4.0.1",
+      "name": "remark-gfm",
+      "version": "4.0.1",
+      "licenseDeclared": "MIT",
+      "licenseConcluded": "MIT",
+      "family": "permissive",
+      "overlay": false,
+      "resolution": "declared",
+      "copyright": "Copyright (c) Titus Wormer <tituswormer@gmail.com>",
+      "upstreamUrl": "remarkjs/remark-gfm",
+      "obligations": [
+        "notice",
+        "license-text"
+      ]
+    },
+    {
+      "packageKey": "remark-math@6.0.0",
+      "name": "remark-math",
+      "version": "6.0.0",
+      "licenseDeclared": "MIT",
+      "licenseConcluded": "MIT",
+      "family": "permissive",
+      "overlay": false,
+      "resolution": "declared",
+      "upstreamUrl": "https://github.com/remarkjs/remark-math/tree/main/packages/remark-math",
+      "obligations": [
+        "notice",
+        "license-text"
+      ]
+    },
+    {
+      "packageKey": "remark-parse@11.0.0",
+      "name": "remark-parse",
+      "version": "11.0.0",
+      "licenseDeclared": "MIT",
+      "licenseConcluded": "MIT",
+      "family": "permissive",
+      "overlay": false,
+      "resolution": "declared",
+      "copyright": "Copyright (c) 2014 Titus Wormer <tituswormer@gmail.com>",
+      "upstreamUrl": "https://remark.js.org",
+      "obligations": [
+        "notice",
+        "license-text"
+      ]
+    },
+    {
+      "packageKey": "remark-rehype@11.1.2",
+      "name": "remark-rehype",
+      "version": "11.1.2",
+      "licenseDeclared": "MIT",
+      "licenseConcluded": "MIT",
+      "family": "permissive",
+      "overlay": false,
+      "resolution": "declared",
+      "copyright": "Copyright (c) Titus Wormer <tituswormer@gmail.com>",
+      "upstreamUrl": "remarkjs/remark-rehype",
+      "obligations": [
+        "notice",
+        "license-text"
+      ]
+    },
+    {
+      "packageKey": "remark-stringify@11.0.0",
+      "name": "remark-stringify",
+      "version": "11.0.0",
+      "licenseDeclared": "MIT",
+      "licenseConcluded": "MIT",
+      "family": "permissive",
+      "overlay": false,
+      "resolution": "declared",
+      "copyright": "Copyright (c) 2014 Titus Wormer <tituswormer@gmail.com>",
+      "upstreamUrl": "https://remark.js.org",
+      "obligations": [
+        "notice",
+        "license-text"
+      ]
+    },
+    {
       "packageKey": "remote-content@4.0.1",
       "name": "remote-content",
       "version": "4.0.1",
@@ -5786,6 +7239,22 @@
       ]
     },
     {
+      "packageKey": "runed@0.38.0",
+      "name": "runed",
+      "version": "0.38.0",
+      "licenseDeclared": "MIT",
+      "licenseConcluded": "MIT",
+      "family": "permissive",
+      "overlay": false,
+      "resolution": "declared",
+      "copyright": "Copyright (c) 2024 Hunter Johnston <https://github.com/huntabyte>",
+      "upstreamUrl": "https://github.com/svecosystem/runed",
+      "obligations": [
+        "notice",
+        "license-text"
+      ]
+    },
+    {
       "packageKey": "rw@1.3.3",
       "name": "rw",
       "version": "1.3.3",
@@ -5828,6 +7297,22 @@
       "resolution": "declared",
       "copyright": "Copyright (c) 2015 Nathan Friedly <nathan@nfriedly.com> (http://nfriedly.com/)",
       "upstreamUrl": "https://github.com/nfriedly/set-cookie-parser",
+      "obligations": [
+        "notice",
+        "license-text"
+      ]
+    },
+    {
+      "packageKey": "shiki@3.23.0",
+      "name": "shiki",
+      "version": "3.23.0",
+      "licenseDeclared": "MIT",
+      "licenseConcluded": "MIT",
+      "family": "permissive",
+      "overlay": false,
+      "resolution": "declared",
+      "copyright": "Copyright (c) 2021 Pine Wu",
+      "upstreamUrl": "https://github.com/shikijs/shiki#readme",
       "obligations": [
         "notice",
         "license-text"
@@ -5937,6 +7422,22 @@
       "overlay": false,
       "resolution": "declared",
       "upstreamUrl": "http://www.quasimondo.com/StackBlurForCanvas/StackBlurDemo.html",
+      "obligations": [
+        "notice",
+        "license-text"
+      ]
+    },
+    {
+      "packageKey": "streamdown-svelte@3.0.6",
+      "name": "streamdown-svelte",
+      "version": "3.0.6",
+      "licenseDeclared": "Apache-2.0",
+      "licenseConcluded": "Apache-2.0",
+      "family": "permissive",
+      "overlay": false,
+      "resolution": "declared",
+      "copyright": "copyright owner or entity authorized by",
+      "upstreamUrl": "https://streamdown-svelte.pacificstudio.ai",
       "obligations": [
         "notice",
         "license-text"
@@ -6340,6 +7841,22 @@
       ]
     },
     {
+      "packageKey": "trough@2.2.0",
+      "name": "trough",
+      "version": "2.2.0",
+      "licenseDeclared": "MIT",
+      "licenseConcluded": "MIT",
+      "family": "permissive",
+      "overlay": false,
+      "resolution": "declared",
+      "copyright": "Copyright (c) 2016 Titus Wormer <tituswormer@gmail.com>",
+      "upstreamUrl": "wooorm/trough",
+      "obligations": [
+        "notice",
+        "license-text"
+      ]
+    },
+    {
       "packageKey": "ts-algebra@2.0.0",
       "name": "ts-algebra",
       "version": "2.0.0",
@@ -6503,6 +8020,22 @@
       ]
     },
     {
+      "packageKey": "undici-types@7.24.6",
+      "name": "undici-types",
+      "version": "7.24.6",
+      "licenseDeclared": "MIT",
+      "licenseConcluded": "MIT",
+      "family": "permissive",
+      "overlay": false,
+      "resolution": "declared",
+      "copyright": "Copyright (c) Matteo Collina and Undici contributors",
+      "upstreamUrl": "https://undici.nodejs.org",
+      "obligations": [
+        "notice",
+        "license-text"
+      ]
+    },
+    {
       "packageKey": "undici@6.27.0",
       "name": "undici",
       "version": "6.27.0",
@@ -6529,6 +8062,22 @@
       "resolution": "declared",
       "copyright": "Copyright (c) Matteo Collina and Undici contributors",
       "upstreamUrl": "https://undici.nodejs.org",
+      "obligations": [
+        "notice",
+        "license-text"
+      ]
+    },
+    {
+      "packageKey": "unified@11.0.5",
+      "name": "unified",
+      "version": "11.0.5",
+      "licenseDeclared": "MIT",
+      "licenseConcluded": "MIT",
+      "family": "permissive",
+      "overlay": false,
+      "resolution": "declared",
+      "copyright": "Copyright (c) 2015 Titus Wormer <tituswormer@gmail.com>",
+      "upstreamUrl": "https://unifiedjs.com",
       "obligations": [
         "notice",
         "license-text"
@@ -6567,6 +8116,22 @@
       ]
     },
     {
+      "packageKey": "unist-util-remove-position@5.0.0",
+      "name": "unist-util-remove-position",
+      "version": "5.0.0",
+      "licenseDeclared": "MIT",
+      "licenseConcluded": "MIT",
+      "family": "permissive",
+      "overlay": false,
+      "resolution": "declared",
+      "copyright": "Copyright (c) 2016 Titus Wormer <tituswormer@gmail.com>",
+      "upstreamUrl": "syntax-tree/unist-util-remove-position",
+      "obligations": [
+        "notice",
+        "license-text"
+      ]
+    },
+    {
       "packageKey": "unist-util-stringify-position@4.0.0",
       "name": "unist-util-stringify-position",
       "version": "4.0.0",
@@ -6599,6 +8164,22 @@
       ]
     },
     {
+      "packageKey": "unist-util-visit-parents@6.1.0",
+      "name": "unist-util-visit-parents",
+      "version": "6.1.0",
+      "licenseDeclared": "MIT",
+      "licenseConcluded": "MIT",
+      "family": "permissive",
+      "overlay": false,
+      "resolution": "declared",
+      "copyright": "Copyright (c) Titus Wormer <tituswormer@gmail.com>",
+      "upstreamUrl": "syntax-tree/unist-util-visit-parents",
+      "obligations": [
+        "notice",
+        "license-text"
+      ]
+    },
+    {
       "packageKey": "unist-util-visit@5.1.0",
       "name": "unist-util-visit",
       "version": "5.1.0",
@@ -6608,6 +8189,22 @@
       "overlay": false,
       "resolution": "declared",
       "copyright": "Copyright (c) 2015 Titus Wormer <tituswormer@gmail.com>",
+      "upstreamUrl": "syntax-tree/unist-util-visit",
+      "obligations": [
+        "notice",
+        "license-text"
+      ]
+    },
+    {
+      "packageKey": "unist-util-visit@5.2.0",
+      "name": "unist-util-visit",
+      "version": "5.2.0",
+      "licenseDeclared": "MIT",
+      "licenseConcluded": "MIT",
+      "family": "permissive",
+      "overlay": false,
+      "resolution": "declared",
+      "copyright": "Copyright (c) Titus Wormer <tituswormer@gmail.com>",
       "upstreamUrl": "syntax-tree/unist-util-visit",
       "obligations": [
         "notice",
@@ -6673,6 +8270,22 @@
       "resolution": "declared",
       "copyright": "Copyright (c) 2018 Chris O'Hara <cohara87@gmail.com>",
       "upstreamUrl": "https://github.com/validatorjs/validator.js",
+      "obligations": [
+        "notice",
+        "license-text"
+      ]
+    },
+    {
+      "packageKey": "vfile-location@5.0.3",
+      "name": "vfile-location",
+      "version": "5.0.3",
+      "licenseDeclared": "MIT",
+      "licenseConcluded": "MIT",
+      "family": "permissive",
+      "overlay": false,
+      "resolution": "declared",
+      "copyright": "Copyright (c) 2016 Titus Wormer <tituswormer@gmail.com>",
+      "upstreamUrl": "vfile/vfile-location",
       "obligations": [
         "notice",
         "license-text"
@@ -6817,6 +8430,22 @@
       "resolution": "declared",
       "copyright": "Copyright (C) 2016 by Marijn Haverbeke <marijn@haverbeke.berlin> and others",
       "upstreamUrl": "https://github.com/marijnh/w3c-keyname#readme",
+      "obligations": [
+        "notice",
+        "license-text"
+      ]
+    },
+    {
+      "packageKey": "web-namespaces@2.0.1",
+      "name": "web-namespaces",
+      "version": "2.0.1",
+      "licenseDeclared": "MIT",
+      "licenseConcluded": "MIT",
+      "family": "permissive",
+      "overlay": false,
+      "resolution": "declared",
+      "copyright": "Copyright (c) 2016 Titus Wormer <tituswormer@gmail.com>",
+      "upstreamUrl": "wooorm/web-namespaces",
       "obligations": [
         "notice",
         "license-text"
