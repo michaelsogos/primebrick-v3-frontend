@@ -22,6 +22,7 @@ import {
 import type { PageRouteDeclaration } from '@primebrick/ui';
 import { flattenNavLeaves } from '@primebrick/core';
 import { PUBLIC_API_ORIGIN } from '$env/static/public';
+import { env as publicEnv } from '$env/dynamic/public';
 import { building, browser } from '$app/environment';
 import { extJsonParse, extJsonStringify } from '$lib/api-ext';
 import { invalidateAuthConfigCache } from "$lib/auth-config-cache";
@@ -100,11 +101,32 @@ function requireUnambiguous(entity: string, service?: string): void {
     );
   }
 }
+/**
+ * Lane-instancing service resolution (drive R7.1f, user-ratified D1 2026-12-23):
+ * a dev lane runs its own service instances beside the shared fleet — the lane
+ * brick registers as `<service>-<lane>` and the gateway routes that exact code.
+ * The lane vite boot carries `PUBLIC_LANE_SERVICES=avalon:avalon-drivex[,…]`;
+ * this is the SINGLE interception point — every `/svc/<svc>` construction in
+ * the app funnels through entityApiBase/serviceApiPrefix, so the rewrite here
+ * is total. Absent the env the behavior is byte-identical to before.
+ */
+const _laneServices = (() => {
+  const raw = (publicEnv.PUBLIC_LANE_SERVICES as string | undefined) ?? '';
+  const map = new Map<string, string>();
+  for (const pair of raw.split(',')) {
+    const [from, to] = pair.split(':').map((s) => s.trim());
+    if (from && to) map.set(from, to);
+  }
+  return map;
+})();
+export function laneService(service: string): string {
+  return _laneServices.get(service) ?? service;
+}
 
 export function entityApiBase(entity: string, service?: string): string {
   requireUnambiguous(entity, service);
   const svc = service ?? proxyService(entity);
-  return svc ? `/svc/${svc}/api/v1/entities/${entity}` : `${ENTITY_API_PATH}/${entity}`;
+  return svc ? `/svc/${laneService(svc)}/api/v1/entities/${entity}` : `${ENTITY_API_PATH}/${entity}`;
 }
 
 /**
@@ -128,7 +150,7 @@ export function entityIsMultiService(entity: string): boolean {
 export function serviceApiPrefix(entity: string, service?: string): string {
   requireUnambiguous(entity, service);
   const svc = service ?? proxyService(entity);
-  return svc ? `/svc/${svc}` : '';
+  return svc ? `/svc/${laneService(svc)}` : '';
 }
 
 // hasLocalSession / isTokenExpired / refreshAccessToken / triggerRefresh
