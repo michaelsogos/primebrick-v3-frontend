@@ -1,4 +1,4 @@
-<script lang="ts" generics="TRow extends Record<string, unknown>">
+<script lang="ts">
 	/**
 	 * ExplorerFileTable — the meta-driven EntityListTable as the explorer's
 	 * folder view (P2.3 binding: "la ELT e' la vista"; user verbatim
@@ -23,7 +23,7 @@
 	import { EntityListTable } from '$lib/components/entity-list-table';
 	import { TableCell } from '$lib/components/entity-list-table/table';
 	import type { CellArgs } from '$lib/components/entity-list-table/types';
-	import type { MetaColumn, SortDir, ViewName } from '$lib/entity-list/types';
+	import type { MetaColumn, SortDir, RowCustomAction, BulkCustomAction } from '$lib/entity-list/types';
 
 	export type ExplorerFileRow = Record<string, unknown> & {
 		row_key: string;
@@ -34,6 +34,7 @@
 	};
 
 	let {
+		meta,
 		rows,
 		rowsLoading = false,
 		error = null,
@@ -42,10 +43,14 @@
 		onNewFolder,
 		onDownloadRow,
 		onShareRow,
-		onDeleteRows,
 		readonly = false,
 		context_key = '',
 	}: {
+		/** the SERVER-AUTHORED entity meta — avalon's file entity as served by
+		 *  GET /api/v1/entities/file/meta. The ONLY vocabulary source: columns,
+		 *  actions, custom actions all derive from it; nothing is authored in
+		 *  this component. */
+		meta: Record<string, unknown> | null;
 		rows: ExplorerFileRow[];
 		rowsLoading?: boolean;
 		error?: string | null;
@@ -58,7 +63,6 @@
 		onNewFolder: () => void;
 		onDownloadRow: (row: ExplorerFileRow) => void;
 		onShareRow?: (row: ExplorerFileRow) => void;
-		onDeleteRows?: (rows: ExplorerFileRow[]) => void;
 		/** the folder/mode identity — selection is context-scoped (Windows
 		 *  doctrine): navigating elsewhere clears it, refreshing never does */
 		context_key?: string;
@@ -71,69 +75,77 @@
 	// the synthesized meta — the exact shape the served entity meta would
 	// carry, authored here because the drive is NOT an entity-pipeline entity:
 	// it is an object-storage bytepath surface whose rows are RPC projections
-	const columns: MetaColumn[] = [
-		{ key: 'name', label_key: 'avalon.files.column_name', type: 'text', order: 0, sticky: true, sortable: true, searchable: true, filterable: true },
-		{ key: 'size_bytes', label_key: 'avalon.files.column_size', type: 'number', order: 1, sortable: true, searchable: false },
-		{ key: 'mime', label_key: 'avalon.files.column_type', type: 'text', order: 2, sortable: true, searchable: false },
-		{ key: 'updated_at', label_key: 'app.common.modified', type: 'datetime', order: 3, sortable: true, searchable: false },
-	];
-	const columnKeys = columns.map((c) => c.key);
-
-	// ── the meta-driven operations machine (round-6) — every operation the
-	// explorer owns is DECLARED here in the exact shape served meta would
-	// carry; the ELT renders and gates the CTAs, the consumer handlers below
-	// own the bytepath gestures. `create.single` enabled powers the upload
-	// CTA — uploading IS the row-creation op of the listed entity (files);
-	// creating a folder is a context operation on the current prefix, never
-	// a row of the listing — hence a custom action, not the create CTA.
-	const entityActions = [
-		{ op: 'create.single', permissions: [], enabled: true },
-	];
-	const rowCustomActions = $derived([
-		{ action_name: 'download', translation_key: 'avalon.files.download', icon: 'download' },
-		...(onShareRow ? [{ action_name: 'share', translation_key: 'avalon.files.share.open', icon: 'share-2' }] : []),
-		...(onDeleteRows ? [{ action_name: 'delete', translation_key: 'avalon.files.delete', icon: 'trash-2', color: 'destructive' as const }] : []),
-	]);
-	const bulkCustomActions = $derived(
-		readonly
-			? []
-			: [
-					{ action_name: 'new_folder', translation_key: 'avalon.files.new_folder', icon: 'folder-plus', requires_selection: false },
-					...(onDeleteRows ? [{ action_name: 'delete_bulk', translation_key: 'avalon.files.delete', icon: 'trash-2', color: 'destructive' as const, requires_selection: true }] : []),
-				],
+	// ── the SERVER-META derivation — zero authored vocabulary ─────────────
+	// everything the ELT renders flows from the served meta: columns,
+	// standard actions (create.single = upload via crud_action claim,
+	// delete.single/delete.bulk), row custom actions (download, share) and
+	// bulk custom actions (new_folder). The consumer handlers below own the
+	// gestures — that is consumption wiring, never meta authoring.
+	type ServedColumn = MetaColumn & { default_visible?: boolean };
+	const columns = $derived(((meta?.columns as ServedColumn[] | undefined) ?? []) as MetaColumn[]);
+	const columnKeys = $derived(columns.map((c) => c.key));
+	const entityActions = $derived(
+		((meta?.actions as { op: string; permissions?: string[]; enabled?: boolean }[] | undefined) ?? [])
+			.filter((a) => !readonly || (!a.op.startsWith('delete') && !a.op.startsWith('create') && !a.op.startsWith('update')))
+			.map((a) => ({
+				op: a.op,
+				permissions: a.permissions ?? [],
+				enabled: a.enabled === true,
+			})),
 	);
+	const rowCustomActions = $derived(
+		(((meta?.table as { row_custom_actions?: unknown[] } | undefined)?.row_custom_actions ?? []) as RowCustomAction[]).filter(
+			(a) => !readonly || a.action_name === 'download',
+		),
+	);
+	// the create CTA chrome is read off the served create.single entry — the
+	// files_upload_init entity_op declaration owns label/icon; nothing here
+	// authors them (falling back to the machine default while meta loads)
+	const createCta = $derived.by(() => {
+		const entry = ((meta?.actions as { op: string; label_key?: string; icon?: string }[] | undefined) ?? []).find(
+			(a) => a.op === 'create.single',
+		);
+		return entry?.label_key ? { label_key: entry.label_key, icon: entry.icon } : undefined;
+	});
+	const bulkCustomActions = $derived(
+		(((meta?.table as { bulk_custom_actions?: unknown[] } | undefined)?.bulk_custom_actions ?? []) as BulkCustomAction[]).filter(
+			() => !readonly,
+		),
+	);
+	// consumer gesture handlers — the machine fires these for the custom
+	// action names; page-owned bytepath orchestration, exactly like before
 	const customActionHandlers: Record<string, (row: ExplorerFileRow) => void> = {
 		download: (row) => onDownloadRow(row),
 		share: (row) => onShareRow?.(row),
-		delete: (row) => onDeleteRows?.([row]),
 	};
 	const bulkCustomActionHandlers = {
 		new_folder: () => onNewFolder(),
-		delete_bulk: () => {
-			const selected = rows.filter((r) => selectedKeys.includes(r.row_key));
-			if (selected.length > 0) onDeleteRows?.(selected);
-		},
 	};
-
-	// ---- the client-side list engine — every piece of state the controlled
-	// component expects, derived over the folder payload
+	// ── controlled-table state — owned here, fed down as props ────────────
 	let page = $state(1);
 	let pageSize = $state(25);
 	let search = $state('');
-	let searchInKeys = $state<string[] | null>(null);
+	let searchInKeys = $state<string[]>([]);
 	let sortKey = $state<string | null>(null);
-	let sortDir = $state<SortDir>('asc');
-	let visibleKeys = $state<string[]>([...columnKeys]);
+	let sortDir = $state<'asc' | 'desc'>('asc');
 	let selectedKeys = $state<string[]>([]);
-
-	// selection is context-scoped — a context switch clears it exactly once
-	// per switch (the guard compares, never loops)
-	// initialized empty on purpose: the first run syncs the real context —
-	// the selection starts empty anyway, so the sync-clear is a no-op
-	let last_context = $state('');
+	// column visibility initializes from the SERVED default_visible facts —
+	// the meta arrives async, so initialization fires once per column-set
+	// identity; user toggles afterwards are owned by the user, never clobbered
+	let visibleKeys = $state<string[]>([]);
+	let visibleInitFor = '';
 	$effect(() => {
-		if (context_key !== last_context) {
-			last_context = context_key;
+		const fp = columnKeys.join('|');
+		if (fp && fp !== visibleInitFor) {
+			visibleInitFor = fp;
+			visibleKeys = columns.filter((c) => (c as { default_visible?: boolean }).default_visible !== false).map((c) => c.key);
+		}
+	});
+	// selection is context-scoped: navigating clears it, refreshing does not
+	let selectionContext = '';
+	$effect(() => {
+		if (context_key !== selectionContext) {
+			selectionContext = context_key;
 			selectedKeys = [];
 		}
 	});
@@ -210,13 +222,14 @@
 	{search}
 	onSearchInput={(v) => (search = v)}
 	{searchInKeys}
-	onSearchInKeysChange={(k) => (searchInKeys = k)}
+	onSearchInKeysChange={(k) => (searchInKeys = k ?? [])}
 	{sortKey}
 	{sortDir}
 	{onSortChange}
 	{visibleKeys}
 	onVisibleKeysChange={(k) => (visibleKeys = k)}
-	onResetColumnVisibility={() => (visibleKeys = [...columnKeys])}
+	onResetColumnVisibility={() =>
+		(visibleKeys = columns.filter((c) => (c as { default_visible?: boolean }).default_visible !== false).map((c) => c.key))}
 	{selectedKeys}
 	onSelectedKeysChange={(k) => (selectedKeys = k)}
 	{onRefresh}
@@ -227,7 +240,8 @@
 	entityBulkCustomActions={bulkCustomActions}
 	{bulkCustomActionHandlers}
 	onCreateAction={readonly ? undefined : onUpload}
-	create_cta={{ label_key: 'avalon.files.upload', icon: 'upload' }}
+	create_cta={createCta}
+	service="avalon"
 >
 	{#snippet cell({ row, column, datetimeIanaModeByKey, sparklineData }: CellArgs<ExplorerFileRow>)}
 		{#if column.key === 'size_bytes'}

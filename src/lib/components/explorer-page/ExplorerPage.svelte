@@ -21,6 +21,7 @@
 		menuListSelectedSurfaceDropdownClasses,
 		toDisplayString,
 	} from '@primebrick/ui';
+	import { SvelteMap } from 'svelte/reactivity';
 	import { apiFetch } from '$lib/api';
 	import { extJsonParse, extJsonStringify } from '$lib/api-ext';
 	import type { RFC7807Error } from '$lib/errors/rfc7807';
@@ -67,10 +68,8 @@
 	let refresh_token = $state(0);
 	let new_folder_open = $state(false);
 	let new_folder_name = $state('');
-	let delete_confirm_open = $state(false);
 	// the delete confirm operates on the machine selection — one row from the
 	// row menu or many from the bulk action (round-6: the machine owns selection)
-	let delete_targets = $state<ExplorerFileRow[]>([]);
 	let file_input = $state<HTMLInputElement | null>(null);
 	let share_target = $state<{ uuid: string; name: string } | null>(null);
 	// nav mode: 'disk' is the personal tree browsing; 'shared' is the
@@ -109,6 +108,19 @@
 	function rowChrome(selected: boolean): string {
 		const base = `w-full px-1 py-0.5 text-sm rounded-md border border-transparent ${menuListHoverNeutral}`;
 		return selected ? `${base} ${menuListSelectedSurfaceDropdownClasses}` : base;
+	}
+
+	// the SERVER-AUTHORED entity truth — the explorer consumes the meta
+	// avalon serves for the file entity; no vocabulary is ever authored here
+	let serverMeta = $state<Record<string, unknown> | null>(null);
+	let serverMetaError = $state<string | null>(null);
+	async function loadServerMeta() {
+		const res = await apiFetch(`/svc/${service}/api/v1/entities/file/meta`);
+		if (!res.ok) {
+			serverMetaError = `meta load failed (${res.status})`;
+			return;
+		}
+		serverMeta = (await res.text().then((t) => extJsonParse<Record<string, unknown>>(t))) ?? null;
 	}
 
 	async function call<T>(action: string, body: Record<string, unknown>): Promise<T | null> {
@@ -161,11 +173,6 @@
 		shared_filter = { kind: 'folder', namespace_uuid: folder.namespace_uuid ?? '', prefix: folder.prefix ?? '' };
 	}
 
-	// shared leaf selection mirrors the listing-row click exactly (the tree
-	// is the same discovery read-model projected as a tree, never new semantics)
-	function selectSharedFile(item: SharedItem) {
-		nav_mode = 'shared';
-	}
 
 	// the shared projection — PERFECT nesting, zero exceptions (user
 	// ratification 2026-12-23): the flat discovery payload projects into a
@@ -178,7 +185,7 @@
 		const grants = rows.filter((r) => r.kind === 'folder' && typeof r.prefix === 'string' && typeof r.namespace_uuid === 'string');
 		const inherited = rows.filter((r) => r.kind === 'file' && r.via !== 'direct' && typeof r.key === 'string');
 		const roots: SharedNode[] = [];
-		const byKey = new Map<string, SharedNode>();
+		const byKey = new SvelteMap<string, SharedNode>();
 		function ensureNode(namespace_uuid: string, prefix: string): SharedNode {
 			const id = `${namespace_uuid}:${prefix}`;
 			const existing = byKey.get(id);
@@ -285,6 +292,11 @@
 	$effect(() => {
 		void loadShared();
 	});
+	// the server meta loads once per page lifecycle — the table vocabulary
+	// derives from it exclusively (never handcrafted)
+	$effect(() => {
+		void loadServerMeta();
+	});
 
 	// the 300px starting width (user ratification) translated into the pane
 	// percentage of the real container — measured once at mount, then the
@@ -388,30 +400,8 @@
 		share_target = { uuid: toDisplayString(row.uuid ?? row.object_uuid), name: row.name };
 	}
 
-	function askDeleteRows(rows: ExplorerFileRow[]) {
-		delete_targets = rows;
-		delete_confirm_open = true;
-	}
 
-	async function deleteConfirmed() {
-		for (const row of delete_targets) {
-			await call('files_delete', { object_uuid: toDisplayString(row.uuid ?? row.object_uuid) });
-		}
-		delete_confirm_open = false;
-		delete_targets = [];
-		invalidate();
-	}
 
-	function formatSize(bytes: bigint | number | null): string {
-		if (bytes == null) return '';
-		// display-only conversion: file sizes fit Number safe range by many
-		// orders of magnitude; bigint arithmetic would still need Number for
-		// toFixed — the formatting boundary is the honest conversion point
-		const n = Number(bytes);
-		if (n < 1024) return `${n} B`;
-		if (n < 1024 * 1024) return `${(n / 1024).toFixed(1)} KB`;
-		return `${(n / (1024 * 1024)).toFixed(1)} MB`;
-	}
 </script>
 
 <div class="flex flex-1 min-h-0" data-testid="explorer-page" bind:this={page_el}>
@@ -499,6 +489,8 @@
 				<div class="p-4 text-sm text-muted-foreground">{$t('avalon.files.empty')}</div>
 			{:else}
 				<ExplorerFileTable
+				meta={serverMeta}
+				error={serverMetaError ?? undefined}
 				rows={elt_rows}
 				rowsLoading={loading_list}
 				onRefresh={invalidate}
@@ -508,7 +500,6 @@
 				}}
 				onDownloadRow={downloadRow}
 				onShareRow={nav_mode === 'shared' ? undefined : shareRow}
-				onDeleteRows={nav_mode === 'shared' ? undefined : askDeleteRows}
 				readonly={nav_mode === 'shared'}
 				context_key={nav_mode === 'shared' ? `shared:${extJsonStringify(shared_filter)}` : `disk:${current_prefix}`}
 			/>
@@ -552,33 +543,6 @@
 	</div>
 {/if}
 
-{#if delete_confirm_open}
-	<div class="fixed inset-0 z-50 flex items-center justify-center bg-black/40" data-testid="explorer-delete-dialog">
-		<div class="w-96 rounded-lg border bg-background p-4 shadow-xl">
-			<div class="mb-3 text-sm">{$t('avalon.files.delete_confirm')}</div>
-			<div class="flex justify-end gap-2">
-				<button
-					type="button"
-					class="px-2 py-1 text-sm rounded border hover:bg-muted"
-					onclick={() => {
-						delete_confirm_open = false;
-						delete_targets = [];
-					}}
-				>
-					{$t('app.common.cancel')}
-				</button>
-				<button
-					type="button"
-					data-testid="explorer-delete-confirm"
-					class="px-2 py-1 text-sm rounded border border-destructive text-destructive hover:bg-destructive/20"
-					onclick={deleteConfirmed}
-				>
-					{$t('avalon.files.delete')}
-				</button>
-			</div>
-		</div>
-	</div>
-{/if}
 
 {#if share_target}
 	<ShareDialog
