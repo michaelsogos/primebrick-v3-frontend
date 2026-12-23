@@ -1,4 +1,6 @@
 <script lang="ts">
+  import { createLogger } from '$lib/observability/logger';
+  const logger = createLogger('PasskeyEnrollmentSection');
   import { Button } from '@primebrick/ui';
   import { Spinner } from '$lib/components/ui/spinner';
   import { t } from '$lib/i18n';
@@ -108,7 +110,7 @@
         oncomplete();
         return;
       }
-      console.error('[PasskeyEnrollmentSection] Failed to enroll passkey:', error);
+      logger.error('[PasskeyEnrollmentSection] Failed to enroll passkey:', error);
       pushNotification({
         impact: 'HIGH',
         message: $t('app.auth.passkeys.enrollment_error'),

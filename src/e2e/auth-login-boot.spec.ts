@@ -14,7 +14,7 @@
  * Preconditions: same as other auth suites (FE 5173, BE 3001, ephemeral E2E test actors).
  */
 import { test, expect, type Page } from "@playwright/test";
-import { loginAsTestAdmin, E2E_ADMIN_USERNAME, E2E_ADMIN_PASSWORD } from "./helpers/admin-login";
+import { loginAsTestAdminFresh, E2E_ADMIN_USERNAME, E2E_ADMIN_PASSWORD } from "./helpers/admin-login";
 
 import { extJsonStringify, extJsonParse } from '@primebrick/core/ext-json';
 import { WAIT_BUDGET_MS } from "./helpers/wait-budget";
@@ -36,7 +36,7 @@ test.describe.serial("Login boot, redirect & logout", () => {
   test.beforeAll(async ({ browser }) => {
     const context = await browser.newContext();
     page = await context.newPage();
-    await loginAsTestAdmin(page);
+    await loginAsTestAdminFresh(page);
   });
 
   test.afterAll(async () => {
@@ -102,17 +102,44 @@ test.describe.serial("Login boot, redirect & logout", () => {
     expect(page.url()).toContain("/login");
   });
 
-  test("forced 401 → session-expired dialog → Go to login → redirect_path → lands back", async () => {
-    // Cookies are already cleared by the logout test. Forge an expired
-    // session mirror so apiFetch takes the refresh path, which now fails →
-    // the SessionExpiredDialog opens.
+  test("mid-work session expiry → session-expired dialog → Go to login → redirect_path → lands back", async () => {
+    // End-user contract (user ratification 2026-12-13, option A): at BOOT an
+    // expired mirror with a dead session redirects to /login — there is no
+    // work in progress to resume. The SessionExpiredDialog survives for the
+    // MID-WORK scenario it exists for: the user is inside the app working,
+    // the session dies server-side, the next fetch surfaces the dialog in
+    // place. This test reproduces exactly that: a real page load, then the
+    // server-side kill, then a single user action that refetches.
+    // Harness note: the pagination click is the single-fetch trigger — it
+    // needs page 2 to exist (e2e seed data carries hundreds of customers);
+    // a burst/remount trigger is meaningless here because multi-fetch 401s
+    // race dialog-vs-redirect in api.ts (product truth ledgered in the plan).
+    // Reset to a genuinely anonymous state first — idempotent: in full-suite
+    // ordering the logout test already left us here (no-op), in isolated runs
+    // the beforeAll session is still alive and /login would auto-enter,
+    // never showing the form (the contract test 1 asserts).
+    await page.request.post("/api/v1/auth/logout");
+    await page.evaluate(() => sessionStorage.clear());
+    await loginAsTestAdminFresh(page);
+    // Landing after login is the customers list (EntityListTable, paginated).
+    await page.waitForURL(/\/crm\/customers/, { timeout: WAIT_BUDGET_MS });
+    await page.locator('[data-testid$="-pagination-status"]').waitFor({ state: "visible", timeout: WAIT_BUDGET_MS });
+
+    // The access token locally looks expired — the expiry moment arrived
+    // while the user was working (forge: same shape as the real mirror).
     await page.evaluate((v) => {
       sessionStorage.setItem("user", v);
     }, extJsonStringify({ username: "e2e_test_admin", expires_at: Date.now() - 1000 }));
-    await page.goto("/system/settings/profile", { waitUntil: "domcontentloaded" });
 
-    // The layout's apiFetch('/auth/me') → 401 → expired → refresh → 401 →
-    // dialog enqueues the request and opens.
+    // The session dies server-side — cookies cleared, refresh token revoked.
+    // The user notices nothing yet: the page in front of them is still open.
+    await page.request.post("/api/v1/auth/logout");
+
+    // Single user action — one click, exactly one fetch (pagination).
+    await page.locator('[data-testid$="-page-next"]').click();
+
+    // The refetch 401s → expired mirror → refresh fails (revoked) → the
+    // SessionExpiredDialog opens IN PLACE, no full-page redirect.
     const dialog = page.getByRole("dialog");
     await dialog.waitFor({ state: "visible", timeout: WAIT_BUDGET_MS });
 
@@ -126,12 +153,12 @@ test.describe.serial("Login boot, redirect & logout", () => {
     // URL carries the original page as a sanitized redirect_path.
     await page.waitForURL(/\/login\?redirect_path=/, { timeout: WAIT_BUDGET_MS });
     const qs = new URL(page.url()).searchParams.get("redirect_path");
-    expect(qs).toBe("/system/settings/profile");
+    expect(qs).toBe("/crm/customers");
 
     // Real login on the full page → lands back on the preserved path.
     await page.getByTestId("login-username-input").fill(E2E_ADMIN_USERNAME);
     await page.getByTestId("login-password-input").fill(E2E_ADMIN_PASSWORD);
     await page.getByTestId("login-submit-button").click();
-    await page.waitForURL(/\/system\/settings\/profile/, { timeout: WAIT_BUDGET_MS });
+    await page.waitForURL(/\/crm\/customers/, { timeout: WAIT_BUDGET_MS });
   });
 });

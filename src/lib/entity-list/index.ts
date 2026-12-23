@@ -9,8 +9,11 @@ export type { UseEntitySheetSyncOptions, EntitySheetPanelId } from './use-entity
 export { fetchEntityMeta, invalidateEntityMeta, clearEntityMetaCache } from './meta-cache';
 export { normalizePagingEnvelope, normalizePageSizeOptions } from './page-envelope';
 export { isStaleFieldRejection } from './api-list-error';
-export { findActionEndpoint, fillActionPath, isCustomActionVisible } from './action-endpoints';
-export { runEntityOp, entityOpState, entityOpMfa, settleEntityOpConfirm } from './use-entity-op.svelte';
-export type { EntityOpChrome, EntityOpFamily, EntityOpScope, EntityOpConfirmRequest, RunEntityOpArgs } from './use-entity-op.svelte';
+// Batch E2 — the invoker + endpoint machinery moved to `@primebrick/ui`
+// (remotes reach it through the vendor plane). The barrel re-exports so
+// host consumers keep their import sites unchanged.
+export { findActionEndpoint, fillActionPath, isCustomActionVisible, runEntityOp, entityOpState, settleEntityOpConfirm, teardownEntityOpConfirm } from '@primebrick/ui';
+export { entityOpMfa } from './entity-op-mfa';
+export type { EntityOpChrome, EntityOpFamily, EntityOpScope, EntityOpConfirmRequest, RunEntityOpArgs } from '@primebrick/ui';
 export { resolvePresetSelection, resolvePresetConditions, serviceApiBase } from '@primebrick/ui';
 export type { FilterPreset, FilterPresetOption, FilterCondition } from './types';

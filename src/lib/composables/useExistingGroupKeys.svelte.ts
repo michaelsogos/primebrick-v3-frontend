@@ -13,6 +13,9 @@ import { SvelteSet } from 'svelte/reactivity';
 import type { DeepReadonly } from '@primebrick/ui';
 import { useConfigEntries } from "@primebrick/ui";
 import { onMount } from "svelte";
+import { createLogger } from '$lib/observability/logger';
+
+const logger = createLogger('useExistingGroupKeys.svelte');
 
 export function useExistingGroupKeys() {
   const config = useConfigEntries();
@@ -30,7 +33,7 @@ export function useExistingGroupKeys() {
       }
       _state.groupKeys = [...groups].sort();
     } catch (e) {
-      console.error("Failed to load group keys", e);
+      logger.error("Failed to load group keys", e);
     } finally {
       _state.loading = false;
     }

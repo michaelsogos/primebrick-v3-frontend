@@ -14,6 +14,24 @@ session; "I already read it" is not compliance. This is a mechanical
 obligation, not a suggestion: a turn that analyzes, plans, or codes
 without a fresh read of this document is a protocol violation.
 
+## Operational vocabulary — `RIPRENDERE` is not `PROCEED`
+
+`RIPRENDERE` is a re-orientation command, never an execution authorization.
+It means: re-read the governing plan/dossier/docs/ledger, verify the current
+empirical state, and report a quick summary of where the work stands and what
+comes next. It MUST NOT by itself trigger branch creation, file edits, test
+execution, commits, pushes, or implementation work.
+
+The quick summary after `RIPRENDERE` MUST state, in order:
+
+1. the governing plan and active task row(s);
+2. the verified state of the world (ledger/status, not memory);
+3. the next actions in their intended order;
+4. blockers or open questions requiring a user decision.
+
+`PROCEED` is the only execution unlock. `RIPRENDERE` and `PROCEED` are distinct
+commands, not synonyms and never an automatic pair.
+
 ## Documentation deep-dive — MANDATORY gate before TIC and TOC
 
 No phase ever starts on memory or code examples alone. Before entering
@@ -105,6 +123,66 @@ violation: an analysis deferred to TOC is a gap that ships unverified.
   no "figure out how X works", no "decide based on what we find". Open
   questions at plan time are resolved via the doubt protocol
   (docs -> user), never parked inside the plan.
+
+## TIC verification is mandatory — TOC is transcription, never analysis
+
+Every form of investigation that does not modify product code is not
+merely allowed in TIC — it is **mandatory** whenever a question about
+the world is open: reading code, running existing tests, probe specs,
+spike scripts, simulations, database queries, API probes against the
+live stack, web research. If a question can be answered by any of these
+means it MUST be answered inside TIC, with the evidence recorded in the
+plan. Writing "verify in TOC" (or equivalent) inside a plan is itself a
+protocol violation — TIC is not finished while any checkable question
+remains open.
+
+TOC executes the plan and nothing else — transcription, never analysis:
+
+- **Analysis in TOC is forbidden** — an open question surfacing in TOC
+  means the plan is defective: stop, return to TIC, never improvise the
+  answer mid-execution.
+- **Anomaly or drift → STOP → user** — unexpected behavior, divergence
+  between plan and world, missing prerequisites halt the turn
+  immediately and are reported; never absorbed, never adapted silently.
+- **Every TOC ends with the definitive E2E test** — the persistent spec
+  GREEN in-session plus the end-user proof on the real stack
+  (browser/HTTP/DB): the result as the user sees it, never the
+  mechanism, never assumptions.
+
+
+## The operational wrapper — mechanical ordering, stop-gate, proof quality
+
+Every governed task executes in this exact order — no exceptions:
+
+1. **DOC RECEIPTS** in the plan (`doc:line`) before acting.
+2. **RED spec first** — the definitive spec codifying the END-USER result
+   is written BEFORE any implementation edit. An implementation edit with
+   no pre-existing spec is a protocol violation.
+3. **Implementation** — transcription of the plan (analysis in TOC is
+   forbidden, see above).
+4. **GREEN in-session** — the spec executed on the real stack inside the
+   same session, iterated to green. A spec written but never run green
+   in-session is not a spec — it is a draft.
+5. **Prova del 9 end-user WITH NON-VACUITY** — the result as the user
+   sees it (browser/HTTP/DB), never the mechanism, never assumptions.
+   Non-vacuity is mandatory: the proof carries evidence that the problem
+   existed BEFORE the fix (before/after counts, failing-then-passing
+   output — e.g. 195→0 leak occurrences). A proof that could never have
+   failed proves nothing.
+6. **Ledger + commit + push** — every governed turn, TIC or TOC, no
+   exceptions. A pure-analysis turn commits the plan; a modification
+   turn commits plan + code.
+
+The stop-gate verifies 2/4/6 mechanically: implementation edits without
+a pre-existing spec, specs never executed GREEN in-session, missing
+commits, or a non-updated plan each BLOCK the turn's closure.
+
+**Spec-fix vs implementation-fix feedback** — fixes needed during the
+GREEN iteration are recorded in the ledger by kind. A fix to the SPEC
+means the spec sharpened against reality (acceptable). A fix to the
+IMPLEMENTATION means TIC was insufficient — a defect signal: record it
+and evaluate what the spec missed. This loop is how TIC quality
+compounds.
 
 ## Tests are deliverables — final specs from the first write
 

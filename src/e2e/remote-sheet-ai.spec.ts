@@ -79,7 +79,7 @@ async function closeSheet(page: import('@playwright/test').Page) {
 }
 
 async function aiEntityRows(page: import('@playwright/test').Page, entity: string) {
-  const res = await page.request.get(`/svc/ai/api/v1/entities/${entity}/list?page_size=5`);
+  const res = await page.request.get(`/svc/nimue/api/v1/entities/${entity}/list?page_size=5`);
   expect(res.status(), `${entity} list reachable`).toBe(200);
   const body = (await res.text().then((t) => extJsonParse<unknown>(t))) as { rows: Record<string, unknown>[] };
   return body.rows;
@@ -91,16 +91,56 @@ test.beforeEach(async ({ page }) => {
   // URL fetched at layout mount would be evicted before the helper polls.
   await page.addInitScript(() => performance.setResourceTimingBufferSize(8192));
   await loginAsTestAdmin(page);
-  await page.goto('/system/ai', { waitUntil: 'domcontentloaded' });
+  await page.goto('/system/nimue', { waitUntil: 'domcontentloaded' });
   await page.getByTestId('sidebar-profile-menu-trigger').waitFor({ state: 'visible', timeout: 15_000 });
   // Let the app settle so every shell module URL is in the resource buffer.
   await page.waitForTimeout(2000);
 });
 
-test('remote page mounts ai-pages.js content on /system/ai', async ({ page }) => {
+test('remote page mounts ai-pages.js content on /system/nimue', async ({ page }) => {
   // The remote page chunk loads through the same module-assets route as the
   // sheets — a degraded service 502/503s it. Assert the content root mounts.
   await expect(page.getByTestId('remote-page-content')).toBeVisible({ timeout: 30_000 });
+});
+
+test('ai console renders the catalog and opens the cerebellum sheet from the user CTA', async ({ page }) => {
+  const pageErrors: string[] = [];
+  page.on('pageerror', (error) => pageErrors.push(String(error)));
+
+  await expect(page.getByTestId('remote-page-content')).toBeVisible({ timeout: 30_000 });
+  await expect(page.locator('[data-testid^="ai-model-row-"]').first()).toBeVisible({ timeout: WAIT_BUDGET_MS });
+
+  await page.getByTestId('ai-cerebellum-create-cta').click();
+  await expect(page.getByTestId('ai-cerebellum-panel')).toBeVisible({ timeout: 30_000 });
+  expect(pageErrors, 'the real console flow must not emit unhandled page errors').toEqual([]);
+
+  await closeSheet(page);
+});
+
+test('cerebellum sheet: the user selects assistant and model through combobox popovers inside the sheet', async ({ page }) => {
+  // End-user overlay contract inside a remote sheet: the combobox popover
+  // must be visible AND clickable above the sheet surface — selection lands
+  // on the trigger and unlocks the dependent dtype field. Fixture props are
+  // plain serializable data; the sheet chrome is the real host engine.
+  const models = [
+    { model_id: 'e2e/overlay-model', name: 'E2E Overlay Model', dtype: 'q4f16', rank: 1 },
+  ];
+  const assistants = [{ key: 'e2e_overlay', name: 'app.smart.guide.ai.cerebellum_name' }];
+
+  await openRemoteSheet(page, 'ai.cerebellum', { models, assistants, rows: [] });
+  await expect(page.getByTestId('ai-cerebellum-panel')).toBeVisible({ timeout: 30_000 });
+
+  await page.getByTestId('ai-cerebellum-assistant').click();
+  const assistantPopover = page.locator('[data-slot="popover-content"]:visible').last();
+  await assistantPopover.locator('[data-slot="command-item"]').first().click();
+
+  await page.getByTestId('ai-cerebellum-model').click();
+  const modelPopover = page.locator('[data-slot="popover-content"]:visible').last();
+  await modelPopover.locator('[data-slot="command-item"]').first().click();
+  await expect(page.getByTestId('ai-cerebellum-model')).toContainText('E2E Overlay Model', { timeout: WAIT_BUDGET_MS });
+  await expect(page.getByTestId('ai-cerebellum-dtype')).toBeVisible({ timeout: WAIT_BUDGET_MS });
+
+  await closeSheet(page);
 });
 
 test('ai.modelCache remote sheet mounts ModelCacheSection', async ({ page }) => {

@@ -11,6 +11,8 @@
   import { cn } from '$lib/utils';
   import { servicesState, aggregateStatus, groupByCode } from '$lib/services-store.svelte';
   import { shellNav } from '$lib/shell/modules-shell.svelte';
+  import { openSheet } from '$lib/shell/sheets/sheet-manager.svelte';
+  import { licensingBadgeClass, licensingStateLabel } from '$lib/licensing-state';
   import type { ServiceInfo } from '$lib/api-types';
   import { fromStore } from 'svelte/store';
   import { uiLang } from '$lib/i18n/store.svelte';
@@ -265,7 +267,13 @@
                 {@const displayName = resolvedName && resolvedName !== lk ? resolvedName : (module.name || code)}
                 {@const showCodeNote = displayName !== code}
                 {@const beStatus = backendState.offline ? 'offline' : 'online'}
-                <div class="space-y-2 rounded-lg border-primary-gradient p-3">
+                <button
+                  type="button"
+                  class="w-full cursor-pointer space-y-2 rounded-lg border-primary-gradient p-3 text-left transition-colors hover:bg-accent/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                  data-testid="versions-installed-module-item"
+                  data-service-code={code}
+                  onclick={() => openSheet('service.record', { code }, { stack: true })}
+                >
                   <!-- Line 1: icon + name (left) | status badge + count/reserved badge (right) -->
                   <div class="flex items-center justify-between gap-3">
                     <div class="flex min-w-0 items-center gap-2">
@@ -330,15 +338,27 @@
                           {healthyCount}/{instances.length}
                         </Badge>
                       {/if}
+
                     </div>
                   </div>
 
-                  <!-- Line 2: description (full width) -->
-                  {#if module.description}
-                    <p class="truncate text-xs text-muted-foreground">
-                      {module.description.length > 255 ? module.description.slice(0, 255) + '…' : module.description}
-                    </p>
-                  {/if}
+                  <!-- Line 2: description (left) + licensing state (right) -->
+                  <div class="flex items-center justify-between gap-2">
+                    {#if module.description}
+                      <p class="min-w-0 truncate text-xs text-muted-foreground">
+                        {module.description.length > 255 ? module.description.slice(0, 255) + '…' : module.description}
+                      </p>
+                    {:else}
+                      <span></span>
+                    {/if}
+                    <Badge
+                      variant="outline"
+                      class={cn('shrink-0 text-[11px] font-medium', licensingBadgeClass(module.licensing))}
+                      data-testid="versions-installed-licensing-badge"
+                    >
+                      {licensingStateLabel(module.licensing, $t)}
+                    </Badge>
+                  </div>
 
                   <!-- Line 3: instances list (left) + status dot (right) -->
                   <div class="space-y-1">
@@ -356,7 +376,7 @@
                       {/each}
                     {/if}
                   </div>
-                </div>
+                </button>
               {/each}
             </div>
           {/if}

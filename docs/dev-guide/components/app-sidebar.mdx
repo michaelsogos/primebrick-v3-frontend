@@ -1,6 +1,6 @@
 ---
 title: AppSidebar
-description: Application sidebar composing the org switcher, module switcher, module navigation links, profile menu, health badge, and version badge.
+description: Application sidebar composing the org switcher, the recursive cascade launcher, the active-context recursive navigation subtree, profile menu, health badge, and version badge.
 ---
 
 # AppSidebar
@@ -10,12 +10,21 @@ description: Application sidebar composing the org switcher, module switcher, mo
 ## Purpose
 
 The left navigation rail for the authenticated shell. It renders the
-`SidebarOrgSwitcher` in the header, the `SidebarAppLauncher` plus the current
-module's nav links in the content, and the `SidebarProfileMenu`,
-`SidebarHealthBadge`, and `SidebarVersionBadge` in the footer. Nav links are
-driven by `shellNav.moduleNav` and support two-level collapsible groups with
-active-route highlighting. On `afterNavigate` it persists the last route, and an
-`$effect` keeps the selected module in sync with the current pathname.
+`SidebarOrgSwitcher` in the header, the `SidebarAppLauncher` plus the
+recursive navigation subtree in the content, and the `SidebarProfileMenu`,
+`SidebarHealthBadge`, and `SidebarVersionBadge` in the footer.
+
+The navigation region is **not** a flat list of the module's pages: it
+renders only the children of the current route's **active context group**
+(the first ancestor of the route's nav path below its root, resolved over
+the projected forest from `projectShellNav`). Inside the subtree, groups
+are collapsible toggle rows that never navigate — groups on the current
+path open by default and manual toggles are per-group session overrides —
+while terminal leaves are links with longest-prefix active shadowing.
+Leaves declared `sidebar: false` (auto-wired create routes) never render,
+and groups with zero visible leaves are hidden. On `afterNavigate` it
+persists the last route, and an `$effect` keeps the selected module in
+sync with the current pathname.
 
 ## Origin
 
@@ -35,9 +44,11 @@ and composing five custom `Sidebar*` subcomponents plus `DynamicIcon`.
 
 ### Collapsible icon mode
 
-The sidebar uses `collapsible="icon"`. When collapsed, group parents expand the
-rail on click instead of toggling, and labels hide via
-`group-data-[collapsible=icon]` utilities.
+The sidebar uses `collapsible="icon"`. When collapsed, the recursive tree is
+reached through overlays instead of inline expansion: group rows open a
+click-popover rendering the full subtree, and leaf rows open a hover-popover
+pixel-aligned over the trigger with hover-intent close cancellation. Labels
+hide via `group-data-[collapsible=icon]` utilities.
 
 ```svelte
 <Sidebar.Root side="left" variant="sidebar" collapsible="icon">

@@ -23,6 +23,9 @@ import type { ChatMessage } from '$lib/components/ui/smart-ai/ai-assistant.types
 import type { JsonAssistantChoice } from './json-schema.types';
 
 import { extJsonStringify, extJsonParse } from '$lib/api-ext';
+import { createLogger } from '$lib/observability/logger';
+
+const logger = createLogger('use-json-schema-ai.svelte');
 export type { JsonAssistantChoice } from './json-schema.types';
 
 /** Max repair rounds before giving up on a model candidate. */
@@ -360,7 +363,7 @@ export function useJsonSchemaAi(model_id: string, opts: JsonSchemaAiOptions) {
         ).catch(() => '');
         const action = parseClassification(verdict, specs);
         // Dev-visible: what the classifier actually decided for this input.
-        console.debug('[chat-actions] verdict:', extJsonStringify(verdict), '→', action);
+        logger.debug('[chat-actions] verdict:', extJsonStringify(verdict), '→', action);
         if (action?.action === 'revise') {
           // Second turn on the translations preview: the user corrected the
           // baseline message — resolve the stale preview and re-run the

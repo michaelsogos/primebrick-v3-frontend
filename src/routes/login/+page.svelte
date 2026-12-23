@@ -1,4 +1,6 @@
 <script lang="ts">
+  import { createLogger } from '$lib/observability/logger';
+  const logger = createLogger('page');
   import { resolvePostLoginTarget } from '$lib/auth/redirect-cache';
   import { hasLocalSession, isTokenExpired, triggerRefresh } from '$lib/auth/session-check';
   import { userProfileStore } from '$lib/user-profile-store.svelte';
@@ -117,7 +119,7 @@
             body: extJsonStringify({ alert_type: alertType, token: alertToken }),
           });
         } catch (e) {
-          console.error('[login] Failed to send login alert:', e);
+          logger.error('[login] Failed to send login alert:', e);
         }
       })();
     }

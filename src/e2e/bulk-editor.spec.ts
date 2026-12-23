@@ -18,7 +18,7 @@
  *     forecast is display-only and never shrinks the items array
  *   - submit goes through the governed confirm channel (no window.confirm)
  *
- * Target: `job_trigger` (ELT page /system/job/job_triggers) — `bulkUpdate`
+ * Target: `job_trigger` (ELT page /system/chancellor/job_triggers) — `bulkUpdate`
  * rides the shared `writePerms` grant. Residue-free: seeded rows are
  * bulk-deleted at the end, pass or fail.
  */
@@ -33,7 +33,7 @@ const TS = Date.now();
 const NAME_A = `e2e-bulkedit-a-${TS}`;
 const NAME_B = `e2e-bulkedit-b-${TS}`;
 const NEW_SCHEDULE = "@every 2h";
-const JOB_BASE = "/svc/job/api/v1/entities";
+const JOB_BASE = "/svc/chancellor/api/v1/entities";
 
 const mk = async (page: Page, name: string) => {
   const r = await page.request.post(`${JOB_BASE}/job_trigger`, {
@@ -104,7 +104,7 @@ test.describe("bulk editor — update.bulk end to end", () => {
     uuids.push(a.uuid, b.uuid);
 
     // ── ELT → bulk mode → select the two seeded rows ───────────────
-    await page.goto("/system/job/job_triggers", { waitUntil: "domcontentloaded" });
+    await page.goto("/system/chancellor/job_triggers", { waitUntil: "domcontentloaded" });
     await expect(page.locator("table")).toBeVisible({ timeout: WAIT_BUDGET_MS });
     await page.getByTestId("bulk-actions-toggle").click();
 
@@ -178,7 +178,7 @@ test.describe("bulk editor — update.bulk end to end", () => {
       .poll(
         async () => {
           const { rows } = await pool.query<{ n: number }>(
-            `SELECT count(*)::int AS n FROM job.job_triggers
+            `SELECT count(*)::int AS n FROM chancellor.job_triggers
               WHERE uuid = ANY($1) AND schedule_spec = $2 AND deleted_at IS NULL`,
             [uuids, NEW_SCHEDULE],
           );
@@ -193,7 +193,7 @@ test.describe("bulk editor — update.bulk end to end", () => {
     await loginAsTestAdmin(page);
     if (uuids.length === 0) return;
     const { rows } = await getPool().query<{ uuid: string; version: number }>(
-      `SELECT uuid, version FROM job.job_triggers WHERE uuid = ANY($1) AND deleted_at IS NULL`,
+      `SELECT uuid, version FROM chancellor.job_triggers WHERE uuid = ANY($1) AND deleted_at IS NULL`,
       [uuids],
     );
     if (rows.length === 0) return;

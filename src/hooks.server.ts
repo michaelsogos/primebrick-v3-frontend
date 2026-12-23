@@ -2,6 +2,9 @@ import type { Handle } from '@sveltejs/kit';
 import { env } from '$env/dynamic/private';
 import { PUBLIC_API_ORIGIN } from '$env/static/public';
 import { building } from '$app/environment';
+import { createLogger } from '$lib/observability/logger';
+
+const logger = createLogger('hooks.server');
 
 // Validate environment at runtime, skip during build
 if (!building) {
@@ -18,7 +21,7 @@ Current value: "${PUBLIC_API_ORIGIN}"
 Check your .env file and restart the server.
 ========================================================================`;
 
-		console.error(errorMessage);
+		logger.error(errorMessage);
 		// Terminate Node.js process to prevent application startup
 		process.exit(1);
 	}

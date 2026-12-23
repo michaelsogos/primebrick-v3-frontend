@@ -1,4 +1,6 @@
 <script lang="ts">
+  import { createLogger } from '$lib/observability/logger';
+  const logger = createLogger('MfaManagement');
   import { onMount } from "svelte";
   import { apiFetch } from "$lib/api";
   import { pushNotification } from "$lib/errors/app-errors";
@@ -65,7 +67,7 @@
         factors = (data.factors ?? []) as MfaFactorInfo[];
       }
     } catch (error) {
-      console.error("[MfaManagement] Failed to load factors:", error);
+      logger.error("[MfaManagement] Failed to load factors:", error);
     } finally {
       loading = false;
     }
@@ -91,7 +93,7 @@
       enrollStep = "qr";
       enrollDialogOpen = true;
     } catch (error) {
-      console.error("[MfaManagement] Failed to start enrollment:", error);
+      logger.error("[MfaManagement] Failed to start enrollment:", error);
       pushNotification({
         impact: "HIGH",
         message: $t("app.auth.mfa.enrollment_error"),
@@ -139,7 +141,7 @@
       enrollmentToken = "";
       await loadFactors();
     } catch (error) {
-      console.error("[MfaManagement] Failed to finish enrollment:", error);
+      logger.error("[MfaManagement] Failed to finish enrollment:", error);
       enrollError = $t("app.auth.mfa.connection_error");
     } finally {
       enrolling = false;
@@ -170,7 +172,7 @@
       });
       await loadFactors();
     } catch (error) {
-      console.error("[MfaManagement] Failed to delete factor:", error);
+      logger.error("[MfaManagement] Failed to delete factor:", error);
       pushNotification({
         impact: "HIGH",
         message: $t("app.auth.mfa.delete_error"),

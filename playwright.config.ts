@@ -22,6 +22,7 @@ import { MAX_CONCURRENT_CLIENTS } from "./src/e2e/helpers/parallelism-budget";
  * stay fully parallel and never touch the Edge session.
  */
 const EDGE_SPECS = [
+  "ai-bench-quality.spec.ts",
   "ai-bubble-chrome.spec.ts",
   "ai-guide-action-cta.spec.ts",
   "ai-guide-loop-parity.spec.ts",

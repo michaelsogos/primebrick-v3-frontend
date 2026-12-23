@@ -1,7 +1,7 @@
 /**
  * entity-form-submit-gating — the dynamic form's Save button contract.
  *
- * /system/job/job_triggers/create renders the EntityFormPage archetype. The
+ * /system/chancellor/job_triggers/create renders the EntityFormPage archetype. The
  * footer submit must follow `useFormGuard.canSave`:
  *   - untouched form        → disabled (not tainted)
  *   - tainted but invalid   → disabled (required fields / cross-field rules)
@@ -19,7 +19,7 @@ import { extJsonParse } from '@primebrick/core/ext-json';
 import { WAIT_BUDGET_MS } from "./helpers/wait-budget";
 const TS = Date.now();
 const RULE_NAME = `e2e-gate-${TS}`;
-const JOB_BASE = "/svc/job/api/v1/entities";
+const JOB_BASE = "/svc/chancellor/api/v1/entities";
 
 test.describe.configure({ mode: "serial" });
 
@@ -32,7 +32,7 @@ test.describe("entity-form submit gating", () => {
     // 30s element wait alone can outlast the default 30s test budget.
     test.setTimeout(120_000);
     await loginAsTestAdmin(page);
-    await page.goto("/system/job/job_triggers", { waitUntil: "domcontentloaded" });
+    await page.goto("/system/chancellor/job_triggers", { waitUntil: "domcontentloaded" });
     await expect(page.locator("table")).toBeVisible({ timeout: WAIT_BUDGET_MS });
     const [popup] = await Promise.all([
       context.waitForEvent("page", { timeout: WAIT_BUDGET_MS }),

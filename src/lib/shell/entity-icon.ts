@@ -15,6 +15,7 @@
  * caller decides what an unresolved key means (usually: no noun).
  */
 import { routesCensusFromModules } from '$lib/api';
+import { findNavLeafByHref } from '@primebrick/core';
 import { shellNav } from '$lib/shell/modules-shell.svelte';
 
 export function resolveEntityIcon(entity: string | undefined): string | null {
@@ -24,16 +25,13 @@ export function resolveEntityIcon(entity: string | undefined): string | null {
 	if (!listRoute) return null;
 	let icon: string | null = null;
 	for (const m of shellNav.modules) {
-		const stack = [...(m.nav ?? [])];
-		while (stack.length) {
-			const leaf = stack.pop()!;
-			if (leaf.href === listRoute.route && leaf.icon) {
-				icon = leaf.icon;
-				break;
-			}
-			if (leaf.children) stack.push(...leaf.children);
+		// Recursive href lookup is the core algebra — a leaf nested inside
+		// virtual groups resolves exactly like a top-level one.
+		const hit = findNavLeafByHref(m.nav ?? [], listRoute.route)?.leaf;
+		if (hit?.icon) {
+			icon = hit.icon;
+			break;
 		}
-		if (icon) break;
 	}
 	return icon ?? listRoute.icon ?? null;
 }

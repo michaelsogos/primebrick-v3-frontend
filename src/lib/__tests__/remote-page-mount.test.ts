@@ -18,9 +18,9 @@ beforeAll(() => {
 });
 
 const DECL: PageRouteDeclaration = {
-	route: '/system/job/job_schedules/create',
+	route: '/system/chancellor/job_schedules/create',
 	kind: 'page',
-	component_url: '/svc/job/api/v1/module-assets/jobs-page.js',
+	component_url: '/svc/chancellor/api/v1/module-assets/jobs-page.js',
 	component_format: 'esm-mount',
 };
 
@@ -79,7 +79,7 @@ describe('RemotePageMount', () => {
 
 		await seenCtx!.api('/api/v1/entities/job_schedule');
 		const calledWith = fetchSpy.mock.calls[0]?.[0];
-		expect(calledWith?.toString() ?? '').toContain('/svc/job/api/v1/entities/job_schedule');
+		expect(calledWith?.toString() ?? '').toContain('/svc/chancellor/api/v1/entities/job_schedule');
 		vi.unstubAllGlobals();
 	});
 

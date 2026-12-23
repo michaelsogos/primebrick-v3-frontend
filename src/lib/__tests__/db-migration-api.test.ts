@@ -12,13 +12,13 @@ describe("dbMigrationBase", () => {
   });
 
   it("maps microservice codes to the /svc/<code> proxy", () => {
-    expect(dbMigrationBase("ai")).toBe("/svc/ai/api/v1/system/db-migration");
-    expect(dbMigrationBase("job")).toBe("/svc/job/api/v1/system/db-migration");
+    expect(dbMigrationBase("ai")).toBe("/svc/nimue/api/v1/system/db-migration");
+    expect(dbMigrationBase("chancellor")).toBe("/svc/chancellor/api/v1/system/db-migration");
     expect(dbMigrationBase("emailsender")).toBe(
       "/svc/emailsender/api/v1/system/db-migration",
     );
-    expect(dbMigrationBase("webhook")).toBe(
-      "/svc/webhook/api/v1/system/db-migration",
+    expect(dbMigrationBase("kay")).toBe(
+      "/svc/kay/api/v1/system/db-migration",
     );
   });
 

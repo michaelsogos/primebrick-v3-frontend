@@ -34,7 +34,12 @@ pushes the base nor deletes the remote branch nor audits.
 ## ⚠️ CRITICAL: One open work branch — never orphans
 
 At most ONE branch across `feature/*`, `release/*`, `hotfix/*` may be
-open at a time (zero is the cleanest state: `/main` + `/develop` only).
+open LOCALLY at a time (zero is the cleanest state: `/main` + `/develop`
+only). This is LOCAL workspace hygiene, enforced physically by the shared
+pre-commit hook: while more than one work branch exists locally, NO commit
+lands on any of them — a second branch is useless by construction until
+the extra is closed (`gitflow finish`) or deleted. Origin legitimately
+carries parallel feature branches of other devs — never a violation.
 Before starting or closing work — and at every session start — run:
 
     bun ../primebrick-v3-sdk/tools/gitflow.ts audit
@@ -46,7 +51,8 @@ Before starting or closing work — and at every session start — run:
 - Release/Hotfix follow the same law: one open at a time, closed via
   `gitflow finish` (merge to main, tag, back-merge to develop, delete
   local + remote).
-- Origin must carry only `main`, `develop` and the one open branch.
+- Origin legitimately carries parallel feature branches of other devs —
+  never a violation; your own branch is deleted on origin by `finish`.
 
 **Bases are merge-only — nobody commits on `main` or `develop`,
 ever** (no fixes, no docs, no regen output, no exceptions). All work
@@ -68,10 +74,14 @@ are unaffected. `audit` fails when the wiring is missing.
 - **Feature branches**: `git checkout -b feature/<slug>` from updated `develop`
 - **Release branches**: `git checkout -b release/<version>` from `develop` (for version bumps)
 - **Hotfix branches**: `git checkout -b hotfix/<version>` from `main` (for production fixes)
-- **`arch/*` branches**: cross-repo architectural workstreams. Same lifecycle
-  as `feature/*` — cut from `develop`, close ONLY into `develop` with
-  `--no-ff` + push + delete local/remote. They count toward the one-open-
-  work-branch rule per repo; `gitflow.ts finish` handles them (base: develop).
+
+**Closed vocabulary — no other work-branch prefix is legal.**
+Only `feature/*`, `release/*`, and `hotfix/*` may carry work. `arch/*`,
+`test/*`, `fix/*`, `docs/*`, `chore/*`, and every other prefix are illegal.
+Git cannot intercept raw local branch creation, but the governed hooks make
+illegal branches non-committable and non-pushable, `gitflow audit` reports
+them as violations, `gitflow finish` refuses them, and GitHub rulesets reject
+their server-side creation.
 
 
 ## When to ask user permission

@@ -17,6 +17,8 @@
   import { onMount } from 'svelte';
   import { apiFetch } from '$lib/api';
   import { useEntityMetadata, type EntityMetadata } from '$lib/composables/useEntityMetadata.svelte';
+  import { createLogger } from '$lib/observability/logger';
+  const logger = createLogger('page');
 
   import { useFormGuard } from '$lib/composables/useFormGuard.svelte';
   import { useSyncChannel } from '$lib/composables/useSyncChannel.svelte';
@@ -106,7 +108,7 @@
 
         // The response IS the updated entity (DAL RETURNING), not a wrapper.
         await response.text().then((t) => extJsonParse<unknown>(t));
-        console.log('Organization updated successfully');
+        logger.info('Organization updated successfully');
         // Refresh the organization data to show updated audit info
         await loadOrganization();
         // Notify parent window to refresh
@@ -116,7 +118,7 @@
           window.close();
         }
       } catch (error) {
-        console.error('Failed to update organization:', error);
+        logger.error('Failed to update organization:', error);
         cancel();
       }
     },
@@ -136,7 +138,7 @@
     try {
       const response = await apiFetch(`/api/v1/entities/organization/${uuid}`);
       if (!response.ok) {
-        console.error('Failed to load organization');
+        logger.error('Failed to load organization');
         return;
       }
       const data = await response.text().then((t) => extJsonParse<NonNullable<typeof organization>>(t));
@@ -152,7 +154,7 @@
         },
       });
     } catch (error) {
-      console.error('Failed to load organization:', error);
+      logger.error('Failed to load organization:', error);
     } finally {
       loading = false;
     }

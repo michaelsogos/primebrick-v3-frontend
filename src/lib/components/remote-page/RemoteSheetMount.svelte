@@ -1,4 +1,6 @@
 <script lang="ts">
+  import { createLogger } from '$lib/observability/logger';
+  const logger = createLogger('RemoteSheetMount');
   /**
    * RemoteSheetMount — mounts a module-owned sheet panel delivered as a
    * precompiled ESM chunk (`esm-mount`, `nav.sheets[]` declaration).
@@ -157,7 +159,7 @@
         dispose_source?.();
         // Mount failures are unexpected — keep the stack in the console for
         // diagnostics; the user still sees the classified in-content panel.
-        console.error('[remote-sheet] mount failed', e);
+        logger.error('[remote-sheet] mount failed', e);
         throw e instanceof RemoteLoadError
           ? e
           : new RemoteLoadError('mount', e instanceof Error ? e.message : String(e));

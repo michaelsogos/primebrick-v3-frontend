@@ -18,6 +18,7 @@
   import { CircleCheck } from '@primebrick/ui/vendor/lucide'
   import { CircleX } from '@primebrick/ui/vendor/lucide';
   import { ExternalLink } from '@primebrick/ui/vendor/lucide';
+  import { ShieldLock, ShieldX } from '@primebrick/ui/vendor/lucide';
   import JsonCellViewer from './JsonCellViewer.svelte';
   import MapperCellViewer from './MapperCellViewer.svelte';
   import { Tooltip } from '@primebrick/ui';
@@ -41,6 +42,26 @@
   } = $props();
 
   const value = $derived(row[column.key]);
+  /** Masked secured field (FLE contract, user-ratified 2026-12-13/14): the
+   *  wire carries three distinct states — value present / `null` (legit
+   *  empty) / prop ABSENT (masked). When the actor lacks
+   *  `fieldsecurity.<entity>.<column>.read` the key is stripped from the
+   *  payload entirely — never null, never a sentinel. The render rule is
+   *  deterministic and permission-free: the FE never evaluates grants, it
+   *  reads the static meta fact (`column.secured`) plus the wire fact
+   *  (the key missing from the row). `undefined` can ONLY mean stripped:
+   *  ext-json never carries undefined values, so a served present-null
+   *  arrives as `null` and stays distinguishable. */
+  const masked = $derived(column.secured === true && !(column.key in row));
+  /** Tri-state FLE rendering (M7.1, user-ratified 2026-12-16/17): a masked
+   *  secured field is either LOCKED (the value exists but the viewer lacks
+   *  the grant) or ERASED (the value was crypto-shredded — physics, for
+   *  EVERYONE, even a granted viewer). The discriminator is permission-free
+   *  and wire-local: `anonymized_at` is the write-once destruction stamp —
+   *  once stamped the erased state can never revert. Rows of entities with
+   *  no oblio surface simply never carry the stamp, so they can never show
+   *  erased. */
+  const erased = $derived(masked && row['anonymized_at'] != null);
   /** DAL auto-join convention: `created_by`/`updated_by`/`deleted_by` (and
    *  any ref-ish column) ship a `<key>_name` sibling holding the resolved
    *  display name. Display paths always prefer it; href builders keep the
@@ -267,7 +288,45 @@
   }
 </script>
 
-{#if cellSnippet}
+{#if masked && erased}
+  <!-- ERASED (M7.1): the value was crypto-shredded — the shield-x in
+       destructive color is the ONLY rendering, for every viewer. Evaluated
+       before locked: destruction is the stronger fact. -->
+  <Tooltip.Root>
+    <Tooltip.Trigger>
+      <span
+        class="inline-flex items-center"
+        data-testid="secured-field-shield-erased"
+        data-field-key={column.key}
+      >
+        <ShieldX class="size-4 shrink-0 text-destructive" />
+      </span>
+    </Tooltip.Trigger>
+    <Tooltip.Content>
+      <p>{$t('system.entities.list.erased_field')}</p>
+    </Tooltip.Content>
+  </Tooltip.Root>
+{:else if masked}
+  <!-- Masked secured field — evaluated BEFORE every type branch and before
+       the custom cellSnippet: the absence is typeless (the type-matrix
+       evaporated with the no-sentinel contract) and no authored renderer
+       can draw a value that never arrived. The shield-lock in warning color
+       is the ONLY rendering — never "-", never blank, never "*****". -->
+  <Tooltip.Root>
+    <Tooltip.Trigger>
+      <span
+        class="inline-flex items-center"
+        data-testid="secured-field-shield"
+        data-field-key={column.key}
+      >
+        <ShieldLock class="size-4 shrink-0 text-warning" />
+      </span>
+    </Tooltip.Trigger>
+    <Tooltip.Content>
+      <p>{$t('system.entities.list.secured_field')}</p>
+    </Tooltip.Content>
+  </Tooltip.Root>
+{:else if cellSnippet}
   {@render cellSnippet({ row, column })}
 {:else if column.key === 'version' && value !== undefined && value !== null}
   <!-- The `version` column is a badge-affordance by construction — the
@@ -339,14 +398,32 @@
     />
   {/if}
 {:else if column.badge?.values && value}
-  {@const badgeValue = value as string}
-  {@const badgeColors = badgeClassesFromToken(column.badge.values[badgeValue]?.color ?? null)}
-  <Badge
-    class="shadow-none"
-    style="background-color: {badgeColors.bgColor}; color: {badgeColors.textColor}; border-color: {badgeColors.borderColor};"
-  >
-    {column.badge.values[badgeValue]?.label_text ?? (column.badge.values[badgeValue]?.label_key ? $t(column.badge.values[badgeValue].label_key!) : String(badgeValue))}
-  </Badge>
+  {#if Array.isArray(value)}
+    <!-- Multi-value badge (jsonb array storage — e.g. s3_credential
+         permissions): one badge per entry, same label/color resolution
+         as the scalar branch. Unknown values render mono-raw — the same
+         flag-the-miss contract the scalar branch owns. -->
+    <span class="inline-flex flex-wrap gap-1" data-testid="badge-multi-cell">
+      {#each value as badgeEntry, i (i)}
+        {@const entryColors = badgeClassesFromToken(column.badge.values[badgeEntry as string]?.color ?? null)}
+        <Badge
+          class="shadow-none"
+          style="background-color: {entryColors.bgColor}; color: {entryColors.textColor}; border-color: {entryColors.borderColor};"
+        >
+          {column.badge.values[badgeEntry as string]?.label_text ?? (column.badge.values[badgeEntry as string]?.label_key ? $t(column.badge.values[badgeEntry as string].label_key!) : String(badgeEntry))}
+        </Badge>
+      {/each}
+    </span>
+  {:else}
+    {@const badgeValue = value as string}
+    {@const badgeColors = badgeClassesFromToken(column.badge.values[badgeValue]?.color ?? null)}
+    <Badge
+      class="shadow-none"
+      style="background-color: {badgeColors.bgColor}; color: {badgeColors.textColor}; border-color: {badgeColors.borderColor};"
+    >
+      {column.badge.values[badgeValue]?.label_text ?? (column.badge.values[badgeValue]?.label_key ? $t(column.badge.values[badgeValue].label_key!) : String(badgeValue))}
+    </Badge>
+  {/if}
 {:else if column.format === 'schedule_spec' && typeof value === 'string' && value !== ''}
   <ScheduleSpecCell {value} />
 {:else if reviveCellDisplay}

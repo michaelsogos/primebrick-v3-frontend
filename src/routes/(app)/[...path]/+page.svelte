@@ -14,7 +14,7 @@
    * entire mount (the SessionExpiredDialog itself could never render).
    *
    * `ctx.components.params` carries the decl-template `[name]` params —
-   * the live channel remote chunks read (emailsender `[uuid]` precedent).
+   * the live channel remote chunks read (herald `[uuid]` precedent).
    */
   import { page as appPage } from '$app/state';
   import { goto } from '$app/navigation';
@@ -27,6 +27,7 @@
   import type { ModuleInfo } from '$lib/api-types';
   import RemotePageMount from '$lib/components/remote-page/RemotePageMount.svelte';
   import EntityFormPage from '$lib/entity-form/EntityFormPage.svelte';
+  import ExplorerPage from '$lib/components/explorer-page/ExplorerPage.svelte';
   import EntityDictPage from '$lib/components/entity-dict-page/EntityDictPage.svelte';
   import BuiltinEntityListPage from '$lib/components/entity-table-page/BuiltinEntityListPage.svelte';
   import RemotePageErrorPanel from '$lib/components/remote-page/RemotePageErrorPanel.svelte';
@@ -114,6 +115,10 @@
        (sequence_set collects `next` via an authored dialog). -->
   {#key appPage.url.pathname}
     <BuiltinEntityListPage decl={resolved.decl} />
+  {/key}
+{:else if resolved?.kind === 'archetype' && resolved.archetype === 'explorer'}
+  {#key appPage.url.pathname}
+    <ExplorerPage decl={resolved.decl} />
   {/key}
 {:else if resolved?.kind === 'archetype'}
   {#key appPage.url.pathname}

@@ -10,6 +10,7 @@
   import { Toaster } from '$lib/components/ui/sonner';
   import SheetHost from '$lib/shell/sheets/SheetHost.svelte';
   import * as Sidebar from '$lib/components/ui/sidebar';
+  import { SIDEBAR_COOKIE_NAME } from '$lib/components/ui/sidebar/constants';
   import { t } from '$lib/i18n';
   import { loadShellNav } from '$lib/shell/modules-shell.svelte';
   import { shellNav } from '$lib/shell/modules-shell.svelte';
@@ -19,6 +20,36 @@
   import { userPreferences } from '$lib/composables/useUserPreferences.svelte';
 
   let { children }: { children: Snippet } = $props();
+
+  const SIDEBAR_EXPANDED_MIN_WIDTH = 1280;
+
+  function readSidebarCookiePreference(): boolean | null {
+    if (!browser) return null;
+    const entry = document.cookie
+      .split('; ')
+      .find((row) => row.startsWith(`${SIDEBAR_COOKIE_NAME}=`));
+    if (!entry) return null;
+    const value = decodeURIComponent(entry.slice(SIDEBAR_COOKIE_NAME.length + 1));
+    if (value === 'true') return true;
+    if (value === 'false') return false;
+    return null;
+  }
+
+  const savedSidebarPreference = readSidebarCookiePreference();
+  let sidebarOpen = $state(
+    savedSidebarPreference ?? (browser ? window.innerWidth >= SIDEBAR_EXPANDED_MIN_WIDTH : true),
+  );
+  let hasExplicitSidebarPreference = $state(savedSidebarPreference !== null);
+
+  $effect(() => {
+    if (!browser || hasExplicitSidebarPreference) return;
+    const syncResponsiveDefault = () => {
+      sidebarOpen = window.innerWidth >= SIDEBAR_EXPANDED_MIN_WIDTH;
+    };
+    syncResponsiveDefault();
+    window.addEventListener('resize', syncResponsiveDefault);
+    return () => window.removeEventListener('resize', syncResponsiveDefault);
+  });
 
   let wasOffline = $state(false);
   const backendOffline = $derived(backendState.offline);
@@ -88,7 +119,13 @@
     Single route tree: one `{@render children()}`.
     Previously we duplicated desktop + mobile columns, which mounted every page twice (duplicate effects, duplicate errors).
   -->
-  <Sidebar.Provider class="flex h-full min-h-0 min-w-0 w-full max-w-full flex-1 flex-row bg-background">
+  <Sidebar.Provider
+    bind:open={sidebarOpen}
+    onOpenChange={() => {
+      hasExplicitSidebarPreference = true;
+    }}
+    class="flex h-full min-h-0 min-w-0 w-full max-w-full flex-1 flex-row bg-background"
+  >
     <AppSidebar />
 
     <!-- Sidebar.Inset renders `<main>`; keep a single main landmark (no nested `<main>`). -->

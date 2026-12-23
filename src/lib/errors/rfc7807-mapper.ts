@@ -8,16 +8,11 @@ export function mapRFC7807ToMessageKey(
 	error: { status: number; internal_code?: string; detail?: string }
 ): { key: string; minutes?: number } | undefined {
 	if (error.status === 401) {
-		// Whitelist: these internal_code are camouflaged with the same generic message for security
-		const genericAuthCodes = ['invalid_grant', 'user_not_found', 'account_disabled'];
-
-		if (error.internal_code === 'account_locked') {
-			// Account locked - extract minutes from detail if available
-			// Detail format: "Account locked due to too many failed attempts. Wait X minutes."
-			const minutesMatch = error.detail?.match(/Wait (\d+) minutes/);
-			const minutes = minutesMatch ? parseInt(minutesMatch[1]) : 0;
-			return { key: 'app.auth.login.account_locked', minutes };
-		}
+		// Whitelist: these internal_code are camouflaged with the same generic message for security.
+		// AUTH_FAILED is the R18 uniform anti-enumeration code — the BE never distinguishes
+		// user-not-exists / wrong-password / account-locked on the wire anymore, so the
+		// account_locked branch is gone: every credential failure lands on invalid_credentials.
+		const genericAuthCodes = ['invalid_grant', 'user_not_found', 'account_disabled', 'AUTH_FAILED'];
 
 		if (!error.internal_code || genericAuthCodes.includes(error.internal_code)) {
 			return { key: 'app.auth.login.invalid_credentials' };

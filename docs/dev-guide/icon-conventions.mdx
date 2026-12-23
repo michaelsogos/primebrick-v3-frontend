@@ -35,6 +35,7 @@ icon (or the component that owns it).
 | UUID / record identity | `FileKey` | `format:"uuid"` fields and the record-sheet uid badge. `Fingerprint`/`FingerprintPattern` are the passkey/WebAuthn domain — banned on entity-uuid surfaces |
 | Record sheet entity icon | singular variant of the authored list icon | A record shows ONE row: `users`→`user`, `users-round`→`user-round` via `RECORD_ICON_VARIANTS` in `EntityRecordSheet.svelte`. Icons without a declared pair render the authored glyph unchanged — extend the map, never guess |
 | Presence test (`exists` filter op) | `question-mark` | Authored glyph in `CUSTOM_ICONS` (`@primebrick/ui`) — upstream lucide ships the name from 1.72.0, the pinned 1.70.0 only carries composed variants. `circle-question-mark` stays the PropNavigator unknown-type fallback — distinct glyphs, distinct meanings |
+| App launcher trigger (module navigator) | `folder-box` | Fixed identity glyph of the Finder-style launcher trigger — authored glyph in `CUSTOM_ICONS` (`@primebrick/ui`), consumed via `APP_LAUNCHER_TRIGGER_ICON`. Never follows the selected L2 group icon; never reused on other surfaces. `file-box` (leaf-page fallback) is a visual cousin — distinct meaning |
 
 **Entity list icons must be unique per entity family.** The record sheet
 derives its header icon from the authored list/nav icon — two entities

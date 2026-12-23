@@ -1,4 +1,6 @@
 <script lang="ts">
+  import { createLogger } from '$lib/observability/logger';
+  const logger = createLogger('PasskeyButton');
   import { apiFetch } from "$lib/api";
   import { pushNotification } from "$lib/errors/app-errors";
   import type { RFC7807Error } from "$lib/errors/rfc7807";
@@ -117,7 +119,7 @@
         onerror?.();
         return;
       }
-      console.error("[Passkey Signin Error]", error);
+      logger.error("[Passkey Signin Error]", error);
       pushNotification({
         impact: "HIGH",
         message: $t("app.auth.login.passkey.error"),

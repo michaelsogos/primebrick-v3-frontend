@@ -15,6 +15,10 @@
   - **E2E / runtime verification** — exercise the changed path in the
     running system: Playwright spec, live screenshot for UI anatomy,
     real endpoint call for BE, real query for data changes.
+- **Non-vacuity — a check that could never fail is not verification.**
+  The runtime proof carries evidence the problem existed before the fix
+  (before/after counts, failing-then-passing output). Proving GREEN on a
+  path that was never demonstrably broken proves nothing.
 - **A green type check alone is NEVER "verified".** `tsc`/`svelte-check`
   only prove the code compiles — they say nothing about rendered UI,
   runtime wiring, or behavior. Never report "verified" on type check

@@ -27,6 +27,7 @@
   import { LoadingBar } from '$lib/components/ui/loading-bar';
   import { resolve } from '$app/paths';
   import { cn } from '$lib/utils';
+  import { licensingBadgeClass, licensingStateLabel } from '$lib/licensing-state';
   import type { ServiceInfo } from '$lib/api-types';
 
   let {
@@ -167,21 +168,21 @@
                   <!-- `job.*` dict keys — the job_schedule field labels are
                        module-owned (single source); the panel only ever
                        opens from a job_schedule row so the dict is loaded. -->
-                  <span class="text-muted-foreground">{$t('job.entities.job_schedule.fields.trigger')}</span>
+                  <span class="text-muted-foreground">{$t('chancellor.entities.job_schedule.fields.trigger')}</span>
                   <span class="truncate font-mono text-xs" data-testid="service-record-arming-job">{toDisplayString(arming.trigger)}</span>
                 </div>
               {/if}
               {#if typeof arming.schedule_spec === 'string' && arming.schedule_spec !== ''}
                 <div class="flex items-center justify-between gap-3 text-sm">
-                  <span class="text-muted-foreground">{$t('job.entities.job_schedule.fields.schedule_spec')}</span>
+                  <span class="text-muted-foreground">{$t('chancellor.entities.job_schedule.fields.schedule_spec')}</span>
                   <ScheduleSpecCell value={arming.schedule_spec} />
                 </div>
               {/if}
               {#if arming.run_as !== undefined && arming.run_as !== null}
                 <div class="flex items-center justify-between gap-3 text-sm">
-                  <span class="text-muted-foreground">{$t('job.entities.job_schedule.fields.run_as')}</span>
+                  <span class="text-muted-foreground">{$t('chancellor.entities.job_schedule.fields.run_as')}</span>
                   <Badge variant="secondary" data-testid="service-record-arming-run-as">
-                    {$t(`job.entities.job_schedule.status.${toDisplayString(arming.run_as)}`)}
+                    {$t(`chancellor.entities.job_schedule.status.${toDisplayString(arming.run_as)}`)}
                   </Badge>
                 </div>
               {/if}
@@ -283,6 +284,48 @@
                 <span class="text-muted-foreground">{$t('system.settings.modules.config.author')}</span>
                 <span class="truncate text-xs">{service.author}</span>
               </div>
+            {/if}
+          </div>
+        </section>
+
+        <section class="space-y-2" data-testid="service-record-licensing">
+          <h3 class="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+            {$t('app.licensing.title')}
+          </h3>
+          <div class="space-y-2 rounded-lg border-primary-gradient p-3">
+            <div class="flex items-center justify-between gap-3 text-sm">
+              <span class="text-muted-foreground">{$t('app.licensing.state_label')}</span>
+              <Badge
+                variant="outline"
+                class={cn('text-[11px] font-medium', licensingBadgeClass(service.licensing))}
+                data-testid="service-record-licensing-state"
+              >
+                {licensingStateLabel(service.licensing, $t)}
+              </Badge>
+            </div>
+            {#if service.licensing}
+              <div class="flex items-center justify-between gap-3 text-sm">
+                <span class="text-muted-foreground">{$t('app.licensing.self_license')}</span>
+                <span class="truncate font-mono text-xs" data-testid="service-record-licensing-self-license">{service.licensing.self_license}</span>
+              </div>
+              <div class="flex items-center justify-between gap-3 text-sm">
+                <span class="text-muted-foreground">{$t('app.licensing.deps_total')}</span>
+                <span class="font-mono text-xs tabular-nums" data-testid="service-record-licensing-deps-total">{service.licensing.deps_total}</span>
+              </div>
+              <div class="flex items-center justify-between gap-3 text-sm">
+                <span class="text-muted-foreground">{$t('app.licensing.obligations_count')}</span>
+                <span class="font-mono text-xs tabular-nums" data-testid="service-record-licensing-obligations">{service.licensing.obligations_count}</span>
+              </div>
+              <div class="flex items-center justify-between gap-3 text-sm">
+                <span class="text-muted-foreground">{$t('app.licensing.deps_asserted')}</span>
+                <span class="font-mono text-xs tabular-nums" data-testid="service-record-licensing-asserted">{service.licensing.deps_asserted}</span>
+              </div>
+              <div class="flex items-center justify-between gap-3 text-sm">
+                <span class="text-muted-foreground">{$t('app.licensing.deps_violations')}</span>
+                <span class="font-mono text-xs tabular-nums" data-testid="service-record-licensing-violations">{service.licensing.deps_violations}</span>
+              </div>
+            {:else}
+              <p class="text-xs text-muted-foreground">{$t('app.licensing.no_data_detail')}</p>
             {/if}
           </div>
         </section>

@@ -1,6 +1,9 @@
 <script lang="ts">
+  import { createLogger } from '$lib/observability/logger';
+  const logger = createLogger('layout');
   import type { Snippet } from 'svelte';
   import { onMount } from 'svelte';
+  import { browser } from '$app/environment';
   import AppShell from '$lib/components/AppShell.svelte';
   import AuthMethodsPromptDialog from '$lib/components/auth/AuthMethodsPromptDialog.svelte';
   import EntityOpConfirmHost from '$lib/entity-list/EntityOpConfirmHost.svelte';
@@ -30,8 +33,13 @@
    * gate below holds the very first render until the fetch settles.
    * Failures still mount children (their own error surfaces take over;
    * the session-expired dialog lives outside this gate by design).
+   *
+   * Browser-only: during SSR there is no session — the census fetch can
+   * only fail (401 noise) and the client re-kicks it at hydration anyway.
+   * The gate still holds identically on the client because init runs
+   * before the first client render.
    */
-  void shellNav.loadShellNav();
+  if (browser) void shellNav.loadShellNav();
 
   // Route-aware translation loader — watches route + language changes.
   // Call-only: the composable registers its own $effect watchers; the return
@@ -128,15 +136,15 @@
         userProfileStore.clear();
       }
     } catch (error) {
-      console.error('Failed to bootstrap user profile:', error);
+      logger.error('Failed to bootstrap user profile:', error);
     }
 
-    // Restore last-visited route from localStorage (if not already on it)
-    const currentPath = page.url.pathname;
-    const lastRoute = shellNav.getLastRoute();
-    if (lastRoute && lastRoute !== '/login' && lastRoute !== currentPath) {
-      await goto(resolve(lastRoute as '/'));
-    }
+    // NO last-route restore here — the cold-boot hijack was undocumented and
+    // wrong twice over: it rewrote direct deep links to a stale lastRoute
+    // (racing the 401 redirect-cache capture), and its only legitimate case
+    // (landing on `/`) is now covered deterministically by the `/` resolver
+    // page. lastRoute survives exclusively as the third fallback of
+    // resolvePostLoginTarget — its documented contract (auth-session.md).
 
     // Core dictionaries on app init — the single CORE_DICT_MODULES list:
     // "app" (shell + public pages), "custom" (user-created global keys),

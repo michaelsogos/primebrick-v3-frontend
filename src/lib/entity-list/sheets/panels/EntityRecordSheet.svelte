@@ -37,7 +37,7 @@
   import { Accordion, Badge, Button, DynamicIcon, SheetPanelFooter, SheetPanelLayout, toDisplayString } from '@primebrick/ui';
   import EntityFormSurface from '$lib/entity-form/EntityFormSurface.svelte';
   import EntityRecordUid from '../EntityRecordUid.svelte';
-  import { closeSheet, openSheet, setSheetCloseGuard } from '$lib/shell/sheets/sheet-manager.svelte';
+  import { closeSheet, openSheet, replaceSheet, setSheetCloseGuard } from '$lib/shell/sheets/sheet-manager.svelte';
   import { isEntityOpAllowed } from '$lib/permissions.svelte';
   import { useAuditBox } from '$lib/composables/useAuditBox';
   import type { AuditData } from '$lib/utils/audit-data';
@@ -92,15 +92,21 @@
   const basePath = untrack(() => entityApiBase(entity, service));
   const routeCensus = $derived(routesCensusFromModules(shellNav.modules));
 
-  /** The entity's declared form layout — first form-bearing route in the
-   *  census (detail preferred over create). Absent → the surface's
-   *  fallback: every writable served column in declared order. */
+  /** The entity's declared form layout — mode-aware census resolution:
+   *  create mode prefers the `kind:"create"` route's placements (the
+   *  birth journal may be a strict subset of the columns — issuance
+   *  declares no secret placement because a hand-typed secret is the
+   *  anti-pattern the flow exists to kill), edit/detail mode prefers
+   *  `kind:"detail"`. Absent → the surface's fallback: every writable
+   *  served column in declared order. */
   const formFields = $derived.by<FormFieldPlacement[] | undefined>(() => {
     const routes = routeCensus.filter(
       (r) => r.entity === entity && r.page_props?.form?.fields?.length,
     );
-    const detail = routes.find((r) => r.kind === 'detail') ?? routes[0];
-    return detail?.page_props?.form?.fields;
+    const preferred = isCreate
+      ? (routes.find((r) => r.kind === 'create') ?? routes[0])
+      : (routes.find((r) => r.kind === 'detail') ?? routes[0]);
+    return preferred?.page_props?.form?.fields;
   });
   const formDecl = $derived(formFields ? { fields: formFields } : undefined);
 
@@ -230,10 +236,24 @@
    *  list and cleared the draft slot. The save CLOSES the sheet universally
    *  (user-ratified contract 2026-11-30, create and update alike): the user
    *  lands back on the list, which the already-fired BroadcastChannel refresh
-   *  repaints with the committed truth — the list IS the post-save surface. */
-  function onsaved(row: Record<string, unknown> | null, _op: 'create' | 'update') {
+   *  repaints with the committed truth — the list IS the post-save surface.
+   *
+   *  Display-once exception (recovery-codes pattern): when the create op
+   *  declares `result_sheet` the response IS a one-time reveal — the SAME
+   *  sheet's content swaps to the declared remote panel carrying the
+   *  response verbatim (never a second stacked sheet — two sheets would
+   *  confuse, user-ratified). The close-on-save contract is then the
+   *  panel's own business, not the form's. */
+  function onsaved(row: Record<string, unknown> | null, op: 'create' | 'update') {
     if (!row) return;
     editing = false;
+    if (op === 'create') {
+      const resultSheet = meta?.actions?.find((a) => a.op === 'create.single')?.result_sheet;
+      if (resultSheet) {
+        replaceSheet(resultSheet, row);
+        return;
+      }
+    }
     closeSheet();
   }
 

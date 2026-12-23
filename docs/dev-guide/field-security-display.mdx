@@ -1,0 +1,95 @@
+---
+title: Field-security display contract
+description: How the frontend renders secured fields — the wire tri-state, locked vs erased shields, version-history masking, and the never-decrypt doctrine.
+---
+
+# Field-security display contract
+
+The frontend never decrypts anything and never evaluates grants. Rendering
+of secured fields is a deterministic function of exactly two facts: the
+**static meta fact** (`column.secured` in entity metadata) and the **wire
+fact** (whether the key is present in the served row). Everything else —
+the permission arithmetic, masking, decryption — happened server-side
+before the row existed on the wire.
+
+## The wire tri-state
+
+A secured column arrives in one of three shapes:
+
+| Wire shape | Meaning | Render |
+|------------|---------|--------|
+| value present | the actor holds `fieldsecurity.<entity>.<column>.read` and the key is alive | the plaintext value, like any column |
+| `null` | legitimate empty value | the ordinary null rendering |
+| **key absent** | masked — the actor lacks the read grant, **or** the value was crypto-shredded | the shield (below) |
+
+Absence is the only masked shape — never `null`, never a sentinel string.
+This is decidable because ext-json never carries `undefined` values: a
+served present-null arrives as `null` and stays distinguishable from a
+stripped key.
+
+## Locked vs erased — the two shields
+
+A masked cell is one of two physically different situations, and the UI
+says which:
+
+- **LOCKED** — the value exists but the viewer lacks the grant. Rendered
+  as a lock-shield icon with the localized tooltip
+  `system.entities.list.locked_field` (or the form equivalent). Another
+  viewer, or the same viewer after a grant change, may see the value.
+- **ERASED** — the value was crypto-shredded: physically unreadable **for
+  everyone**, including full-grant viewers. Rendered as a shield-x in
+  destructive color. Erasure is the stronger fact and is evaluated first.
+
+The discriminator is permission-free and wire-local: `anonymized_at` is the
+write-once destruction stamp the erasure machinery writes on the row. Once
+stamped it can never revert; rows of entities with no erasure surface never
+carry the stamp, so they can never show erased.
+
+```typescript
+// the entire decision — in the list cell component
+const masked = $derived(column.secured === true && !(column.key in row));
+const erased = $derived(masked && row['anonymized_at'] != null);
+```
+
+## Surfaces
+
+The same contract applies everywhere a secured value could render:
+
+- **List cells** (`src/lib/components/entity-list-table/table/TableCell.svelte`) — shield-lock / shield-x with tooltip;
+  erased wins over locked.
+- **Form fields** (`src/lib/entity-form/EntityFormField.svelte`) — the same discrimination on
+  the served record; a masked field renders the shield state instead of an
+  input. Create mode never masks (nothing exists to strip).
+- **Version history** (`src/lib/entity-list/sheets/panels/VersionHistoryPanel.svelte`) — audit deltas of
+  secured columns carry the **fact of change**, never values: a change
+  object with no keys means the viewer lacks the read leaf, and the panel
+  renders the locked shield next to the field label. If the grant is held
+  and the key is alive, values render normally — "if I can see the data, I
+  want to see it".
+- **Action gating** — the erasure action itself is shown only while
+  `anonymized_at` is null: a write-once stamp gate, so the CTA disappears
+  after obliteration.
+
+## The never-decrypt doctrine
+
+There is no decryption code, no key handling, and no crypto dependency in
+the frontend — plaintext either arrives on the wire or it does not, and
+ciphertext **never** does: the backend fails closed rather than letting an
+unopened envelope travel. Consequently there is nothing to protect in the
+browser beyond the rendered page itself, and no frontend bug can ever
+leak a value the actor was not granted — the value simply is not there.
+
+## The parallel write-only lifecycle
+
+Distinct from field-security but sharing the visual vocabulary:
+`writeMode: "only"` columns are never readable **by anyone, ever** — no
+grant can exist. Version history renders them with a dedicated
+shield-exclamation-point icon, unconditionally, because values never even
+persist in the audit delta. The write-only shield is checked before the
+secured one when both facts hold — it is the stronger lifecycle.
+
+## Next steps
+
+- [Entity metadata](./entity-metadata) — how `column.secured` reaches the frontend
+- [UI patterns](./ui-patterns) — tooltip and icon conventions
+- [Error handling](./error-handling) — the notification contract

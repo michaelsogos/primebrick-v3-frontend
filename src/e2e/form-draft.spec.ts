@@ -10,7 +10,7 @@
  *      deletes the draft slot;
  *   4. undoing the edit self-deletes the slot (no ghost drafts).
  *
- * Surface: /system/job/job_triggers/create — `name` is a plain text input,
+ * Surface: /system/chancellor/job_triggers/create — `name` is a plain text input,
  * the cheapest real field. Conventions: e2e-browser-session.md — 5s
  * expectation budget everywhere, no waitForTimeout, dead clicks retried
  * inside polls.
@@ -25,7 +25,7 @@ test.use({ actionTimeout: 5000 });
 
 async function openTriggersCreate(page: Page, context: BrowserContext): Promise<Page> {
   await loginAsTestAdmin(page);
-  await page.goto("/system/job/job_triggers", { waitUntil: "domcontentloaded" });
+  await page.goto("/system/chancellor/job_triggers", { waitUntil: "domcontentloaded" });
   await expect(page.locator("table")).toBeVisible();
   await expect(page.locator('a[href^="/system/"]').first()).toBeVisible();
   let popup!: Page;
@@ -44,7 +44,7 @@ async function openTriggersCreate(page: Page, context: BrowserContext): Promise<
 const draftKeys = (popup: Page) =>
   popup.evaluate(() => Object.keys(localStorage).filter((k) => k.startsWith("pb:draft:")));
 
-const JOB_BASE = "/svc/job/api/v1/entities";
+const JOB_BASE = "/svc/chancellor/api/v1/entities";
 
 /**
  * UPDATE mode — the draft is a delta on a LIVE row:
@@ -66,7 +66,7 @@ test("detail: stale-base draft becomes a conflict; reset refetches the live row"
     name,
     event_subject: "e2e.draft.fired",
     schedule_spec: "@every 1h",
-    target_subject: "emailsender.send",
+    target_subject: "herald.send.email",
     run_as: "originator",
   };
   const create = await page.request.post(`${JOB_BASE}/job_trigger`, {
@@ -76,7 +76,7 @@ test("detail: stale-base draft becomes a conflict; reset refetches the live row"
   const { uuid } = (await create.text().then((t) => extJsonParse<unknown>(t))) as { uuid: string };
 
   try {
-    await page.goto(`/system/job/job_triggers/${uuid}`, { waitUntil: "domcontentloaded" });
+    await page.goto(`/system/chancellor/job_triggers/${uuid}`, { waitUntil: "domcontentloaded" });
     await expect(page.getByTestId("entity-form-surface")).toBeVisible({ timeout: WAIT_BUDGET_MS });
     const nameField = page.getByTestId("entity-form-field-name");
     const nameInput = nameField.locator("input");

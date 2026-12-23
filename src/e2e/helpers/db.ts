@@ -2,20 +2,20 @@
  * E2E DB helper — direct Postgres access for test assertions and cleanup.
  *
  * The E2E tests need to:
- *   - Read the OTP / invitation token from `emailsender.sender_log`
- *     (the emailsender microservice writes rendered email bodies there).
+ *   - Read the OTP / invitation token from `herald.sender_log`
+ *     (the herald microservice writes rendered email bodies there).
  *   - Clean up test data (users, invitations, sender_log rows) after each run.
  *
  * This helper opens a single `pg` Pool per test run and exposes focused
  * query functions. The pool is closed by the global teardown.
  *
  * Connection string: `DATABASE_URL` env var, defaulting to the local dev
- * Postgres (matches `primebrick-be-v3/.env` and `primebrick-us-v3/emailsender/.env`).
+ * Postgres (matches `primebrick-be-v3/.env` and `primebrick-us-v3/herald/.env`).
  */
 import { createHash } from "crypto";
 import { Pool, type PoolClient } from "pg";
 
-import { extJsonStringify } from '@primebrick/core/ext-json';
+import { extJsonStringify, extJsonParse } from '@primebrick/core/ext-json';
 export const DATABASE_URL =
   process.env.DATABASE_URL ??
   "postgres://primebrick:primebrick_dev@127.0.0.1:5432/primebrick";
@@ -30,11 +30,35 @@ export function getPool(): Pool {
   return pool;
 }
 
-/** Close the shared Pool. Called by global teardown. */
+/**
+ * Casdoor database URL — same Postgres instance, `casdoor` database
+ * (mirrors primebrick-be-v3/scripts/setup-casdoor.ts). The IDP persists
+ * its own data there; the application machine credential lives ONLY in
+ * casdoor post-migration (arch-vault-kms V2 swept primebrick's mirror copy).
+ */
+export const CASDOOR_DATABASE_URL = DATABASE_URL.endsWith("/primebrick")
+  ? DATABASE_URL.replace(/\/primebrick$/, "/casdoor")
+  : DATABASE_URL;
+
+let casdoorPool: Pool | null = null;
+
+/** Get the casdoor-database Pool (lazily created on first call). */
+export function getCasdoorPool(): Pool {
+  if (!casdoorPool) {
+    casdoorPool = new Pool({ connectionString: CASDOOR_DATABASE_URL });
+  }
+  return casdoorPool;
+}
+
+/** Close the shared Pools. Called by global teardown. */
 export async function closePool(): Promise<void> {
   if (pool) {
     await pool.end();
     pool = null;
+  }
+  if (casdoorPool) {
+    await casdoorPool.end();
+    casdoorPool = null;
   }
 }
 
@@ -45,13 +69,13 @@ export async function closePool(): Promise<void> {
  * template code. Returns the row's `interpolated_sent_message` (rendered HTML
  * body) and `sent_at`, or null if no matching row exists.
  *
- * The emailsender writes one row per send attempt (success or failure). The
+ * The herald writes one row per send attempt (success or failure). The
  * `recipients` jsonb column has shape `{ to: [email, ...], cc, bcc }`. We
  * filter with the `?` jsonb operator (recipient email appears in the `to` array).
  */
 export async function findEmailLog(
   recipientEmail: string,
-  templateCode?: string,
+  template_code?: string,
   timeoutMs = 15000,
 ): Promise<{ interpolated_sent_message: string | null; sent_at: Date | null } | null> {
   const pool = getPool();
@@ -59,12 +83,12 @@ export async function findEmailLog(
   while (Date.now() < deadline) {
     const res = await pool.query(
       `SELECT interpolated_sent_message, sent_at
-       FROM emailsender.sender_log
+       FROM herald.sender_log
        WHERE recipients->'to' ? $1
-         ${templateCode ? "AND template_uuid IN (SELECT uuid FROM emailsender.email_templates WHERE code = $2)" : ""}
-       ORDER BY sent_at DESC NULLS LAST, id DESC
+         ${template_code ? "AND template_uuid IN (SELECT uuid FROM herald.email_templates WHERE code = $2)" : ""}
+       ORDER BY sent_at DESC NULLS LAST
        LIMIT 1`,
-      templateCode ? [recipientEmail, templateCode] : [recipientEmail],
+      template_code ? [recipientEmail, template_code] : [recipientEmail],
     );
     if (res.rows.length > 0) {
       return {
@@ -84,7 +108,7 @@ export async function findEmailLog(
 export async function deleteEmailLogsForRecipient(recipientEmail: string): Promise<void> {
   const pool = getPool();
   await pool.query(
-    `DELETE FROM emailsender.sender_log WHERE recipients->'to' ? $1`,
+    `DELETE FROM herald.sender_log WHERE recipients->'to' ? $1`,
     [recipientEmail],
   );
 }
@@ -92,15 +116,32 @@ export async function deleteEmailLogsForRecipient(recipientEmail: string): Promi
 // ─── Upsert fake Brevo provider row ─────────────────────────────────────────
 
 /**
- * Upsert the `emailsender.providers` row pointing at the fake Brevo server.
- * Called by global setup before the test run starts. The emailsender reads
+ * Upsert the `herald.providers` row pointing at the fake Brevo server.
+ * Called by global setup before the test run starts. The herald reads
  * this row to construct its BrevoClient.
+ *
+ * POST-FLE SHAPE (2026-12-16 — `api_key` became `@FieldSecured() +
+ * writeMode:"only"`): the key physically lives as per-record sealed ciphertext
+ * in `herald.providers_pii` and is excluded from every read projection.
+ * Consequences for this fixture:
+ *   - the WRITE must go through the governed entity API — the service seals
+ *     service-side; raw SQL here is impossible BY DESIGN, not by convention
+ *     (there is no plaintext column left to write, and a hand-forged
+ *     ciphertext would fail GCM authentication at open time);
+ *   - the SNAPSHOT captures plaintext columns plus the opaque ciphertext
+ *     verbatim — never any plaintext key (unreadable by design);
+ *   - the RESTORE writes the ciphertext back verbatim — sound because the
+ *     record DEK is stable per row-subject (the write path upserts one key
+ *     binding per subject and reuses it across rewrites), so the original
+ *     ciphertext decrypts exactly as before once restored.
  */
 export type FakeBrevoProviderSnapshot =
   | { exists: false }
   | {
       exists: true;
-      api_key: string;
+      uuid: string;
+      /** Opaque sealed ciphertext verbatim from `providers_pii` — never plaintext. */
+      api_key_ciphertext: string | null;
       api_endpoint: string | null;
       from_email: string | null;
       version: number;
@@ -108,14 +149,17 @@ export type FakeBrevoProviderSnapshot =
 
 export async function snapshotBrevoProvider(): Promise<FakeBrevoProviderSnapshot> {
   const { rows } = await getPool().query<{
-    api_key: string;
+    uuid: string;
+    api_key_ciphertext: string | null;
     api_endpoint: string | null;
     from_email: string | null;
     version: number;
   }>(
-    `SELECT api_key, api_endpoint, from_email, version
-     FROM emailsender.providers
-     WHERE provider = 'brevo'`,
+    `SELECT p.uuid, p.api_endpoint, p.from_email, p.version,
+            pii.api_key AS api_key_ciphertext
+     FROM herald.providers p
+     LEFT JOIN herald.providers_pii pii ON pii.entity_uuid = p.uuid
+     WHERE p.provider = 'brevo' AND p.deleted_at IS NULL`,
   );
   const row = rows[0];
   return row ? { exists: true, ...row } : { exists: false };
@@ -128,62 +172,209 @@ export async function restoreBrevoProvider(
 ): Promise<void> {
   const pool = getPool();
   if (!snapshot.exists) {
-    const deleted = await pool.query(
-      `DELETE FROM emailsender.providers
+    // The fixture created the row — hard-delete it (same test-data cleanup
+    // posture as every other helper here) plus its `_pii` ciphertext row and
+    // the per-row DEK. Deletion touches neither plaintext nor crypto — the
+    // governed write path is only needed where sealing happens. The fixture
+    // identity is the random-port endpoint: no two runs share one, and no
+    // real configuration ever points at it.
+    const { rows: fixtureRows } = await pool.query<{ uuid: string }>(
+      `SELECT uuid FROM herald.providers
        WHERE provider = 'brevo'
-         AND api_key = 'fake'
          AND api_endpoint = $1
          AND from_email = 'test@primebrick.local'
-         AND updated_by = 'system'
          AND version = 1`,
       [fakeEndpoint],
     );
-    if (deleted.rowCount !== 1) {
+    if (fixtureRows.length !== 1) {
       throw new Error('E2E Brevo provider fixture changed before cleanup; refusing to delete it');
+    }
+    const fixtureUuid = fixtureRows[0].uuid;
+    await pool.query(`DELETE FROM herald.providers_pii WHERE entity_uuid = $1`, [fixtureUuid]);
+    await pool.query(`DELETE FROM herald.crypto_keys WHERE subject_id = $1`, [fixtureUuid]);
+    const deleted = await pool.query(`DELETE FROM herald.providers WHERE uuid = $1`, [fixtureUuid]);
+    if (deleted.rowCount !== 1) {
+      throw new Error('E2E Brevo provider fixture row vanished mid-cleanup; refusing to proceed');
     }
     return;
   }
 
-  const restored = await pool.query(
-    `UPDATE emailsender.providers
-     SET api_key = $1, api_endpoint = $2, from_email = $3,
-         updated_at = now(), updated_by = 'system', version = version + 1
-     WHERE provider = 'brevo'
-       AND api_key = 'fake'
-       AND api_endpoint = $4
-       AND from_email = 'test@primebrick.local'
-       AND updated_by = 'system'
-       AND version = $5`,
-    [snapshot.api_key, snapshot.api_endpoint, snapshot.from_email, fakeEndpoint, snapshot.version + 1],
+  // A real pre-existing brevo row was overwritten — restore the plaintext
+  // columns in the base table and the ciphertext verbatim in the `_pii` ext
+  // table. Guard: the row must still carry the fixture identity we wrote.
+  const { rows: current } = await pool.query<{ uuid: string }>(
+    `SELECT uuid FROM herald.providers
+     WHERE uuid = $1
+       AND provider = 'brevo'
+       AND api_endpoint = $2
+       AND from_email = 'test@primebrick.local'`,
+    [snapshot.uuid, fakeEndpoint],
   );
-  if (restored.rowCount !== 1) {
+  if (current.length !== 1) {
     throw new Error('E2E Brevo provider fixture changed before cleanup; refusing to overwrite it');
+  }
+  await pool.query(
+    `UPDATE herald.providers
+     SET api_endpoint = $1, from_email = $2,
+         updated_at = now(), version = version + 1
+     WHERE uuid = $3`,
+    [snapshot.api_endpoint, snapshot.from_email, snapshot.uuid],
+  );
+  if (snapshot.api_key_ciphertext !== null) {
+    await pool.query(
+      `UPDATE herald.providers_pii SET api_key = $1 WHERE entity_uuid = $2`,
+      [snapshot.api_key_ciphertext, snapshot.uuid],
+    );
   }
 }
 
+/**
+ * ─── Anti-ratchet sentinel (2026-12-21 incident) ───────────────────────────
+ * The ratchet: setup snapshots → upserts fake → run killed → no teardown →
+ * fake persists → next snapshot captures THE FAKE → the real configuration is
+ * lost irreversibly (measured: the live Brevo key overwritten by the literal
+ * string "fake", delivery dead until manual restore).
+ *
+ * The sentinel kills it by construction: the pre-test snapshot is written to
+ * DISK before the fake upsert; the next setup run finds it and self-heals
+ * before anything else. The guarded snapshot REFUSES to capture fixture
+ * identity as if it were real — silent capture is the incident itself.
+ * Contract spec: scripts/brevo-ratchet.test.mjs.
+ */
+import { writeFileSync, readFileSync, existsSync, unlinkSync, mkdirSync } from "fs";
+import { join, dirname } from "path";
+import { fileURLToPath } from "url";
+
+const repoRoot = join(dirname(fileURLToPath(import.meta.url)), "..", "..", "..");
+export const SENTINEL_PATH = join(repoRoot, "temp", "e2e-brevo-provider-sentinel.json");
+
+export interface BrevoSentinel {
+  exists: boolean;
+  uuid?: string;
+  api_key_ciphertext?: string | null;
+  api_endpoint?: string | null;
+  from_email?: string | null;
+  written_at: string;
+}
+
+export function writeBrevoSentinel(snapshot: Record<string, unknown>): void {
+  mkdirSync(dirname(SENTINEL_PATH), { recursive: true });
+  writeFileSync(SENTINEL_PATH, extJsonStringify({ ...snapshot, written_at: new Date().toISOString() }), "utf8");
+}
+
+export function readBrevoSentinel(): BrevoSentinel | null {
+  if (!existsSync(SENTINEL_PATH)) return null;
+  try {
+    return extJsonParse<BrevoSentinel>(readFileSync(SENTINEL_PATH, "utf8"));
+  } catch {
+    return null;
+  }
+}
+
+export function deleteBrevoSentinel(): void {
+  if (existsSync(SENTINEL_PATH)) unlinkSync(SENTINEL_PATH);
+}
+
+/** Fixture identity marker — the same one restoreBrevoProvider guards on. */
+const FIXTURE_FROM_EMAIL = "test@primebrick.local";
+
+/**
+ * Self-heal: if a sentinel exists, a previous run died mid-test — restore the
+ * real configuration from it BEFORE anything else, then consume the sentinel.
+ * Restore is ciphertext-verbatim (FLE-safe: same subject, same DEK — no
+ * plaintext ever involved). Handles both the pre-existing-row case (UPDATE)
+ * and the no-row-before case (the fixture row gets hard-deleted).
+ */
+export async function selfHealBrevoProviderIfNeeded(): Promise<boolean> {
+  const sentinel = readBrevoSentinel();
+  if (!sentinel) return false;
+  const pool = getPool();
+  if (sentinel.exists === true && sentinel.uuid) {
+    const { rows } = await pool.query<{ uuid: string }>(
+      `SELECT uuid FROM herald.providers WHERE uuid = $1`, [sentinel.uuid]);
+    if (rows.length === 1) {
+      await pool.query(
+        `UPDATE herald.providers SET api_endpoint = $1, from_email = $2, updated_at = now(), version = version + 1 WHERE uuid = $3`,
+        [sentinel.api_endpoint, sentinel.from_email, sentinel.uuid]);
+      if (sentinel.api_key_ciphertext) {
+        await pool.query(`UPDATE herald.providers_pii SET api_key = $1 WHERE entity_uuid = $2`,
+          [sentinel.api_key_ciphertext, sentinel.uuid]);
+      }
+    }
+  } else if (sentinel.exists === false) {
+    // no row existed before the run — the fixture row is test residue, delete it.
+    // STRICT shape contract (2026-12-21 spec-incident): a malformed sentinel
+    // (exists undefined) falls through BOTH branches inert — consuming it can
+    // never destroy a real row. Destruction requires an explicit false.
+    await pool.query(`DELETE FROM herald.providers_pii WHERE entity_uuid IN (SELECT uuid FROM herald.providers WHERE provider = 'brevo' AND from_email = $1)`, [FIXTURE_FROM_EMAIL]);
+    await pool.query(`DELETE FROM herald.providers WHERE provider = 'brevo' AND from_email = $1`, [FIXTURE_FROM_EMAIL]);
+  }
+  deleteBrevoSentinel();
+  return true;
+}
+
+/**
+ * The anti-ratchet guarded snapshot — the ONLY snapshot path setup may use.
+ * Refuses loudly when the row carries fixture identity and no sentinel can
+ * explain it: capturing the fake as if real IS the incident, so it must be
+ * impossible by construction. Self-heals first when a sentinel exists.
+ */
+export async function snapshotBrevoProviderGuarded(): Promise<FakeBrevoProviderSnapshot> {
+  await selfHealBrevoProviderIfNeeded();
+  const snap = await snapshotBrevoProvider();
+  if (snap.exists && snap.from_email === FIXTURE_FROM_EMAIL) {
+    throw new Error(
+      `[E2E] ANTI-RATCHET REFUSAL: the brevo provider row carries fixture identity ` +
+      `(${FIXTURE_FROM_EMAIL}) with no sentinel to explain it — the real configuration ` +
+      `is unrecoverable automatically. Restore it manually (restore-provider-key.ts ` +
+      `precedent in herald) before running tests. Never patched over silently.`,
+    );
+  }
+  return snap;
+}
+
+/**
+ * Write the fake Brevo provider row THROUGH THE GOVERNED ENTITY API — the
+ * only correct write path post-FLE (the service seals `api_key` service-side
+ * into `providers_pii`). `authCookie` is the session cookie of an ephemeral
+ * admin actor minted by global setup — the fixture is a real client of the
+ * platform, never a crypto implementer.
+ */
 export async function upsertFakeBrevoProvider(
   fakeEndpoint: string,
+  authCookie: string,
   apiKey = "fake",
   fromEmail = "test@primebrick.local",
 ): Promise<void> {
   const pool = getPool();
-  // The providers table is auditable (created_by, updated_by required).
-  // Use 'system' as the actor for the seed.
-  await pool.query(
-    `INSERT INTO emailsender.providers
-       (uuid, provider, api_key, api_endpoint, from_email, from_name, reply_to,
-        created_by, updated_by, version)
-     VALUES (uuidv7(), 'brevo', $1, $2, $3, 'Primebrick E2E', NULL,
-        'system', 'system', 1)
-     ON CONFLICT (provider) WHERE deleted_at IS NULL DO UPDATE SET
-       api_key = EXCLUDED.api_key,
-       api_endpoint = EXCLUDED.api_endpoint,
-       from_email = EXCLUDED.from_email,
-       updated_at = now(),
-       updated_by = 'system',
-       version = emailsender.providers.version + 1`,
-    [apiKey, fakeEndpoint, fromEmail],
+  const { rows } = await pool.query<{ uuid: string; version: number }>(
+    `SELECT uuid, version FROM herald.providers
+     WHERE provider = 'brevo' AND deleted_at IS NULL`,
   );
+  const existing = rows[0];
+  const entity: Record<string, unknown> = {
+    provider: "brevo",
+    api_key: apiKey,
+    api_endpoint: fakeEndpoint,
+    from_email: fromEmail,
+    from_name: "Primebrick E2E",
+  };
+  if (existing) entity.version = existing.version;
+  const beBase = process.env.PLAYWRIGHT_BE_URL ?? "http://localhost:3001";
+  const url = existing
+    ? `${beBase}/svc/herald/api/v1/entities/provider/${existing.uuid}`
+    : `${beBase}/svc/herald/api/v1/entities/provider`;
+  const res = await fetch(url, {
+    method: existing ? "PUT" : "POST",
+    headers: { "content-type": "application/json", cookie: authCookie },
+    body: extJsonStringify({ entity }),
+  });
+  if (!res.ok) {
+    const text = await res.text().catch(() => "");
+    throw new Error(
+      `[E2E] fake Brevo provider write through the governed entity API failed: ${res.status} ${text.slice(0, 300)}`,
+    );
+  }
 }
 
 // ─── Email template fixtures ────────────────────────────────────────────────
@@ -200,9 +391,9 @@ export async function upsertEmailTemplateFixture(template: {
   variables?: Record<string, unknown>;
 }): Promise<void> {
   const pool = getPool();
-  await pool.query(`DELETE FROM emailsender.email_templates WHERE code = $1`, [template.code]);
+  await pool.query(`DELETE FROM herald.email_templates WHERE code = $1`, [template.code]);
   await pool.query(
-    `INSERT INTO emailsender.email_templates
+    `INSERT INTO herald.email_templates
        (uuid, code, language_iso, subject, body_html, body_text, variables,
         created_by, updated_by, version)
      VALUES (uuidv7(), $1, $2, $3, '<p>x</p>', 'x', $4::jsonb,
@@ -217,7 +408,7 @@ export async function upsertEmailTemplateFixture(template: {
 }
 
 export async function deleteEmailTemplateFixture(code: string): Promise<void> {
-  await getPool().query(`DELETE FROM emailsender.email_templates WHERE code = $1`, [code]);
+  await getPool().query(`DELETE FROM herald.email_templates WHERE code = $1`, [code]);
 }
 
 // ─── Test user cleanup ──────────────────────────────────────────────────────
@@ -270,7 +461,7 @@ export async function deleteInvitationByEmail(email: string): Promise<void> {
 /**
  * Rewrite an invitation's token_hash to a KNOWN test token (SHA-256, same
  * algorithm as InvitationService.hashToken). The email-delivery path is a
- * microservice concern (emailsender + Brevo) and is intentionally NOT part of
+ * microservice concern (herald + Brevo) and is intentionally NOT part of
  * BE/FE E2E — instead of scraping the token from sender_log we inject it.
  */
 export async function setInvitationToken(email: string, rawToken: string): Promise<void> {

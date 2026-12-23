@@ -1,16 +1,16 @@
 /**
- * E2E OTP helper — extracts the 6-digit OTP code from the emailsender log.
+ * E2E OTP helper — extracts the 6-digit OTP code from the herald log.
  *
  * The BE generates a 6-digit OTP, hashes it (SHA-256) for DB storage, and
- * publishes the plaintext OTP to the emailsender microservice via NATS. The
- * emailsender renders the `otp_verification` email template (which wraps the
+ * publishes the plaintext OTP to the herald microservice via NATS. The
+ * herald renders the `otp_verification` email template (which wraps the
  * code in an `<h1>` with letter-spacing) and stores the rendered HTML in
- * `emailsender.sender_log.interpolated_sent_message`.
+ * `herald.sender_log.interpolated_sent_message`.
  *
  * This helper polls the sender_log for the OTP email to a given recipient,
  * extracts the 6-digit code with a regex, and returns it.
  *
- * The template (see `emailsender/db-meta/fire-and-forget/seed_onboarding_email_templates.sql`
+ * The template (see `herald/db-meta/fire-and-forget/seed_onboarding_email_templates.sql`
  * lines 38-50) renders the OTP inside:
  *   <h1 style="...letter-spacing:8px...">{{otp_code}}</h1>
  *

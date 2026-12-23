@@ -1,71 +1,92 @@
 <script lang="ts">
   import { page } from '$app/state';
   import * as Sidebar from '$lib/components/ui/sidebar';
+  import { Popover } from '@primebrick/ui';
   import { t } from '$lib/i18n';
   import { shellNav } from '$lib/shell/modules-shell.svelte';
-  import { sortNavLeaves } from '$lib/shell/nav-ordering';
+  import { flattenNavLeaves, isNavGroup, type ModuleNavLink, type ModuleNavNode } from '@primebrick/core';
+  import { findNavPathForRoute, projectShellNav } from '$lib/shell/nav-paths';
   import { afterNavigate } from '$app/navigation';
   import { resolve } from '$app/paths';
   import { userProfileState, userProfileStore } from '$lib/user-profile-store.svelte';
   import { getAndClearRedirectUrl } from '$lib/auth/redirect-cache';
-  // Leaf icons arrive materialized in the discovery payload — `icon` is
-  // emitted (authored or kind-defaulted); `file-box` is the fail-closed tail.
-  import type { ModuleNavLink } from '$lib/api-types';
 
+  import {
+    COLLAPSED_OVERLAY_ALIGN_OFFSET,
+    COLLAPSED_OVERLAY_SIDE_OFFSET,
+    COLLAPSED_OVERLAY_STYLE,
+    COLLAPSED_OVERLAY_WIDTH_CLASS,
+  } from '$lib/components/sidebar/collapsed-overlay';
   import SidebarOrgSwitcher from '$lib/components/sidebar/SidebarOrgSwitcher.svelte';
   import SidebarAppLauncher from '$lib/components/sidebar/SidebarAppLauncher.svelte';
   import SidebarProfileMenu from '$lib/components/sidebar/SidebarProfileMenu.svelte';
   import SidebarHealthBadge from '$lib/components/sidebar/SidebarHealthBadge.svelte';
   import SidebarVersionBadge from '$lib/components/sidebar/SidebarVersionBadge.svelte';
   import { DynamicIcon } from '@primebrick/ui';
-
-  import { ChevronRight } from '@primebrick/ui/vendor/lucide';
-
-  let openGroups = $state<Record<string, boolean>>({});
+  import { ChevronDown } from '@primebrick/ui/vendor/lucide';
 
   const sidebar = Sidebar.useSidebar();
   const collapsed = $derived(sidebar.state === 'collapsed');
-
   const user = $derived(userProfileState.current);
 
-  /**
-   * Nav items scoped to the ROUTE's root — a module with pages under two
-   * roots (crm → /crm/* + /system/crm/*) only shows the slice owned by
-   * the current app level. Links whose first segment differs from the
-   * route root are hidden; children inherit their parent's scope.
-   */
-  const navItems = $derived.by(() => {
-    const nav = shellNav.moduleNav?.nav ?? [];
-    const root = shellNav.rootForRoute(page.url.pathname);
-    const scoped = nav.filter((item) => item.href.split('/').filter(Boolean)[0] === root && item.sidebar !== false);
-    // Pinned positions win; unpinned leaves sort alphabetically by their
-    // translated label — the ordering can only live here, where the i18n
-    // resolution exists (user-ratified 2026-11-27).
-    return sortNavLeaves(scoped, (key) => $t(key));
-  });
+  const projections = $derived(projectShellNav(shellNav.modules, (key) => $t(key)));
+  const routeRoot = $derived(shellNav.rootForRoute(page.url.pathname));
+  const routeProjection = $derived(projections.find((p) => p.root === routeRoot) ?? null);
+  const currentPath = $derived(
+    routeProjection ? findNavPathForRoute(routeProjection.tree, page.url.pathname) : undefined,
+  );
+  const activeContextGroup = $derived(currentPath?.ancestors[0] ?? null);
+  const navItems = $derived(activeContextGroup?.children ?? []);
   const moduleNavLoading = $derived(shellNav.moduleNavLoading);
   const moduleNavError = $derived(shellNav.moduleNavError);
 
-  /** All declared nav hrefs (links + group children) — flattened once so
-   *  active resolution can pick the longest match. */
-  const navHrefs = $derived(
-    navItems.flatMap((item) => [
-      item.href,
-      ...(item.children ?? []).map((child) => child.href)
-    ])
-  );
+  let openOverrides = $state<Record<string, boolean>>({});
+  let openCollapsedGroupId = $state<string | null>(null);
+  let openCollapsedLeafHref = $state<string | null>(null);
+  let leafCloseTimer: ReturnType<typeof setTimeout> | null = null;
+
+  /* Collapsed leaf hover-popover: hover-intent open, delayed close cancelled
+   * by entering either the trigger or the overlapped content — the popover
+   * is pixel-perfect over the trigger, so the two elements behave as one
+   * continuous hot zone. Single owner: opening a leaf closes any group. */
+  function openLeafPopover(href: string) {
+    if (leafCloseTimer) clearTimeout(leafCloseTimer);
+    leafCloseTimer = null;
+    openCollapsedGroupId = null;
+    openCollapsedLeafHref = href;
+  }
+
+  function scheduleLeafPopoverClose() {
+    if (leafCloseTimer) clearTimeout(leafCloseTimer);
+    leafCloseTimer = setTimeout(() => {
+      openCollapsedLeafHref = null;
+      leafCloseTimer = null;
+    }, 120);
+  }
+
+  function cancelLeafPopoverClose() {
+    if (leafCloseTimer) clearTimeout(leafCloseTimer);
+    leafCloseTimer = null;
+  }
+
+  function hasVisibleLeaves(node: ModuleNavNode): boolean {
+    return flattenNavLeaves(isNavGroup(node) ? node.children : [node]).some((leaf) => leaf.sidebar !== false);
+  }
+
+  function isGroupOpen(id: string): boolean {
+    if (id in openOverrides) return openOverrides[id];
+    return currentPath?.ancestors.some((ancestor) => ancestor.id === id) ?? false;
+  }
+
+  function toggleGroup(id: string) {
+    openOverrides = { ...openOverrides, [id]: !isGroupOpen(id) };
+  }
+
+  const navHrefs = $derived(flattenNavLeaves(navItems).map((item) => item.href));
 
   function isLinkActive(href: string): boolean {
     const pathname = page.url.pathname;
-    // Prefix match alone is not enough: a link only glows when the current
-    // route actually belongs to THIS module — otherwise a broad declared
-    // prefix would light up on pages owned by another module.
     if (!(pathname === href || pathname.startsWith(href + '/'))) return false;
-    if (shellNav.resolveModuleFromRoute(pathname) !== shellNav.selectedModuleId) return false;
-    // LONGEST MATCH WINS — sibling links may share prefixes (e.g. `/system/job`
-    // and `/system/job/job_triggers`); only the most specific declared link is active,
-    // never both. On deeper sub-pages (`/system/job/job_triggers/123`) the longest
-    // declared prefix still resolves correctly.
     return !navHrefs.some(
       (h) => h !== href && h.length > href.length && (pathname === h || pathname.startsWith(h + '/'))
     );
@@ -80,31 +101,30 @@
   });
 
   async function handleLogout() {
-    // Auth cookies are HttpOnly — document.cookie cannot touch them (the
-    // previous attempt was dead code: the refresh cookie survived and the
-    // login boot silently re-authenticated). Only the server can clear
-    // them, via POST /auth/logout. Best-effort: local state is cleared
-    // regardless of the response.
     try {
       await fetch('/api/v1/auth/logout', { method: 'POST', credentials: 'include' });
     } catch {
       // offline / BE down — still clear everything local
     }
-    userProfileStore.clear();      // sessionStorage['user'] + in-memory profile
-    getAndClearRedirectUrl();      // a logout must never restore a saved redirect
-    shellNav.clearLastRoute();     // don't land the next session on this user's page
-    window.location.href = '/login'; // NO redirect_path — by definition
+    userProfileStore.clear();
+    getAndClearRedirectUrl();
+    shellNav.clearLastRoute();
+    window.location.href = '/login';
   }
 
   afterNavigate(() => {
     shellNav.saveLastRoute(page.url.pathname);
   });
+
+  function cnChevron(open: boolean): string {
+    return `ms-auto size-4 shrink-0 opacity-70 transition-transform${open ? '' : ' -rotate-90'}`;
+  }
 </script>
 
 <Sidebar.Root side="left" variant="sidebar" collapsible="icon" aria-label={$t('app.nav.aria')}>
   <Sidebar.Content>
     <Sidebar.Group class="pb-0">
-      <Sidebar.GroupLabel class="h-7">{$t('app.org.subtitle')}</Sidebar.GroupLabel>
+      <Sidebar.GroupLabel class="h-7" collapsed_divider={false}>{$t('app.org.subtitle')}</Sidebar.GroupLabel>
       <Sidebar.GroupContent>
         <SidebarOrgSwitcher {collapsed} />
       </Sidebar.GroupContent>
@@ -131,9 +151,7 @@
               </button>
             </div>
           {:else if navItems.length > 0}
-            {#each navItems as item (item.id)}
-              {@render navLink(item, 1)}
-            {/each}
+            {@render navNodes(navItems, 1)}
           {/if}
         </Sidebar.Menu>
       </Sidebar.GroupContent>
@@ -141,15 +159,9 @@
   </Sidebar.Content>
 
   <Sidebar.Footer class="gap-1.5 p-1.5">
-    <div
-      class="text-sidebar-foreground/70 ring-sidebar-ring flex h-7 shrink-0 items-center rounded-md px-2 text-xs font-medium outline-hidden transition-[margin,opa] duration-200 ease-linear group-data-[collapsible=icon]:-mt-8 group-data-[collapsible=icon]:opacity-0"
-      data-sidebar="group-label"
-    >
-      {$t('app.user_menu.title')}
-    </div>
+    <Sidebar.GroupLabel class="h-7" collapsed_divider={false}>{$t('app.user_menu.title')}</Sidebar.GroupLabel>
     <SidebarProfileMenu {user} {collapsed} onLogout={handleLogout} />
 
-    <Sidebar.Separator />
     <div class="w-full px-2 pb-1.5 pt-1 group-data-[collapsible=icon]:px-1.5">
       <div
         class="flex w-full flex-wrap items-center gap-2 group-data-[collapsible=icon]:flex-nowrap group-data-[collapsible=icon]:justify-center"
@@ -161,62 +173,172 @@
   </Sidebar.Footer>
 </Sidebar.Root>
 
-{#snippet navLink(item: ModuleNavLink, level: 1 | 2)}
-  {#if item.children && item.children.length > 0}
-    {@const isParentActive =
-      isLinkActive(item.href) || item.children.some((child) => isLinkActive(child.href))}
-    {@const groupOpen = openGroups[item.id] ?? isParentActive}
-    <Sidebar.MenuItem>
-      <div class="group/collapsible" data-state={groupOpen ? 'open' : 'closed'}>
-        <Sidebar.MenuButton
-          isActive={isParentActive}
-          aria-expanded={groupOpen}
-          onclick={() => {
-            if (collapsed) {
-              sidebar.setOpen(true);
-              openGroups[item.id] = true;
-              return;
-            }
-            openGroups[item.id] = !groupOpen;
-          }}
-        >
-          {#if item.icon}
-            <DynamicIcon name={item.icon} size={16} />
-          {/if}
-          <span>{$t(item.label_key)}</span>
-          <ChevronRight
-            class="ms-auto size-4 shrink-0 transition-transform group-data-[state=open]/collapsible:rotate-90 group-data-[collapsible=icon]:hidden"
-            aria-hidden="true"
-          />
-        </Sidebar.MenuButton>
-        {#if groupOpen}
-          <Sidebar.MenuSub>
-            {#each item.children as child (child.id)}
-              <Sidebar.MenuSubItem>
-                <Sidebar.MenuSubButton href={child.href} isActive={isLinkActive(child.href)}>
-                  {#if child.icon}
-                    <DynamicIcon name={child.icon} size={14} />
-                  {/if}
-                  <span>{$t(child.label_key)}</span>
-                </Sidebar.MenuSubButton>
-              </Sidebar.MenuSubItem>
-            {/each}
-          </Sidebar.MenuSub>
-        {/if}
-      </div>
-    </Sidebar.MenuItem>
-  {:else if level === 1}
-    <Sidebar.MenuItem>
-      <Sidebar.MenuButton isActive={isLinkActive(item.href)}>
-        {#snippet child({ props })}
-          <a {...props} href={resolve(item.href as '/')}>
-            {#if item.icon}
-              <DynamicIcon name={item.icon} size={16} />
+{#snippet navNodes(nodes: ModuleNavNode[], level: number)}
+  {#each nodes as node (`${level}:${node.id}`)}
+    {#if hasVisibleLeaves(node)}
+      {#if isNavGroup(node)}
+        {@const open = isGroupOpen(node.id)}
+        {@const ItemTag = level === 1 ? Sidebar.MenuItem : Sidebar.MenuSubItem}
+        <ItemTag>
+          {#if level === 1}
+            {#if collapsed}
+              <Popover.Root
+                open={openCollapsedGroupId === node.id}
+                onOpenChange={(next) => {
+                  openCollapsedGroupId = next ? node.id : null;
+                }}
+              >
+                <Popover.Trigger>
+                  {#snippet child({ props })}
+                    <Sidebar.MenuButton
+                      {...props}
+                      aria-expanded={openCollapsedGroupId === node.id}
+                      data-testid="sidebar-nav-group-item"
+                      data-node-id={node.id}
+                    >
+                      {#if node.icon}<DynamicIcon name={node.icon} size={16} />{/if}
+                      <span>{$t(node.label_key)}</span>
+                      <ChevronDown class={cnChevron(openCollapsedGroupId === node.id)} aria-hidden="true" />
+                    </Sidebar.MenuButton>
+                  {/snippet}
+                </Popover.Trigger>
+                <Popover.Content
+                  side="right"
+                  align="start"
+                  alignOffset={COLLAPSED_OVERLAY_ALIGN_OFFSET}
+                  sideOffset={COLLAPSED_OVERLAY_SIDE_OFFSET}
+                  class={`${COLLAPSED_OVERLAY_WIDTH_CLASS} p-0`}
+                  style={COLLAPSED_OVERLAY_STYLE}
+                  data-testid="sidebar-collapsed-nav-popover"
+                  data-node-id={node.id}
+                >
+                  <div class="p-2">
+                    <Sidebar.Menu>
+                      <Sidebar.MenuItem>
+                        <Sidebar.MenuButton data-testid="sidebar-collapsed-nav-popover-group-row" aria-expanded="true">
+                          {#if node.icon}
+                            <span data-testid="sidebar-collapsed-nav-popover-trigger-icon" class="flex size-4 shrink-0 items-center justify-center">
+                              <DynamicIcon name={node.icon} size={16} />
+                            </span>
+                          {/if}
+                          <span>{$t(node.label_key)}</span>
+                          <ChevronDown class={cnChevron(true)} aria-hidden="true" />
+                        </Sidebar.MenuButton>
+                        <Sidebar.MenuSub>
+                          {@render navNodes(node.children, level + 1)}
+                        </Sidebar.MenuSub>
+                      </Sidebar.MenuItem>
+                    </Sidebar.Menu>
+                  </div>
+                </Popover.Content>
+              </Popover.Root>
+            {:else}
+              <Sidebar.MenuButton>
+                {#snippet child({ props })}
+                  <button
+                    {...props}
+                    type="button"
+                    aria-expanded={open}
+                    data-testid="sidebar-nav-group-item"
+                    data-node-id={node.id}
+                    onclick={() => toggleGroup(node.id)}
+                  >
+                    {#if node.icon}<DynamicIcon name={node.icon} size={16} />{/if}
+                    <span>{$t(node.label_key)}</span>
+                    <ChevronDown class={cnChevron(open)} aria-hidden="true" />
+                  </button>
+                {/snippet}
+              </Sidebar.MenuButton>
             {/if}
-            <span>{$t(item.label_key)}</span>
-          </a>
-        {/snippet}
-      </Sidebar.MenuButton>
+          {:else}
+            <Sidebar.MenuSubButton>
+              {#snippet child({ props })}
+                <button
+                  {...props}
+                  type="button"
+                  aria-expanded={open}
+                  data-testid="sidebar-nav-group-item"
+                  data-node-id={node.id}
+                  onclick={() => toggleGroup(node.id)}
+                >
+                  {#if node.icon}<DynamicIcon name={node.icon} size={16} />{/if}
+                  <span>{$t(node.label_key)}</span>
+                  <ChevronDown class={cnChevron(open)} aria-hidden="true" />
+                </button>
+              {/snippet}
+            </Sidebar.MenuSubButton>
+          {/if}
+          {#if open}
+            <Sidebar.MenuSub>
+              {@render navNodes(node.children, level + 1)}
+            </Sidebar.MenuSub>
+          {/if}
+        </ItemTag>
+      {:else}
+        {@render navLeaf(node, level)}
+      {/if}
+    {/if}
+  {/each}
+{/snippet}
+
+{#snippet navLeaf(item: ModuleNavLink, level: number)}
+  {#if level === 1}
+    <Sidebar.MenuItem>
+      {#if collapsed}
+        <Popover.Root open={openCollapsedLeafHref === item.href}>
+          <Popover.Trigger>
+            {#snippet child({ props })}
+              <Sidebar.MenuButton {...props} isActive={isLinkActive(item.href)}>
+                {#snippet child({ props: anchorProps })}
+                  <a
+                    {...anchorProps}
+                    href={resolve(item.href as '/')}
+                    onmouseenter={() => openLeafPopover(item.href)}
+                    onmouseleave={() => scheduleLeafPopoverClose()}
+                  >{#if item.icon}<DynamicIcon name={item.icon} size={16} />{/if}<span>{$t(item.label_key)}</span></a>
+                {/snippet}
+              </Sidebar.MenuButton>
+            {/snippet}
+          </Popover.Trigger>
+          <Popover.Content
+            side="right"
+            align="start"
+            alignOffset={COLLAPSED_OVERLAY_ALIGN_OFFSET}
+            sideOffset={COLLAPSED_OVERLAY_SIDE_OFFSET}
+            class={`${COLLAPSED_OVERLAY_WIDTH_CLASS} p-0`}
+            style={COLLAPSED_OVERLAY_STYLE}
+            data-testid="sidebar-collapsed-leaf-popover"
+            onmouseenter={() => cancelLeafPopoverClose()}
+            onmouseleave={() => scheduleLeafPopoverClose()}
+          >
+            <div class="p-2">
+              <Sidebar.Menu>
+                <Sidebar.MenuItem>
+                  <Sidebar.MenuButton isActive={isLinkActive(item.href)}>
+                    {#snippet child({ props })}
+                      <a {...props} href={resolve(item.href as '/')} data-testid="sidebar-collapsed-leaf-popover-row">{#if item.icon}<DynamicIcon name={item.icon} size={16} />{/if}<span>{$t(item.label_key)}</span></a>
+                    {/snippet}
+                  </Sidebar.MenuButton>
+                </Sidebar.MenuItem>
+              </Sidebar.Menu>
+            </div>
+          </Popover.Content>
+        </Popover.Root>
+      {:else}
+        <Sidebar.MenuButton isActive={isLinkActive(item.href)}>
+          {#snippet child({ props })}
+            <a {...props} href={resolve(item.href as '/')}>{#if item.icon}<DynamicIcon name={item.icon} size={16} />{/if}<span>{$t(item.label_key)}</span></a>
+          {/snippet}
+        </Sidebar.MenuButton>
+      {/if}
     </Sidebar.MenuItem>
+  {:else}
+    <Sidebar.MenuSubItem>
+      <Sidebar.MenuSubButton isActive={isLinkActive(item.href)}>
+        {#snippet child({ props })}
+          <a {...props} href={resolve(item.href as '/')}>{#if item.icon}<DynamicIcon name={item.icon} size={16} />{/if}<span>{$t(item.label_key)}</span></a>
+        {/snippet}
+      </Sidebar.MenuSubButton>
+    </Sidebar.MenuSubItem>
   {/if}
 {/snippet}

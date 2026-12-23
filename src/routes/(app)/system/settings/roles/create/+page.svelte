@@ -1,4 +1,6 @@
 <script lang="ts">
+  import { createLogger } from '$lib/observability/logger';
+  const logger = createLogger('page');
   import { onMount } from 'svelte';
 
   import { t } from '$lib/i18n';
@@ -52,7 +54,7 @@
         orgs = (data.organizations ?? []) as OrgOption[];
       }
     } catch (e) {
-      console.error('Failed to load organizations', e);
+      logger.error('Failed to load organizations', e);
     } finally {
       orgsLoading = false;
     }

@@ -28,14 +28,14 @@ import { extJsonParse } from '@primebrick/core/ext-json';
 test.use({ actionTimeout: 5000 });
 
 const MAP = {
-  requestId: { kind: "inject", inject: "uuid" },
-  templateCode: { kind: "const", value: "e2e_mapper_probe" },
+  request_id: { kind: "inject", inject: "uuid" },
+  template_code: { kind: "const", value: "e2e_mapper_probe" },
   to: { kind: "list", items: [{ kind: "const", value: "mapper-viewer@example.com" }] },
   variables: {
     kind: "map",
     entries: { customer_name: { kind: "path", path: "$.entity.after.display_name" } },
   },
-  languageIso: {
+  language_iso: {
     kind: "meta",
     meta: "actor_locale",
     fallback: [{ kind: "const", value: "en-US" }],
@@ -60,13 +60,13 @@ test.describe("mapper viewer", () => {
     const { uuid } = await declareTrigger(page.request, {
       name: `e2e-mapper-viewer-${Date.now()}`,
       event_subject: "events.crm.customer.on.changed",
-      target_subject: "emailsender.send",
+      target_subject: "herald.send.email",
       run_as: "author",
       payload_map: MAP,
     });
 
     try {
-      await page.goto("/system/job/job_triggers", { waitUntil: "domcontentloaded" });
+      await page.goto("/system/chancellor/job_triggers", { waitUntil: "domcontentloaded" });
       await expect(page.locator("table")).toBeVisible();
       await expect(page.locator('a[href^="/system/"]').first()).toBeVisible();
 
@@ -98,7 +98,7 @@ test.describe("mapper viewer", () => {
 
       // Trailing CTA → the record's detail route, _blank.
       const ext = row.getByTestId("mapper-cell-payload_map-ext");
-      await expect(ext).toHaveAttribute("href", `/system/job/job_triggers/${uuid}`);
+      await expect(ext).toHaveAttribute("href", `/system/chancellor/job_triggers/${uuid}`);
 
       await cell.click();
 
@@ -117,25 +117,25 @@ test.describe("mapper viewer", () => {
 
       // 50/50 anatomy: the row grid is two columns; the right cell holds
       // the kind line (icon + translated label) over the value line.
-      const tcRow = page.getByTestId("mapper-viewer-row-templateCode");
+      const tcRow = page.getByTestId("mapper-viewer-row-template_code");
       const tcGrid = tcRow.locator(":scope > .grid");
       await expect(tcGrid).toBeVisible();
       const cols = await tcGrid.evaluate((el) => getComputedStyle(el).gridTemplateColumns.split(" ").length);
       expect(cols).toBe(2);
-      await expect(tcRow.getByTestId("mapper-viewer-kind-templateCode")).toContainText("Valore fisso");
-      await expect(tcRow.getByTestId("mapper-viewer-value-templateCode")).toContainText("e2e_mapper_probe");
+      await expect(tcRow.getByTestId("mapper-viewer-kind-template_code")).toContainText("Valore fisso");
+      await expect(tcRow.getByTestId("mapper-viewer-value-template_code")).toContainText("e2e_mapper_probe");
 
-      await expect(page.getByTestId("mapper-viewer-kind-requestId")).toContainText(/./);
-      await expect(page.getByTestId("mapper-viewer-value-requestId")).toContainText("ID univoco");
+      await expect(page.getByTestId("mapper-viewer-kind-request_id")).toContainText(/./);
+      await expect(page.getByTestId("mapper-viewer-value-request_id")).toContainText("ID univoco");
       await expect(page.getByTestId("mapper-viewer-kind-variables")).toContainText(
         "Variabili del template",
       );
       await expect(page.getByTestId("mapper-viewer-kind-to")).toContainText("Elenco di valori");
       await expect(page.getByTestId("mapper-viewer-value-to")).toContainText("mapper-viewer@example.com");
-      await expect(page.getByTestId("mapper-viewer-kind-languageIso")).toContainText(
+      await expect(page.getByTestId("mapper-viewer-kind-language_iso")).toContainText(
         "Contesto del processo",
       );
-      await expect(page.getByTestId("mapper-viewer-value-languageIso")).toContainText(
+      await expect(page.getByTestId("mapper-viewer-value-language_iso")).toContainText(
         "Lingua dell'utente",
       );
 
@@ -168,7 +168,7 @@ test.describe("mapper viewer", () => {
    * verbatim passthrough only stands when the source emit provably
    * carries the callable's requireds (or inject/semantic covers them).
    * `events.crm.customer.on.changed` emits a customer snapshot — `to`/
-   * `templateCode`/`languageIso` are undeliverable from it, so the write
+   * `template_code`/`language_iso` are undeliverable from it, so the write
    * must be a 400. An undeclared event and a schedule-only empty map
    * fail the same gate.
    */
@@ -180,7 +180,7 @@ test.describe("mapper viewer", () => {
     const uncovered = await post({
       name: `e2e-gate-uncovered-${Date.now()}`,
       event_subject: "events.crm.customer.on.changed",
-      target_subject: "emailsender.send",
+      target_subject: "herald.send.email",
       run_as: "author",
       payload_map: null,
     });
@@ -190,7 +190,7 @@ test.describe("mapper viewer", () => {
     const ghost = await post({
       name: `e2e-gate-ghost-${Date.now()}`,
       event_subject: "ghost.never_emitted",
-      target_subject: "emailsender.send",
+      target_subject: "herald.send.email",
       run_as: "author",
       payload_map: null,
     });
@@ -200,12 +200,85 @@ test.describe("mapper viewer", () => {
     const scheduleOnly = await post({
       name: `e2e-gate-schedule-${Date.now()}`,
       schedule_spec: "@every 1d",
-      target_subject: "emailsender.send",
+      target_subject: "herald.send.email",
       run_as: "author",
       payload_map: null,
     });
     expect(scheduleOnly.status()).toBe(400);
     expect(await scheduleOnly.text()).toContain("unmapped_required");
+  });
+
+  /**
+   * Lane-coherence write gate — the end-user HTTP outcome of TOC-6d IC-1.
+   * `herald.send.email` declares RBAC permissions and therefore rides the
+   * default user-context verify chain: a system-lane trigger can never
+   * satisfy it and the write itself must be refused. The same target remains
+   * writable on the author lane, while a system-friendly callable carrying no
+   * permissions stays writable on the system lane. Positive rows are deleted
+   * through the governed versioned DELETE — the proof leaves no live residue.
+   */
+  test("lane coherence gate — user-required target rejects system, accepts author, system-friendly target stays allowed", async ({ page }) => {
+    await loginAsTestAdmin(page);
+    const stamp = Date.now();
+    const post = (entity: Record<string, unknown>) =>
+      page.request.post(`${JOB_API}/entities/job_trigger`, { data: { entity } });
+
+    const incoherentName = `e2e-lane-system-email-${stamp}`;
+    const incoherent = await post({
+      name: incoherentName,
+      schedule_spec: "@every 1d",
+      target_subject: "herald.send.email",
+      run_as: "system",
+      payload_map: MAP,
+    });
+    const incoherentBody = await incoherent.text();
+    expect(incoherent.status(), incoherentBody).toBe(400);
+    expect(incoherentBody).toContain("herald.send.email");
+    expect(incoherentBody).toMatch(/requires a user context/i);
+
+    const incoherentList = await page.request.get(
+      `${JOB_API}/entities/job_trigger/list?filters[0][field]=name&filters[0][op]==&filters[0][value]=${encodeURIComponent(incoherentName)}`,
+    );
+    const incoherentRows = ((await incoherentList.text().then((t) => extJsonParse<Record<string, unknown>>(t))).rows ?? []) as unknown[];
+    expect(incoherentRows).toEqual([]);
+
+    const createdUuids: string[] = [];
+    const cleanup = async () => {
+      const results = await Promise.allSettled(
+        createdUuids.map((uuid) => deleteTrigger(page.request, uuid)),
+      );
+      const failures = results.filter((r) => r.status === "rejected");
+      if (failures.length > 0) {
+        throw new Error(`lane-coherence cleanup failed for ${failures.length}/${createdUuids.length} trigger(s)`);
+      }
+    };
+
+    try {
+      const author = await post({
+        name: `e2e-lane-author-email-${stamp}`,
+        schedule_spec: "@every 1d",
+        target_subject: "herald.send.email",
+        run_as: "author",
+        payload_map: MAP,
+      });
+      const authorBody = await author.text();
+      expect(author.status(), authorBody).toBe(201);
+      createdUuids.push((extJsonParse<{ uuid: string }>(authorBody)).uuid);
+
+      const systemFriendly = await post({
+        name: `e2e-lane-system-revive-${stamp}`,
+        schedule_spec: "@every 1d",
+        target_subject: "chancellor.sequence_revive",
+        run_as: "system",
+        payload_map: null,
+      });
+      const systemFriendlyBody = await systemFriendly.text();
+      expect(systemFriendly.status(), systemFriendlyBody).toBe(201);
+      expect(systemFriendlyBody).not.toMatch(/requires a user context/i);
+      createdUuids.push((extJsonParse<{ uuid: string }>(systemFriendlyBody)).uuid);
+    } finally {
+      await cleanup();
+    }
   });
 
   /**
@@ -220,7 +293,7 @@ test.describe("mapper viewer", () => {
     const trig = await declareTrigger(page.request, {
       name: `e2e-audit-ref-${Date.now()}`,
       event_subject: "events.crm.customer.on.changed",
-      target_subject: "emailsender.send",
+      target_subject: "herald.send.email",
       run_as: "author",
       payload_map: MAP,
     });

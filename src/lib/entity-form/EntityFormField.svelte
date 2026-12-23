@@ -26,7 +26,9 @@
 		DynamicIcon,
 		FormLabelWithPriorityHelp,
 		SwitchField,
+		Tooltip,
 	} from '@primebrick/ui';
+	import { ShieldLock, ShieldX } from '@primebrick/ui/vendor/lucide';
 	import FieldEditingBadge from '$lib/components/collaboration/FieldEditingBadge.svelte';
 	import FormFieldDispatcher from './FormFieldDispatcher.svelte';
 	import type { MetaColumn, FormFieldPlacement } from '@primebrick/ui';
@@ -52,6 +54,7 @@
 		targetCallable,
 		sourceEmit,
 		disabledBadgeValues,
+		disabledBadgeReasons,
 		service,
 		translation_key,
 		pending_owner,
@@ -91,6 +94,9 @@
 		targetCallable?: CallableDecl;
 		sourceEmit?: EmitDecl;
 		disabledBadgeValues?: string[];
+		/** Per-value human-language reason (i18n key) for disabled badge options
+		 *  — threaded to the control, rendered as a visible hint line. */
+		disabledBadgeReasons?: Record<string, string>;
 		/** Owning module code — seq-bound controls resolve the module-local
 		 *  builtin registry through it (see FormFieldDispatcher). */
 		service?: string;
@@ -142,6 +148,28 @@ const fieldDisabled = $derived(
  *  inside an editable form. Renders the readonly chrome (grey border +
  *  white bg). */
 const fieldReadonly = $derived(readonly);
+
+/** Masked secured field (FLE contract): when the actor lacks
+ *  `fieldsecurity.<entity>.<column>.read` the wire strips the key from the
+ *  served record entirely — never null, never a sentinel. In a
+ *  non-editable presentation the widget must never impersonate a blank
+ *  field (an empty input reads as "no value", the exact ambiguity the
+ *  contract forbids): the shield-lock renders in its place. The rule is
+ *  deterministic and permission-free — meta fact (`column.secured`) plus
+ *  wire fact (key absent from `served_record`). Create surfaces never mask
+ *  (`served_record` is undefined — nothing exists to strip); edit-mode
+ *  discipline is piece-8 debt, the write path stays safe by construction
+ *  (undefined keys never reach the update payload). */
+const fieldMasked = $derived(
+	column.secured === true &&
+		served_record !== undefined &&
+		!(column.key in served_record) &&
+		fieldDisabled,
+);
+/** ERASED vs LOCKED discriminator (M7.1): `anonymized_at` is the write-once
+ *  destruction stamp — when the served record carries it, the stripped key
+ *  means crypto-shredded (physics, for everyone), never a permission gap. */
+const fieldErased = $derived(fieldMasked && served_record?.['anonymized_at'] != null);
 
 	/** SwitchField binds a strict `boolean`; the field value is the
 	 *  record's `unknown` (undefined on columns the row never populated).
@@ -212,24 +240,68 @@ const fieldReadonly = $derived(readonly);
 			<FieldEditingBadge names={editingNames} />
 		{/if}
 	</div>
-	<FormFieldDispatcher
-		{column}
-		{placement}
-		{emitsOptions}
-		{callablesOptions}
-		{targetCallable}
-		{sourceEmit}
-		{columns}
-		{controlProps}
-		{disabledBadgeValues}
-		disabled={fieldDisabled}
-		readonly={fieldReadonly}
-		{served_record}
-		{service}
-		{translation_key}
-		{pending_owner}
-		{remoteCheck}
-		bind:value
-		bind:record
-	/>
+	{#if fieldMasked && fieldErased}
+		<!-- ERASED (M7.1) — the value was crypto-shredded: shield-x in
+		     destructive color for every viewer, never the lock (there is
+		     nothing left to permit). -->
+		<div class="flex h-9 items-center">
+			<Tooltip.Root>
+				<Tooltip.Trigger>
+					<span
+						class="inline-flex items-center"
+						data-testid="secured-field-shield-erased"
+						data-field-key={column.key}
+					>
+						<ShieldX class="size-4 shrink-0 text-destructive" />
+					</span>
+				</Tooltip.Trigger>
+				<Tooltip.Content>
+					<p>{$t('system.entities.list.erased_field')}</p>
+				</Tooltip.Content>
+			</Tooltip.Root>
+		</div>
+	{:else if fieldMasked}
+		<!-- Masked secured field — the shield-lock in warning color stands
+		     where the widget would be, same contract as the list cell.
+		     The field label above stays visible: the user is meant to know
+		     the field EXISTS (meta is public), never its value. -->
+		<div class="flex h-9 items-center">
+			<Tooltip.Root>
+				<Tooltip.Trigger>
+					<span
+						class="inline-flex items-center"
+						data-testid="secured-field-shield"
+						data-field-key={column.key}
+					>
+						<ShieldLock class="size-4 shrink-0 text-warning" />
+					</span>
+				</Tooltip.Trigger>
+				<Tooltip.Content>
+					<p>{$t('system.entities.list.secured_field')}</p>
+				</Tooltip.Content>
+			</Tooltip.Root>
+		</div>
+	{:else}
+		<FormFieldDispatcher
+			{column}
+			{placement}
+			{emitsOptions}
+			{callablesOptions}
+			{targetCallable}
+			{sourceEmit}
+			{columns}
+			{controlProps}
+			{disabledBadgeValues}
+			{disabledBadgeReasons}
+			disabled={fieldDisabled}
+			readonly={fieldReadonly}
+			{served_record}
+			{service}
+			{translation_key}
+			{pending_owner}
+			{remoteCheck}
+			bind:value
+			bind:record
+		/>
+	{/if}
 {/if}

@@ -27,6 +27,9 @@ import { hasLocalSession, isTokenExpired, triggerRefresh } from '$lib/auth/sessi
 import { sessionExpiredStore } from '$lib/auth/session-expired-store.svelte';
 import { userProfileStore } from '$lib/user-profile-store.svelte';
 import { saveRedirectUrl } from '$lib/auth/redirect-cache';
+import { createLogger } from '$lib/observability/logger';
+
+const logger = createLogger('create-sse-connection');
 
 export interface SseConnectionOptions {
   /** Full URL of the SSE endpoint (e.g. '/api/v1/system/services/events'). */
@@ -120,9 +123,9 @@ export function createSseConnection(opts: SseConnectionOptions): () => void {
         onopen: async (res) => {
           if (res.ok) {
             if (hasConnected) {
-              console.info(`[SSE] reconnected to ${url} (attempt ${attempt})`);
+              logger.info(`[SSE] reconnected to ${url} (attempt ${attempt})`);
             } else {
-              console.info(`[SSE] connected to ${url}`);
+              logger.info(`[SSE] connected to ${url}`);
             }
             hasConnected = true;
             // Reset backoff on successful connection

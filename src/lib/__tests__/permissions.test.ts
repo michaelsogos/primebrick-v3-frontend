@@ -20,7 +20,7 @@ describe('hasAccess — access.{app}.{module}.{page}', () => {
   it('fails closed on non-access keys', () => {
     userProfileState.current = {
       is_admin: false,
-      permissions: ['access.system.job'],
+      permissions: ['access.system.chancellor'],
     } as never;
     expect(hasAccess('customer.read.all')).toBe(false);
     expect(hasAccess('access')).toBe(false);
@@ -30,21 +30,21 @@ describe('hasAccess — access.{app}.{module}.{page}', () => {
   it('bare grant covers itself and descendants', () => {
     userProfileState.current = {
       is_admin: false,
-      permissions: ['access.system.job'],
+      permissions: ['access.system.chancellor'],
     } as never;
-    expect(hasAccess('access.system.job')).toBe(true);
-    expect(hasAccess('access.system.job.rules')).toBe(true);
-    expect(hasAccess('access.system.job.runs.new')).toBe(true);
+    expect(hasAccess('access.system.chancellor')).toBe(true);
+    expect(hasAccess('access.system.chancellor.rules')).toBe(true);
+    expect(hasAccess('access.system.chancellor.runs.new')).toBe(true);
   });
 
   it('page-level grant never climbs to the module ancestor', () => {
     userProfileState.current = {
       is_admin: false,
-      permissions: ['access.system.job.rules'],
+      permissions: ['access.system.chancellor.rules'],
     } as never;
-    expect(hasAccess('access.system.job')).toBe(false);
-    expect(hasAccess('access.system.job.runs')).toBe(false);
-    expect(hasAccess('access.system.job.rules')).toBe(true);
+    expect(hasAccess('access.system.chancellor')).toBe(false);
+    expect(hasAccess('access.system.chancellor.runs')).toBe(false);
+    expect(hasAccess('access.system.chancellor.rules')).toBe(true);
   });
 
   it('wildcards work at any level', () => {
@@ -52,7 +52,7 @@ describe('hasAccess — access.{app}.{module}.{page}', () => {
       is_admin: false,
       permissions: ['access.system.*'],
     } as never;
-    expect(hasAccess('access.system.job.runs')).toBe(true);
+    expect(hasAccess('access.system.chancellor.runs')).toBe(true);
     expect(hasAccess('access.crm.customers')).toBe(false);
   });
 
@@ -62,7 +62,7 @@ describe('hasAccess — access.{app}.{module}.{page}', () => {
       permissions: [],
     } as never;
     expect(hasAccess('access.system.settings')).toBe(true);
-    expect(hasAccess('access.system.job.rules')).toBe(true);
+    expect(hasAccess('access.system.chancellor.rules')).toBe(true);
     expect(hasAccess('access.crm')).toBe(false);
     expect(hasAccess('access.crm.customers')).toBe(false);
   });

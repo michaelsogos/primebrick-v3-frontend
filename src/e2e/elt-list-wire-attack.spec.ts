@@ -19,7 +19,7 @@ import { extJsonParse } from '@primebrick/core/ext-json';
  * Assertions stay relational where data may grow, exact-0 where disjoint.
  */
 
-const LIST = "/svc/job/api/v1/entities/job_schedule/list";
+const LIST = "/svc/chancellor/api/v1/entities/job_schedule/list";
 
 async function wire(page: Page, qs: string) {
   const res = await page.request.get(`${LIST}?${qs}`);
@@ -36,7 +36,7 @@ test.describe("wire attack — job_schedule list", () => {
 
   test.beforeEach(async ({ page }) => {
     await loginAsTestAdmin(page);
-    await page.goto("/system/job/job_schedules", { waitUntil: "domcontentloaded" });
+    await page.goto("/system/chancellor/job_schedules", { waitUntil: "domcontentloaded" });
     if (!allRows) {
       const base = await wire(page, "page=1&page_size=1");
       expect(base.status).toBe(200);
@@ -302,7 +302,7 @@ test.describe("wire attack — job_schedule list", () => {
   // ── F. capability routes — audit-actors on audit COLUMNS, not the
   //     audit-trail table (job_schedule has columns, no @AuditTrail) ──
   test("F — audit-actors resolves on an audit-columns entity without history table", async ({ page }) => {
-    const res = await page.request.get("/svc/job/api/v1/entities/job_schedule/audit-actors");
+    const res = await page.request.get("/svc/chancellor/api/v1/entities/job_schedule/audit-actors");
     expect(res.status()).toBe(200);
     const body = await res.text().then((t) => extJsonParse<{ items?: unknown }>(t));
     expect(Array.isArray(body.items)).toBe(true);

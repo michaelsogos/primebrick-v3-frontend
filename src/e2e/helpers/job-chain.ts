@@ -19,8 +19,11 @@
 import { expect, type APIRequestContext, type TestInfo } from "@playwright/test";
 import { getPool } from "./db";
 import { purgeScheduleDecl, extJsonStringify, extJsonParse } from "./nats";
-export const JOB_API = "/svc/job/api/v1";
-export const TRIGGER_SCHEDULE_PREFIX = "jobs.schedule.job.";
+import { createLogger } from '../../lib/observability/logger';
+
+const logger = createLogger('job-chain');
+export const JOB_API = "/svc/chancellor/api/v1";
+export const TRIGGER_SCHEDULE_PREFIX = "jobs.schedule.chancellor.";
 
 // ─── Row shapes (subset — raw rows from information_schema) ────────────────
 
@@ -64,7 +67,7 @@ export interface RunRow {
 
 export async function readSchedule(subject: string): Promise<ScheduleRow | null> {
   const res = await getPool().query(
-    "SELECT * FROM job.job_schedules WHERE schedule_subject = $1",
+    "SELECT * FROM chancellor.job_schedules WHERE schedule_subject = $1",
     [subject],
   );
   return (res.rows[0] as ScheduleRow) ?? null;
@@ -72,7 +75,7 @@ export async function readSchedule(subject: string): Promise<ScheduleRow | null>
 
 export async function readRuns(scheduleSubject: string): Promise<RunRow[]> {
   const res = await getPool().query(
-    "SELECT * FROM job.job_runs WHERE schedule_subject = $1 ORDER BY fire_seq ASC",
+    "SELECT * FROM chancellor.job_runs WHERE schedule_subject = $1 ORDER BY fire_seq ASC",
     [scheduleSubject],
   );
   // node-pg returns int8 as string — coerce to real bigint so the
@@ -86,7 +89,7 @@ export async function readRuns(scheduleSubject: string): Promise<RunRow[]> {
 
 export async function readTrigger(uuid: string): Promise<{ uuid: string; name: string; deleted_at: Date | null } | null> {
   const res = await getPool().query(
-    "SELECT uuid, name, deleted_at FROM job.job_triggers WHERE uuid = $1",
+    "SELECT uuid, name, deleted_at FROM chancellor.job_triggers WHERE uuid = $1",
     [uuid],
   );
   return res.rows[0] ?? null;
@@ -193,7 +196,7 @@ export interface FireMeasurement {
   run_finished_at: number | null;
   /** Engine-reported duration (ms). */
   duration_ms: string | null;
-  /** emailsender write stamp (DB clock → ms). */
+  /** herald write stamp (DB clock → ms). */
   sender_sent_at: number | null;
   /** Brevo HTTP capture stamp (test clock, ms). */
   brevo_received_at: number | null;
@@ -233,9 +236,9 @@ export class JobChainMetrics {
   async attach(testInfo: TestInfo, name = "job-chain-latency"): Promise<void> {
     const body = extJsonStringify({ generated_at: new Date().toISOString(), records: this.records });
     await testInfo.attach(`${name}.json`, { body, contentType: "application/json" });
-    console.log(`[job-chain-metrics] ${this.records.length} fire measurement(s):`);
+    logger.info(`[job-chain-metrics] ${this.records.length} fire measurement(s):`);
     for (const r of this.records) {
-      console.log(
+      logger.info(
         `  seq=${r.fire_seq ?? "?"} run→wire=${r.run_to_wire_ms ?? "n/a"}ms ` +
           `run→sender=${r.run_to_sender_ms ?? "n/a"}ms brevo→log=${r.brevo_to_log_ms ?? "n/a"}ms`,
       );

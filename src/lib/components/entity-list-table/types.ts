@@ -147,6 +147,11 @@ export type EntityListTableProps<TRow extends Record<string, unknown>> = {
    */
   entityActions?: EntityAction[];
   customActionHandlers?: Record<string, (row: TRow) => void>;
+  /** Consumer-owned handlers for bulk custom actions — consulted BEFORE the
+   *  endpoint dispatch (the mirror of `customActionHandlers` for rows):
+   *  consumers whose operations are not entity CRUD (e.g. the drive explorer
+   *  bytepath RPCs) declare the action in meta and own the gesture. */
+  bulkCustomActionHandlers?: Record<string, (action: BulkCustomAction) => void>;
   onCreateAction?: () => void;
   /** Meta-driven create CTA (route census `kind:"create"`) — `label_key`/`icon`
    *  override the generic "New" label in the toolbar button. */

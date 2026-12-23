@@ -9,35 +9,55 @@
  * each suite's `afterAll` hook, not here — suites own their own data.
  */
 import { getBrevoProviderSnapshot, getFakeBrevo } from "./helpers/global-state";
-import { closePool, restoreBrevoProvider } from "./helpers/db";
-import { destroyE2eAdminActor, destroyE2eCollabActor, destroyE2eMfaActor, destroyE2eUserActor } from "./helpers/test-users";
+import { closePool, restoreBrevoProvider, deleteBrevoSentinel } from "./helpers/db";
+import { destroyE2eAdminActor, destroyE2eCollabActor, destroyE2eMfaActor, destroyE2eUserActor, destroyE2eWorkerAdminActor } from "./helpers/test-users";
+import { MAX_CONCURRENT_CLIENTS } from "./helpers/parallelism-budget";
+import { createLogger } from '../lib/observability/logger';
+
+const logger = createLogger('global.teardown');
 
 export default async function globalTeardown(): Promise<void> {
-  console.log("[globalTeardown] Cleaning up E2E resources...");
+  // Symmetric with global.setup.ts: bench-only runs (BENCH_BATCH set) never
+  // touched dev-DB state — no actors minted, no Brevo provider row written —
+  // so there is nothing to destroy or restore. Skipping also guarantees a
+  // bench teardown can never interfere with a parallel product-lane run.
+  if (process.env.BENCH_BATCH) {
+    logger.info(`[globalTeardown] BENCH_BATCH=${process.env.BENCH_BATCH} — bench-only run: dev-DB cleanup skipped (nothing was minted)`);
+    return;
+  }
+  logger.info("[globalTeardown] Cleaning up E2E resources...");
 
+  for (let i = 1; i <= MAX_CONCURRENT_CLIENTS; i++) {
+    try {
+      await destroyE2eWorkerAdminActor(i);
+      logger.info(`[globalTeardown] Ephemeral worker actor w${i} destroyed.`);
+    } catch (e) {
+      logger.warn(`[globalTeardown] Worker actor w${i} cleanup failed:`, e);
+    }
+  }
   try {
     await destroyE2eAdminActor();
-    console.log("[globalTeardown] Ephemeral E2E test actor destroyed.");
+    logger.info("[globalTeardown] Ephemeral legacy E2E actor destroyed.");
   } catch (e) {
-    console.warn("[globalTeardown] Test actor cleanup failed:", e);
+    logger.warn("[globalTeardown] Legacy actor cleanup failed:", e);
   }
   try {
     await destroyE2eUserActor();
-    console.log("[globalTeardown] Ephemeral non-admin actor destroyed.");
+    logger.info("[globalTeardown] Ephemeral non-admin actor destroyed.");
   } catch (e) {
-    console.warn("[globalTeardown] Non-admin actor cleanup failed:", e);
+    logger.warn("[globalTeardown] Non-admin actor cleanup failed:", e);
   }
   try {
     await destroyE2eMfaActor();
-    console.log("[globalTeardown] Ephemeral MFA actor destroyed.");
+    logger.info("[globalTeardown] Ephemeral MFA actor destroyed.");
   } catch (e) {
-    console.warn("[globalTeardown] MFA actor cleanup failed:", e);
+    logger.warn("[globalTeardown] MFA actor cleanup failed:", e);
   }
   try {
     await destroyE2eCollabActor();
-    console.log("[globalTeardown] Ephemeral collab actor destroyed.");
+    logger.info("[globalTeardown] Ephemeral collab actor destroyed.");
   } catch (e) {
-    console.warn("[globalTeardown] Collab actor cleanup failed:", e);
+    logger.warn("[globalTeardown] Collab actor cleanup failed:", e);
   }
 
   const fakeBrevo = getFakeBrevo();
@@ -45,15 +65,16 @@ export default async function globalTeardown(): Promise<void> {
   if (fakeBrevo && providerSnapshot) {
     try {
       await restoreBrevoProvider(providerSnapshot, fakeBrevo.url);
-      console.log("[globalTeardown] Previous Brevo provider configuration restored.");
+      deleteBrevoSentinel();
+      logger.info("[globalTeardown] Previous Brevo provider configuration restored.");
     } catch (e) {
-      console.error("[globalTeardown] Brevo provider changed during E2E; refused to overwrite it:", e);
+      logger.error("[globalTeardown] Brevo provider changed during E2E; refused to overwrite it:", e);
     }
     await fakeBrevo.close();
-    console.log("[globalTeardown] Fake Brevo server stopped.");
+    logger.info("[globalTeardown] Fake Brevo server stopped.");
   }
 
   await closePool();
-  console.log("[globalTeardown] Postgres pool closed.");
-  console.log("[globalTeardown] Done.");
+  logger.info("[globalTeardown] Postgres pool closed.");
+  logger.info("[globalTeardown] Done.");
 }

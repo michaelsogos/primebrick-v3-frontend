@@ -8,6 +8,9 @@ import { appendListFilterParams } from '$lib/entity-list/list-filter-params';
 import type { DeepReadonly } from '@primebrick/ui';
 import { extJsonParse } from '$lib/api-ext';
 import { toDisplayString } from '@primebrick/ui';
+import { createLogger } from '$lib/observability/logger';
+
+const logger = createLogger('useExport.svelte');
 
 interface ExportOptions {
   entity: () => string;
@@ -184,7 +187,7 @@ export function useExport(options: ExportOptions) {
       _state.fileType = null;
       onExportComplete?.();
     } catch (error) {
-      console.error('Export failed:', error);
+      logger.error('Export failed:', error);
       const errorData = error as RFC7807Error;
       pushNotification(errorData);
       onExportError?.(error as Error);
@@ -280,7 +283,7 @@ export function useExport(options: ExportOptions) {
       _state.htmlPreviewDialogOpen = true;
       onExportComplete?.();
     } catch (error) {
-      console.error('HTML export failed:', error);
+      logger.error('HTML export failed:', error);
       const errorData = error as RFC7807Error;
       pushNotification(errorData);
       onExportError?.(error as Error);
@@ -307,7 +310,7 @@ export function useExport(options: ExportOptions) {
 
       await navigator.clipboard.write([clipboardItem]);
     } catch (err) {
-      console.error('Advanced clipboard copy failed, falling back to plain text:', err);
+      logger.error('Advanced clipboard copy failed, falling back to plain text:', err);
       navigator.clipboard.writeText(_state.htmlPreviewContent);
     }
   }
@@ -333,7 +336,7 @@ export function useExport(options: ExportOptions) {
       const pdfBlob = await worker.output('blob');
       _state.pdfBlobUrl = URL.createObjectURL(pdfBlob);
     } catch (error) {
-      console.error('PDF generation failed:', error);
+      logger.error('PDF generation failed:', error);
       onExportError?.(error as Error);
     }
   }
@@ -363,7 +366,7 @@ export function useExport(options: ExportOptions) {
       `;
       _state.emailHtmlContent = emailWrapper;
     } catch (error) {
-      console.error('Email HTML preparation failed:', error);
+      logger.error('Email HTML preparation failed:', error);
       onExportError?.(error as Error);
     } finally {
       _state.isEmailPreparing = false;
@@ -375,7 +378,7 @@ export function useExport(options: ExportOptions) {
       await navigator.clipboard.writeText(_state.emailHtmlContent);
       _state.emailCopied = true;
     } catch (error) {
-      console.error('Failed to copy email HTML:', error);
+      logger.error('Failed to copy email HTML:', error);
       onExportError?.(error as Error);
     }
   }

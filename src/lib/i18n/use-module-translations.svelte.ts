@@ -25,6 +25,9 @@ import { fetchModuleTranslations, fetchPublicTranslations, fetchTranslationsFind
 import { onConnectivityRestored } from '$lib/app-connectivity-events';
 import { pushNotification } from '$lib/errors/app-errors';
 import { toDisplayString } from '@primebrick/ui/utils';
+import { createLogger } from '$lib/observability/logger';
+
+const logger = createLogger('use-module-translations.svelte');
 
 const LOADED_TTL_MS = 60 * 60 * 1000; // 1 hour — same as i18n localStorage TTL
 const LOADED_MODULES = new SvelteMap<string, number>(); // cacheKey → loaded_at epoch
@@ -77,7 +80,7 @@ async function ensureModuleTranslations(
       // option degrades to its raw key and the failure is deduped for the
       // TTL so an offline service is not hammered on every effect run.
       LOADED_MODULES.set(cacheKey, Date.now());
-      console.debug(`[i18n] module ${moduleId} dict unavailable (${lang}) — raw keys`, e);
+      logger.debug(`[i18n] module ${moduleId} dict unavailable (${lang}) — raw keys`, e);
       return;
     }
     // Never silent, never blocking: a failed dict fetch surfaces as a
@@ -113,7 +116,7 @@ export async function loadPublicTranslations(lang: UiLang): Promise<void> {
     setCachedModuleDict('app', lang, dict);
     LOADED_MODULES.set(cacheKey, Date.now());
   } catch (e) {
-    console.error(`[i18n] Public translations fetch failed, using fallback:`, e);
+    logger.error(`[i18n] Public translations fetch failed, using fallback:`, e);
     const fallback = getFallbackDict();
     mergeModuleDict(lang, fallback);
     // Don't cache the fallback — let the next attempt try the API again
@@ -163,7 +166,7 @@ export async function loadTranslationsByKeys(matches: string[]): Promise<void> {
     // blocking: labels degrade to their fallback (raw key / registry name)
     // and the failure is deduped for the TTL so a hiccup is not hammered.
     LOADED_MODULES.set(cacheKey, Date.now());
-    console.warn(`[i18n] findTranslations fetch failed — labels fall back to raw keys`, e);
+    logger.warn(`[i18n] findTranslations fetch failed — labels fall back to raw keys`, e);
     pushNotification({
       impact: 'MEDIUM',
       message: 'Failed to load module labels',

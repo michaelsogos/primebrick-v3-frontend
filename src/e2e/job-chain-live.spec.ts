@@ -4,9 +4,9 @@
  * semantics of the whole chain (states, datetimes, drift, governance,
  * payload_map, ext-json, latency).
  *
- * NOT a UI spec: assertions run against the DB mirror (job.job_schedules,
- * job.job_runs), live JetStream declarations, tapped NATS messages,
- * emailsender.sender_log, and the fake-Brevo captures — five independent
+ * NOT a UI spec: assertions run against the DB mirror (chancellor.job_schedules,
+ * chancellor.job_runs), live JetStream declarations, tapped NATS messages,
+ * herald.sender_log, and the fake-Brevo captures — five independent
  * observation points on the same pipeline.
  *
  * Serial by design — the spec owns the `e2e` identity namespace
@@ -53,10 +53,10 @@ import { randomUUID } from "node:crypto";
 test.describe.configure({ mode: "serial" });
 test.setTimeout(300_000); // phases span real schedule cadences — 5min budget
 
-const SVC = "/svc/job/api/v1";
-const EMAIL_API = "/svc/emailsender/api/v1";
+const SVC = "/svc/chancellor/api/v1";
+const EMAIL_API = "/svc/herald/api/v1";
 const E2E_MAIL = "e2e-chain@primebrick.dev";
-const FORWARD_PREFIX = "jobs.due.user.job.forward.";
+const FORWARD_PREFIX = "jobs.due.user.chancellor.forward.";
 const EV = "e2e.chain"; // event-subject namespace for this suite
 /** Per-run suffix — `job_triggers.name` is a HARD unique (no purge route):
  *  unique names make runs independent; the `e2e-chain-` prefix still lets
@@ -99,20 +99,20 @@ function authHeadersFor(userUuid: string): Record<string, string> {
 
 function baseSendMap(extra: Record<string, unknown> = {}): Record<string, unknown> {
   return {
-    requestId: { kind: "inject", inject: "uuid" },
-    templateCode: { kind: "const", value: "e2e_probe" },
-    languageIso: { kind: "const", value: "en-US" },
+    request_id: { kind: "inject", inject: "uuid" },
+    template_code: { kind: "const", value: "e2e_probe" },
+    language_iso: { kind: "const", value: "en-US" },
     to: { kind: "const", value: [E2E_MAIL] },
     ...extra,
   };
 }
 
 async function cleanup(page?: Page): Promise<void> {
-  const subjects = H.triggerUuids.map((u) => `jobs.schedule.job.${u}`);
+  const subjects = H.triggerUuids.map((u) => `jobs.schedule.chancellor.${u}`);
   if (subjects.length > 0 && process.env.E2E_KEEP_RUNS !== "1") {
     // Run history of our mirrors — test residue, not business data.
     await getPool()
-      .query("DELETE FROM job.job_runs WHERE schedule_subject = ANY($1)", [subjects])
+      .query("DELETE FROM chancellor.job_runs WHERE schedule_subject = ANY($1)", [subjects])
       .catch(() => {});
   }
   if (page) {
@@ -138,10 +138,10 @@ async function cleanup(page?: Page): Promise<void> {
     await H.shield.destroy().catch(() => {});
   }
   await getPool()
-    .query("DELETE FROM emailsender.email_templates WHERE code = 'e2e_probe'")
+    .query("DELETE FROM herald.email_templates WHERE code = 'e2e_probe'")
     .catch(() => {});
   await getPool()
-    .query("DELETE FROM job.job_schedules WHERE schedule_subject LIKE 'jobs.schedule.e2e.%'")
+    .query("DELETE FROM chancellor.job_schedules WHERE schedule_subject LIKE 'jobs.schedule.e2e.%'")
     .catch(() => {});
   await H.sendTap?.stop().catch(() => {});
   await H.respTap?.stop().catch(() => {});
@@ -213,8 +213,8 @@ test.describe("job-chain-live — engine semantics end to end", () => {
     expect(tpl.status(), await tpl.text()).toBeLessThan(300);
 
     await getNats();
-    H.sendTap = await tap("emailsender.send");
-    H.respTap = await tap("emailsender.response.>");
+    H.sendTap = await tap("herald.send.email");
+    H.respTap = await tap("herald.response.>");
     H.dueTap = await tap("jobs.due.>");
     H.resultTap = await tap("jobs.result.>");
     expect(H.sendTap.messages.length).toBe(0);
@@ -230,7 +230,7 @@ test.describe("job-chain-live — engine semantics end to end", () => {
     const t1 = await declareTrigger(req, {
       name: TN("interval"),
       schedule_spec: "@every 1m",
-      target_subject: "emailsender.send",
+      target_subject: "herald.send.email",
       run_as: "author",
       payload_map: baseSendMap({
         variables: {
@@ -250,7 +250,7 @@ test.describe("job-chain-live — engine semantics end to end", () => {
     const t2 = await declareTrigger(req, {
       name: TN("once"),
       schedule_spec: `@at ${at}`,
-      target_subject: "emailsender.send",
+      target_subject: "herald.send.email",
       run_as: "author",
       payload_map: baseSendMap(),
     });
@@ -293,16 +293,16 @@ test.describe("job-chain-live — engine semantics end to end", () => {
     expect(s1b?.next_fire_mirror_at!.getTime()).toBeGreaterThan(Date.now());
 
     // Wire evidence — the callable received each dispatch, x-job-run-id stamped.
-    const fired = H.sendTap!.messages.filter((m) => m.subject === "emailsender.send");
+    const fired = H.sendTap!.messages.filter((m) => m.subject === "herald.send.email");
     expect(fired.length).toBeGreaterThanOrEqual(2);
     for (const m of fired) {
       expect(m.headers["x-job-run-id"]).toBeTruthy();
       const p = m.payload as Record<string, unknown>;
-      expect(p.templateCode).toBe("e2e_probe");
-      expect(p.requestId).toBeTruthy(); // injected fresh per dispatch
+      expect(p.template_code).toBe("e2e_probe");
+      expect(p.request_id).toBeTruthy(); // injected fresh per dispatch
     }
-    // requestId differs per fire — the uuid injector resolves per dispatch.
-    const reqIds = new Set(fired.map((m) => (m.payload as Record<string, unknown>).requestId));
+    // request_id differs per fire — the uuid injector resolves per dispatch.
+    const reqIds = new Set(fired.map((m) => (m.payload as Record<string, unknown>).request_id));
     expect(reqIds.size).toBe(fired.length);
 
     // Metrics — first real measurements into the collector.
@@ -338,7 +338,7 @@ test.describe("job-chain-live — engine semantics end to end", () => {
     await loginAsTestAdmin(page);
     const req = page.request;
     // Continue phase-1's interval trigger — still armed.
-    const t1Subject = `jobs.schedule.job.${H.triggerUuids[0]}`;
+    const t1Subject = `jobs.schedule.chancellor.${H.triggerUuids[0]}`;
 
     // PAUSE — declaration purged, mirror paused.
     const pause = await postJobAction(req, "pause-schedule", { schedule_subject: t1Subject });
@@ -353,11 +353,11 @@ test.describe("job-chain-live — engine semantics end to end", () => {
       `${FORWARD_PREFIX}${H.triggerUuids[0]}`,
       {
         __pb_job_forward: true,
-        target: "emailsender.send",
+        target: "herald.send.email",
         payload: {
-          requestId: randomUUID(),
-          templateCode: "e2e_probe",
-          languageIso: "en-US",
+          request_id: randomUUID(),
+          template_code: "e2e_probe",
+          language_iso: "en-US",
           to: [E2E_MAIL],
         },
         schedule_subject: t1Subject,
@@ -385,7 +385,7 @@ test.describe("job-chain-live — engine semantics end to end", () => {
       const recent = await getPool()
         .query(
           `SELECT schedule_subject, name, status, error_code, error_detail, run_as, fire_seq, created_at
-           FROM job.job_runs WHERE created_at > now() - interval '90 seconds' ORDER BY created_at`,
+           FROM chancellor.job_runs WHERE created_at > now() - interval '90 seconds' ORDER BY created_at`,
         )
         .catch((err) => ({ rows: [`query failed: ${String(err)}`] }));
       const sched = await readSchedule(t1Subject).catch(() => null);
@@ -427,7 +427,7 @@ test.describe("job-chain-live — engine semantics end to end", () => {
     await waitForSchedule(t1Subject, (r) => r === null);
     expect(await getScheduleDecl(t1Subject)).toBeNull();
 
-    // Anti-leak — no emailsender.send for ~8s while disarmed.
+    // Anti-leak — no herald.send.email for ~8s while disarmed.
     const mark = H.sendTap!.messages.length;
     await page.waitForTimeout(8000);
     expect(H.sendTap!.messages.length).toBe(mark);
@@ -447,7 +447,7 @@ test.describe("job-chain-live — engine semantics end to end", () => {
         entity: {
           name: TN("floor"),
           schedule_spec: "@every 30s",
-          target_subject: "emailsender.send",
+          target_subject: "herald.send.email",
           run_as: "author",
           payload_map: baseSendMap(),
         },
@@ -458,12 +458,12 @@ test.describe("job-chain-live — engine semantics end to end", () => {
     expect(belowBody).toContain("schedule_spec_min_interval");
 
     // B1 — run_as:"system" → permissioned callable: no user context exists
-    // on the system lane, so emailsender.send must refuse. The run records
+    // on the system lane, so herald.send.email must refuse. The run records
     // the outcome — `failed` is the honest terminal state.
     const tSys = await declareTrigger(req, {
       name: TN("system"),
       schedule_spec: "@every 1m",
-      target_subject: "emailsender.send",
+      target_subject: "herald.send.email",
       run_as: "system",
       payload_map: baseSendMap(),
     });
@@ -491,7 +491,7 @@ test.describe("job-chain-live — engine semantics end to end", () => {
       name: TN("anon"),
       event_subject: `${EV}.anon`,
       schedule_spec: "@every 1h", // never arms — spec is inert here
-      target_subject: "emailsender.send",
+      target_subject: "herald.send.email",
       run_as: "originator",
       payload_map: baseSendMap(),
     });
@@ -509,7 +509,7 @@ test.describe("job-chain-live — engine semantics end to end", () => {
       name: TN("ghost"),
       event_subject: `${EV}.ghost`,
       schedule_spec: "@every 1m",
-      target_subject: "emailsender.send",
+      target_subject: "herald.send.email",
       run_as: "originator",
       payload_map: baseSendMap(),
     });
@@ -531,7 +531,7 @@ test.describe("job-chain-live — engine semantics end to end", () => {
       name: TN("gate"),
       event_subject: `${EV}.gate`,
       schedule_spec: "@every 1h", // arm-only assertion — no fire needed
-      target_subject: "emailsender.send",
+      target_subject: "herald.send.email",
       run_as: "originator",
       filter: [{ field: "amount", op: "gt", value: 100000 }],
       payload_map: baseSendMap(),
@@ -555,13 +555,13 @@ test.describe("job-chain-live — engine semantics end to end", () => {
     const tMap = await declareTrigger(req, {
       name: TN("map"),
       event_subject: `${EV}.map`,
-      target_subject: "emailsender.send",
+      target_subject: "herald.send.email",
       run_as: "originator",
       payload_map: {
-        requestId: { kind: "inject", inject: "uuid" },
+        request_id: { kind: "inject", inject: "uuid" },
         initiatedBy: { kind: "inject", inject: "session_actor" },
-        templateCode: { kind: "const", value: "e2e_probe" },
-        languageIso: { kind: "const", value: "en-US" },
+        template_code: { kind: "const", value: "e2e_probe" },
+        language_iso: { kind: "const", value: "en-US" },
         to: { kind: "path", path: "$.entity.after.email" },
         variables: {
           kind: "map",
@@ -600,8 +600,8 @@ test.describe("job-chain-live — engine semantics end to end", () => {
     const p = m.payload as Record<string, unknown>;
 
     expect(p.to).toEqual([E2E_MAIL]); // path → auto-wrapped array
-    expect(p.templateCode).toBe("e2e_probe"); // const
-    expect(p.requestId).toBeTruthy(); // injected per dispatch
+    expect(p.template_code).toBe("e2e_probe"); // const
+    expect(p.request_id).toBeTruthy(); // injected per dispatch
     expect(p.initiatedBy).toBe(H.adminUuid); // session_actor on user lane
     const vars = p.variables as Record<string, unknown>;
     expect(vars.customer_name).toBe("Ada Chain");
@@ -624,7 +624,7 @@ test.describe("job-chain-live — engine semantics end to end", () => {
     const tDrift = await declareTrigger(req, {
       name: TN("drift"),
       schedule_spec: "@every 1h", // drift is decl-vs-mirror, not fires
-      target_subject: "emailsender.send",
+      target_subject: "herald.send.email",
       run_as: "author",
       payload_map: baseSendMap(),
     });
@@ -635,7 +635,7 @@ test.describe("job-chain-live — engine semantics end to end", () => {
     // D1 — the documented danger: SQL flips the mirror but the NATS
     // declaration keeps firing → drift=stale, executions continue.
     await getPool().query(
-      "UPDATE job.job_schedules SET status='disarmed' WHERE schedule_subject=$1",
+      "UPDATE chancellor.job_schedules SET status='disarmed' WHERE schedule_subject=$1",
       [tDrift.schedule_subject],
     );
     const list = await req.get(
@@ -659,7 +659,7 @@ test.describe("job-chain-live — engine semantics end to end", () => {
     const tMissing = await declareTrigger(req, {
       name: TN("missing"),
       schedule_spec: "@every 1h",
-      target_subject: "emailsender.send",
+      target_subject: "herald.send.email",
       run_as: "author",
       payload_map: baseSendMap(),
     });
@@ -686,7 +686,7 @@ test.describe("job-chain-live — engine semantics end to end", () => {
     // (monotonic: later runs match later logs). Fake-Brevo captures pair by
     // received_at ≥ the send tap + E2E_MAIL in the request body.
     const senderLogs = await getPool().query(
-      `SELECT sent_at FROM emailsender.sender_log
+      `SELECT sent_at FROM herald.sender_log
        WHERE recipients->'to' ? $1 AND sent_at > now() - interval '30 minutes'
        ORDER BY sent_at`,
       [E2E_MAIL],
@@ -695,9 +695,9 @@ test.describe("job-chain-live — engine semantics end to end", () => {
     const logTimes = senderLogs.rows.map((r) => new Date(r.sent_at as string).getTime());
     // Fake-Brevo lives in the global-setup process — captures come over its
     // `__captures` endpoint, port discovered via the providers row (the same
-    // source emailsender reads).
+    // source herald reads).
     const prov = await getPool().query(
-      `SELECT api_endpoint FROM emailsender.providers WHERE provider = 'brevo'`,
+      `SELECT api_endpoint FROM herald.providers WHERE provider = 'brevo'`,
     );
     const endpoint = (prov.rows[0]?.api_endpoint as string | null) ?? "";
     const brevoCaps = endpoint

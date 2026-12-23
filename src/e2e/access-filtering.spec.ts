@@ -16,7 +16,7 @@ import { WAIT_BUDGET_MS } from "./helpers/wait-budget";
  * explicit `access.system.*` + `access.crm.*` wildcards).
  *
  * The non-admin actor (`e2e_test_user`, role `e2e_user`) holds:
- *   - `access.system.job.*` → every Job Handler leaf under the System app
+ *   - `access.system.chancellor.*` → every Job Handler leaf under the System app
  *   - `customer.read.all/single` → CRM entity APIs only — WITHOUT
  *     `access.crm.*` the crm module stays navigation-inaccessible (the two
  *     axes are deliberately separate)
@@ -66,7 +66,7 @@ test.describe("access axis — server-side discovery filtering", () => {
     const byId = new Map(modules.map((m) => [m.id, m]));
 
     // Job is the only accessible module for this actor.
-    const job = byId.get("job");
+    const job = byId.get("chancellor");
     expect(job, "job must be present").toBeTruthy();
     expect(job!.accessible, "job must be navigable").not.toBe(false);
     expect(
@@ -93,9 +93,9 @@ test.describe("access axis — server-side discovery filtering", () => {
 
   test("non-admin: launcher hides settings until the reveal switch is on", async ({ page }) => {
     await loginAsTestUser(page);
-    await page.goto("/system/job/job_schedules", { waitUntil: "domcontentloaded" });
+    await page.goto("/system/chancellor/job_schedules", { waitUntil: "domcontentloaded" });
     await page
-      .locator("[data-sidebar='content'] a[href='/system/job/job_schedules']")
+      .locator("[data-sidebar='content'] a[href='/system/chancellor/job_schedules']")
       .first()
       .waitFor({ state: "visible", timeout: WAIT_BUDGET_MS });
     await openLauncher(page);
@@ -103,7 +103,7 @@ test.describe("access axis — server-side discovery filtering", () => {
 
     // Default mode: only navigable modules — settings absent entirely.
     await expect(
-      page.locator(`${LAUNCHER_MODULES} ${LAUNCHER_OPTION}[data-module-id="job"]`).first(),
+      page.locator(`${LAUNCHER_MODULES} ${LAUNCHER_OPTION}[data-module-id="chancellor"]`).first(),
       "job must appear under the System app",
     ).toBeVisible({ timeout: WAIT_BUDGET_MS });
     await expect(
@@ -127,7 +127,7 @@ test.describe("access axis — server-side discovery filtering", () => {
 
   test("non-admin: sidebar on a job page carries no settings links", async ({ page }) => {
     await loginAsTestUser(page);
-    await page.goto("/system/job/job_schedules", { waitUntil: "domcontentloaded" });
+    await page.goto("/system/chancellor/job_schedules", { waitUntil: "domcontentloaded" });
     await page
       .locator("[data-sidebar='content'] a[href]")
       .first()
@@ -140,7 +140,7 @@ test.describe("access axis — server-side discovery filtering", () => {
       hrefs.filter((h) => h?.startsWith("/system/settings")),
       "no /system/settings links may render for a user without the grant",
     ).toEqual([]);
-    expect(hrefs.some((h) => h === "/system/job/job_schedules")).toBeTruthy();
+    expect(hrefs.some((h) => h === "/system/chancellor/job_schedules")).toBeTruthy();
   });
 
   test("non-admin: direct URL to a gated page → deny + RFC notification + safe redirect", async ({
@@ -148,9 +148,9 @@ test.describe("access axis — server-side discovery filtering", () => {
   }) => {
     await loginAsTestUser(page);
     // First land somewhere reachable so the shell + discovery payload load.
-    await page.goto("/system/job/job_schedules", { waitUntil: "domcontentloaded" });
+    await page.goto("/system/chancellor/job_schedules", { waitUntil: "domcontentloaded" });
     await page
-      .locator("[data-sidebar='content'] a[href='/system/job/job_schedules']")
+      .locator("[data-sidebar='content'] a[href='/system/chancellor/job_schedules']")
       .first()
       .waitFor({ state: "visible", timeout: WAIT_BUDGET_MS });
 
@@ -158,7 +158,7 @@ test.describe("access axis — server-side discovery filtering", () => {
 
     // The URL guard denies: RFC7807 notification + redirect to the safe
     // page — the System root's only accessible module default leaf.
-    await page.waitForURL("**/system/job/job_schedules", { timeout: WAIT_BUDGET_MS });
+    await page.waitForURL("**/system/chancellor/job_schedules", { timeout: WAIT_BUDGET_MS });
     await expect(
       page.locator("[data-sonner-toast]").filter({ hasText: "ACCESS_DENIED" }).first(),
       "an ACCESS_DENIED notification must surface the denied page",
@@ -178,7 +178,7 @@ test.describe("access axis — server-side discovery filtering", () => {
 
     // administrators carries access.system.* + access.crm.* — nothing is
     // inherited by is_admin; the grants are explicit rows.
-    for (const id of ["settings", "job", "crm"] as const) {
+    for (const id of ["settings", "chancellor", "crm"] as const) {
       const m = byId.get(id);
       expect(m, `'${id}' must be present`).toBeTruthy();
       expect(m!.accessible, `'${id}' must be navigable for admin`).not.toBe(false);

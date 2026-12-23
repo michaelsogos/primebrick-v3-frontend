@@ -24,15 +24,16 @@ import { test, expect } from "@playwright/test";
 import { loginAsTestAdmin } from "./helpers/admin-login";
 import { getPool } from "./helpers/db";
 import { e2eUuidV7 } from "./helpers/uuid";
+import { WAIT_BUDGET_MS } from "./helpers/wait-budget";
 
-import { extJsonParse } from '@primebrick/core/ext-json';
+import { extJsonParse, extJsonStringify } from '@primebrick/core/ext-json';
 const BASE = "/api/v1/entities";
 // customer is crm-service-owned — reachable only through the /svc/<service>
 // gateway prefix, not the BE-owned /api/v1/entities root.
 const CRM_BASE = "/svc/crm/api/v1/entities";
 // ai_model / ai_cerebellum are ai-service-owned — reachable only through the
 // /svc/<service> gateway prefix, not the BE-owned /api/v1/entities root.
-const AI_BASE = "/svc/ai/api/v1/entities";
+const AI_BASE = "/svc/nimue/api/v1/entities";
 const TS = Date.now();
 const E2E_MODEL_ID = `e2e/lifecycle-${TS}`;
 const E2E_ASSISTANT_KEY = `e2e_${TS}`;
@@ -317,6 +318,7 @@ test.describe("entity CRUD over the wire", () => {
         entity: {
           assistant_key: E2E_ASSISTANT_KEY,
           model_id: E2E_MODEL_ID,
+          dtype: "q4f16",
           name: "default",
           temperature: 0.5,
         },
@@ -332,6 +334,7 @@ test.describe("entity CRUD over the wire", () => {
         entity: {
           assistant_key: E2E_ASSISTANT_KEY,
           model_id: E2E_MODEL_ID,
+          dtype: "q4f16",
           name: "default",
         },
       },
@@ -376,5 +379,238 @@ test.describe("entity CRUD over the wire", () => {
     await pool.query(`DELETE FROM ai.ai_cerebellum WHERE uuid = $1`, [cere.uuid]);
     await pool.query(`DELETE FROM ai.ai_models_audit WHERE entity_uuid = $1`, [model.uuid]);
     await pool.query(`DELETE FROM ai.ai_models WHERE uuid = $1`, [model.uuid]);
+  });
+
+  test("ai_model dtype storage contract: dtype required on create, duplicate variant rejected (Batch A2)", async ({ page }) => {
+    await loginAsTestAdmin(page);
+    const api = page.request;
+    const pool = getPool();
+    const contractModelId = `e2e/dtype-contract-${TS}`;
+
+    // ── hygiene: drop leftovers from crashed runs ──────────────────────
+    await pool.query(`DELETE FROM ai.ai_cerebellum_audit WHERE entity_uuid IN (SELECT uuid FROM ai.ai_cerebellum WHERE model_id = $1)`, [contractModelId]);
+    await pool.query(`DELETE FROM ai.ai_cerebellum WHERE model_id = $1`, [contractModelId]);
+    await pool.query(`DELETE FROM ai.ai_models_audit WHERE entity_uuid IN (SELECT uuid FROM ai.ai_models WHERE model_id = $1)`, [contractModelId]);
+    await pool.query(`DELETE FROM ai.ai_models WHERE model_id = $1`, [contractModelId]);
+
+    // ── THE contract: a variant without explicit dtype must never enter
+    // the catalog — dtype is variant identity, never null, never encoded
+    // in the model_id. Rejected at validation (4xx), never a PG 500. ────
+    const noDtype = await api.post(`${AI_BASE}/ai_model`, {
+      data: {
+        entity: {
+          model_id: contractModelId,
+          name: `E2E dtype contract ${TS}`,
+          engine_type: "onnx",
+          working_set_mb: 1200,
+        },
+      },
+    });
+    expect([400, 409, 422]).toContain(noDtype.status());
+
+    // ── same contract on the cerebellum binding: a binding is to a
+    // (model_id, dtype) variant — dtype is identity here too. ───────────
+    const cereNoDtype = await api.post(`${AI_BASE}/ai_cerebellum`, {
+      data: {
+        entity: {
+          assistant_key: E2E_ASSISTANT_KEY,
+          model_id: contractModelId,
+          name: "default",
+        },
+      },
+    });
+    expect([400, 409, 422]).toContain(cereNoDtype.status());
+
+    // ── explicit-dtype variant enters cleanly, and the duplicate is
+    // rejected: the catalog holds each variant exactly once. ────────────
+    const first = await api.post(`${AI_BASE}/ai_model`, {
+      data: {
+        entity: {
+          model_id: contractModelId,
+          name: `E2E dtype contract ${TS}`,
+          engine_type: "onnx",
+          dtype: "q4f16",
+          working_set_mb: 1200,
+        },
+      },
+    });
+    expect(first.status(), await first.text()).toBe(201);
+    const dup = await api.post(`${AI_BASE}/ai_model`, {
+      data: {
+        entity: {
+          model_id: contractModelId,
+          name: `E2E dtype contract dup ${TS}`,
+          engine_type: "onnx",
+          dtype: "q4f16",
+          working_set_mb: 1200,
+        },
+      },
+    });
+    expect([400, 409, 422]).toContain(dup.status());
+
+    // ── cleanup: hard-delete ad-hoc rows + audit residue ───────────────
+    await pool.query(`DELETE FROM ai.ai_cerebellum_audit WHERE entity_uuid IN (SELECT uuid FROM ai.ai_cerebellum WHERE model_id = $1)`, [contractModelId]);
+    await pool.query(`DELETE FROM ai.ai_cerebellum WHERE model_id = $1`, [contractModelId]);
+    await pool.query(`DELETE FROM ai.ai_models_audit WHERE entity_uuid IN (SELECT uuid FROM ai.ai_models WHERE model_id = $1)`, [contractModelId]);
+    await pool.query(`DELETE FROM ai.ai_models WHERE model_id = $1`, [contractModelId]);
+  });
+
+  test("ai_cerebellum console write-path stores model_id and dtype as separate contract columns", async ({ page }) => {
+    await loginAsTestAdmin(page);
+    const api = page.request;
+    const pool = getPool();
+    const writeAssistantKey = `e2e_write_${TS}`;
+    const writeAssistantNameKey = `app.smart.${writeAssistantKey}.ai.cerebellum_name`;
+
+    try {
+      const modelsRes = await api.get(`${AI_BASE}/ai_model/list?page_size=100&deleted_records=INCLUDED`);
+      const modelsBody = await modelsRes.text();
+      expect(modelsRes.status(), modelsBody).toBe(200);
+      const catalogRows = extJsonParse<{
+        rows?: Array<{ model_id: string; name: string; dtype: string | null; is_compatible?: boolean; deleted_at?: string | null }>;
+      }>(modelsBody).rows ?? [];
+      const compatibleRows = catalogRows.filter(
+        (row) => row.is_compatible && !row.deleted_at && row.dtype && !row.model_id.includes("#"),
+      );
+      const seedModel = compatibleRows[0];
+      const writeModel = compatibleRows.find((row) => row.model_id !== seedModel?.model_id);
+      if (!seedModel || !writeModel || !writeModel.dtype) {
+        throw new Error("ai_cerebellum write-path spec requires two distinct compatible catalog models with dtype");
+      }
+      const writeModelId = writeModel.model_id;
+      const writeDtype = writeModel.dtype;
+      const writeVariantId = `${writeModelId}#${writeDtype}`;
+
+      const seedRes = await api.post(`${AI_BASE}/ai_cerebellum`, {
+        data: {
+          entity: {
+            assistant_key: writeAssistantKey,
+            model_id: seedModel.model_id,
+            dtype: seedModel.dtype,
+            name: writeAssistantNameKey,
+            temperature: 0.2,
+          },
+        },
+      });
+      const seedBody = await seedRes.text();
+      expect(seedRes.status(), seedBody).toBe(201);
+
+      for (const asset of ["ai-pages.js", "ai-pages.sha256", "ai-pages.deps.json"]) {
+        const assetRes = await page.request.get(`/svc/nimue/api/v1/module-assets/${asset}`);
+        expect(assetRes.status(), `module asset ${asset}`).toBe(200);
+        const bytes = await assetRes.body();
+        expect(bytes.byteLength, `module asset ${asset} body`).toBeGreaterThan(0);
+      }
+
+      const browserEvidence: string[] = [];
+      const aiResponses: string[] = [];
+      const consoleData = { catalog: false, cerebellum: false };
+      page.on("console", (msg) => {
+        if (msg.type() === "error" || msg.type() === "warning") {
+          browserEvidence.push(`${msg.type()}: ${msg.text().slice(0, 300)}`);
+        }
+      });
+      page.on("pageerror", (error) => browserEvidence.push(`pageerror: ${String(error).slice(0, 300)}`));
+      page.on("response", (response) => {
+        const url = response.url();
+        if (url.includes("/svc/nimue/")) aiResponses.push(`${response.status()} ${new URL(url).pathname}${new URL(url).search}`);
+        if (url.includes("/entities/ai_model/list") && url.includes("deleted_records=INCLUDED")) consoleData.catalog = true;
+        if (url.includes("/entities/ai_cerebellum/list")) consoleData.cerebellum = true;
+      });
+
+      await page.goto("/system/nimue/console", { waitUntil: "domcontentloaded" });
+      await expect(page.getByTestId("sidebar-profile-menu-trigger")).toBeVisible({ timeout: WAIT_BUDGET_MS });
+      try {
+        await expect(page.getByTestId("remote-page-content")).toBeVisible({ timeout: WAIT_BUDGET_MS });
+      } catch (error) {
+        const resources = await page.evaluate(() =>
+          (performance.getEntriesByType("resource") as PerformanceResourceTiming[])
+            .filter((entry) => entry.name.includes("/svc/nimue/") || entry.name.includes("/vendor/"))
+            .map((entry) => ({
+              name: entry.name.replace(window.location.origin, ""),
+              duration: Math.round(entry.duration),
+              transfer_size: entry.transferSize,
+            }))
+            .slice(-40),
+        );
+        throw new Error(
+          `remote AI console did not mount; browser evidence=${browserEvidence.join(" | ") || "none"}; resources=${extJsonStringify(resources)}`,
+          { cause: error },
+        );
+      }
+      const modelsSection = page.getByTestId("ai-settings-models-section");
+      await expect(modelsSection).toBeVisible({ timeout: WAIT_BUDGET_MS });
+      try {
+        await expect.poll(() => consoleData.catalog && consoleData.cerebellum, { timeout: WAIT_BUDGET_MS }).toBe(true);
+      } catch (error) {
+        throw new Error(
+          `AI console data did not load; flags=${extJsonStringify(consoleData)}; ai responses=${aiResponses.join(" | ") || "none"}; browser evidence=${browserEvidence.join(" | ") || "none"}`,
+          { cause: error },
+        );
+      }
+
+      await page.getByTestId("ai-cerebellum-create-cta").click();
+      try {
+        await expect(page.getByTestId("ai-cerebellum-panel")).toBeVisible({ timeout: WAIT_BUDGET_MS });
+      } catch (error) {
+        throw new Error(
+          `cerebellum sheet did not open; browser evidence=${browserEvidence.join(" | ") || "none"}; ai responses=${aiResponses.join(" | ") || "none"}`,
+          { cause: error },
+        );
+      }
+
+      await page.getByTestId("ai-cerebellum-assistant").click();
+      const assistantPopover = page.locator('[data-slot="popover-content"]:visible').last();
+      await assistantPopover.locator('[data-slot="command-input"]').fill(writeAssistantKey);
+      await assistantPopover.locator('[data-slot="command-item"]').filter({ hasText: writeAssistantKey }).first().click();
+
+      await page.getByTestId("ai-cerebellum-model").click();
+      const modelPopover = page.locator('[data-slot="popover-content"]:visible').last();
+      await modelPopover.locator('[data-slot="command-input"]').fill(writeModelId);
+      await modelPopover.locator('[data-slot="command-item"]').first().click();
+      await expect(page.getByTestId("ai-cerebellum-model")).toContainText(writeModel.name, { timeout: WAIT_BUDGET_MS });
+      // Arch-correct cascade (user-ratified 2026-12-14): dtype is a DELIBERATE
+      // user selection — the dependent field enables once the pivot model is
+      // picked, its options scoped to the model's catalog variants. No silent
+      // auto-population: the dtype is part of the row's unique identity.
+      const dtypeTrigger = page.getByTestId("ai-cerebellum-dtype");
+      await expect(dtypeTrigger).toBeVisible({ timeout: WAIT_BUDGET_MS });
+      await dtypeTrigger.click();
+      const dtypePopover = page.locator('[data-slot="popover-content"]:visible').last();
+      await dtypePopover.locator('[data-slot="command-item"]').filter({ hasText: writeDtype }).first().click();
+      await expect(dtypeTrigger).toContainText(writeDtype, { timeout: WAIT_BUDGET_MS });
+      await expect(page.getByTestId("ai-cerebellum-save")).toBeEnabled({ timeout: WAIT_BUDGET_MS });
+
+      const postCapture = page.waitForResponse(
+        (response) => response.url().includes("/entities/ai_cerebellum") && response.request().method() === "POST",
+        { timeout: WAIT_BUDGET_MS },
+      );
+      await page.getByTestId("ai-cerebellum-save").click();
+      const postRes = await postCapture;
+      expect(postRes.status()).toBe(201);
+      await expect(page.getByTestId("ai-cerebellum-panel")).toBeHidden({ timeout: WAIT_BUDGET_MS });
+
+      const rows = await pool.query<{ assistant_key: string; model_id: string; dtype: string | null; name: string }>(
+        `SELECT assistant_key, model_id, dtype, name
+         FROM ai.ai_cerebellum
+         WHERE assistant_key = $1 AND model_id IN ($2, $3)
+         ORDER BY created_at DESC`,
+        [writeAssistantKey, writeModelId, writeVariantId],
+      );
+      expect(rows.rows.length).toBe(1);
+      const row = rows.rows[0];
+      const evidence = extJsonStringify(row);
+      expect(row.model_id, `DB row after console save: ${evidence}`).toBe(writeModelId);
+      expect(row.dtype, `DB row after console save: ${evidence}`).toBe(writeDtype);
+    } finally {
+      const cereRows = await pool.query<{ uuid: string }>(
+        `SELECT uuid FROM ai.ai_cerebellum WHERE assistant_key = $1`,
+        [writeAssistantKey],
+      );
+      for (const row of cereRows.rows) {
+        await pool.query(`DELETE FROM ai.ai_cerebellum_audit WHERE entity_uuid = $1`, [row.uuid]);
+        await pool.query(`DELETE FROM ai.ai_cerebellum WHERE uuid = $1`, [row.uuid]);
+      }
+    }
   });
 });

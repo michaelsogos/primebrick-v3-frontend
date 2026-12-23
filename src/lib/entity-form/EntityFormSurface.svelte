@@ -50,7 +50,7 @@
 	import { wireVersion } from './wire-version';
 	import { entityApiBase, serviceApiPrefix, apiFetch, type ModuleInfo } from '$lib/api';
 	import { serviceCodeOf } from '$lib/composables/use-service-availability.svelte';
-	import { findActionEndpoint, fillActionPath } from '$lib/entity-list/action-endpoints';
+	import { findActionEndpoint, fillActionPath } from '$lib/entity-list';
 	import { extJsonStringify, extJsonParse, apiFetchExt } from '$lib/api-ext';
 	import { getTabSessionId } from '$lib/collaboration/tab-session';
 	import { t } from '$lib/i18n';
@@ -475,7 +475,8 @@
 		if (!triggerShape || !formObj) return;
 		const data = $form as Record<string, unknown>;
 		const hasSource = typeof data.event_subject === 'string' && data.event_subject.length > 0;
-		if (!hasSource && data.run_as === 'originator') {
+		const userRequired = (targetCallable?.permissions?.length ?? 0) > 0;
+		if ((!hasSource && data.run_as === 'originator') || (userRequired && data.run_as === 'system')) {
 			void form.update((d) => ({ ...d, run_as: 'author' }), { taint: 'untaint' });
 			void tick().then(() => {
 				if ($tainted) ($tainted as Record<string, boolean>)['run_as'] = false;
@@ -857,11 +858,18 @@
 												callablesOptions={census.callablesOptions}
 												{targetCallable}
 												{sourceEmit}
-												disabledBadgeValues={triggerShape &&
-												col.key === 'run_as' &&
-												!($form['event_subject'] as string)?.length
-													? ['originator']
+												disabledBadgeValues={triggerShape && col.key === 'run_as'
+													? [
+															...(!($form['event_subject'] as string)?.length ? ['originator'] : []),
+															...((targetCallable?.permissions?.length ?? 0) > 0 ? ['system'] : []),
+														]
 													: undefined}
+												disabledBadgeReasons={triggerShape && col.key === 'run_as'
+													? {
+														originator: 'chancellor.entities.job_trigger.status.originator_disabled_reason',
+														system: 'chancellor.entities.job_trigger.status.system_disabled_reason',
+													}
+												: undefined}
 												readonly={collab.isConflicted(placement.key)}
 												disabled={!editing}
 												remoteCheck={remoteCheckFor(placement.key)}

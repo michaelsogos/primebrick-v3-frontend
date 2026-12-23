@@ -28,8 +28,6 @@
   import { Avatar, AvatarFallback } from '$lib/components/ui/avatar';
   import { userProfileStore } from '$lib/user-profile-store.svelte';
   import { AI_BUBBLE_STYLE, chatAvatarChrome } from '$lib/components/ui/smart-ai/chat-avatar-chrome';
-  import { ThumbsUp } from '@primebrick/ui/vendor/lucide';
-  import { ThumbsDown } from '@primebrick/ui/vendor/lucide';
   import { FileText } from '@primebrick/ui/vendor/lucide';
   import type { AiCitation } from '$lib/shell/ai-chat/use-ai-chat.svelte';
 
@@ -38,10 +36,6 @@
     // Pack-layout path ("manual/users.mdx") + repo → "/en/backend/guide/manual/users"
     const stripped = c.path.replace(/\.mdx?$/, '');
     return `https://docs.primebrick.dev/en/${c.repo}/guide/${stripped}`;
-  }
-
-  function handleFeedback(messageUuid: string, rating: 'up' | 'down') {
-    void aiChatStore.submitFeedback(messageUuid, rating);
   }
 
   let inputText = $state('');
@@ -270,39 +264,6 @@
                     </div>
                   {/if}
 
-                  <!-- Feedback buttons (assistant messages only, not while streaming) -->
-                  {#if msg.role === 'assistant' && !aiChatStore.isStreaming}
-                    <div class="flex gap-1">
-                      <button
-                        type="button"
-                        class={cn(
-                          'rounded p-1 text-muted-foreground transition-colors hover:text-foreground',
-                          msg.feedback === 'up' && 'text-success',
-                          msg.feedback === 'down' && 'text-destructive',
-                        )}
-                        title={$t('app.ai_chat.yes')}
-                        onclick={() => handleFeedback(msg.uuid, 'up')}
-                        disabled={msg.feedback === 'up'}
-                        data-testid="ai-chat-feedback-up"
-                      >
-                        <ThumbsUp class="size-3.5" />
-                      </button>
-                      <button
-                        type="button"
-                        class={cn(
-                          'rounded p-1 text-muted-foreground transition-colors hover:text-foreground',
-                          msg.feedback === 'down' && 'text-destructive',
-                          msg.feedback === 'up' && 'text-success',
-                        )}
-                        title={$t('app.ai_chat.no')}
-                        onclick={() => handleFeedback(msg.uuid, 'down')}
-                        disabled={msg.feedback === 'down'}
-                        data-testid="ai-chat-feedback-down"
-                      >
-                        <ThumbsDown class="size-3.5" />
-                      </button>
-                    </div>
-                  {/if}
                 </div>
               </div>
               {/if}

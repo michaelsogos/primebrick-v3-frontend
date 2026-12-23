@@ -26,6 +26,9 @@ import { uiLang } from '$lib/i18n/store.svelte';
 
 import { extJsonStringify, extJsonParse } from '$lib/api-ext';
 import { toDisplayString } from '@primebrick/ui';
+import { createLogger } from '$lib/observability/logger';
+
+const logger = createLogger('guide-loop');
 /** Loop knobs — all overridable per cerebellum tuning via execution_config
  *  keys of the same name; values below are the built-in defaults. The
  *  preflight stages (S0/S2) are deliberately pinned to temperature 0 and
@@ -107,7 +110,7 @@ function resolveLoopConfig(exec_config: Record<string, unknown> | null): GuideLo
 /** Lightweight per-stage telemetry — same observability pattern as the
  *  composable's [ai-raw]; captured by the parity e2e spec. */
 function stageLog(stage: string, data: Record<string, unknown>): void {
-  console.debug(`[guide-loop] ${stage}`, extJsonStringify(data));
+  logger.debug(`[guide-loop] ${stage}`, extJsonStringify(data));
 }
 
 /** Runs fn and logs its wall time + result under [guide-loop]. */
@@ -192,7 +195,7 @@ async function collectUiLabels(hits: DocHit[], routes: CensusRoute[]): Promise<s
   }
   for (const r of routes) {
     // Entity-label namespaces — the owning module's namespace (`job` →
-    // `job.entities.*`) plus CORE `system.entities.*` for BE-owned entities.
+    // `chancellor.entities.*`) plus CORE `system.entities.*` for BE-owned entities.
     // Prefixes are a collection filter: a nonexistent namespace yields
     // nothing, so collecting both is safe.
     if (r.entity && r.module) {

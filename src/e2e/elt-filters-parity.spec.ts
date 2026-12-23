@@ -21,14 +21,14 @@ import { WAIT_BUDGET_MS } from "./helpers/wait-budget";
  *   - Labels carry `MetaColumn.icon`, and the help icon exists only where
  *     `show_list_tooltip` declares it (ghost-icon regression).
  *
- * Surfaces: /system/job/job_triggers (census subject + badge + json→text),
+ * Surfaces: /system/chancellor/job_triggers (census subject + badge + json→text),
  * /system/settings/users (booleans + tooltip/no-tooltip label pair),
- * /system/job/job_runs (entity-ref combo).
+ * /system/chancellor/job_runs (entity-ref combo).
  */
 
-const TRIGGERS = "/system/job/job_triggers";
+const TRIGGERS = "/system/chancellor/job_triggers";
 const USERS = "/system/settings/users";
-const RUNS = "/system/job/job_runs";
+const RUNS = "/system/chancellor/job_runs";
 
 /** Live `/list` request URLs for one entity, captured from page traffic. */
 function watchList(page: Page, entity: string): string[] {
