@@ -19,6 +19,7 @@
 		Divider,
 		menuListHoverNeutral,
 		menuListSelectedSurfaceDropdownClasses,
+		toDisplayString,
 	} from '@primebrick/ui';
 	import { apiFetch } from '$lib/api';
 	import { extJsonParse, extJsonStringify } from '$lib/api-ext';
@@ -263,8 +264,8 @@
 	function normalizeFileRows(input: Record<string, unknown>[]): ExplorerFileRow[] {
 		return input.map((r) => ({
 			...r,
-			row_key: String(r.uuid ?? r.object_uuid ?? r.key ?? r.name),
-			name: String(r.name ?? ''),
+			row_key: toDisplayString(r.uuid ?? r.object_uuid ?? r.key ?? r.name),
+			name: toDisplayString(r.name),
 			size_bytes: (r.size_bytes as number | null) ?? null,
 			mime: (r.mime as string | null) ?? null,
 			updated_at: (r.updated_at as string | null) ?? null,
@@ -373,7 +374,7 @@
 	// the meta declares the action, the machine renders the gesture, these
 	// handlers own the bytepath RPCs
 	async function downloadRow(row: ExplorerFileRow) {
-		const r = await call<{ download_url: string; name: string }>('files_download_init', { object_uuid: String(row.uuid ?? row.object_uuid ?? '') });
+		const r = await call<{ download_url: string; name: string }>('files_download_init', { object_uuid: toDisplayString(row.uuid ?? row.object_uuid) });
 		if (!r?.download_url) return;
 		const a = document.createElement('a');
 		a.href = r.download_url;
@@ -384,7 +385,7 @@
 	}
 
 	function shareRow(row: ExplorerFileRow) {
-		share_target = { uuid: String(row.uuid ?? row.object_uuid ?? ''), name: row.name };
+		share_target = { uuid: toDisplayString(row.uuid ?? row.object_uuid), name: row.name };
 	}
 
 	function askDeleteRows(rows: ExplorerFileRow[]) {
@@ -394,7 +395,7 @@
 
 	async function deleteConfirmed() {
 		for (const row of delete_targets) {
-			await call('files_delete', { object_uuid: String(row.uuid ?? row.object_uuid ?? '') });
+			await call('files_delete', { object_uuid: toDisplayString(row.uuid ?? row.object_uuid) });
 		}
 		delete_confirm_open = false;
 		delete_targets = [];
