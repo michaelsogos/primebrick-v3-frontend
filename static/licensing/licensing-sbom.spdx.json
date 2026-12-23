@@ -84,6 +84,15 @@
       "copyrightText": "copyright owner or entity authorized by"
     },
     {
+      "SPDXID": "SPDXRef-Package--chevrotain-types-11.1.2",
+      "name": "@chevrotain/types",
+      "versionInfo": "11.1.2",
+      "downloadLocation": "https://chevrotain.io/documentation/",
+      "licenseConcluded": "Apache-2.0",
+      "licenseDeclared": "Apache-2.0",
+      "copyrightText": "copyright owner or entity authorized by"
+    },
+    {
       "SPDXID": "SPDXRef-Package--chevrotain-types-13.2.0",
       "name": "@chevrotain/types",
       "versionInfo": "13.2.0",
@@ -345,15 +354,6 @@
       "copyrightText": "Copyright 2019 Justin Ridgewell <jridgewell@google.com>"
     },
     {
-      "SPDXID": "SPDXRef-Package--jridgewell-sourcemap-codec-1.5.5",
-      "name": "@jridgewell/sourcemap-codec",
-      "versionInfo": "1.5.5",
-      "downloadLocation": "https://github.com/jridgewell/sourcemaps/tree/main/packages/sourcemap-codec",
-      "licenseConcluded": "MIT",
-      "licenseDeclared": "MIT",
-      "copyrightText": "Copyright 2024 Justin Ridgewell <justin@ridgewell.name>"
-    },
-    {
       "SPDXID": "SPDXRef-Package--jridgewell-sourcemap-codec-1.6.0",
       "name": "@jridgewell/sourcemap-codec",
       "versionInfo": "1.6.0",
@@ -424,6 +424,15 @@
       "licenseConcluded": "MIT",
       "licenseDeclared": "MIT",
       "copyrightText": "Copyright (C) 2024 by Marijn Haverbeke <marijn@haverbeke.berlin>"
+    },
+    {
+      "SPDXID": "SPDXRef-Package--mermaid-js-parser-1.2.0",
+      "name": "@mermaid-js/parser",
+      "versionInfo": "1.2.0",
+      "downloadLocation": "https://github.com/mermaid-js/mermaid/tree/develop/packages/mermaid/parser/#readme",
+      "licenseConcluded": "MIT",
+      "licenseDeclared": "MIT",
+      "copyrightText": "Copyright (c) 2023 Yokozuna59"
     },
     {
       "SPDXID": "SPDXRef-Package--mermaid-js-parser-2.0.1",
@@ -570,9 +579,27 @@
       "copyrightText": "Copyright (c) 2026-present, rolldown/plugins repository contributors"
     },
     {
+      "SPDXID": "SPDXRef-Package--shikijs-core-3.23.0",
+      "name": "@shikijs/core",
+      "versionInfo": "3.23.0",
+      "downloadLocation": "https://github.com/shikijs/shiki#readme",
+      "licenseConcluded": "MIT",
+      "licenseDeclared": "MIT",
+      "copyrightText": "Copyright (c) 2021 Pine Wu"
+    },
+    {
       "SPDXID": "SPDXRef-Package--shikijs-core-4.5.0",
       "name": "@shikijs/core",
       "versionInfo": "4.5.0",
+      "downloadLocation": "https://github.com/shikijs/shiki#readme",
+      "licenseConcluded": "MIT",
+      "licenseDeclared": "MIT",
+      "copyrightText": "Copyright (c) 2021 Pine Wu"
+    },
+    {
+      "SPDXID": "SPDXRef-Package--shikijs-engine-javascript-3.23.0",
+      "name": "@shikijs/engine-javascript",
+      "versionInfo": "3.23.0",
       "downloadLocation": "https://github.com/shikijs/shiki#readme",
       "licenseConcluded": "MIT",
       "licenseDeclared": "MIT",
@@ -588,9 +615,27 @@
       "copyrightText": "Copyright (c) 2021 Pine Wu"
     },
     {
+      "SPDXID": "SPDXRef-Package--shikijs-engine-oniguruma-3.23.0",
+      "name": "@shikijs/engine-oniguruma",
+      "versionInfo": "3.23.0",
+      "downloadLocation": "https://github.com/shikijs/shiki#readme",
+      "licenseConcluded": "MIT",
+      "licenseDeclared": "MIT",
+      "copyrightText": "Copyright (c) 2021 Pine Wu"
+    },
+    {
       "SPDXID": "SPDXRef-Package--shikijs-engine-oniguruma-4.5.0",
       "name": "@shikijs/engine-oniguruma",
       "versionInfo": "4.5.0",
+      "downloadLocation": "https://github.com/shikijs/shiki#readme",
+      "licenseConcluded": "MIT",
+      "licenseDeclared": "MIT",
+      "copyrightText": "Copyright (c) 2021 Pine Wu"
+    },
+    {
+      "SPDXID": "SPDXRef-Package--shikijs-langs-3.23.0",
+      "name": "@shikijs/langs",
+      "versionInfo": "3.23.0",
       "downloadLocation": "https://github.com/shikijs/shiki#readme",
       "licenseConcluded": "MIT",
       "licenseDeclared": "MIT",
@@ -615,9 +660,36 @@
       "copyrightText": "Copyright (c) 2021 Pine Wu"
     },
     {
+      "SPDXID": "SPDXRef-Package--shikijs-themes-3.23.0",
+      "name": "@shikijs/themes",
+      "versionInfo": "3.23.0",
+      "downloadLocation": "https://github.com/shikijs/shiki#readme",
+      "licenseConcluded": "MIT",
+      "licenseDeclared": "MIT",
+      "copyrightText": "Copyright (c) 2021 Pine Wu"
+    },
+    {
       "SPDXID": "SPDXRef-Package--shikijs-themes-4.5.0",
       "name": "@shikijs/themes",
       "versionInfo": "4.5.0",
+      "downloadLocation": "https://github.com/shikijs/shiki#readme",
+      "licenseConcluded": "MIT",
+      "licenseDeclared": "MIT",
+      "copyrightText": "Copyright (c) 2021 Pine Wu"
+    },
+    {
+      "SPDXID": "SPDXRef-Package--shikijs-themes-4.6.1",
+      "name": "@shikijs/themes",
+      "versionInfo": "4.6.1",
+      "downloadLocation": "https://github.com/shikijs/shiki#readme",
+      "licenseConcluded": "MIT",
+      "licenseDeclared": "MIT",
+      "copyrightText": "Copyright (c) 2021 Pine Wu"
+    },
+    {
+      "SPDXID": "SPDXRef-Package--shikijs-types-3.23.0",
+      "name": "@shikijs/types",
+      "versionInfo": "3.23.0",
       "downloadLocation": "https://github.com/shikijs/shiki#readme",
       "licenseConcluded": "MIT",
       "licenseDeclared": "MIT",
@@ -633,9 +705,27 @@
       "copyrightText": "Copyright (c) 2021 Pine Wu"
     },
     {
+      "SPDXID": "SPDXRef-Package--shikijs-types-4.6.1",
+      "name": "@shikijs/types",
+      "versionInfo": "4.6.1",
+      "downloadLocation": "https://github.com/shikijs/shiki#readme",
+      "licenseConcluded": "MIT",
+      "licenseDeclared": "MIT",
+      "copyrightText": "Copyright (c) 2021 Pine Wu"
+    },
+    {
       "SPDXID": "SPDXRef-Package--shikijs-vscode-textmate-10.0.2",
       "name": "@shikijs/vscode-textmate",
       "versionInfo": "10.0.2",
+      "downloadLocation": "https://github.com/shikijs/vscode-textmate",
+      "licenseConcluded": "MIT",
+      "licenseDeclared": "MIT",
+      "copyrightText": "Copyright (c) Microsoft Corporation"
+    },
+    {
+      "SPDXID": "SPDXRef-Package--shikijs-vscode-textmate-10.1.0",
+      "name": "@shikijs/vscode-textmate",
+      "versionInfo": "10.1.0",
       "downloadLocation": "https://github.com/shikijs/vscode-textmate",
       "licenseConcluded": "MIT",
       "licenseDeclared": "MIT",
@@ -676,6 +766,24 @@
       "licenseConcluded": "MIT",
       "licenseDeclared": "MIT",
       "copyrightText": "Copyright (c) 2024 Colin McDonnell"
+    },
+    {
+      "SPDXID": "SPDXRef-Package--streamdown-svelte-plugin-core-1.0.0",
+      "name": "@streamdown-svelte/plugin-core",
+      "versionInfo": "1.0.0",
+      "downloadLocation": "NOASSERTION",
+      "licenseConcluded": "MIT",
+      "licenseDeclared": "MIT",
+      "copyrightText": "Copyright (c) 2024 Arnaud Derbey"
+    },
+    {
+      "SPDXID": "SPDXRef-Package--streamdown-svelte-remend-1.3.0",
+      "name": "@streamdown-svelte/remend",
+      "versionInfo": "1.3.0",
+      "downloadLocation": "https://github.com/PacificStudio/streamdown-svelte",
+      "licenseConcluded": "Apache-2.0",
+      "licenseDeclared": "Apache-2.0",
+      "copyrightText": "copyright owner or entity authorized by"
     },
     {
       "SPDXID": "SPDXRef-Package--sveltejs-acorn-typescript-1.0.13",
@@ -1002,6 +1110,15 @@
       "copyrightText": "Copyright (c) Microsoft Corporation."
     },
     {
+      "SPDXID": "SPDXRef-Package--types-debug-4.1.13",
+      "name": "@types/debug",
+      "versionInfo": "4.1.13",
+      "downloadLocation": "https://github.com/DefinitelyTyped/DefinitelyTyped/tree/master/types/debug",
+      "licenseConcluded": "MIT",
+      "licenseDeclared": "MIT",
+      "copyrightText": "Copyright (c) Microsoft Corporation."
+    },
+    {
       "SPDXID": "SPDXRef-Package--types-estree-1.0.9",
       "name": "@types/estree",
       "versionInfo": "1.0.9",
@@ -1038,6 +1155,15 @@
       "copyrightText": "Copyright (c) Microsoft Corporation."
     },
     {
+      "SPDXID": "SPDXRef-Package--types-katex-0.16.8",
+      "name": "@types/katex",
+      "versionInfo": "0.16.8",
+      "downloadLocation": "https://github.com/DefinitelyTyped/DefinitelyTyped/tree/master/types/katex",
+      "licenseConcluded": "MIT",
+      "licenseDeclared": "MIT",
+      "copyrightText": "Copyright (c) Microsoft Corporation."
+    },
+    {
       "SPDXID": "SPDXRef-Package--types-mdast-4.0.4",
       "name": "@types/mdast",
       "versionInfo": "4.0.4",
@@ -1047,9 +1173,27 @@
       "copyrightText": "Copyright (c) Microsoft Corporation."
     },
     {
+      "SPDXID": "SPDXRef-Package--types-ms-2.1.0",
+      "name": "@types/ms",
+      "versionInfo": "2.1.0",
+      "downloadLocation": "https://github.com/DefinitelyTyped/DefinitelyTyped/tree/master/types/ms",
+      "licenseConcluded": "MIT",
+      "licenseDeclared": "MIT",
+      "copyrightText": "Copyright (c) Microsoft Corporation."
+    },
+    {
       "SPDXID": "SPDXRef-Package--types-node-24.13.3",
       "name": "@types/node",
       "versionInfo": "24.13.3",
+      "downloadLocation": "https://github.com/DefinitelyTyped/DefinitelyTyped/tree/master/types/node",
+      "licenseConcluded": "MIT",
+      "licenseDeclared": "MIT",
+      "copyrightText": "Copyright (c) Microsoft Corporation."
+    },
+    {
+      "SPDXID": "SPDXRef-Package--types-node-24.19.4",
+      "name": "@types/node",
+      "versionInfo": "24.19.4",
       "downloadLocation": "https://github.com/DefinitelyTyped/DefinitelyTyped/tree/master/types/node",
       "licenseConcluded": "MIT",
       "licenseDeclared": "MIT",
@@ -1263,9 +1407,9 @@
       "copyrightText": "Copyright (c) 2016 Alex Indigo"
     },
     {
-      "SPDXID": "SPDXRef-Package-axios-1.18.1",
+      "SPDXID": "SPDXRef-Package-axios-1.20.0",
       "name": "axios",
-      "versionInfo": "1.18.1",
+      "versionInfo": "1.20.0",
       "downloadLocation": "https://axios-http.com",
       "licenseConcluded": "MIT",
       "licenseDeclared": "MIT",
@@ -1279,6 +1423,15 @@
       "licenseConcluded": "Apache-2.0",
       "licenseDeclared": "Apache-2.0",
       "copyrightText": "copyright owner or entity authorized by"
+    },
+    {
+      "SPDXID": "SPDXRef-Package-bail-2.0.2",
+      "name": "bail",
+      "versionInfo": "2.0.2",
+      "downloadLocation": "wooorm/bail",
+      "licenseConcluded": "MIT",
+      "licenseDeclared": "MIT",
+      "copyrightText": "Copyright (c) 2015 Titus Wormer <tituswormer@gmail.com>"
     },
     {
       "SPDXID": "SPDXRef-Package-base64-arraybuffer-1.0.2",
@@ -1366,6 +1519,15 @@
       "name": "character-entities-legacy",
       "versionInfo": "3.0.0",
       "downloadLocation": "wooorm/character-entities-legacy",
+      "licenseConcluded": "MIT",
+      "licenseDeclared": "MIT",
+      "copyrightText": "Copyright (c) 2015 Titus Wormer <tituswormer@gmail.com>"
+    },
+    {
+      "SPDXID": "SPDXRef-Package-character-entities-2.0.2",
+      "name": "character-entities",
+      "versionInfo": "2.0.2",
+      "downloadLocation": "wooorm/character-entities",
       "licenseConcluded": "MIT",
       "licenseDeclared": "MIT",
       "copyrightText": "Copyright (c) 2015 Titus Wormer <tituswormer@gmail.com>"
@@ -1974,6 +2136,15 @@
       "copyrightText": "Copyright (c) 2014-2017 TJ Holowaychuk <tj@vision-media.ca>"
     },
     {
+      "SPDXID": "SPDXRef-Package-decode-named-character-reference-1.3.0",
+      "name": "decode-named-character-reference",
+      "versionInfo": "1.3.0",
+      "downloadLocation": "wooorm/decode-named-character-reference",
+      "licenseConcluded": "MIT",
+      "licenseDeclared": "MIT",
+      "copyrightText": "Copyright (c) Titus Wormer <tituswormer@gmail.com>"
+    },
+    {
       "SPDXID": "SPDXRef-Package-deepmerge-4.3.1",
       "name": "deepmerge",
       "versionInfo": "4.3.1",
@@ -2145,6 +2316,15 @@
       "copyrightText": "Copyright (c) Felix Böhm"
     },
     {
+      "SPDXID": "SPDXRef-Package-entities-9.0.0",
+      "name": "entities",
+      "versionInfo": "9.0.0",
+      "downloadLocation": "https://github.com/fb55/entities",
+      "licenseConcluded": "BSD-2-Clause",
+      "licenseDeclared": "BSD-2-Clause",
+      "copyrightText": "Copyright (c) Felix Böhm"
+    },
+    {
       "SPDXID": "SPDXRef-Package-es-define-property-1.0.1",
       "name": "es-define-property",
       "versionInfo": "1.0.1",
@@ -2199,6 +2379,15 @@
       "copyrightText": "Copyright (c) 2020 Evan Wallace"
     },
     {
+      "SPDXID": "SPDXRef-Package-escape-string-regexp-5.0.0",
+      "name": "escape-string-regexp",
+      "versionInfo": "5.0.0",
+      "downloadLocation": "sindresorhus/escape-string-regexp",
+      "licenseConcluded": "MIT",
+      "licenseDeclared": "MIT",
+      "copyrightText": "Copyright (c) Sindre Sorhus <sindresorhus@gmail.com> (https://sindresorhus.com)"
+    },
+    {
       "SPDXID": "SPDXRef-Package-esm-env-1.2.2",
       "name": "esm-env",
       "versionInfo": "1.2.2",
@@ -2215,6 +2404,15 @@
       "licenseConcluded": "MIT",
       "licenseDeclared": "MIT",
       "copyrightText": "Copyright (c) 2023-2025 [these people](https://github.com/sveltejs/esrap/graphs/contributors)"
+    },
+    {
+      "SPDXID": "SPDXRef-Package-extend-3.0.2",
+      "name": "extend",
+      "versionInfo": "3.0.2",
+      "downloadLocation": "https://github.com/justmoon/node-extend",
+      "licenseConcluded": "MIT",
+      "licenseDeclared": "MIT",
+      "copyrightText": "Copyright (c) 2014 Stefan Thomas"
     },
     {
       "SPDXID": "SPDXRef-Package-extract-css-3.0.2",
@@ -2289,9 +2487,9 @@
       "copyrightText": "copyright owner or entity authorized by"
     },
     {
-      "SPDXID": "SPDXRef-Package-follow-redirects-1.16.0",
+      "SPDXID": "SPDXRef-Package-follow-redirects-1.16.1",
       "name": "follow-redirects",
-      "versionInfo": "1.16.0",
+      "versionInfo": "1.16.1",
       "downloadLocation": "https://github.com/follow-redirects/follow-redirects",
       "licenseConcluded": "MIT",
       "licenseDeclared": "MIT",
@@ -2332,6 +2530,15 @@
       "licenseConcluded": "MIT",
       "licenseDeclared": "MIT",
       "copyrightText": "Copyright (c) 2013 Raynos."
+    },
+    {
+      "SPDXID": "SPDXRef-Package-get-east-asian-width-1.7.0",
+      "name": "get-east-asian-width",
+      "versionInfo": "1.7.0",
+      "downloadLocation": "sindresorhus/get-east-asian-width",
+      "licenseConcluded": "MIT",
+      "licenseDeclared": "MIT",
+      "copyrightText": "Copyright (c) Sindre Sorhus <sindresorhus@gmail.com> (https://sindresorhus.com)"
     },
     {
       "SPDXID": "SPDXRef-Package-get-intrinsic-1.3.0",
@@ -2406,10 +2613,91 @@
       "copyrightText": "Copyright (c) Jordan Harband and contributors"
     },
     {
+      "SPDXID": "SPDXRef-Package-hast-util-from-dom-5.0.1",
+      "name": "hast-util-from-dom",
+      "versionInfo": "5.0.1",
+      "downloadLocation": "syntax-tree/hast-util-from-dom",
+      "licenseConcluded": "ISC",
+      "licenseDeclared": "ISC",
+      "copyrightText": "Copyright (c) Keith McKnight <keith@mcknig.ht>"
+    },
+    {
+      "SPDXID": "SPDXRef-Package-hast-util-from-html-isomorphic-2.0.0",
+      "name": "hast-util-from-html-isomorphic",
+      "versionInfo": "2.0.0",
+      "downloadLocation": "syntax-tree/hast-util-from-html-isomorphic",
+      "licenseConcluded": "MIT",
+      "licenseDeclared": "MIT",
+      "copyrightText": "Copyright (c) 2023 Remco Haszing <remcohaszing@gmail.com>"
+    },
+    {
+      "SPDXID": "SPDXRef-Package-hast-util-from-html-2.1.0",
+      "name": "hast-util-from-html",
+      "versionInfo": "2.1.0",
+      "downloadLocation": "syntax-tree/hast-util-from-html",
+      "licenseConcluded": "MIT",
+      "licenseDeclared": "MIT",
+      "copyrightText": "Copyright (c) Titus Wormer <tituswormer@gmail.com>"
+    },
+    {
+      "SPDXID": "SPDXRef-Package-hast-util-from-parse5-8.0.3",
+      "name": "hast-util-from-parse5",
+      "versionInfo": "8.0.3",
+      "downloadLocation": "syntax-tree/hast-util-from-parse5",
+      "licenseConcluded": "MIT",
+      "licenseDeclared": "MIT",
+      "copyrightText": "Copyright (c) Titus Wormer <tituswormer@gmail.com>"
+    },
+    {
+      "SPDXID": "SPDXRef-Package-hast-util-parse-selector-4.0.0",
+      "name": "hast-util-parse-selector",
+      "versionInfo": "4.0.0",
+      "downloadLocation": "syntax-tree/hast-util-parse-selector",
+      "licenseConcluded": "MIT",
+      "licenseDeclared": "MIT",
+      "copyrightText": "Copyright (c) 2016 Titus Wormer <tituswormer@gmail.com>"
+    },
+    {
+      "SPDXID": "SPDXRef-Package-hast-util-raw-9.1.0",
+      "name": "hast-util-raw",
+      "versionInfo": "9.1.0",
+      "downloadLocation": "syntax-tree/hast-util-raw",
+      "licenseConcluded": "MIT",
+      "licenseDeclared": "MIT",
+      "copyrightText": "Copyright (c) Titus Wormer <tituswormer@gmail.com>"
+    },
+    {
+      "SPDXID": "SPDXRef-Package-hast-util-sanitize-5.0.2",
+      "name": "hast-util-sanitize",
+      "versionInfo": "5.0.2",
+      "downloadLocation": "syntax-tree/hast-util-sanitize",
+      "licenseConcluded": "MIT",
+      "licenseDeclared": "MIT",
+      "copyrightText": "Copyright (c) Titus Wormer <tituswormer@gmail.com>"
+    },
+    {
       "SPDXID": "SPDXRef-Package-hast-util-to-html-9.0.5",
       "name": "hast-util-to-html",
       "versionInfo": "9.0.5",
       "downloadLocation": "syntax-tree/hast-util-to-html",
+      "licenseConcluded": "MIT",
+      "licenseDeclared": "MIT",
+      "copyrightText": "Copyright (c) Titus Wormer <tituswormer@gmail.com>"
+    },
+    {
+      "SPDXID": "SPDXRef-Package-hast-util-to-parse5-8.0.1",
+      "name": "hast-util-to-parse5",
+      "versionInfo": "8.0.1",
+      "downloadLocation": "syntax-tree/hast-util-to-parse5",
+      "licenseConcluded": "MIT",
+      "licenseDeclared": "MIT",
+      "copyrightText": "Copyright (c) Titus Wormer <tituswormer@gmail.com>"
+    },
+    {
+      "SPDXID": "SPDXRef-Package-hast-util-to-text-4.0.5",
+      "name": "hast-util-to-text",
+      "versionInfo": "4.0.5",
+      "downloadLocation": "syntax-tree/hast-util-to-text",
       "licenseConcluded": "MIT",
       "licenseDeclared": "MIT",
       "copyrightText": "Copyright (c) Titus Wormer <tituswormer@gmail.com>"
@@ -2422,6 +2710,15 @@
       "licenseConcluded": "MIT",
       "licenseDeclared": "MIT",
       "copyrightText": "Copyright (c) 2016 Titus Wormer <tituswormer@gmail.com>"
+    },
+    {
+      "SPDXID": "SPDXRef-Package-hastscript-9.0.1",
+      "name": "hastscript",
+      "versionInfo": "9.0.1",
+      "downloadLocation": "syntax-tree/hastscript",
+      "licenseConcluded": "MIT",
+      "licenseDeclared": "MIT",
+      "copyrightText": "Copyright (c) Titus Wormer <tituswormer@gmail.com>"
     },
     {
       "SPDXID": "SPDXRef-Package-hey-listen-1.0.8",
@@ -2557,6 +2854,15 @@
       "licenseConcluded": "MIT",
       "licenseDeclared": "MIT",
       "copyrightText": "Copyright (c) 2015 Michaël Zasso"
+    },
+    {
+      "SPDXID": "SPDXRef-Package-is-plain-obj-4.1.0",
+      "name": "is-plain-obj",
+      "versionInfo": "4.1.0",
+      "downloadLocation": "sindresorhus/is-plain-obj",
+      "licenseConcluded": "MIT",
+      "licenseDeclared": "MIT",
+      "copyrightText": "Copyright (c) Sindre Sorhus <sindresorhus@gmail.com> (https://sindresorhus.com)"
     },
     {
       "SPDXID": "SPDXRef-Package-is-reference-3.0.3",
@@ -2712,6 +3018,15 @@
       "copyrightText": "copyright owner or entity authorized by"
     },
     {
+      "SPDXID": "SPDXRef-Package-longest-streak-3.1.0",
+      "name": "longest-streak",
+      "versionInfo": "3.1.0",
+      "downloadLocation": "wooorm/longest-streak",
+      "licenseConcluded": "MIT",
+      "licenseDeclared": "MIT",
+      "copyrightText": "Copyright (c) 2015 Titus Wormer <mailto:tituswormer@gmail.com>"
+    },
+    {
       "SPDXID": "SPDXRef-Package-lz-string-1.5.0",
       "name": "lz-string",
       "versionInfo": "1.5.0",
@@ -2737,6 +3052,15 @@
       "licenseConcluded": "MIT",
       "licenseDeclared": "MIT",
       "copyrightText": "Copyright 2018 Rich Harris"
+    },
+    {
+      "SPDXID": "SPDXRef-Package-markdown-table-3.0.4",
+      "name": "markdown-table",
+      "versionInfo": "3.0.4",
+      "downloadLocation": "wooorm/markdown-table",
+      "licenseConcluded": "MIT",
+      "licenseDeclared": "MIT",
+      "copyrightText": "Copyright (c) Titus Wormer <tituswormer@gmail.com>"
     },
     {
       "SPDXID": "SPDXRef-Package-marked-16.4.2",
@@ -2766,6 +3090,105 @@
       "copyrightText": "Copyright (c) 2024 ECMAScript Shims"
     },
     {
+      "SPDXID": "SPDXRef-Package-mdast-util-find-and-replace-3.0.2",
+      "name": "mdast-util-find-and-replace",
+      "versionInfo": "3.0.2",
+      "downloadLocation": "syntax-tree/mdast-util-find-and-replace",
+      "licenseConcluded": "MIT",
+      "licenseDeclared": "MIT",
+      "copyrightText": "Copyright (c) Titus Wormer <tituswormer@gmail.com>"
+    },
+    {
+      "SPDXID": "SPDXRef-Package-mdast-util-from-markdown-2.0.2",
+      "name": "mdast-util-from-markdown",
+      "versionInfo": "2.0.2",
+      "downloadLocation": "syntax-tree/mdast-util-from-markdown",
+      "licenseConcluded": "MIT",
+      "licenseDeclared": "MIT",
+      "copyrightText": "Copyright (c) Titus Wormer <tituswormer@gmail.com>"
+    },
+    {
+      "SPDXID": "SPDXRef-Package-mdast-util-gfm-autolink-literal-2.0.1",
+      "name": "mdast-util-gfm-autolink-literal",
+      "versionInfo": "2.0.1",
+      "downloadLocation": "syntax-tree/mdast-util-gfm-autolink-literal",
+      "licenseConcluded": "MIT",
+      "licenseDeclared": "MIT",
+      "copyrightText": "Copyright (c) 2020 Titus Wormer <tituswormer@gmail.com>"
+    },
+    {
+      "SPDXID": "SPDXRef-Package-mdast-util-gfm-footnote-2.1.0",
+      "name": "mdast-util-gfm-footnote",
+      "versionInfo": "2.1.0",
+      "downloadLocation": "syntax-tree/mdast-util-gfm-footnote",
+      "licenseConcluded": "MIT",
+      "licenseDeclared": "MIT",
+      "copyrightText": "Copyright (c) Titus Wormer <tituswormer@gmail.com>"
+    },
+    {
+      "SPDXID": "SPDXRef-Package-mdast-util-gfm-strikethrough-2.0.0",
+      "name": "mdast-util-gfm-strikethrough",
+      "versionInfo": "2.0.0",
+      "downloadLocation": "syntax-tree/mdast-util-gfm-strikethrough",
+      "licenseConcluded": "MIT",
+      "licenseDeclared": "MIT",
+      "copyrightText": "Copyright (c) 2020 Titus Wormer <tituswormer@gmail.com>"
+    },
+    {
+      "SPDXID": "SPDXRef-Package-mdast-util-gfm-strikethrough-2.0.1",
+      "name": "mdast-util-gfm-strikethrough",
+      "versionInfo": "2.0.1",
+      "downloadLocation": "syntax-tree/mdast-util-gfm-strikethrough",
+      "licenseConcluded": "MIT",
+      "licenseDeclared": "MIT",
+      "copyrightText": "Copyright (c) Titus Wormer <tituswormer@gmail.com>"
+    },
+    {
+      "SPDXID": "SPDXRef-Package-mdast-util-gfm-table-2.0.0",
+      "name": "mdast-util-gfm-table",
+      "versionInfo": "2.0.0",
+      "downloadLocation": "syntax-tree/mdast-util-gfm-table",
+      "licenseConcluded": "MIT",
+      "licenseDeclared": "MIT",
+      "copyrightText": "Copyright (c) 2020 Titus Wormer <tituswormer@gmail.com>"
+    },
+    {
+      "SPDXID": "SPDXRef-Package-mdast-util-gfm-task-list-item-2.0.0",
+      "name": "mdast-util-gfm-task-list-item",
+      "versionInfo": "2.0.0",
+      "downloadLocation": "syntax-tree/mdast-util-gfm-task-list-item",
+      "licenseConcluded": "MIT",
+      "licenseDeclared": "MIT",
+      "copyrightText": "Copyright (c) 2020 Titus Wormer <tituswormer@gmail.com>"
+    },
+    {
+      "SPDXID": "SPDXRef-Package-mdast-util-gfm-3.1.0",
+      "name": "mdast-util-gfm",
+      "versionInfo": "3.1.0",
+      "downloadLocation": "syntax-tree/mdast-util-gfm",
+      "licenseConcluded": "MIT",
+      "licenseDeclared": "MIT",
+      "copyrightText": "Copyright (c) Titus Wormer <tituswormer@gmail.com>"
+    },
+    {
+      "SPDXID": "SPDXRef-Package-mdast-util-math-3.0.0",
+      "name": "mdast-util-math",
+      "versionInfo": "3.0.0",
+      "downloadLocation": "syntax-tree/mdast-util-math",
+      "licenseConcluded": "MIT",
+      "licenseDeclared": "MIT",
+      "copyrightText": "Copyright (c) 2020 Titus Wormer <tituswormer@gmail.com>"
+    },
+    {
+      "SPDXID": "SPDXRef-Package-mdast-util-phrasing-4.1.0",
+      "name": "mdast-util-phrasing",
+      "versionInfo": "4.1.0",
+      "downloadLocation": "syntax-tree/mdast-util-phrasing",
+      "licenseConcluded": "MIT",
+      "licenseDeclared": "MIT",
+      "copyrightText": "Copyright (c) 2017 Titus Wormer <tituswormer@gmail.com>"
+    },
+    {
       "SPDXID": "SPDXRef-Package-mdast-util-to-hast-13.2.1",
       "name": "mdast-util-to-hast",
       "versionInfo": "13.2.1",
@@ -2773,6 +3196,42 @@
       "licenseConcluded": "MIT",
       "licenseDeclared": "MIT",
       "copyrightText": "Copyright (c) 2016 Titus Wormer <tituswormer@gmail.com>"
+    },
+    {
+      "SPDXID": "SPDXRef-Package-mdast-util-to-markdown-cjk-friendly-gfm-strikethrough-1.0.3",
+      "name": "mdast-util-to-markdown-cjk-friendly-gfm-strikethrough",
+      "versionInfo": "1.0.3",
+      "downloadLocation": "https://github.com/tats-u/markdown-cjk-friendly",
+      "licenseConcluded": "MIT",
+      "licenseDeclared": "MIT",
+      "copyrightText": "Copyright (c) 2025 Tatsunori Uchino <tats.u@live.jp>"
+    },
+    {
+      "SPDXID": "SPDXRef-Package-mdast-util-to-markdown-cjk-friendly-1.0.3",
+      "name": "mdast-util-to-markdown-cjk-friendly",
+      "versionInfo": "1.0.3",
+      "downloadLocation": "https://github.com/tats-u/markdown-cjk-friendly",
+      "licenseConcluded": "MIT",
+      "licenseDeclared": "MIT",
+      "copyrightText": "Copyright (c) 2025 Tatsunori Uchino <tats.u@live.jp>"
+    },
+    {
+      "SPDXID": "SPDXRef-Package-mdast-util-to-markdown-2.1.2",
+      "name": "mdast-util-to-markdown",
+      "versionInfo": "2.1.2",
+      "downloadLocation": "syntax-tree/mdast-util-to-markdown",
+      "licenseConcluded": "MIT",
+      "licenseDeclared": "MIT",
+      "copyrightText": "Copyright (c) Titus Wormer <tituswormer@gmail.com>"
+    },
+    {
+      "SPDXID": "SPDXRef-Package-mdast-util-to-string-4.0.0",
+      "name": "mdast-util-to-string",
+      "versionInfo": "4.0.0",
+      "downloadLocation": "syntax-tree/mdast-util-to-string",
+      "licenseConcluded": "MIT",
+      "licenseDeclared": "MIT",
+      "copyrightText": "Copyright (c) 2015 Titus Wormer <tituswormer@gmail.com>"
     },
     {
       "SPDXID": "SPDXRef-Package-mediaquery-text-1.2.0",
@@ -2793,6 +3252,15 @@
       "copyrightText": "NOASSERTION"
     },
     {
+      "SPDXID": "SPDXRef-Package-mermaid-11.16.0",
+      "name": "mermaid",
+      "versionInfo": "11.16.0",
+      "downloadLocation": "https://github.com/mermaid-js/mermaid",
+      "licenseConcluded": "MIT",
+      "licenseDeclared": "MIT",
+      "copyrightText": "Copyright (c) 2014 - 2022 Knut Sveidqvist"
+    },
+    {
       "SPDXID": "SPDXRef-Package-mermaid-12.1.0",
       "name": "mermaid",
       "versionInfo": "12.1.0",
@@ -2802,10 +3270,208 @@
       "copyrightText": "Copyright (c) 2014 - 2022 Knut Sveidqvist"
     },
     {
+      "SPDXID": "SPDXRef-Package-micromark-core-commonmark-2.0.3",
+      "name": "micromark-core-commonmark",
+      "versionInfo": "2.0.3",
+      "downloadLocation": "https://github.com/micromark/micromark/tree/main/packages/micromark-core-commonmark",
+      "licenseConcluded": "MIT",
+      "licenseDeclared": "MIT",
+      "copyrightText": "Copyright (c) Titus Wormer <tituswormer@gmail.com>"
+    },
+    {
+      "SPDXID": "SPDXRef-Package-micromark-extension-cjk-friendly-gfm-strikethrough-2.0.2",
+      "name": "micromark-extension-cjk-friendly-gfm-strikethrough",
+      "versionInfo": "2.0.2",
+      "downloadLocation": "https://github.com/tats-u/markdown-cjk-friendly",
+      "licenseConcluded": "MIT",
+      "licenseDeclared": "MIT",
+      "copyrightText": "Copyright (c) 2025 Tatsunori Uchino <tats.u@live.jp>"
+    },
+    {
+      "SPDXID": "SPDXRef-Package-micromark-extension-cjk-friendly-util-3.0.2",
+      "name": "micromark-extension-cjk-friendly-util",
+      "versionInfo": "3.0.2",
+      "downloadLocation": "https://github.com/tats-u/markdown-cjk-friendly",
+      "licenseConcluded": "MIT",
+      "licenseDeclared": "MIT",
+      "copyrightText": "Copyright (c) 2025 Tatsunori Uchino <tats.u@live.jp>"
+    },
+    {
+      "SPDXID": "SPDXRef-Package-micromark-extension-cjk-friendly-2.0.3",
+      "name": "micromark-extension-cjk-friendly",
+      "versionInfo": "2.0.3",
+      "downloadLocation": "https://github.com/tats-u/markdown-cjk-friendly",
+      "licenseConcluded": "MIT",
+      "licenseDeclared": "MIT",
+      "copyrightText": "Copyright (c) 2025 Tatsunori Uchino <tats.u@live.jp>"
+    },
+    {
+      "SPDXID": "SPDXRef-Package-micromark-extension-gfm-autolink-literal-2.1.0",
+      "name": "micromark-extension-gfm-autolink-literal",
+      "versionInfo": "2.1.0",
+      "downloadLocation": "micromark/micromark-extension-gfm-autolink-literal",
+      "licenseConcluded": "MIT",
+      "licenseDeclared": "MIT",
+      "copyrightText": "Copyright (c) 2020 Titus Wormer <tituswormer@gmail.com>"
+    },
+    {
+      "SPDXID": "SPDXRef-Package-micromark-extension-gfm-footnote-2.1.0",
+      "name": "micromark-extension-gfm-footnote",
+      "versionInfo": "2.1.0",
+      "downloadLocation": "micromark/micromark-extension-gfm-footnote",
+      "licenseConcluded": "MIT",
+      "licenseDeclared": "MIT",
+      "copyrightText": "Copyright (c) 2021 Titus Wormer <tituswormer@gmail.com>"
+    },
+    {
+      "SPDXID": "SPDXRef-Package-micromark-extension-gfm-strikethrough-2.1.0",
+      "name": "micromark-extension-gfm-strikethrough",
+      "versionInfo": "2.1.0",
+      "downloadLocation": "micromark/micromark-extension-gfm-strikethrough",
+      "licenseConcluded": "MIT",
+      "licenseDeclared": "MIT",
+      "copyrightText": "Copyright (c) 2020 Titus Wormer <tituswormer@gmail.com>"
+    },
+    {
+      "SPDXID": "SPDXRef-Package-micromark-extension-gfm-table-2.1.1",
+      "name": "micromark-extension-gfm-table",
+      "versionInfo": "2.1.1",
+      "downloadLocation": "micromark/micromark-extension-gfm-table",
+      "licenseConcluded": "MIT",
+      "licenseDeclared": "MIT",
+      "copyrightText": "Copyright (c) Titus Wormer <tituswormer@gmail.com>"
+    },
+    {
+      "SPDXID": "SPDXRef-Package-micromark-extension-gfm-tagfilter-2.0.0",
+      "name": "micromark-extension-gfm-tagfilter",
+      "versionInfo": "2.0.0",
+      "downloadLocation": "micromark/micromark-extension-gfm-tagfilter",
+      "licenseConcluded": "MIT",
+      "licenseDeclared": "MIT",
+      "copyrightText": "Copyright (c) 2020 Titus Wormer <tituswormer@gmail.com>"
+    },
+    {
+      "SPDXID": "SPDXRef-Package-micromark-extension-gfm-task-list-item-2.1.0",
+      "name": "micromark-extension-gfm-task-list-item",
+      "versionInfo": "2.1.0",
+      "downloadLocation": "micromark/micromark-extension-gfm-task-list-item",
+      "licenseConcluded": "MIT",
+      "licenseDeclared": "MIT",
+      "copyrightText": "Copyright (c) 2020 Titus Wormer <tituswormer@gmail.com>"
+    },
+    {
+      "SPDXID": "SPDXRef-Package-micromark-extension-gfm-3.0.0",
+      "name": "micromark-extension-gfm",
+      "versionInfo": "3.0.0",
+      "downloadLocation": "micromark/micromark-extension-gfm",
+      "licenseConcluded": "MIT",
+      "licenseDeclared": "MIT",
+      "copyrightText": "Copyright (c) 2020 Titus Wormer <tituswormer@gmail.com>"
+    },
+    {
+      "SPDXID": "SPDXRef-Package-micromark-extension-math-3.1.0",
+      "name": "micromark-extension-math",
+      "versionInfo": "3.1.0",
+      "downloadLocation": "micromark/micromark-extension-math",
+      "licenseConcluded": "MIT",
+      "licenseDeclared": "MIT",
+      "copyrightText": "Copyright (c) 2020 Titus Wormer <tituswormer@gmail.com>"
+    },
+    {
+      "SPDXID": "SPDXRef-Package-micromark-factory-destination-2.0.1",
+      "name": "micromark-factory-destination",
+      "versionInfo": "2.0.1",
+      "downloadLocation": "https://github.com/micromark/micromark/tree/main/packages/micromark-factory-destination",
+      "licenseConcluded": "MIT",
+      "licenseDeclared": "MIT",
+      "copyrightText": "Copyright (c) Titus Wormer <tituswormer@gmail.com>"
+    },
+    {
+      "SPDXID": "SPDXRef-Package-micromark-factory-label-2.0.1",
+      "name": "micromark-factory-label",
+      "versionInfo": "2.0.1",
+      "downloadLocation": "https://github.com/micromark/micromark/tree/main/packages/micromark-factory-label",
+      "licenseConcluded": "MIT",
+      "licenseDeclared": "MIT",
+      "copyrightText": "Copyright (c) Titus Wormer <tituswormer@gmail.com>"
+    },
+    {
+      "SPDXID": "SPDXRef-Package-micromark-factory-space-2.0.1",
+      "name": "micromark-factory-space",
+      "versionInfo": "2.0.1",
+      "downloadLocation": "https://github.com/micromark/micromark/tree/main/packages/micromark-factory-space",
+      "licenseConcluded": "MIT",
+      "licenseDeclared": "MIT",
+      "copyrightText": "Copyright (c) Titus Wormer <tituswormer@gmail.com>"
+    },
+    {
+      "SPDXID": "SPDXRef-Package-micromark-factory-title-2.0.1",
+      "name": "micromark-factory-title",
+      "versionInfo": "2.0.1",
+      "downloadLocation": "https://github.com/micromark/micromark/tree/main/packages/micromark-factory-title",
+      "licenseConcluded": "MIT",
+      "licenseDeclared": "MIT",
+      "copyrightText": "Copyright (c) Titus Wormer <tituswormer@gmail.com>"
+    },
+    {
+      "SPDXID": "SPDXRef-Package-micromark-factory-whitespace-2.0.1",
+      "name": "micromark-factory-whitespace",
+      "versionInfo": "2.0.1",
+      "downloadLocation": "https://github.com/micromark/micromark/tree/main/packages/micromark-factory-whitespace",
+      "licenseConcluded": "MIT",
+      "licenseDeclared": "MIT",
+      "copyrightText": "Copyright (c) Titus Wormer <tituswormer@gmail.com>"
+    },
+    {
       "SPDXID": "SPDXRef-Package-micromark-util-character-2.1.1",
       "name": "micromark-util-character",
       "versionInfo": "2.1.1",
       "downloadLocation": "https://github.com/micromark/micromark/tree/main/packages/micromark-util-character",
+      "licenseConcluded": "MIT",
+      "licenseDeclared": "MIT",
+      "copyrightText": "Copyright (c) Titus Wormer <tituswormer@gmail.com>"
+    },
+    {
+      "SPDXID": "SPDXRef-Package-micromark-util-chunked-2.0.1",
+      "name": "micromark-util-chunked",
+      "versionInfo": "2.0.1",
+      "downloadLocation": "https://github.com/micromark/micromark/tree/main/packages/micromark-util-chunked",
+      "licenseConcluded": "MIT",
+      "licenseDeclared": "MIT",
+      "copyrightText": "Copyright (c) Titus Wormer <tituswormer@gmail.com>"
+    },
+    {
+      "SPDXID": "SPDXRef-Package-micromark-util-classify-character-2.0.1",
+      "name": "micromark-util-classify-character",
+      "versionInfo": "2.0.1",
+      "downloadLocation": "https://github.com/micromark/micromark/tree/main/packages/micromark-util-classify-character",
+      "licenseConcluded": "MIT",
+      "licenseDeclared": "MIT",
+      "copyrightText": "Copyright (c) Titus Wormer <tituswormer@gmail.com>"
+    },
+    {
+      "SPDXID": "SPDXRef-Package-micromark-util-combine-extensions-2.0.1",
+      "name": "micromark-util-combine-extensions",
+      "versionInfo": "2.0.1",
+      "downloadLocation": "https://github.com/micromark/micromark/tree/main/packages/micromark-util-combine-extensions",
+      "licenseConcluded": "MIT",
+      "licenseDeclared": "MIT",
+      "copyrightText": "Copyright (c) Titus Wormer <tituswormer@gmail.com>"
+    },
+    {
+      "SPDXID": "SPDXRef-Package-micromark-util-decode-numeric-character-reference-2.0.2",
+      "name": "micromark-util-decode-numeric-character-reference",
+      "versionInfo": "2.0.2",
+      "downloadLocation": "https://github.com/micromark/micromark/tree/main/packages/micromark-util-decode-numeric-character-reference",
+      "licenseConcluded": "MIT",
+      "licenseDeclared": "MIT",
+      "copyrightText": "Copyright (c) Titus Wormer <tituswormer@gmail.com>"
+    },
+    {
+      "SPDXID": "SPDXRef-Package-micromark-util-decode-string-2.0.1",
+      "name": "micromark-util-decode-string",
+      "versionInfo": "2.0.1",
+      "downloadLocation": "https://github.com/micromark/micromark/tree/main/packages/micromark-util-decode-string",
       "licenseConcluded": "MIT",
       "licenseDeclared": "MIT",
       "copyrightText": "Copyright (c) Titus Wormer <tituswormer@gmail.com>"
@@ -2820,10 +3486,46 @@
       "copyrightText": "Copyright (c) Titus Wormer <tituswormer@gmail.com>"
     },
     {
+      "SPDXID": "SPDXRef-Package-micromark-util-html-tag-name-2.0.1",
+      "name": "micromark-util-html-tag-name",
+      "versionInfo": "2.0.1",
+      "downloadLocation": "https://github.com/micromark/micromark/tree/main/packages/micromark-util-html-tag-name",
+      "licenseConcluded": "MIT",
+      "licenseDeclared": "MIT",
+      "copyrightText": "Copyright (c) Titus Wormer <tituswormer@gmail.com>"
+    },
+    {
+      "SPDXID": "SPDXRef-Package-micromark-util-normalize-identifier-2.0.1",
+      "name": "micromark-util-normalize-identifier",
+      "versionInfo": "2.0.1",
+      "downloadLocation": "https://github.com/micromark/micromark/tree/main/packages/micromark-util-normalize-identifier",
+      "licenseConcluded": "MIT",
+      "licenseDeclared": "MIT",
+      "copyrightText": "Copyright (c) Titus Wormer <tituswormer@gmail.com>"
+    },
+    {
+      "SPDXID": "SPDXRef-Package-micromark-util-resolve-all-2.0.1",
+      "name": "micromark-util-resolve-all",
+      "versionInfo": "2.0.1",
+      "downloadLocation": "https://github.com/micromark/micromark/tree/main/packages/micromark-util-resolve-all",
+      "licenseConcluded": "MIT",
+      "licenseDeclared": "MIT",
+      "copyrightText": "Copyright (c) Titus Wormer <tituswormer@gmail.com>"
+    },
+    {
       "SPDXID": "SPDXRef-Package-micromark-util-sanitize-uri-2.0.1",
       "name": "micromark-util-sanitize-uri",
       "versionInfo": "2.0.1",
       "downloadLocation": "https://github.com/micromark/micromark/tree/main/packages/micromark-util-sanitize-uri",
+      "licenseConcluded": "MIT",
+      "licenseDeclared": "MIT",
+      "copyrightText": "Copyright (c) Titus Wormer <tituswormer@gmail.com>"
+    },
+    {
+      "SPDXID": "SPDXRef-Package-micromark-util-subtokenize-2.1.0",
+      "name": "micromark-util-subtokenize",
+      "versionInfo": "2.1.0",
+      "downloadLocation": "https://github.com/micromark/micromark/tree/main/packages/micromark-util-subtokenize",
       "licenseConcluded": "MIT",
       "licenseDeclared": "MIT",
       "copyrightText": "Copyright (c) Titus Wormer <tituswormer@gmail.com>"
@@ -2842,6 +3544,15 @@
       "name": "micromark-util-types",
       "versionInfo": "2.0.2",
       "downloadLocation": "https://github.com/micromark/micromark/tree/main/packages/micromark-util-types",
+      "licenseConcluded": "MIT",
+      "licenseDeclared": "MIT",
+      "copyrightText": "Copyright (c) Titus Wormer <tituswormer@gmail.com>"
+    },
+    {
+      "SPDXID": "SPDXRef-Package-micromark-4.0.2",
+      "name": "micromark",
+      "versionInfo": "4.0.2",
+      "downloadLocation": "https://github.com/micromark/micromark/tree/main/packages/micromark",
       "licenseConcluded": "MIT",
       "licenseDeclared": "MIT",
       "copyrightText": "Copyright (c) Titus Wormer <tituswormer@gmail.com>"
@@ -3000,6 +3711,15 @@
       "copyrightText": "Copyright (c) 2013-2019 Ivan Nikulin (ifaaan@gmail.com, https://github.com/inikulin)"
     },
     {
+      "SPDXID": "SPDXRef-Package-parse5-8.1.1",
+      "name": "parse5",
+      "versionInfo": "8.1.1",
+      "downloadLocation": "https://parse5.js.org",
+      "licenseConcluded": "MIT",
+      "licenseDeclared": "MIT",
+      "copyrightText": "Copyright (c) 2013-2019 Ivan Nikulin (ifaaan@gmail.com, https://github.com/inikulin)"
+    },
+    {
       "SPDXID": "SPDXRef-Package-path-data-parser-0.1.0",
       "name": "path-data-parser",
       "versionInfo": "0.1.0",
@@ -3034,15 +3754,6 @@
       "licenseConcluded": "ISC",
       "licenseDeclared": "ISC",
       "copyrightText": "Copyright (c) 2021-2024 Oleksii Raspopov, Kostiantyn Denysov, Anton Verinov"
-    },
-    {
-      "SPDXID": "SPDXRef-Package-picomatch-4.0.5",
-      "name": "picomatch",
-      "versionInfo": "4.0.5",
-      "downloadLocation": "https://github.com/micromatch/picomatch",
-      "licenseConcluded": "MIT",
-      "licenseDeclared": "MIT",
-      "copyrightText": "Copyright (c) 2017-present, Jon Schlinkert."
     },
     {
       "SPDXID": "SPDXRef-Package-picomatch-4.0.7",
@@ -3198,6 +3909,114 @@
       "copyrightText": "Copyright (c) 2025 Steven Levithan"
     },
     {
+      "SPDXID": "SPDXRef-Package-rehype-harden-1.1.12",
+      "name": "rehype-harden",
+      "versionInfo": "1.1.12",
+      "downloadLocation": "https://github.com/vercel-labs/markdown-sanitizers#readme",
+      "licenseConcluded": "MIT",
+      "licenseDeclared": "MIT",
+      "copyrightText": "Copyright (c) 2025 Vercel Inc."
+    },
+    {
+      "SPDXID": "SPDXRef-Package-rehype-katex-7.0.1",
+      "name": "rehype-katex",
+      "versionInfo": "7.0.1",
+      "downloadLocation": "https://github.com/remarkjs/remark-math/tree/main/packages/rehype-katex",
+      "licenseConcluded": "MIT",
+      "licenseDeclared": "MIT",
+      "copyrightText": "NOASSERTION"
+    },
+    {
+      "SPDXID": "SPDXRef-Package-rehype-raw-7.0.0",
+      "name": "rehype-raw",
+      "versionInfo": "7.0.0",
+      "downloadLocation": "rehypejs/rehype-raw",
+      "licenseConcluded": "MIT",
+      "licenseDeclared": "MIT",
+      "copyrightText": "Copyright (c) 2016 Titus Wormer <tituswormer@gmail.com>"
+    },
+    {
+      "SPDXID": "SPDXRef-Package-rehype-sanitize-6.0.0",
+      "name": "rehype-sanitize",
+      "versionInfo": "6.0.0",
+      "downloadLocation": "rehypejs/rehype-sanitize",
+      "licenseConcluded": "MIT",
+      "licenseDeclared": "MIT",
+      "copyrightText": "Copyright (c) 2016 Titus Wormer <tituswormer@gmail.com>"
+    },
+    {
+      "SPDXID": "SPDXRef-Package-rehype-stringify-10.0.1",
+      "name": "rehype-stringify",
+      "versionInfo": "10.0.1",
+      "downloadLocation": "https://github.com/rehypejs/rehype",
+      "licenseConcluded": "MIT",
+      "licenseDeclared": "MIT",
+      "copyrightText": "Copyright (c) Titus Wormer"
+    },
+    {
+      "SPDXID": "SPDXRef-Package-remark-cjk-friendly-gfm-strikethrough-2.3.4",
+      "name": "remark-cjk-friendly-gfm-strikethrough",
+      "versionInfo": "2.3.4",
+      "downloadLocation": "https://github.com/tats-u/markdown-cjk-friendly",
+      "licenseConcluded": "MIT",
+      "licenseDeclared": "MIT",
+      "copyrightText": "Copyright (c) 2025 Tatsunori Uchino <tats.u@live.jp>"
+    },
+    {
+      "SPDXID": "SPDXRef-Package-remark-cjk-friendly-2.3.5",
+      "name": "remark-cjk-friendly",
+      "versionInfo": "2.3.5",
+      "downloadLocation": "https://github.com/tats-u/markdown-cjk-friendly",
+      "licenseConcluded": "MIT",
+      "licenseDeclared": "MIT",
+      "copyrightText": "Copyright (c) 2025 Tatsunori Uchino <tats.u@live.jp>"
+    },
+    {
+      "SPDXID": "SPDXRef-Package-remark-gfm-4.0.1",
+      "name": "remark-gfm",
+      "versionInfo": "4.0.1",
+      "downloadLocation": "remarkjs/remark-gfm",
+      "licenseConcluded": "MIT",
+      "licenseDeclared": "MIT",
+      "copyrightText": "Copyright (c) Titus Wormer <tituswormer@gmail.com>"
+    },
+    {
+      "SPDXID": "SPDXRef-Package-remark-math-6.0.0",
+      "name": "remark-math",
+      "versionInfo": "6.0.0",
+      "downloadLocation": "https://github.com/remarkjs/remark-math/tree/main/packages/remark-math",
+      "licenseConcluded": "MIT",
+      "licenseDeclared": "MIT",
+      "copyrightText": "NOASSERTION"
+    },
+    {
+      "SPDXID": "SPDXRef-Package-remark-parse-11.0.0",
+      "name": "remark-parse",
+      "versionInfo": "11.0.0",
+      "downloadLocation": "https://remark.js.org",
+      "licenseConcluded": "MIT",
+      "licenseDeclared": "MIT",
+      "copyrightText": "Copyright (c) 2014 Titus Wormer <tituswormer@gmail.com>"
+    },
+    {
+      "SPDXID": "SPDXRef-Package-remark-rehype-11.1.2",
+      "name": "remark-rehype",
+      "versionInfo": "11.1.2",
+      "downloadLocation": "remarkjs/remark-rehype",
+      "licenseConcluded": "MIT",
+      "licenseDeclared": "MIT",
+      "copyrightText": "Copyright (c) Titus Wormer <tituswormer@gmail.com>"
+    },
+    {
+      "SPDXID": "SPDXRef-Package-remark-stringify-11.0.0",
+      "name": "remark-stringify",
+      "versionInfo": "11.0.0",
+      "downloadLocation": "https://remark.js.org",
+      "licenseConcluded": "MIT",
+      "licenseDeclared": "MIT",
+      "copyrightText": "Copyright (c) 2014 Titus Wormer <tituswormer@gmail.com>"
+    },
+    {
       "SPDXID": "SPDXRef-Package-remote-content-4.0.1",
       "name": "remote-content",
       "versionInfo": "4.0.1",
@@ -3261,6 +4080,15 @@
       "copyrightText": "Copyright (c) 2024 Hunter Johnston <https://github.com/huntabyte>"
     },
     {
+      "SPDXID": "SPDXRef-Package-runed-0.38.0",
+      "name": "runed",
+      "versionInfo": "0.38.0",
+      "downloadLocation": "https://github.com/svecosystem/runed",
+      "licenseConcluded": "MIT",
+      "licenseDeclared": "MIT",
+      "copyrightText": "Copyright (c) 2024 Hunter Johnston <https://github.com/huntabyte>"
+    },
+    {
       "SPDXID": "SPDXRef-Package-rw-1.3.3",
       "name": "rw",
       "versionInfo": "1.3.3",
@@ -3286,6 +4114,15 @@
       "licenseConcluded": "MIT",
       "licenseDeclared": "MIT",
       "copyrightText": "Copyright (c) 2015 Nathan Friedly <nathan@nfriedly.com> (http://nfriedly.com/)"
+    },
+    {
+      "SPDXID": "SPDXRef-Package-shiki-3.23.0",
+      "name": "shiki",
+      "versionInfo": "3.23.0",
+      "downloadLocation": "https://github.com/shikijs/shiki#readme",
+      "licenseConcluded": "MIT",
+      "licenseDeclared": "MIT",
+      "copyrightText": "Copyright (c) 2021 Pine Wu"
     },
     {
       "SPDXID": "SPDXRef-Package-shiki-4.5.0",
@@ -3349,6 +4186,15 @@
       "licenseConcluded": "MIT",
       "licenseDeclared": "MIT",
       "copyrightText": "NOASSERTION"
+    },
+    {
+      "SPDXID": "SPDXRef-Package-streamdown-svelte-3.0.6",
+      "name": "streamdown-svelte",
+      "versionInfo": "3.0.6",
+      "downloadLocation": "https://streamdown-svelte.pacificstudio.ai",
+      "licenseConcluded": "Apache-2.0",
+      "licenseDeclared": "Apache-2.0",
+      "copyrightText": "copyright owner or entity authorized by"
     },
     {
       "SPDXID": "SPDXRef-Package-stringify-entities-4.0.4",
@@ -3576,6 +4422,15 @@
       "copyrightText": "Copyright (c) 2015 Titus Wormer <mailto:tituswormer@gmail.com>"
     },
     {
+      "SPDXID": "SPDXRef-Package-trough-2.2.0",
+      "name": "trough",
+      "versionInfo": "2.2.0",
+      "downloadLocation": "wooorm/trough",
+      "licenseConcluded": "MIT",
+      "licenseDeclared": "MIT",
+      "copyrightText": "Copyright (c) 2016 Titus Wormer <tituswormer@gmail.com>"
+    },
+    {
       "SPDXID": "SPDXRef-Package-ts-algebra-2.0.0",
       "name": "ts-algebra",
       "versionInfo": "2.0.0",
@@ -3666,6 +4521,15 @@
       "copyrightText": "Copyright (c) Matteo Collina and Undici contributors"
     },
     {
+      "SPDXID": "SPDXRef-Package-undici-types-7.24.6",
+      "name": "undici-types",
+      "versionInfo": "7.24.6",
+      "downloadLocation": "https://undici.nodejs.org",
+      "licenseConcluded": "MIT",
+      "licenseDeclared": "MIT",
+      "copyrightText": "Copyright (c) Matteo Collina and Undici contributors"
+    },
+    {
       "SPDXID": "SPDXRef-Package-undici-6.27.0",
       "name": "undici",
       "versionInfo": "6.27.0",
@@ -3682,6 +4546,15 @@
       "licenseConcluded": "MIT",
       "licenseDeclared": "MIT",
       "copyrightText": "Copyright (c) Matteo Collina and Undici contributors"
+    },
+    {
+      "SPDXID": "SPDXRef-Package-unified-11.0.5",
+      "name": "unified",
+      "versionInfo": "11.0.5",
+      "downloadLocation": "https://unifiedjs.com",
+      "licenseConcluded": "MIT",
+      "licenseDeclared": "MIT",
+      "copyrightText": "Copyright (c) 2015 Titus Wormer <tituswormer@gmail.com>"
     },
     {
       "SPDXID": "SPDXRef-Package-unist-util-is-6.0.1",
@@ -3702,6 +4575,15 @@
       "copyrightText": "Copyright (c) 2015 Titus Wormer <tituswormer@gmail.com>"
     },
     {
+      "SPDXID": "SPDXRef-Package-unist-util-remove-position-5.0.0",
+      "name": "unist-util-remove-position",
+      "versionInfo": "5.0.0",
+      "downloadLocation": "syntax-tree/unist-util-remove-position",
+      "licenseConcluded": "MIT",
+      "licenseDeclared": "MIT",
+      "copyrightText": "Copyright (c) 2016 Titus Wormer <tituswormer@gmail.com>"
+    },
+    {
       "SPDXID": "SPDXRef-Package-unist-util-stringify-position-4.0.0",
       "name": "unist-util-stringify-position",
       "versionInfo": "4.0.0",
@@ -3720,6 +4602,15 @@
       "copyrightText": "Copyright (c) 2016 Titus Wormer <tituswormer@gmail.com>"
     },
     {
+      "SPDXID": "SPDXRef-Package-unist-util-visit-parents-6.1.0",
+      "name": "unist-util-visit-parents",
+      "versionInfo": "6.1.0",
+      "downloadLocation": "syntax-tree/unist-util-visit-parents",
+      "licenseConcluded": "MIT",
+      "licenseDeclared": "MIT",
+      "copyrightText": "Copyright (c) Titus Wormer <tituswormer@gmail.com>"
+    },
+    {
       "SPDXID": "SPDXRef-Package-unist-util-visit-5.1.0",
       "name": "unist-util-visit",
       "versionInfo": "5.1.0",
@@ -3727,6 +4618,15 @@
       "licenseConcluded": "MIT",
       "licenseDeclared": "MIT",
       "copyrightText": "Copyright (c) 2015 Titus Wormer <tituswormer@gmail.com>"
+    },
+    {
+      "SPDXID": "SPDXRef-Package-unist-util-visit-5.2.0",
+      "name": "unist-util-visit",
+      "versionInfo": "5.2.0",
+      "downloadLocation": "syntax-tree/unist-util-visit",
+      "licenseConcluded": "MIT",
+      "licenseDeclared": "MIT",
+      "copyrightText": "Copyright (c) Titus Wormer <tituswormer@gmail.com>"
     },
     {
       "SPDXID": "SPDXRef-Package-utrie-1.0.2",
@@ -3763,6 +4663,15 @@
       "licenseConcluded": "MIT",
       "licenseDeclared": "MIT",
       "copyrightText": "Copyright (c) 2018 Chris O'Hara <cohara87@gmail.com>"
+    },
+    {
+      "SPDXID": "SPDXRef-Package-vfile-location-5.0.3",
+      "name": "vfile-location",
+      "versionInfo": "5.0.3",
+      "downloadLocation": "vfile/vfile-location",
+      "licenseConcluded": "MIT",
+      "licenseDeclared": "MIT",
+      "copyrightText": "Copyright (c) 2016 Titus Wormer <tituswormer@gmail.com>"
     },
     {
       "SPDXID": "SPDXRef-Package-vfile-message-4.0.3",
@@ -3844,6 +4753,15 @@
       "licenseConcluded": "MIT",
       "licenseDeclared": "MIT",
       "copyrightText": "Copyright (C) 2016 by Marijn Haverbeke <marijn@haverbeke.berlin> and others"
+    },
+    {
+      "SPDXID": "SPDXRef-Package-web-namespaces-2.0.1",
+      "name": "web-namespaces",
+      "versionInfo": "2.0.1",
+      "downloadLocation": "wooorm/web-namespaces",
+      "licenseConcluded": "MIT",
+      "licenseDeclared": "MIT",
+      "copyrightText": "Copyright (c) 2016 Titus Wormer <tituswormer@gmail.com>"
     },
     {
       "SPDXID": "SPDXRef-Package-whatwg-encoding-3.1.1",
