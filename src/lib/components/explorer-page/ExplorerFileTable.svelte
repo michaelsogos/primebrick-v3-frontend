@@ -45,6 +45,7 @@
 		onShareRow,
 		readonly = false,
 		context_key = '',
+		empty_text,
 	}: {
 		/** the SERVER-AUTHORED entity meta — avalon's file entity as served by
 		 *  GET /api/v1/entities/file/meta. The ONLY vocabulary source: columns,
@@ -70,6 +71,11 @@
 		 *  operation the foreign-content inbox carries is download (the per-row
 		 *  rights design pass is documented open scope) */
 		readonly?: boolean;
+		/** the zero-state copy — the drive's server-served vocabulary
+		 *  (avalon.files.empty / shared_empty per mode), forwarded to the
+		 *  machine's noRecordsMessage: the canonical empty surface renders
+		 *  the drive's words, never the generic entity default (R9-A1) */
+		empty_text?: string;
 	} = $props();
 
 	// the synthesized meta — the exact shape the served entity meta would
@@ -224,6 +230,7 @@
 	onSearchInput={(v) => (search = v)}
 	{searchInKeys}
 	onSearchInKeysChange={(k) => (searchInKeys = k ?? [])}
+	noRecordsMessage={empty_text}
 	{sortKey}
 	{sortDir}
 	{onSortChange}

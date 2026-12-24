@@ -486,12 +486,12 @@
 			     bridges back to the page action bar while exactly one row is
 			     selected, the share affordance rides the rowActions injection
 			     point so the S5 share surface never regresses -->
-			{#if nav_mode === 'shared' && shared_view_rows.length === 0 && !loading_list}
-				<div class="p-4 text-sm text-muted-foreground">{$t('avalon.files.shared_empty')}</div>
-			{:else if nav_mode !== 'shared' && rows.length === 0 && !loading_list}
-				<div class="p-4 text-sm text-muted-foreground">{$t('avalon.files.empty')}</div>
-			{:else}
-				<ExplorerFileTable
+			<!-- R9-A1 (user verbatim 2026-12-24: "le ELT hanno già gli stati di
+			     vuoto") — the table mounts ALWAYS, zero rows included: the machine
+			     owns the designed empty surface (centered watermark + copy) and the
+			     chrome never dies with the rows. The pre-machine short-circuit that
+			     rendered a bare text div INSTEAD of the table is dead. -->
+			<ExplorerFileTable
 				meta={serverMeta}
 				error={serverMetaError ?? undefined}
 				rows={elt_rows}
@@ -505,8 +505,8 @@
 				onShareRow={nav_mode === 'shared' ? undefined : shareRow}
 				readonly={nav_mode === 'shared'}
 				context_key={nav_mode === 'shared' ? `shared:${extJsonStringify(shared_filter)}` : `disk:${current_prefix}`}
+				empty_text={nav_mode === 'shared' ? $t('avalon.files.shared_empty') : $t('avalon.files.empty')}
 			/>
-			{/if}
 		</div>
 	</div>
 {/snippet}
