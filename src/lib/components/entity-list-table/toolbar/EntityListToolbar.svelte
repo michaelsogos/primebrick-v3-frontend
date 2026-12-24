@@ -8,7 +8,8 @@
   import { RefreshButton } from '@primebrick/ui';
   import { Toolbar } from '@primebrick/ui';
   import { DynamicIcon } from '@primebrick/ui';
-  import type { FilterPreset, MetaColumn, ViewName } from '$lib/entity-list/types';
+  import type { EntityCustomAction, FilterPreset, MetaColumn, ViewName } from '$lib/entity-list/types';
+  import { actionChromeButtonProps } from '@primebrick/ui';
 
   interface ToolbarProps {
     search: string;
@@ -37,6 +38,10 @@
      *  Route/nav icons never reach this prop — a page icon is not an
      *  action icon. */
     create_cta?: { label_key?: string; icon?: string };
+    /** First-toolbar entity-level custom CTAs (`meta.table.entity_custom_actions`)
+     *  — selection-independent actions rendered beside the create CTA. */
+    entityLevelCustomActions?: EntityCustomAction[];
+    onEntityLevelCustomAction?: (action: EntityCustomAction) => void;
     /** Declared toolbar filter presets (`meta.table.filter_presets`). */
     filterPresets?: readonly FilterPreset[];
     /** Active option id per preset (`preset.id → option.id`). */
@@ -64,6 +69,8 @@
     onColumnSelectorClick,
     onCreateAction,
     create_cta,
+    entityLevelCustomActions = [],
+    onEntityLevelCustomAction,
     filterPresets = [],
     presetSelections = {},
     onPresetChange
@@ -143,8 +150,24 @@
       disabled={rowsLoading || refreshDisabled}
     />
 
-    {#if onCreateAction}
+    {#if onCreateAction || entityLevelCustomActions.length > 0}
       <Divider />
+    {/if}
+    {#each entityLevelCustomActions as action (action.action_name)}
+      <Button
+        {...actionChromeButtonProps(action, 'outline')}
+        size="sm"
+        type="button"
+        data-testid={`entity-custom-action-${action.action_name}`}
+        onclick={() => onEntityLevelCustomAction?.(action)}
+      >
+        {#if action.icon}
+          <DynamicIcon name={action.icon} size={16} />
+        {/if}
+        {$t(action.translation_key)}
+      </Button>
+    {/each}
+    {#if onCreateAction}
       <Button
         variant="default"
         size="sm"

@@ -94,7 +94,9 @@
     rowActions,
     entityCustomActions,
     entityBulkCustomActions,
+    entityLevelCustomActions,
     bulkCustomActionHandlers,
+    entityLevelCustomActionHandlers,
     entityActions,
     customActionHandlers,
     onCreateAction,
@@ -509,6 +511,7 @@
     selectedKeys: () => selectedKeys,
     actions: () => entityActions,
     bulkCustomActionHandlers: () => bulkCustomActionHandlers,
+    entityLevelCustomActionHandlers: () => entityLevelCustomActionHandlers,
     uid: () => uid,
     columns: () => columns,
     display_field: () => display_field,
@@ -590,6 +593,12 @@
    *  rides `meta.actions` via `useBulkActions.handleBulkCustomAction`). */
   const effectiveBulkCustomActions = $derived(
     entityBulkCustomActions?.filter((a) => hasRequiredPermission(a.required_permission)) ?? []
+  );
+
+  /** First-toolbar entity-level custom CTAs — declared permission gate,
+   *  same doctrine as the bulk channel. */
+  const effectiveEntityLevelCustomActions = $derived(
+    entityLevelCustomActions?.filter((a) => hasRequiredPermission(a.required_permission)) ?? []
   );
 
   /** True when at least one standard or custom row action is allowed —
@@ -827,6 +836,8 @@
     bulkCapabilities={bulkCapabilities}
     bulkCustomActions={effectiveBulkCustomActions}
     onBulkCustomAction={(a) => bulkActions.handleBulkCustomAction(a)}
+    entityLevelCustomActions={effectiveEntityLevelCustomActions}
+    onEntityLevelCustomAction={(a) => bulkActions.handleEntityLevelCustomAction(a)}
     bulkDeleteChrome={bulkDeleteChrome}
     bulkRestoreChrome={bulkRestoreChrome}
     bulkDuplicateChrome={bulkDuplicateChrome}

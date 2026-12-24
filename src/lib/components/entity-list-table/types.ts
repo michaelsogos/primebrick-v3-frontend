@@ -1,5 +1,5 @@
 import type { Snippet } from 'svelte';
-import type { MetaColumn, SortDir, ViewName, AdvancedFilter, EntityAction, RowCustomAction, BulkCustomAction, DeletionFilterMode, FilterPreset } from '$lib/entity-list/types';
+import type { MetaColumn, SortDir, ViewName, AdvancedFilter, EntityAction, RowCustomAction, BulkCustomAction, EntityCustomAction, DeletionFilterMode, FilterPreset } from '$lib/entity-list/types';
 
 export type CellArgs<TRow extends Record<string, unknown>> = {
   row: TRow;
@@ -140,6 +140,11 @@ export type EntityListTableProps<TRow extends Record<string, unknown>> = {
   /** Bulk-bar custom CTAs from `meta.table.bulk_custom_actions` — endpoint
    *  dispatch rides `meta.actions` (entity_op-declared routes). */
   entityBulkCustomActions?: BulkCustomAction[];
+  /** First-toolbar entity-level custom CTAs from `meta.table.entity_custom_actions`
+   *  — selection-independent actions rendered beside the create CTA (e.g.
+   *  `new_folder` on the drive explorer). Endpoint dispatch rides
+   *  `meta.actions` exactly like the other channels. */
+  entityLevelCustomActions?: EntityCustomAction[];
   /**
    * Derived capability contract from `meta.actions`. When provided, standard
    * row/bulk CTAs are additionally gated on the op existing, being `enabled`,
@@ -152,6 +157,11 @@ export type EntityListTableProps<TRow extends Record<string, unknown>> = {
    *  consumers whose operations are not entity CRUD (e.g. the drive explorer
    *  bytepath RPCs) declare the action in meta and own the gesture. */
   bulkCustomActionHandlers?: Record<string, (action: BulkCustomAction) => void>;
+  /** Consumer-owned handlers for entity-level custom actions — consulted
+   *  BEFORE the endpoint dispatch (the exact mirror of the row/bulk
+   *  consumer-first doctrine): consumers whose operations are not entity
+   *  CRUD declare the action in meta and own the gesture. */
+  entityLevelCustomActionHandlers?: Record<string, (action: EntityCustomAction) => void>;
   onCreateAction?: () => void;
   /** Meta-driven create CTA (route census `kind:"create"`) — `label_key`/`icon`
    *  override the generic "New" label in the toolbar button. */

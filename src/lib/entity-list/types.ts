@@ -19,6 +19,7 @@ export type {
 	MetaColumnType,
 	RowCustomAction,
 	BulkCustomAction,
+	EntityCustomAction,
 	TableMeta,
 	EntityActionEndpoint,
 	EntityAction,

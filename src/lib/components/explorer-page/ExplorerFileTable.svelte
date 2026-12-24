@@ -23,7 +23,7 @@
 	import { EntityListTable } from '$lib/components/entity-list-table';
 	import { TableCell } from '$lib/components/entity-list-table/table';
 	import type { CellArgs } from '$lib/components/entity-list-table/types';
-	import type { MetaColumn, SortDir, RowCustomAction, BulkCustomAction, EntityAction } from '$lib/entity-list/types';
+	import type { MetaColumn, SortDir, RowCustomAction, BulkCustomAction, EntityCustomAction, EntityAction } from '$lib/entity-list/types';
 
 	export type ExplorerFileRow = Record<string, unknown> & {
 		row_key: string;
@@ -118,13 +118,21 @@
 			() => !readonly,
 		),
 	);
+	// entity-level first-toolbar channel (R10) — synthesized server-side from
+	// the entity_op routes declaring placement "entity" (files_create_folder);
+	// readonly surfaces never offer creation gestures
+	const entityLevelCustomActions = $derived(
+		(((meta?.table as { entity_custom_actions?: unknown[] } | undefined)?.entity_custom_actions ?? []) as EntityCustomAction[]).filter(
+			() => !readonly,
+		),
+	);
 	// consumer gesture handlers — the machine fires these for the custom
 	// action names; page-owned bytepath orchestration, exactly like before
 	const customActionHandlers: Record<string, (row: ExplorerFileRow) => void> = {
 		download: (row) => onDownloadRow(row),
 		share: (row) => onShareRow?.(row),
 	};
-	const bulkCustomActionHandlers = {
+	const entityLevelCustomActionHandlers = {
 		new_folder: () => onNewFolder(),
 	};
 	// ── controlled-table state — owned here, fed down as props ────────────
@@ -246,7 +254,8 @@
 	entityCustomActions={rowCustomActions}
 	{customActionHandlers}
 	entityBulkCustomActions={bulkCustomActions}
-	{bulkCustomActionHandlers}
+	{entityLevelCustomActions}
+	{entityLevelCustomActionHandlers}
 	onCreateAction={readonly ? undefined : onUpload}
 	create_cta={createCta}
 	service="avalon"
