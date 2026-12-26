@@ -1,0 +1,223 @@
+<script lang="ts">
+	/**
+	 * ExplorerSecuritySheet — the "Stato di sicurezza" sheet (R7.2 D3
+	 * opzione-D ratificata). HOSTED, never remote: the host renders, avalon
+	 * serves the files_object_security read-model as data.
+	 *
+	 * The contract is a mirror, not a narrator: every fact renders the row
+	 * as the platform recorded it — the scan evidence per layer (hash
+	 * reputation / structural validation / antivirus), the version chain
+	 * (how many copies exist and what they weigh), the retention state, the
+	 * access shape, the quarantine case when one exists.
+	 */
+	import { apiFetch, laneService } from '$lib/api';
+	import { extJsonParse, extJsonStringify } from '$lib/api-ext';
+	import { t } from '$lib/i18n';
+	import { DynamicIcon } from '@primebrick/ui';
+
+	let {
+		service: moduleName,
+		object_uuid,
+		object_name,
+	}: {
+		service: string;
+		object_uuid: string;
+		object_name?: string;
+	} = $props();
+
+	const service = $derived(laneService(moduleName));
+
+	type ScanEvent = {
+		layer: string;
+		result: string;
+		engine: string;
+		signature_version: string | null;
+		detail: unknown;
+		created_at: string;
+	};
+	type Security = {
+		object_uuid: string;
+		key: string;
+		scan: {
+			state: string | null;
+			engine: string | null;
+			scanned_at: string | null;
+			events: ScanEvent[];
+		};
+		versions: {
+			count: number;
+			rows: Array<{ version_seq: number; size_bytes: number; scan_state: string; created_at: string }>;
+		};
+		retention: {
+			retention_until: string | null;
+			retention_mode: string | null;
+			legal_hold: boolean;
+			policy: { shape: string; keep_versions: number | null; keep_interval: string | null } | null;
+		};
+		access: { visibility: string | null; grants_count: number };
+		quarantine: { status: string; reason: string; engine: string | null; signature_version: string | null } | null;
+	};
+
+	let data = $state<Security | null>(null);
+	let loadError = $state<string | null>(null);
+
+	async function load() {
+		const res = await apiFetch(`/svc/${service}/api/v1/actions/files_object_security`, {
+			method: 'POST',
+			headers: { 'content-type': 'application/json' },
+			body: extJsonStringify({ object_uuid }),
+		});
+		if (!res.ok) {
+			loadError = `files_object_security failed (${res.status})`;
+			return;
+		}
+		data = extJsonParse<Security>(await res.text());
+	}
+
+	$effect(() => {
+		void load();
+	});
+
+	function formatBytes(bytes: number): string {
+		if (bytes < 1024) return `${bytes} B`;
+		if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
+		if (bytes < 1024 * 1024 * 1024) return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
+		return `${(bytes / (1024 * 1024 * 1024)).toFixed(2)} GB`;
+	}
+
+	function formatWhen(iso: string | null): string {
+		if (!iso) return '—';
+		const d = new Date(iso);
+		return Number.isNaN(d.getTime()) ? iso : d.toLocaleString();
+	}
+
+	const stateKey = $derived(data?.scan.state ?? 'pending');
+	const stateIcon = $derived(
+		stateKey === 'clean'
+			? { name: 'shield-check', cls: 'text-emerald-500' }
+			: stateKey === 'infected'
+				? { name: 'shield-x', cls: 'text-red-500' }
+				: stateKey === 'error'
+					? { name: 'shield-question-mark', cls: 'text-zinc-400' }
+					: { name: 'shield-ellipsis', cls: 'text-amber-500' },
+	);
+
+	// the layer labels ride the same server-seeded vocabulary — the sheet
+	// never authors its own words for machine facts
+	function layerLabelKey(layer: string): string {
+		return `avalon.files.security.layer.${layer}`;
+	}
+</script>
+
+<div class="flex h-full flex-col gap-4 overflow-y-auto p-4" data-testid="explorer-security-sheet">
+	{#if loadError}
+		<div class="text-sm text-red-500">{loadError}</div>
+	{:else if !data}
+		<div class="text-sm text-muted-foreground">{$t('app.common.loading')}</div>
+	{:else}
+		<!-- headline: the file identity + its scan state badge -->
+		<div class="flex items-center gap-2">
+			<DynamicIcon name={stateIcon.name} size={22} class={stateIcon.cls} />
+			<div class="min-w-0">
+				<div class="truncate text-sm font-semibold">{object_name ?? data.key}</div>
+				<div class="text-xs text-muted-foreground">
+					{$t(`avalon.files.scan_state.${stateKey}`)}
+					{#if data.scan.scanned_at}
+						· {formatWhen(data.scan.scanned_at)}
+					{/if}
+				</div>
+			</div>
+		</div>
+
+		<!-- scansione — every layer event as recorded, oldest first -->
+		<section>
+			<h3 class="mb-1.5 text-xs font-semibold uppercase tracking-wide text-muted-foreground">{$t('avalon.files.security.scan_section')}</h3>
+			{#if data.scan.events.length === 0}
+				<div class="text-sm text-muted-foreground">{$t('avalon.files.security.no_scan_events')}</div>
+			{:else}
+				<div class="flex flex-col gap-1.5">
+					{#each data.scan.events as ev, i (i)}
+						<div class="rounded-md border px-2.5 py-1.5 text-xs">
+							<div class="flex items-center justify-between gap-2">
+								<span class="font-medium">{$t(layerLabelKey(ev.layer))}</span>
+								<span class={ev.result === 'clean' ? 'text-emerald-600 dark:text-emerald-400' : 'text-red-600 dark:text-red-400'}>
+									{$t(`avalon.files.security.result.${ev.result}`)}
+								</span>
+							</div>
+							<div class="mt-0.5 text-muted-foreground">
+								{ev.engine}{#if ev.signature_version} · {ev.signature_version}{/if} · {formatWhen(ev.created_at)}
+							</div>
+						</div>
+					{/each}
+				</div>
+			{/if}
+		</section>
+
+		<!-- copie e versioni — how many copies exist, what they weigh -->
+		<section>
+			<h3 class="mb-1.5 text-xs font-semibold uppercase tracking-wide text-muted-foreground">{$t('avalon.files.security.versions_section')}</h3>
+			<div class="text-sm">
+				{$t('avalon.files.security.copies_count')}: <span class="font-medium tabular-nums">{data.versions.count}</span>
+			</div>
+			<div class="mt-1 flex flex-col gap-1">
+				{#each data.versions.rows as v (v.version_seq)}
+					<div class="flex items-center justify-between rounded border px-2.5 py-1 text-xs">
+						<span class="tabular-nums">v{v.version_seq}</span>
+						<span class="text-muted-foreground">{formatBytes(v.size_bytes)} · {formatWhen(v.created_at)}</span>
+						<span class="text-muted-foreground">{$t(`avalon.files.scan_state.${v.scan_state}`)}</span>
+					</div>
+				{/each}
+			</div>
+		</section>
+
+		<!-- conservazione — retention state as governed -->
+		<section>
+			<h3 class="mb-1.5 text-xs font-semibold uppercase tracking-wide text-muted-foreground">{$t('avalon.files.security.retention_section')}</h3>
+			<div class="flex flex-col gap-1 text-sm">
+				<div class="flex justify-between">
+					<span class="text-muted-foreground">{$t('avalon.files.security.retention_until')}</span>
+					<span>{data.retention.retention_until ? formatWhen(data.retention.retention_until) : $t('avalon.files.security.none')}</span>
+				</div>
+				<div class="flex justify-between">
+					<span class="text-muted-foreground">{$t('avalon.files.security.legal_hold')}</span>
+					<span>{data.retention.legal_hold ? $t('avalon.files.security.yes') : $t('avalon.files.security.no')}</span>
+				</div>
+				{#if data.retention.policy}
+					<div class="flex justify-between">
+						<span class="text-muted-foreground">{$t('avalon.files.security.retention_policy')}</span>
+						<span>{data.retention.policy.shape}{#if data.retention.policy.keep_versions} · {data.retention.policy.keep_versions}{/if}</span>
+					</div>
+				{/if}
+			</div>
+		</section>
+
+		<!-- accesso — visibility + live grants count -->
+		<section>
+			<h3 class="mb-1.5 text-xs font-semibold uppercase tracking-wide text-muted-foreground">{$t('avalon.files.security.access_section')}</h3>
+			<div class="flex flex-col gap-1 text-sm">
+				<div class="flex justify-between">
+					<span class="text-muted-foreground">{$t('avalon.files.security.visibility')}</span>
+					<span>{data.access.visibility ? $t(`avalon.files.visibility.${data.access.visibility}`) : '—'}</span>
+				</div>
+				<div class="flex justify-between">
+					<span class="text-muted-foreground">{$t('avalon.files.security.grants_count')}</span>
+					<span class="tabular-nums">{data.access.grants_count}</span>
+				</div>
+			</div>
+		</section>
+
+		<!-- quarantena — only when a case exists -->
+		{#if data.quarantine}
+			<section>
+				<h3 class="mb-1.5 text-xs font-semibold uppercase tracking-wide text-red-500">{$t('avalon.files.security.quarantine_section')}</h3>
+				<div class="rounded-md border border-red-500/40 bg-red-500/5 px-2.5 py-1.5 text-xs">
+					<div class="flex justify-between">
+						<span class="text-muted-foreground">{$t('avalon.files.security.quarantine_status')}</span>
+						<span class="font-medium text-red-600 dark:text-red-400">{data.quarantine.status}</span>
+					</div>
+					<div class="mt-0.5 text-muted-foreground">{data.quarantine.reason}</div>
+				</div>
+			</section>
+		{/if}
+	{/if}
+</div>

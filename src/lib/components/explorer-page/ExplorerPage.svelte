@@ -33,6 +33,10 @@
 	import ExplorerSharedFolder, { type SharedNode } from './ExplorerSharedFolder.svelte';
 	import ExplorerFileTable, { type ExplorerFileRow } from './ExplorerFileTable.svelte';
 	import ShareDialog from './ShareDialog.svelte';
+	import ExplorerBreadcrumb from './ExplorerBreadcrumb.svelte';
+	import ExplorerUploadPanel from './ExplorerUploadPanel.svelte';
+	import { useUploadQueue } from './useUploadQueue.svelte';
+	import { openSheet } from '$lib/shell/sheets/sheet-manager.svelte';
 
 	let { decl }: { decl: CensusRoute } = $props();
 
@@ -73,6 +77,26 @@
 	// One-time entry read by construction: the URL param seeds the initial
 	// navigation state, then the tree owns it.
 	const deep_link_path = page.url.searchParams.get('path');
+	// R7.2 E6 — the navigation position persists in sessionStorage (per-tab,
+	// exactly like every file manager): F5 never loses the folder again.
+	// Precedence contract (ratified): the ?path= deep-link ALWAYS wins — it
+	// is explicit intent and becomes the new persisted position; absent the
+	// link the last position restores; a corrupt payload falls to the root
+	// without ever breaking.
+	const NAV_STORAGE_KEY = 'primebrick.explorer.nav';
+	type PersistedNav = { mode: 'disk' | 'shared'; prefix: string; shared_filter?: SharedFilter };
+	function restorePersistedNav(): PersistedNav | null {
+		try {
+			const raw = sessionStorage.getItem(NAV_STORAGE_KEY);
+			if (!raw) return null;
+			const parsed = extJsonParse<unknown>(raw) as Partial<PersistedNav> | null;
+			if (!parsed || (parsed.mode !== 'disk' && parsed.mode !== 'shared') || typeof parsed.prefix !== 'string') return null;
+			return { mode: parsed.mode, prefix: parsed.prefix, shared_filter: parsed.shared_filter };
+		} catch {
+			return null;
+		}
+	}
+	const restored_nav = deep_link_path ? null : restorePersistedNav();
 	let current_prefix = $state(
 		deep_link_path
 			? deep_link_path.endsWith('/')
@@ -80,7 +104,7 @@
 				: deep_link_path.includes('/')
 					? deep_link_path.slice(0, deep_link_path.lastIndexOf('/') + 1)
 					: ''
-			: '',
+			: (restored_nav?.prefix ?? ''),
 	);
 	let rows = $state<Row[]>([]);
 	let loading_list = $state(false);
@@ -93,7 +117,7 @@
 	let share_target = $state<{ uuid: string; name: string } | null>(null);
 	// nav mode: 'disk' is the personal tree browsing; 'shared' is the
 	// "Condivisi con me" discovery read-model (S-SHARE Q2=A ratifica).
-	let nav_mode = $state<'disk' | 'shared'>('disk');
+	let nav_mode = $state<'disk' | 'shared'>(restored_nav?.mode ?? 'disk');
 	let shared_rows = $state<SharedItem[]>([]);
 	// the two tree roots (P2.1 ratified: namespaces are DISKS at root level,
 	// never the technical disk name) — personal open at first load exactly
@@ -106,7 +130,7 @@
 	// and each shared folder are pure FILTERS over the discovery payload:
 	// root = everything shared, folder = the inherited content of that grant
 	type SharedFilter = { kind: 'root' } | { kind: 'folder'; namespace_uuid: string; prefix: string };
-	let shared_filter = $state<SharedFilter>({ kind: 'root' });
+	let shared_filter = $state<SharedFilter>(restored_nav?.mode === 'shared' && restored_nav.shared_filter ? restored_nav.shared_filter : { kind: 'root' });
 
 	// the SplitPaneView layout — the platform primitive (same engine as the
 	// agentic page): tree starts at 300px (user ratification), clamped so it
@@ -364,30 +388,84 @@
 	// the filter-controller binding: changing the tree selection reloads the
 	// listing — and any personal-tree selection is by construction a return
 	// to disk mode (only the personal branch ever writes current_prefix)
+	// the disk-mode forcing fires only on a REAL navigation (a tree click
+	// writing current_prefix) — never on the initial run, where it would
+	// clobber the shared-mode session restore before it can live
+	let prev_prefix = current_prefix;
 	$effect(() => {
-		void current_prefix;
-		nav_mode = 'disk';
+		if (current_prefix !== prev_prefix) {
+			prev_prefix = current_prefix;
+			nav_mode = 'disk';
+		}
 		void loadList();
 	});
 
-	async function onUploadFiles(files: FileList | null) {
-		if (!files || files.length === 0) return;
-		for (const file of Array.from(files)) {
-			const init = await call<{ upload_url: string }>('files_upload_init', {
-				prefix: current_prefix,
-				name: file.name,
-				mime: file.type || 'application/octet-stream',
-				size_bytes: file.size,
-			});
-			if (!init?.upload_url) continue;
-			const put = await apiFetch(init.upload_url, { method: 'PUT', body: file });
-			if (!put.ok) {
-				const err = await put.text().then((t) => extJsonParse<RFC7807Error>(t)).catch(() => null);
-				pushNotification(err ?? { impact: 'HIGH', message: `upload failed (${put.status})` });
-			}
+	// R7.2 E6 — the position persists on every navigation: the payload is
+	// small, the write is fire-and-forget, sessionStorage quota never enters
+	// the picture at this size
+	$effect(() => {
+		try {
+			sessionStorage.setItem(
+				NAV_STORAGE_KEY,
+				extJsonStringify({
+					mode: nav_mode,
+					prefix: current_prefix,
+					shared_filter: nav_mode === 'shared' ? shared_filter : undefined,
+				} satisfies PersistedNav),
+			);
+		} catch {
+			// storage blocked never breaks navigation — persistence is enhancement
 		}
+	});
+
+	// R7.2 E5 — the upload engine: ONE multipart queue, never two pipelines.
+	// The picker and the drop zone feed the same enqueue; the launcher panel
+	// renders the queue state; the listing invalidates exactly when a burst
+	// settles (not per-file — a 20-file drop is one refresh)
+	const uploadQueue = useUploadQueue(decl.module, () => invalidate());
+
+	function onUploadFiles(files: FileList | null) {
+		if (!files || files.length === 0) return;
+		uploadQueue.enqueue(files, current_prefix);
 		if (file_input) file_input.value = '';
-		invalidate();
+	}
+
+	// the drop zone contract (ratified D5): the WHOLE content surface is
+	// droppable — what the OS file manager drags in behaves exactly like the
+	// picker. The veil tells you WHERE the files land before you let go
+	let drag_depth = $state(0);
+	const drag_active = $derived(drag_depth > 0);
+	function onDragEnter(e: DragEvent) {
+		if (!e.dataTransfer?.types.includes('Files')) return;
+		e.preventDefault();
+		drag_depth += 1;
+	}
+	function onDragOver(e: DragEvent) {
+		if (!e.dataTransfer?.types.includes('Files')) return;
+		e.preventDefault();
+		if (e.dataTransfer) e.dataTransfer.dropEffect = 'copy';
+	}
+	function onDragLeave(e: DragEvent) {
+		if (!e.dataTransfer?.types.includes('Files')) return;
+		drag_depth = Math.max(0, drag_depth - 1);
+	}
+	function onDrop(e: DragEvent) {
+		if (!e.dataTransfer?.types.includes('Files')) return;
+		e.preventDefault();
+		drag_depth = 0;
+		if (nav_mode === 'shared') return;
+		const files = e.dataTransfer.files;
+		if (files.length > 0) uploadQueue.enqueue(files, current_prefix);
+	}
+
+	// R7.2 D3 — the "Stato di sicurezza" gesture opens the hosted sheet;
+	// the sheet itself fetches the files_object_security read-model
+	function securityRow(row: ExplorerFileRow) {
+		openSheet('explorer.security', {
+			service: decl.module,
+			object_uuid: toDisplayString(row.uuid ?? row.object_uuid),
+			object_name: row.name,
+		});
 	}
 
 	async function createFolder() {
@@ -404,7 +482,15 @@
 	// round-6: every operation is row-scoped and fired by the ELT machine —
 	// the meta declares the action, the machine renders the gesture, these
 	// handlers own the bytepath RPCs
+	function rowShadowed(row: ExplorerFileRow): boolean {
+		const state = toDisplayString((row as Record<string, unknown>).scan_state ?? 'clean');
+		if (state === 'clean') return false;
+		pushNotification({ impact: 'MEDIUM', message: $t('avalon.files.security.byte_action_blocked') });
+		return true;
+	}
+
 	async function downloadRow(row: ExplorerFileRow) {
+		if (rowShadowed(row)) return;
 		const r = await call<{ download_url: string; name: string }>('files_download_init', { object_uuid: toDisplayString(row.uuid ?? row.object_uuid) });
 		if (!r?.download_url) return;
 		const a = document.createElement('a');
@@ -416,6 +502,7 @@
 	}
 
 	function shareRow(row: ExplorerFileRow) {
+		if (rowShadowed(row)) return;
 		share_target = { uuid: toDisplayString(row.uuid ?? row.object_uuid), name: row.name };
 	}
 
@@ -428,7 +515,8 @@
 </div>
 
 {#snippet treePane()}
-	<aside class="h-full w-full overflow-y-auto overflow-x-hidden p-2" data-testid="explorer-tree">
+	<aside class="flex h-full w-full flex-col overflow-x-hidden" data-testid="explorer-tree">
+		<div class="min-h-0 flex-1 overflow-y-auto p-2">
 		<TreeView.Root>
 			<!-- virtual spaces ALWAYS ON TOP (user ratification 2026-12-23):
 			     smart sections first, the divider, then the real disks -->
@@ -477,6 +565,10 @@
 				</TreeView.Folder>
 			</div>
 		</TreeView.Root>
+		</div>
+		<!-- R7.2 E5 — the upload launcher: byte-weighted total bar, completion
+		     ratio, click expands the per-file rows upward inside the pane -->
+		<ExplorerUploadPanel queue={uploadQueue} />
 	</aside>
 {/snippet}
 
@@ -495,7 +587,38 @@
 			onchange={(e) => onUploadFiles(e.currentTarget.files)}
 		/>
 
-		<div class="flex flex-col flex-1 min-h-0 overflow-y-auto" data-testid="explorer-listing">
+		<!-- R7.2 E1+E2 — the breadcrumb strip: positional navigation left,
+		     compact quota right, always the SAME state variable the tree owns -->
+		<ExplorerBreadcrumb
+			service={decl.module}
+			{nav_mode}
+			bind:current_prefix
+			shared_label={nav_mode === 'shared' && shared_filter.kind === 'folder'
+				? (shared_filter.prefix.replace(/\/+$/, '').split('/').pop() ?? null)
+				: null}
+			onsharedroot={selectSharedRoot}
+			refresh_token={refresh_token}
+		/>
+
+		<div
+			class="relative flex flex-col flex-1 min-h-0 overflow-y-auto"
+			data-testid="explorer-listing"
+			role="region"
+			ondragenter={onDragEnter}
+			ondragover={onDragOver}
+			ondragleave={onDragLeave}
+			ondrop={onDrop}
+		>
+			{#if drag_active && nav_mode !== 'shared'}
+				<!-- the drop veil (ratified D5): tells you WHERE the files land
+				     before you let go — the folder name is the answer -->
+				<div class="pointer-events-none absolute inset-0 z-40 flex items-center justify-center border-2 border-dashed border-primary bg-primary/10" data-testid="explorer-drop-overlay">
+					<span class="rounded-md bg-background/90 px-3 py-1.5 text-sm font-medium">
+						{$t('avalon.files.drop.overlay_prefix')}
+						{current_prefix ? current_prefix.replace(/\/+$/, '').split('/').pop() : $t('avalon.nav.files_personal')}
+					</span>
+				</div>
+			{/if}
 			<!-- the pane IS the meta-driven EntityListTable (user verbatim
 			     2026-12-23) — the slice-1 plain tables are dead; the adapter owns
 			     search/sort/pagination client-side at personal scale, selection
@@ -519,6 +642,7 @@
 				}}
 				onDownloadRow={downloadRow}
 				onShareRow={nav_mode === 'shared' ? undefined : shareRow}
+				onSecurityRow={securityRow}
 				readonly={nav_mode === 'shared'}
 				context_key={nav_mode === 'shared' ? `shared:${extJsonStringify(shared_filter)}` : `disk:${current_prefix}`}
 				empty_text={nav_mode === 'shared' ? $t('avalon.files.shared_empty') : $t('avalon.files.empty')}

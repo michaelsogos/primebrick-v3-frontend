@@ -22,6 +22,8 @@
 	 */
 	import { EntityListTable } from '$lib/components/entity-list-table';
 	import { TableCell } from '$lib/components/entity-list-table/table';
+	import { DynamicIcon, toDisplayString } from '@primebrick/ui';
+	import { t } from '$lib/i18n';
 	import type { CellArgs } from '$lib/components/entity-list-table/types';
 	import type { MetaColumn, SortDir, RowCustomAction, BulkCustomAction, EntityCustomAction, EntityAction } from '$lib/entity-list/types';
 
@@ -43,6 +45,7 @@
 		onNewFolder,
 		onDownloadRow,
 		onShareRow,
+		onSecurityRow,
 		readonly = false,
 		context_key = '',
 		empty_text,
@@ -64,6 +67,9 @@
 		onNewFolder: () => void;
 		onDownloadRow: (row: ExplorerFileRow) => void;
 		onShareRow?: (row: ExplorerFileRow) => void;
+		/** R7.2 D3 — the "Stato di sicurezza" gesture: always available, even on
+		 *  non-clean rows, because it is the way to understand WHY */
+		onSecurityRow?: (row: ExplorerFileRow) => void;
 		/** the folder/mode identity — selection is context-scoped (Windows
 		 *  doctrine): navigating elsewhere clears it, refreshing never does */
 		context_key?: string;
@@ -131,6 +137,7 @@
 	const customActionHandlers: Record<string, (row: ExplorerFileRow) => void> = {
 		download: (row) => onDownloadRow(row),
 		share: (row) => onShareRow?.(row),
+		security_state: (row) => onSecurityRow?.(row),
 	};
 	const entityLevelCustomActionHandlers = {
 		new_folder: () => onNewFolder(),
@@ -200,6 +207,27 @@
 	});
 
 
+	// R7.2 D3 — the shadow-row visual: a non-clean row reads DISABLED at row
+	// level (the user verbatim: "il colore del testo delle celle della row da
+	// il senso di disabled"). The machine owns no row-class injection point,
+	// so the treatment rides an index-zipped post-render pass: the DOM order
+	// of tbody rows IS the pageRows order by construction, the effect runs
+	// after every render, the zip is exact. pointer-events stay ON — the
+	// security sheet is precisely how you understand why the file is off
+	let tableWrap = $state<HTMLElement | null>(null);
+	$effect(() => {
+		const rowsNow = pageRows;
+		void rowsLoading;
+		if (!tableWrap) return;
+		const trs = tableWrap.querySelectorAll('tbody tr');
+		trs.forEach((tr, i) => {
+			const row = rowsNow[i] as Record<string, unknown> | undefined;
+			const state = row ? String((row as { scan_state?: unknown }).scan_state ?? 'clean') : 'clean';
+			tr.classList.toggle('opacity-50', state !== 'clean');
+			tr.dataset.scanState = state;
+		});
+	});
+
 	function formatSize(bytes: number | null): string {
 		if (bytes == null) return '';
 		// display-only conversion: file sizes fit Number safe range by many
@@ -216,6 +244,7 @@
 	}
 </script>
 
+<div class="flex h-full min-h-0 flex-1 flex-col" bind:this={tableWrap}>
 <EntityListTable
 	uid="row_key"
 	entity="file"
@@ -261,10 +290,44 @@
 	service="avalon"
 >
 	{#snippet cell({ row, column, datetimeIanaModeByKey, sparklineData }: CellArgs<ExplorerFileRow>)}
-		{#if column.key === 'size_bytes'}
-			<span class="text-muted-foreground">{formatSize(row.size_bytes)}</span>
+		{@const scanState = toDisplayString((row as Record<string, unknown>).scan_state ?? 'clean')}
+		{@const shadow = scanState !== 'clean'}
+		{#if column.key === 'security'}
+			<!-- R7.2 D3 — the security synthesis: a shield whose stroke color
+			     IS the scan state. Verified/certified is the default sight
+			     (scudo verde con spunta); deviations scream. Icon names
+			     verified against the installed @lucide/svelte package -->
+			{@const iconColor = scanState === 'clean' ? 'text-emerald-500' : scanState === 'infected' ? 'text-red-500' : scanState === 'error' ? 'text-zinc-400' : 'text-amber-500'}
+			<span data-testid="explorer-security-icon" class="inline-flex {iconColor}" title={$t(`avalon.files.scan_state.${scanState}`)}>
+				{#if scanState === 'clean'}
+					<DynamicIcon name="shield-check" size={16} />
+				{:else if scanState === 'infected'}
+					<DynamicIcon name="shield-x" size={16} />
+				{:else if scanState === 'error'}
+					<DynamicIcon name="shield-question-mark" size={16} />
+				{:else}
+					<DynamicIcon name="shield-ellipsis" size={16} />
+				{/if}
+			</span>
+		{:else if column.key === 'size_bytes'}
+			<span class={shadow ? 'text-muted-foreground/50' : 'text-muted-foreground'}>{formatSize(row.size_bytes)}</span>
+		{:else if column.key === 'mime'}
+			<!-- mime humanization (R7.2, mime-loss repair): the server-seeded
+			     avalon.files.mime.* vocabulary wins; an unknown type renders
+			     its raw mime — honest fallback, never octet-stream noise
+			     when the sniff pipeline resolved something better -->
+			{@const mimeRaw = toDisplayString((row as Record<string, unknown>).mime ?? '')}
+			{@const mimeKey = mimeRaw ? `avalon.files.mime.${mimeRaw.replace(/[^a-z0-9]+/gi, '_').toLowerCase()}` : ''}
+			<span class={shadow ? 'text-muted-foreground/50' : ''}>{mimeKey && $t(mimeKey) !== mimeKey ? $t(mimeKey) : mimeRaw}</span>
+		{:else if shadow}
+			<!-- shadow rows (R7.2 D3): a non-clean file is censused but not
+			     servable — the whole row reads disabled, the sheet explains why -->
+			<span class="text-muted-foreground/50">
+				<TableCell {row} {column} datetimeIanaModeByKey={datetimeIanaModeByKey ?? {}} {sparklineData} />
+			</span>
 		{:else}
 			<TableCell {row} {column} datetimeIanaModeByKey={datetimeIanaModeByKey ?? {}} {sparklineData} />
 		{/if}
 	{/snippet}
 </EntityListTable>
+</div>
