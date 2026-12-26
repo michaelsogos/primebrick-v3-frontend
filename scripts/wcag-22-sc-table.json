@@ -1,0 +1,579 @@
+{
+  "standard": "WCAG 2.2",
+  "source_note": "Success criteria census with axe-core rule mapping — measurement knowledge of the accessibility scan pipeline. Ported from primebrick-v3-docs/scripts/generate-vpat-pdf.mjs (legacy pdfmake chain) — single source of truth here from P7 on.",
+  "criteria": [
+    {
+      "num": "1.1.1",
+      "level": "A",
+      "title": "Non-text Content",
+      "axeRules": [
+        "image-alt",
+        "image-redundant-alt"
+      ]
+    },
+    {
+      "num": "1.2.1",
+      "level": "A",
+      "title": "Audio-only and Video-only (Prerecorded)",
+      "axeRules": []
+    },
+    {
+      "num": "1.2.2",
+      "level": "A",
+      "title": "Captions (Prerecorded)",
+      "axeRules": []
+    },
+    {
+      "num": "1.2.3",
+      "level": "A",
+      "title": "Audio Description or Media Alternative (Prerecorded)",
+      "axeRules": []
+    },
+    {
+      "num": "1.2.4",
+      "level": "AA",
+      "title": "Captions (Live)",
+      "axeRules": []
+    },
+    {
+      "num": "1.2.5",
+      "level": "AA",
+      "title": "Audio Description (Prerecorded)",
+      "axeRules": []
+    },
+    {
+      "num": "1.2.6",
+      "level": "AAA",
+      "title": "Sign Language (Prerecorded)",
+      "axeRules": []
+    },
+    {
+      "num": "1.2.7",
+      "level": "AAA",
+      "title": "Extended Audio Description (Prerecorded)",
+      "axeRules": []
+    },
+    {
+      "num": "1.2.8",
+      "level": "AAA",
+      "title": "Media Alternative (Prerecorded)",
+      "axeRules": []
+    },
+    {
+      "num": "1.2.9",
+      "level": "AAA",
+      "title": "Audio-only (Live)",
+      "axeRules": []
+    },
+    {
+      "num": "1.3.1",
+      "level": "A",
+      "title": "Info and Relationships",
+      "axeRules": [
+        "heading-order",
+        "region",
+        "landmark-one-main",
+        "page-has-heading-one",
+        "button-name",
+        "label"
+      ]
+    },
+    {
+      "num": "1.3.2",
+      "level": "A",
+      "title": "Meaningful Sequence",
+      "axeRules": []
+    },
+    {
+      "num": "1.3.3",
+      "level": "A",
+      "title": "Sensory Characteristics",
+      "axeRules": []
+    },
+    {
+      "num": "1.3.4",
+      "level": "AA",
+      "title": "Orientation",
+      "axeRules": []
+    },
+    {
+      "num": "1.3.5",
+      "level": "AA",
+      "title": "Identify Input Purpose",
+      "axeRules": [
+        "autocomplete-valid"
+      ]
+    },
+    {
+      "num": "1.3.6",
+      "level": "AAA",
+      "title": "Identify Purpose",
+      "axeRules": []
+    },
+    {
+      "num": "1.4.1",
+      "level": "A",
+      "title": "Use of Color",
+      "axeRules": []
+    },
+    {
+      "num": "1.4.2",
+      "level": "A",
+      "title": "Audio Control",
+      "axeRules": []
+    },
+    {
+      "num": "1.4.3",
+      "level": "AA",
+      "title": "Contrast (Minimum)",
+      "axeRules": [
+        "color-contrast"
+      ]
+    },
+    {
+      "num": "1.4.4",
+      "level": "AA",
+      "title": "Resize Text",
+      "axeRules": []
+    },
+    {
+      "num": "1.4.5",
+      "level": "AA",
+      "title": "Images of Text",
+      "axeRules": []
+    },
+    {
+      "num": "1.4.6",
+      "level": "AAA",
+      "title": "Contrast (Enhanced)",
+      "axeRules": [
+        "color-contrast-enhanced"
+      ]
+    },
+    {
+      "num": "1.4.7",
+      "level": "AAA",
+      "title": "Low or No Background Audio",
+      "axeRules": []
+    },
+    {
+      "num": "1.4.8",
+      "level": "AAA",
+      "title": "Visual Presentation",
+      "axeRules": []
+    },
+    {
+      "num": "1.4.9",
+      "level": "AAA",
+      "title": "Images of Text (No Exception)",
+      "axeRules": []
+    },
+    {
+      "num": "1.4.10",
+      "level": "AA",
+      "title": "Reflow",
+      "axeRules": []
+    },
+    {
+      "num": "1.4.11",
+      "level": "AA",
+      "title": "Non-text Contrast",
+      "axeRules": []
+    },
+    {
+      "num": "1.4.12",
+      "level": "AA",
+      "title": "Text Spacing",
+      "axeRules": [
+        "avoid-inline-spacing"
+      ]
+    },
+    {
+      "num": "1.4.13",
+      "level": "AA",
+      "title": "Content on Hover or Focus",
+      "axeRules": []
+    },
+    {
+      "num": "2.1.1",
+      "level": "A",
+      "title": "Keyboard",
+      "axeRules": []
+    },
+    {
+      "num": "2.1.2",
+      "level": "A",
+      "title": "No Keyboard Trap",
+      "axeRules": []
+    },
+    {
+      "num": "2.1.3",
+      "level": "AAA",
+      "title": "Keyboard (No Exception)",
+      "axeRules": []
+    },
+    {
+      "num": "2.1.4",
+      "level": "A",
+      "title": "Character Key Shortcuts",
+      "axeRules": []
+    },
+    {
+      "num": "2.2.1",
+      "level": "A",
+      "title": "Timing Adjustable",
+      "axeRules": []
+    },
+    {
+      "num": "2.2.2",
+      "level": "A",
+      "title": "Pause, Stop, Hide",
+      "axeRules": []
+    },
+    {
+      "num": "2.2.3",
+      "level": "AAA",
+      "title": "No Timing",
+      "axeRules": []
+    },
+    {
+      "num": "2.2.4",
+      "level": "AAA",
+      "title": "Interruptions",
+      "axeRules": []
+    },
+    {
+      "num": "2.2.5",
+      "level": "AAA",
+      "title": "Re-authenticating",
+      "axeRules": []
+    },
+    {
+      "num": "2.2.6",
+      "level": "AAA",
+      "title": "Timeouts",
+      "axeRules": []
+    },
+    {
+      "num": "2.3.1",
+      "level": "A",
+      "title": "Three Flashes or Below Threshold",
+      "axeRules": []
+    },
+    {
+      "num": "2.3.2",
+      "level": "AAA",
+      "title": "Three Flashes",
+      "axeRules": []
+    },
+    {
+      "num": "2.3.3",
+      "level": "AAA",
+      "title": "Animation from Interactions",
+      "axeRules": []
+    },
+    {
+      "num": "2.4.1",
+      "level": "A",
+      "title": "Bypass Blocks",
+      "axeRules": [
+        "bypass"
+      ]
+    },
+    {
+      "num": "2.4.2",
+      "level": "A",
+      "title": "Page Titled",
+      "axeRules": [
+        "document-title"
+      ]
+    },
+    {
+      "num": "2.4.3",
+      "level": "A",
+      "title": "Focus Order",
+      "axeRules": []
+    },
+    {
+      "num": "2.4.4",
+      "level": "A",
+      "title": "Link Purpose (In Context)",
+      "axeRules": [
+        "link-name"
+      ]
+    },
+    {
+      "num": "2.4.5",
+      "level": "AA",
+      "title": "Multiple Ways",
+      "axeRules": []
+    },
+    {
+      "num": "2.4.6",
+      "level": "AA",
+      "title": "Headings and Labels",
+      "axeRules": [
+        "empty-heading"
+      ]
+    },
+    {
+      "num": "2.4.7",
+      "level": "AA",
+      "title": "Focus Visible",
+      "axeRules": []
+    },
+    {
+      "num": "2.4.8",
+      "level": "AAA",
+      "title": "Location",
+      "axeRules": []
+    },
+    {
+      "num": "2.4.9",
+      "level": "AAA",
+      "title": "Link Purpose (Link Only)",
+      "axeRules": []
+    },
+    {
+      "num": "2.4.10",
+      "level": "AA",
+      "title": "Section Headings",
+      "axeRules": []
+    },
+    {
+      "num": "2.4.11",
+      "level": "AA",
+      "title": "Focus Not Obscured (Minimum)",
+      "axeRules": []
+    },
+    {
+      "num": "2.4.12",
+      "level": "AAA",
+      "title": "Focus Not Obscured (Enhanced)",
+      "axeRules": []
+    },
+    {
+      "num": "2.4.13",
+      "level": "AAA",
+      "title": "Focus Appearance",
+      "axeRules": []
+    },
+    {
+      "num": "2.5.1",
+      "level": "A",
+      "title": "Pointer Gestures",
+      "axeRules": []
+    },
+    {
+      "num": "2.5.2",
+      "level": "A",
+      "title": "Pointer Cancellation",
+      "axeRules": []
+    },
+    {
+      "num": "2.5.3",
+      "level": "A",
+      "title": "Label in Name",
+      "axeRules": [
+        "button-name",
+        "link-name"
+      ]
+    },
+    {
+      "num": "2.5.4",
+      "level": "A",
+      "title": "Motion Actuation",
+      "axeRules": []
+    },
+    {
+      "num": "2.5.7",
+      "level": "AA",
+      "title": "Dragging Movements",
+      "axeRules": []
+    },
+    {
+      "num": "2.5.8",
+      "level": "AA",
+      "title": "Target Size (Minimum)",
+      "axeRules": [
+        "target-size"
+      ]
+    },
+    {
+      "num": "2.5.5",
+      "level": "AAA",
+      "title": "Target Size (Enhanced)",
+      "axeRules": []
+    },
+    {
+      "num": "2.5.6",
+      "level": "AAA",
+      "title": "Concurrent Input Mechanisms",
+      "axeRules": []
+    },
+    {
+      "num": "3.1.1",
+      "level": "A",
+      "title": "Language of Page",
+      "axeRules": [
+        "html-has-lang",
+        "html-lang-valid"
+      ]
+    },
+    {
+      "num": "3.1.2",
+      "level": "AA",
+      "title": "Language of Parts",
+      "axeRules": []
+    },
+    {
+      "num": "3.1.3",
+      "level": "AAA",
+      "title": "Unusual Words",
+      "axeRules": []
+    },
+    {
+      "num": "3.1.4",
+      "level": "AAA",
+      "title": "Abbreviations",
+      "axeRules": []
+    },
+    {
+      "num": "3.1.5",
+      "level": "AAA",
+      "title": "Reading Level",
+      "axeRules": []
+    },
+    {
+      "num": "3.1.6",
+      "level": "AAA",
+      "title": "Pronunciation",
+      "axeRules": []
+    },
+    {
+      "num": "3.2.1",
+      "level": "A",
+      "title": "On Focus",
+      "axeRules": []
+    },
+    {
+      "num": "3.2.2",
+      "level": "A",
+      "title": "On Input",
+      "axeRules": []
+    },
+    {
+      "num": "3.2.3",
+      "level": "AA",
+      "title": "Consistent Navigation",
+      "axeRules": []
+    },
+    {
+      "num": "3.2.4",
+      "level": "AA",
+      "title": "Consistent Identification",
+      "axeRules": []
+    },
+    {
+      "num": "3.2.5",
+      "level": "AAA",
+      "title": "Change on Request",
+      "axeRules": []
+    },
+    {
+      "num": "3.2.6",
+      "level": "A",
+      "title": "Consistent Help",
+      "axeRules": []
+    },
+    {
+      "num": "3.3.1",
+      "level": "A",
+      "title": "Error Identification",
+      "axeRules": []
+    },
+    {
+      "num": "3.3.2",
+      "level": "A",
+      "title": "Labels or Instructions",
+      "axeRules": [
+        "label"
+      ]
+    },
+    {
+      "num": "3.3.3",
+      "level": "AA",
+      "title": "Error Suggestion",
+      "axeRules": []
+    },
+    {
+      "num": "3.3.4",
+      "level": "AA",
+      "title": "Error Prevention (Legal, Financial, Data)",
+      "axeRules": []
+    },
+    {
+      "num": "3.3.5",
+      "level": "AAA",
+      "title": "Help",
+      "axeRules": []
+    },
+    {
+      "num": "3.3.6",
+      "level": "AAA",
+      "title": "Error Prevention (All)",
+      "axeRules": []
+    },
+    {
+      "num": "3.3.7",
+      "level": "AA",
+      "title": "Redundant Entry",
+      "axeRules": []
+    },
+    {
+      "num": "4.1.1",
+      "level": "A",
+      "title": "Parsing",
+      "axeRules": [
+        "duplicate-id-aria"
+      ]
+    },
+    {
+      "num": "4.1.2",
+      "level": "A",
+      "title": "Name, Role, Value",
+      "axeRules": [
+        "aria-allowed-attr",
+        "aria-allowed-role",
+        "aria-required-attr",
+        "aria-roles",
+        "aria-valid-attr",
+        "aria-valid-attr-value",
+        "aria-conditional-attr",
+        "aria-prohibited-attr",
+        "aria-deprecated-role"
+      ]
+    },
+    {
+      "num": "4.1.3",
+      "level": "AA",
+      "title": "Status Messages",
+      "axeRules": []
+    },
+    {
+      "num": "4.2.1",
+      "level": "A",
+      "title": "Accessible Name",
+      "axeRules": [
+        "button-name",
+        "link-name"
+      ]
+    },
+    {
+      "num": "4.2.2",
+      "level": "A",
+      "title": "Accessible Description",
+      "axeRules": []
+    }
+  ]
+}
