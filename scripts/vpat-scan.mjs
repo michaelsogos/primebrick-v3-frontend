@@ -202,6 +202,7 @@ async function main() {
   //    worker-race nondeterminism in a compliance measurement.
   const pages = [];
   const harvested = new Set();
+  const ruleMetadata = {};
   const queue = [...censusMap.values()].filter((r) => r.kind === "static");
   const deferred = [...censusMap.values()].filter((r) => r.kind !== "static");
 
@@ -233,9 +234,13 @@ async function main() {
       const incomplete = results.incomplete ?? [];
       const passRules = (results.passes ?? []).map((p) => p.id);
       const metaById = new Map(ruleMeta.map((r) => [r.id, r.tags]));
-      const ruleTags = {};
+      // rule metadata is a property of the axe engine version, identical on
+      // every page — collect the union once and hoist it to scan-level
+      // rule_metadata (never repeat it per page: on a wide census the copy
+      // cost dwarfs the measurement itself — the oversize lesson of
+      // 2026-12-26: 694KB scan, ~80% duplicated rule tags).
       for (const v of [...violations, ...incomplete, ...(results.passes ?? [])]) {
-        if (v.id) ruleTags[v.id] = metaById.get(v.id) ?? v.tags ?? [];
+        if (v.id && !ruleMetadata[v.id]) ruleMetadata[v.id] = metaById.get(v.id) ?? v.tags ?? [];
       }
       pages.push({
         route: row.route,
@@ -254,7 +259,6 @@ async function main() {
         passing_rules: passRules,
         incomplete: incomplete.reduce((n, v) => n + (v.nodes?.length ?? 1), 0),
         incomplete_rules: [...new Set(incomplete.map((v) => v.id))],
-        rule_tags: ruleTags,
       });
       log(`tested ${target}: ${violations.length} violation rules`);
     } catch (error) {
@@ -347,13 +351,11 @@ async function main() {
   const wcagTable = JSON.parse(readFileSync(join(HERE, "wcag-22-sc-table.json"), "utf8"));
   const testedPages = pages.filter((p) => p.status === "tested");
   const ruleToScs = {};
-  for (const p of testedPages) {
-    for (const [rule, tags] of Object.entries(p.rule_tags ?? {})) {
-      if (!ruleToScs[rule]) ruleToScs[rule] = new Set();
-      for (const tag of tags) {
-        const sc = scOfTag(tag);
-        if (sc) ruleToScs[rule].add(sc);
-      }
+  for (const [rule, tags] of Object.entries(ruleMetadata)) {
+    if (!ruleToScs[rule]) ruleToScs[rule] = new Set();
+    for (const tag of tags) {
+      const sc = scOfTag(tag);
+      if (sc) ruleToScs[rule].add(sc);
     }
   }
   const conformance = {};
@@ -415,6 +417,7 @@ async function main() {
       pages,
     },
     conformance,
+    rule_metadata: ruleMetadata,
     duration_ms: Date.now() - started.getTime(),
   };
 
