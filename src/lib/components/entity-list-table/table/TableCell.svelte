@@ -591,7 +591,7 @@
           : toDisplayString(refDisplayValue)}
         ontextclick={() => {
           if (fileExplorerHref) {
-            goto(fileExplorerHref as '/');
+            goto(resolve(fileExplorerHref as '/'));
           } else if (refPanel === 'service.record') {
             openSheet('service.record', { code: toDisplayString(refKey), context_row: row as Record<string, unknown> }, { stack: true });
           } else {
