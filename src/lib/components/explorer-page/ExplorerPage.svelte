@@ -27,6 +27,7 @@
 	import type { RFC7807Error } from '$lib/errors/rfc7807';
 	import { pushNotification } from '$lib/errors/app-errors';
 	import { t } from '$lib/i18n';
+	import { page } from '$app/state';
 	import type { CensusRoute } from '$lib/api';
 	import ExplorerTreeBranch from './ExplorerTreeBranch.svelte';
 	import ExplorerSharedFolder, { type SharedNode } from './ExplorerSharedFolder.svelte';
@@ -65,7 +66,22 @@
 		via?: string;
 	};
 
-	let current_prefix = $state('');
+	// Deep-link entry state (T7 ratifica 2026-12-24): `?path=Downloads/foo.pdf`
+	// lands the explorer in the file's own folder — one click from the
+	// generation-log cell or the notification mail to the file view. A trailing
+	// slash means the path IS the folder; otherwise the folder is the dirname.
+	// One-time entry read by construction: the URL param seeds the initial
+	// navigation state, then the tree owns it.
+	const deep_link_path = page.url.searchParams.get('path');
+	let current_prefix = $state(
+		deep_link_path
+			? deep_link_path.endsWith('/')
+				? deep_link_path
+				: deep_link_path.includes('/')
+					? deep_link_path.slice(0, deep_link_path.lastIndexOf('/') + 1)
+					: ''
+			: '',
+	);
 	let rows = $state<Row[]>([]);
 	let loading_list = $state(false);
 	let refresh_token = $state(0);

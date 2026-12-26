@@ -1,5 +1,6 @@
 <script lang="ts" generics="TRow extends Record<string, unknown>">
   import { resolve } from '$app/paths';
+  import { goto } from '$app/navigation';
   import { routesCensusFromModules } from '$lib/api';
   import { entityRefHref, reverseRefHref, subjectDecl, subjectFieldLabel, filteredEntityListHref } from '$lib/entity-list/entity-links';
   import { openSheet } from '$lib/shell/sheets/sheet-manager.svelte';
@@ -565,19 +566,33 @@
   {:else}
     <!-- Default "link" anatomy: medium text (underline on hover) opens
          the record sheet; trailing ExternalLink → filtered /list _blank
-         (the canonical module page for non-entity-served targets). -->
+         (the canonical module page for non-entity-served targets).
+         The `file` target is the registered drive-surface drill (the
+         service_registry precedent): the drill key IS the explorer path
+         and BOTH affordances land in the personal files explorer focused
+         on the file — no record sheet exists for drive objects, the
+         explorer IS the file surface. -->
+    {@const fileExplorerHref = refEntity === 'file'
+      ? `/avalon/files/personal?path=${encodeURIComponent(toDisplayString(refKey))}`
+      : null}
     {@const iconHref = refEntity === 'service_registry'
       ? resolve('/(app)/system/settings/modules/[code]', { code: toDisplayString(refKey) })
-      : refEntity
-        ? filteredEntityListHref(routeCensus, refEntity, [
-            { field: column.ref.filter_field ?? metaUid, op: '=', value: toDisplayString(refKey) },
-          ])
-        : null}
+      : fileExplorerHref
+        ? fileExplorerHref
+        : refEntity
+          ? filteredEntityListHref(routeCensus, refEntity, [
+              { field: column.ref.filter_field ?? metaUid, op: '=', value: toDisplayString(refKey) },
+            ])
+          : null}
     {#if refEntity && refKey !== undefined && refKey !== null && refKey !== ''}
       <CellAffordance
-        text={toDisplayString(refDisplayValue)}
+        text={fileExplorerHref
+          ? (toDisplayString(refDisplayValue).split('/').filter(Boolean).pop() ?? toDisplayString(refDisplayValue))
+          : toDisplayString(refDisplayValue)}
         ontextclick={() => {
-          if (refPanel === 'service.record') {
+          if (fileExplorerHref) {
+            goto(fileExplorerHref as '/');
+          } else if (refPanel === 'service.record') {
             openSheet('service.record', { code: toDisplayString(refKey), context_row: row as Record<string, unknown> }, { stack: true });
           } else {
             openSheet('entity.record', { entity: refEntity, value: refKey, ref: column.ref }, { stack: true });
