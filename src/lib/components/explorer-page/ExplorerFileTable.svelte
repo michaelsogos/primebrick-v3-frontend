@@ -219,7 +219,7 @@
 		const rowsNow = pageRows;
 		void rowsLoading;
 		if (!tableWrap) return;
-		const trs = tableWrap.querySelectorAll('tbody tr');
+		const trs = tableWrap.querySelectorAll<HTMLElement>('tbody tr');
 		trs.forEach((tr, i) => {
 			const row = rowsNow[i] as Record<string, unknown> | undefined;
 			const state = row ? String((row as { scan_state?: unknown }).scan_state ?? 'clean') : 'clean';
