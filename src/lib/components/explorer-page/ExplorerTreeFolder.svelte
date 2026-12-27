@@ -21,7 +21,11 @@
 		refresh_token?: number;
 	} = $props();
 
-	let open = $state(false);
+	// R7.2 E6 — restore-expansion: a folder strictly containing the active
+	// prefix mounts OPEN, so the tree always reveals where you are. The
+	// initializer captures mount-time only — after that the user's toggle
+	// owns the state, never fought (the force+toggle trap of 2026-12-21)
+	let open = $state(current_prefix.startsWith(folder.prefix) && current_prefix.length > folder.prefix.length);
 
 	const selected = $derived(current_prefix === folder.prefix);
 

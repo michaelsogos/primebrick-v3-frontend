@@ -190,6 +190,8 @@
   "app.auth.welcome.verifying": "Verifying your invitation...",
   "app.callable.partition_maintenance.desc": "Drops partitions whose retention window has elapsed, on every entity that declares one. Takes no parameters.",
   "app.callable.partition_maintenance.label": "Partition maintenance",
+  "app.callable.security_detection.desc": "Scans recent failed sign-ins and raises a security alarm when one network address attacks many accounts (credential spraying) or one account is attacked from many network addresses (distributed bruteforce). Never blocks sign-in attempts. Takes no parameters.",
+  "app.callable.security_detection.label": "Security sweep on sign-in events",
   "app.collaboration.conflict_count": "{count} changes need your attention",
   "app.collaboration.conflict_hint": "Choose for each field whether to keep your edit or take the new value.",
   "app.collaboration.conflict_title": "{count} field(s) changed elsewhere while you were editing",

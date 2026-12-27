@@ -39,6 +39,7 @@ export const SHEET_PANEL_IDS = [
   'config.badgeValueEdit',
   'shell.docs',
   'i18n.translationEditor',
+  'explorer.security',
 ] as const;
 
 export type SheetPanelId = (typeof SHEET_PANEL_IDS)[number];
@@ -62,6 +63,11 @@ export type SheetOpenOptions = {
 };
 
 export type SheetPanelPropsMap = {
+  'explorer.security': {
+    service: string;
+    object_uuid: string;
+    object_name?: string;
+  };
   'shell.errors': Record<string, never>;
   'shell.versions': Record<string, never>;
   'shell.aiChat': Record<string, never>;

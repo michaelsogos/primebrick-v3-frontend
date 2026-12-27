@@ -1,7 +1,7 @@
 import { apiFetch, entityApiBase, serviceApiPrefix } from '$lib/api';
 import { pushNotification } from '$lib/errors/app-errors';
 import type { RFC7807Error } from '$lib/errors/rfc7807';
-import type { EntityAction, BulkCustomAction, EntityMeta } from '$lib/entity-list/types';
+import type { EntityAction, BulkCustomAction, EntityCustomAction, EntityMeta } from '$lib/entity-list/types';
 import { findActionEndpoint, runEntityOp } from '$lib/entity-list';
 import { openSheet } from '$lib/shell/sheets/sheet-manager.svelte';
 import { appendListFilterParams } from '$lib/entity-list/list-filter-params';
@@ -50,6 +50,10 @@ export interface BulkActionsOptions {
    *  whose operations are NOT entity CRUD (the explorer's bytepath RPCs)
    *  declare the action in meta and own the gesture themselves. */
   bulkCustomActionHandlers?: () => Record<string, (action: BulkCustomAction) => void> | undefined;
+  /** Consumer-owned handlers for entity-level (first-toolbar) custom actions
+   *  — consulted FIRST, before the endpoint dispatch: the exact mirror of the
+   *  bulk consumer-first doctrine at entity scope. */
+  entityLevelCustomActionHandlers?: () => Record<string, (action: EntityCustomAction) => void> | undefined;
   onBulkActionStart?: () => void;
   onBulkActionComplete?: () => void;
   onBulkActionError?: (error: Error) => void;
@@ -82,6 +86,7 @@ export function useBulkActions(options: BulkActionsOptions) {
     entities_ns: entitiesNsFn,
     total: totalFn,
     bulkCustomActionHandlers: getBulkCustomActionHandlers,
+    entityLevelCustomActionHandlers: getEntityLevelCustomActionHandlers,
     onBulkActionStart,
     onBulkActionComplete,
     onBulkActionError,
@@ -401,6 +406,65 @@ export function useBulkActions(options: BulkActionsOptions) {
   }
 
   /**
+   * Dispatch a `meta.table.entity_custom_actions` CTA — the entity-level
+   * (first-toolbar) channel. Selection-independent by construction: the
+   * endpoint receives an empty body, exactly like a `requires_selection:false`
+   * bulk op. Consumer-handler-first — when the consumer owns the gesture
+   * (the explorer's folder-creation dialog) the endpoint machine is never
+   * consulted.
+   */
+  async function handleEntityLevelCustomAction(action: EntityCustomAction) {
+    const consumerHandler = getEntityLevelCustomActionHandlers?.()?.[action.action_name];
+    if (consumerHandler) {
+      consumerHandler(action);
+      return;
+    }
+    const ep = findActionEndpoint(getActions?.(), action.action_name);
+    if (!ep) {
+      pushNotification({
+        type: '/errors/not-implemented',
+        title: tFn('app.common.errors.not_implemented.title'),
+        status: 501,
+        detail: tFn('app.common.errors.not_implemented.detail', { action: action.action_name }),
+        instance: `entityLevelCustomAction:${action.action_name}`,
+        internal_code: 'CUSTOM_ACTION_NO_ENDPOINT',
+        severity: 'LOW',
+      });
+      return;
+    }
+    try {
+      const url = serviceApiPrefix(entityFn(), serviceFn?.()) + ep.path;
+      await runEntityOp({
+        op: action.action_name,
+        entity: entityFn(),
+        meta: metaForOp(),
+        rows: [],
+        service: serviceFn?.(),
+        execute: (token) => {
+          onBulkActionStart?.();
+          return apiFetch(url, {
+            method: ep.method || 'POST',
+            headers: { 'Content-Type': 'application/json', ...mfaHeader(token) }
+          });
+        },
+        onDone: () => {
+          getOnRefresh?.()?.();
+          onBulkActionComplete?.();
+          pushNotification({
+            impact: 'LOW',
+            messageKey: 'app.common.done',
+            scope: tFn('app.common.errors.scope.custom_action_api'),
+            toast: true
+          });
+        },
+      });
+    } catch (error) {
+      logger.error('Entity-level custom action failed:', error);
+      onBulkActionError?.(error as Error);
+    }
+  }
+
+  /**
    * `update.bulk` — the apply-to-all editor sheet. Guard: 1..100 selected
    * rows (the route's own cap). The panel gets a FROZEN snapshot — the
    * "source of truth" its distribution forecast reads — plus the served
@@ -447,6 +511,7 @@ export function useBulkActions(options: BulkActionsOptions) {
     cancelBulkDuplicate,
     confirmBulkDuplicateWrapper,
     handleBulkCustomAction,
+    handleEntityLevelCustomAction,
     handleBulkEdit
   };
 }

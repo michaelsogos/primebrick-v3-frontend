@@ -1,7 +1,7 @@
 <script lang="ts">
   import { openSheet } from '$lib/shell/sheets/sheet-manager.svelte';
   import { EntityListToolbar, BulkActionsToolbar } from '../toolbar';
-  import type { MetaColumn, AdvancedFilter, BulkCustomAction, FilterPreset } from '$lib/entity-list/types';
+  import type { MetaColumn, AdvancedFilter, BulkCustomAction, EntityCustomAction, FilterPreset } from '$lib/entity-list/types';
   import type { ActionChrome } from '../types';
 
   let {
@@ -53,6 +53,8 @@
     bulkCapabilities,
     bulkCustomActions = [],
     onBulkCustomAction,
+    entityLevelCustomActions = [],
+    onEntityLevelCustomAction,
     bulkDeleteChrome,
     bulkRestoreChrome,
     bulkDuplicateChrome,
@@ -113,6 +115,10 @@
     bulkCapabilities?: { export: boolean; htmlExport: boolean; duplicate: boolean; delete: boolean; restore: boolean; edit?: boolean };
     bulkCustomActions?: BulkCustomAction[];
     onBulkCustomAction?: (action: BulkCustomAction) => void;
+    /** First-toolbar entity-level custom CTAs — rendered beside the create
+     *  CTA, selection-independent by contract. */
+    entityLevelCustomActions?: EntityCustomAction[];
+    onEntityLevelCustomAction?: (action: EntityCustomAction) => void;
     bulkDeleteChrome?: ActionChrome;
     bulkRestoreChrome?: ActionChrome;
     bulkDuplicateChrome?: ActionChrome;
@@ -170,6 +176,8 @@
     )}
   onCreateAction={onCreateAction}
   create_cta={create_cta}
+  entityLevelCustomActions={entityLevelCustomActions}
+  onEntityLevelCustomAction={onEntityLevelCustomAction}
   filterPresets={filterPresets}
   presetSelections={presetSelections}
   onPresetChange={onPresetChange}

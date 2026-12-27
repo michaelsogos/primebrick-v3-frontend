@@ -104,8 +104,8 @@ function requireUnambiguous(entity: string, service?: string): void {
 /**
  * Lane-instancing service resolution (drive R7.1f, user-ratified D1 2026-12-23):
  * a dev lane runs its own service instances beside the shared fleet — the lane
- * brick registers as `<service>-<lane>` and the gateway routes that exact code.
- * The lane vite boot carries `PUBLIC_LANE_SERVICES=avalon:avalon-drivex[,…]`;
+ * brick registers as `<service>_<lane>` and the gateway routes that exact code.
+ * The lane vite boot carries `PUBLIC_LANE_SERVICES=avalon:avalon_drivex[,…]`;
  * this is the SINGLE interception point — every `/svc/<svc>` construction in
  * the app funnels through entityApiBase/serviceApiPrefix, so the rewrite here
  * is total. Absent the env the behavior is byte-identical to before.
