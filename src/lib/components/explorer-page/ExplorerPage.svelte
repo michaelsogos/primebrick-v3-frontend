@@ -513,7 +513,7 @@
 </script>
 
 <div class="flex flex-1 min-h-0" data-testid="explorer-page" bind:this={page_el}>
-	<SplitPaneView bind:sizes={split_sizes} specs={EXPLORER_SPECS} panes={[treePane, contentPane]} oncommit={persistSizes} class="flex-1 explorer-split" />
+	<SplitPaneView bind:sizes={split_sizes} specs={EXPLORER_SPECS} panes={[treePane, contentPane]} oncommit={persistSizes} class="flex-1" />
 </div>
 
 {#snippet treePane()}
@@ -706,21 +706,3 @@
 	/>
 {/if}
 
-<style>
-	/* the split boundary line is hidden at rest — user ratification 2026-12-28:
-	   the pane background contrast already marks the boundary, the 1px line was
-	   redundant chrome. Consumer-side override ONLY (the shared SplitPaneView
-	   is never touched): drag hit-area and WAI-ARIA separator stay intact, and
-	   the primary-tinted feedback is re-asserted on hover/focus exactly like
-	   the stock component, because unlayered CSS beats tailwind v4 layered
-	   utilities regardless of specificity. */
-	:global(.explorer-split [role='separator'] > div) {
-		background-color: transparent;
-	}
-	:global(.explorer-split [role='separator']:hover > div) {
-		background-color: color-mix(in oklab, var(--color-primary) 50%, transparent);
-	}
-	:global(.explorer-split [role='separator']:focus-visible > div) {
-		background-color: color-mix(in oklab, var(--color-primary) 60%, transparent);
-	}
-</style>

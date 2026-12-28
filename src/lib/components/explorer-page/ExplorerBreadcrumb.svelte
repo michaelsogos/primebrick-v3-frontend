@@ -138,7 +138,7 @@
      EntityListTable toolbars wear. Height follows the breakdown anatomy,
      the 36px one-liner is dead. Proportion ratified: breadcrumb 80 /
      breakdown 20, falling back to 70/30 when 20 reads too small. -->
-<Toolbar card={false} class="shrink-0 gap-3 rounded-none border-b px-3" data-testid="explorer-strip">
+<Toolbar card={false} class="shrink-0 gap-3 rounded-none border-b px-3 items-start" data-testid="explorer-strip">
 	{#snippet left()}
 		<!-- Unix-path grammar (user verbatim 2026-12-28): leading slash, the
 		     root icon + translated label, segments separated by text slashes,
