@@ -94,7 +94,7 @@
           <div use:stickyColumnsState.stickyRef={{ key: col.key, isHead: true }}>
             <span class="inline-flex items-center gap-1 {sortKey === col.key ? 'text-primary font-semibold' : ''}">
               {#if col.icon}<DynamicIcon name={col.icon} size={14} class="shrink-0 opacity-70" />{/if}
-              {$t(col.label_key)}
+              {#if col.header_label_hidden}<span class="sr-only">{$t(col.label_key)}</span>{:else}{$t(col.label_key)}{/if}
               {#if isColumnSortable(col)}
                 {#if sortKey !== col.key}
                   <ArrowUpDown class={rowsLoading ? 'size-3 opacity-30' : 'size-3 opacity-60'} />
@@ -128,7 +128,7 @@
             <div class="flex w-full min-w-0 items-center justify-between gap-1">
               <span class="inline-flex min-w-0 items-center gap-1 {sortKey === col.key ? 'text-primary font-semibold' : ''}">
                 {#if col.icon}<DynamicIcon name={col.icon} size={14} class="shrink-0 opacity-70" />{/if}
-                {$t(col.label_key)}
+                {#if col.header_label_hidden}<span class="sr-only">{$t(col.label_key)}</span>{:else}{$t(col.label_key)}{/if}
                 {#if isColumnSortable(col)}
                   {#if sortKey !== col.key}
                     <ArrowUpDown class={rowsLoading ? 'size-3 opacity-30' : 'size-3 opacity-60'} />
@@ -173,7 +173,7 @@
           {:else}
             <span class="inline-flex items-center gap-1 {sortKey === col.key ? 'text-primary font-semibold' : ''}">
               {#if col.icon}<DynamicIcon name={col.icon} size={14} class="shrink-0 opacity-70" />{/if}
-              {$t(col.label_key)}
+              {#if col.header_label_hidden}<span class="sr-only">{$t(col.label_key)}</span>{:else}{$t(col.label_key)}{/if}
               {#if isColumnSortable(col)}
                 {#if sortKey !== col.key}
                   <ArrowUpDown class={rowsLoading ? 'size-3 opacity-30' : 'size-3 opacity-60'} />

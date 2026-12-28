@@ -22,7 +22,7 @@
 	 */
 	import { EntityListTable } from '$lib/components/entity-list-table';
 	import { TableCell } from '$lib/components/entity-list-table/table';
-	import { DynamicIcon, toDisplayString } from '@primebrick/ui';
+	import { toDisplayString } from '@primebrick/ui';
 	import { t } from '$lib/i18n';
 	import type { CellArgs } from '$lib/components/entity-list-table/types';
 	import type { MetaColumn, SortDir, RowCustomAction, BulkCustomAction, EntityCustomAction, EntityAction } from '$lib/entity-list/types';
@@ -292,24 +292,7 @@
 	{#snippet cell({ row, column, datetimeIanaModeByKey, sparklineData }: CellArgs<ExplorerFileRow>)}
 		{@const scanState = toDisplayString((row as Record<string, unknown>).scan_state ?? 'clean')}
 		{@const shadow = scanState !== 'clean'}
-		{#if column.key === 'security'}
-			<!-- R7.2 D3 — the security synthesis: a shield whose stroke color
-			     IS the scan state. Verified/certified is the default sight
-			     (scudo verde con spunta); deviations scream. Icon names
-			     verified against the installed @lucide/svelte package -->
-			{@const iconColor = scanState === 'clean' ? 'text-emerald-500' : scanState === 'infected' ? 'text-red-500' : scanState === 'error' ? 'text-zinc-400' : 'text-amber-500'}
-			<span data-testid="explorer-security-icon" class="inline-flex {iconColor}" title={$t(`avalon.files.scan_state.${scanState}`)}>
-				{#if scanState === 'clean'}
-					<DynamicIcon name="shield-check" size={16} />
-				{:else if scanState === 'infected'}
-					<DynamicIcon name="shield-x" size={16} />
-				{:else if scanState === 'error'}
-					<DynamicIcon name="shield-question-mark" size={16} />
-				{:else}
-					<DynamicIcon name="shield-ellipsis" size={16} />
-				{/if}
-			</span>
-		{:else if column.key === 'size_bytes'}
+		{#if column.key === 'size_bytes'}
 			<span class={shadow ? 'text-muted-foreground/50' : 'text-muted-foreground'}>{formatSize(row.size_bytes)}</span>
 		{:else if column.key === 'mime'}
 			<!-- mime humanization (R7.2, mime-loss repair): the server-seeded

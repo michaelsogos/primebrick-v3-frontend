@@ -16,6 +16,7 @@
 	 * strip only renders it, compact because it lives in a 36px strip.
 	 */
 	import * as Breadcrumb from '$lib/components/ui/breadcrumb/index.js';
+	import { DynamicIcon } from '@primebrick/ui';
 	import { apiFetch, laneService } from '$lib/api';
 	import { extJsonParse, extJsonStringify } from '$lib/api-ext';
 	import { t } from '$lib/i18n';
@@ -121,41 +122,57 @@
 </script>
 
 <div class="flex h-9 shrink-0 items-center justify-between gap-3 border-b px-3" data-testid="explorer-breadcrumb">
+	<!-- Unix-path grammar (user verbatim 2026-12-28): leading slash, the
+	     root icon + translated label, segments separated by text slashes,
+	     the trailing slash ALWAYS (it says "we are inside that folder" —
+	     the same grammar an admin will read browsing the whole S3 root).
+	     The visual anatomy replicates the app breadcrumb (slash spans,
+	     gap rhythm, size-14 icons) but the tone is text-info, never muted:
+	     inside the explorer the path IS the content locator, not chrome. -->
 	<Breadcrumb.Root class="min-w-0 flex-1">
-		<Breadcrumb.List class="flex-nowrap">
+		<Breadcrumb.List class="flex-nowrap text-info gap-x-1.5">
+			<Breadcrumb.Separator aria-hidden="true" class="text-info/60">
+				<span>/</span>
+			</Breadcrumb.Separator>
 			<Breadcrumb.Item data-testid="explorer-breadcrumb-segment-0">
 				{#if segments.length === 0 && !shared_label}
-					<Breadcrumb.Page>
-						{nav_mode === 'shared' ? $t('avalon.files.shared_with_me') : $t('avalon.nav.files_personal')}
+					<Breadcrumb.Page class="inline-flex items-center gap-1 text-info">
+						<DynamicIcon name={nav_mode === 'shared' ? 'folder-users' : 'folder-user'} size={14} class="shrink-0" />
+						<span class="truncate">{nav_mode === 'shared' ? $t('avalon.files.shared_with_me') : $t('avalon.nav.files_personal')}</span>
 					</Breadcrumb.Page>
 				{:else}
 					<button
 						type="button"
-						class="hover:text-foreground transition-colors cursor-pointer"
+						class="inline-flex items-center gap-1 hover:underline transition-colors cursor-pointer"
 						onclick={() => {
 							if (nav_mode === 'shared') onsharedroot?.();
 							else current_prefix = '';
 						}}
 					>
-						{nav_mode === 'shared' ? $t('avalon.files.shared_with_me') : $t('avalon.nav.files_personal')}
+						<DynamicIcon name={nav_mode === 'shared' ? 'folder-users' : 'folder-user'} size={14} class="shrink-0" />
+						<span class="truncate">{nav_mode === 'shared' ? $t('avalon.files.shared_with_me') : $t('avalon.nav.files_personal')}</span>
 					</button>
 				{/if}
 			</Breadcrumb.Item>
 			{#if nav_mode === 'shared' && shared_label}
-				<Breadcrumb.Separator />
+				<Breadcrumb.Separator aria-hidden="true" class="text-info/60">
+					<span>/</span>
+				</Breadcrumb.Separator>
 				<Breadcrumb.Item data-testid="explorer-breadcrumb-segment-1">
-					<Breadcrumb.Page>{shared_label}</Breadcrumb.Page>
+					<Breadcrumb.Page class="text-info">{shared_label}</Breadcrumb.Page>
 				</Breadcrumb.Item>
 			{:else}
 				{#each segments as seg, i (seg.prefix)}
-					<Breadcrumb.Separator />
+					<Breadcrumb.Separator aria-hidden="true" class="text-info/60">
+						<span>/</span>
+					</Breadcrumb.Separator>
 					<Breadcrumb.Item data-testid="explorer-breadcrumb-segment-{i + 1}">
 						{#if i === segments.length - 1}
-							<Breadcrumb.Page>{seg.label}</Breadcrumb.Page>
+							<Breadcrumb.Page class="text-info">{seg.label}</Breadcrumb.Page>
 						{:else}
 							<button
 								type="button"
-								class="hover:text-foreground transition-colors cursor-pointer"
+								class="hover:underline transition-colors cursor-pointer"
 								onclick={() => (current_prefix = seg.prefix)}
 							>
 								{seg.label}
@@ -164,6 +181,9 @@
 					</Breadcrumb.Item>
 				{/each}
 			{/if}
+			<Breadcrumb.Separator aria-hidden="true" class="text-info/60">
+				<span>/</span>
+			</Breadcrumb.Separator>
 		</Breadcrumb.List>
 	</Breadcrumb.Root>
 
