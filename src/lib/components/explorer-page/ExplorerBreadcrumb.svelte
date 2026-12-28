@@ -127,16 +127,17 @@
 	     the trailing slash ALWAYS (it says "we are inside that folder" —
 	     the same grammar an admin will read browsing the whole S3 root).
 	     The visual anatomy replicates the app breadcrumb (slash spans,
-	     gap rhythm, size-14 icons) but the tone is text-info, never muted:
-	     inside the explorer the path IS the content locator, not chrome. -->
+	     gap rhythm, size-14 icons). Tone re-ratified 2026-12-28: foreground
+	     pieno — the info blue experiment read illegible to the user's eye,
+	     never muted chrome though: the path IS the content locator. -->
 	<Breadcrumb.Root class="min-w-0 flex-1">
-		<Breadcrumb.List class="flex-nowrap text-info gap-x-1.5">
-			<Breadcrumb.Separator aria-hidden="true" class="text-info/60">
+		<Breadcrumb.List class="flex-nowrap text-foreground gap-x-1.5">
+			<Breadcrumb.Separator aria-hidden="true" class="text-foreground/50">
 				<span>/</span>
 			</Breadcrumb.Separator>
 			<Breadcrumb.Item data-testid="explorer-breadcrumb-segment-0">
 				{#if segments.length === 0 && !shared_label}
-					<Breadcrumb.Page class="inline-flex items-center gap-1 text-info">
+					<Breadcrumb.Page class="inline-flex items-center gap-1 text-foreground">
 						<DynamicIcon name={nav_mode === 'shared' ? 'folder-users' : 'folder-user'} size={14} class="shrink-0" />
 						<span class="truncate">{nav_mode === 'shared' ? $t('avalon.files.shared_with_me') : $t('avalon.nav.files_personal')}</span>
 					</Breadcrumb.Page>
@@ -155,20 +156,20 @@
 				{/if}
 			</Breadcrumb.Item>
 			{#if nav_mode === 'shared' && shared_label}
-				<Breadcrumb.Separator aria-hidden="true" class="text-info/60">
+				<Breadcrumb.Separator aria-hidden="true" class="text-foreground/50">
 					<span>/</span>
 				</Breadcrumb.Separator>
 				<Breadcrumb.Item data-testid="explorer-breadcrumb-segment-1">
-					<Breadcrumb.Page class="text-info">{shared_label}</Breadcrumb.Page>
+					<Breadcrumb.Page class="text-foreground">{shared_label}</Breadcrumb.Page>
 				</Breadcrumb.Item>
 			{:else}
 				{#each segments as seg, i (seg.prefix)}
-					<Breadcrumb.Separator aria-hidden="true" class="text-info/60">
+					<Breadcrumb.Separator aria-hidden="true" class="text-foreground/50">
 						<span>/</span>
 					</Breadcrumb.Separator>
 					<Breadcrumb.Item data-testid="explorer-breadcrumb-segment-{i + 1}">
 						{#if i === segments.length - 1}
-							<Breadcrumb.Page class="text-info">{seg.label}</Breadcrumb.Page>
+							<Breadcrumb.Page class="text-foreground">{seg.label}</Breadcrumb.Page>
 						{:else}
 							<button
 								type="button"
@@ -181,7 +182,7 @@
 					</Breadcrumb.Item>
 				{/each}
 			{/if}
-			<Breadcrumb.Separator aria-hidden="true" class="text-info/60">
+			<Breadcrumb.Separator aria-hidden="true" class="text-foreground/50">
 				<span>/</span>
 			</Breadcrumb.Separator>
 		</Breadcrumb.List>

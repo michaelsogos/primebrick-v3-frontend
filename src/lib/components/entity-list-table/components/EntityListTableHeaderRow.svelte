@@ -92,7 +92,7 @@
           onclick={() => handleSortClick(col)}
         >
           <div use:stickyColumnsState.stickyRef={{ key: col.key, isHead: true }}>
-            <span class="inline-flex items-center gap-1 {sortKey === col.key ? 'text-primary font-semibold' : ''}">
+            <span class="{col.header_label_hidden ? 'flex w-full items-center justify-center gap-1' : 'inline-flex items-center gap-1'} {sortKey === col.key ? 'text-primary font-semibold' : ''}">
               {#if col.icon}<DynamicIcon name={col.icon} size={14} class="shrink-0 opacity-70" />{/if}
               {#if col.header_label_hidden}<span class="sr-only">{$t(col.label_key)}</span>{:else}{$t(col.label_key)}{/if}
               {#if isColumnSortable(col)}
@@ -171,7 +171,7 @@
               </Tooltip.Root>
             </div>
           {:else}
-            <span class="inline-flex items-center gap-1 {sortKey === col.key ? 'text-primary font-semibold' : ''}">
+            <span class="{col.header_label_hidden ? 'flex w-full items-center justify-center gap-1' : 'inline-flex items-center gap-1'} {sortKey === col.key ? 'text-primary font-semibold' : ''}">
               {#if col.icon}<DynamicIcon name={col.icon} size={14} class="shrink-0 opacity-70" />{/if}
               {#if col.header_label_hidden}<span class="sr-only">{$t(col.label_key)}</span>{:else}{$t(col.label_key)}{/if}
               {#if isColumnSortable(col)}

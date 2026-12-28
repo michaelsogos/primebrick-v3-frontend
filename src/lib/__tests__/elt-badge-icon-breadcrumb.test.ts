@@ -9,7 +9,7 @@
  *     della label (anatomia nats_subject, icona canonica in-pill)
  *  2. valore con icona e NESSUNA label → nessuna pill: l'icona nuda,
  *     colorata col token dichiarato, centrata orizzontalmente nella cella,
- *     size 24 — "l'icona funge da badge fine a se stessa" (verbatim)
+ *     size 16 — "l'icona funge da badge fine a se stessa" (verbatim; size 16 re-ratificata 2026-12-28)
  *  3. l'invariante di costruzione vive in withColumnConstraints (spec dal-side)
  *
  * HEADER ICON-ONLY:
@@ -188,7 +188,7 @@ describe("badge-icona canonica — convergenza della colonna-icona nella macchin
 		expect(html.indexOf("<svg")).toBeLessThan(html.indexOf("app.test.values.active"));
 	});
 
-	it("2. icon-only: nessuna pill, icona nuda colorata centrata size 24", async () => {
+	it("2. icon-only: nessuna pill, icona nuda colorata centrata size 16", async () => {
 		const { container } = mountTable(BADGE_COLUMNS, [
 			{ uuid: "r1", state_full: "active", state_icon: "active" },
 		]);
@@ -200,7 +200,7 @@ describe("badge-icona canonica — convergenza della colonna-icona nella macchin
 		});
 		const svg = cell.querySelector("svg")!;
 		const width = svg.getAttribute("width") ?? "";
-		expect(width, "l'icona icon-only e' size 24").toBe("24");
+		expect(width, "l'icona icon-only e' size 16 (user re-ratifica 2026-12-28: 24 troppo grossa)").toBe("16");
 		// colore dal token: emerald-500 risolve a un colore css concreto
 		const colored = cell.querySelector("[style*='color']");
 		expect(colored, "il colore del token deve essere applicato inline").toBeTruthy();
@@ -258,6 +258,57 @@ describe("header icon-only — la caption non occupa la colonna", () => {
 	});
 });
 
+describe("header icon centrata — coerenza con le celle centrate (user 2026-12-28)", () => {
+	it("4b. la header della colonna icon-only centra il glyph come le celle", () => {
+		const { container } = mountTable(BADGE_COLUMNS, [
+			{ uuid: "r1", state_full: "active", state_icon: "active" },
+		]);
+		const heads = Array.from(container.querySelectorAll("th"));
+		const securityHead = heads.find((th) => (th.textContent ?? "").includes("app.test.fields.state_icon"));
+		expect(securityHead).toBeTruthy();
+		// il contenuto della header deve essere centrato orizzontalmente —
+		// celle centrate + header a sinistra "fa abbastanza schifo" (verbatim).
+		// il container flex vive sullo span di contenuto (il branch non-sticky
+		// non ha div wrapper — mai assumere struttura, cercare la classe)
+		const spans = Array.from(securityHead!.querySelectorAll("span"));
+		const centered = spans.some((sp) => (sp.getAttribute("class") ?? "").includes("justify-center"));
+		expect(centered, "il container header centra il contenuto").toBe(true);
+	});
+});
+
+describe("badge icon-only filled — stroke bianco, fill nel colore dichiarato (user 2026-12-28)", () => {
+	const FILLED_COLUMNS = [
+		{
+			key: "state_icon",
+			label_key: "app.test.fields.state_icon",
+			type: "badge",
+			order: 2,
+			icon: "shield",
+			header_label_hidden: true,
+			badge: {
+				icon_filled: true,
+				values: {
+					active: { color: "emerald-500", icon: "shield-check" },
+				},
+			},
+		},
+	];
+	it("9. icon_filled: fill currentColor nel colore del token + stroke bianco", async () => {
+		const { container } = mountTable(FILLED_COLUMNS, [
+			{ uuid: "r1", state_icon: "active" },
+		]);
+		const cell = cellOf(container, 0, "app.test.fields.state_icon");
+		await waitFor(() => {
+			expect(cell.querySelector("svg"), "l'icona filled deve esserci").toBeTruthy();
+		});
+		const svg = cell.querySelector("svg")!;
+		expect(svg.getAttribute("fill"), "il fill e' currentColor (eredita il colore del token)").toBe("currentColor");
+		const style = svg.getAttribute("style") ?? "";
+		expect(style, "lo stroke e' bianco — il contrario di tutto-colorato").toMatch(/stroke:\s*(white|#fff|#ffffff|rgb\(255,\s*255,\s*255\))/i);
+		expect(style, "il colore del token resta il fill").toMatch(/color:/);
+	});
+});
+
 describe("breadcrumb explorer — path stile Unix, colore info", () => {
 	function mountBreadcrumb(prefix: string) {
 		return render(ExplorerBreadcrumb, {
@@ -299,11 +350,12 @@ describe("breadcrumb explorer — path stile Unix, colore info", () => {
 		expect(slashCount, "leading + separatori + trailing sono tutte slash").toBeGreaterThanOrEqual(4);
 	});
 
-	it("8. il colore e' info, non muted", () => {
+	it("8. il colore e' nero pieno foreground — info illeggibile (user re-ratifica 2026-12-28)", () => {
 		const { container } = mountBreadcrumb("");
 		const list = container.querySelector("ol")!;
 		const cls = list.getAttribute("class") ?? "";
 		expect(cls, "la lista NON e' muted").not.toMatch(/text-muted-foreground/);
-		expect(cls, "la lista e' info-colored").toMatch(/text-info/);
+		expect(cls, "la lista NON e' piu' info — il blu non si leggeva").not.toMatch(/text-info/);
+		expect(cls, "la lista e' foreground (nero pieno)").toMatch(/text-foreground/);
 	});
 });

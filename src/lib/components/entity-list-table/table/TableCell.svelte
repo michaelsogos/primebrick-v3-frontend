@@ -402,19 +402,25 @@
   <!-- Badge — ONE mechanism, two shapes per value (icon-badge extension,
        user-ratified 2026-12-28): label present → the canonical pill, the
        declared icon at the label's left; NO label but an icon → the
-       icon-only form: no pill chrome, the bare icon token-colored at the
-       canonical size 24, horizontally centered — the icon IS the badge.
-       Unknown values render mono-raw — the flag-the-miss contract. -->
+       icon-only form: no pill chrome, the bare icon token-colored at size
+       16 (user re-ratification: 24 was too big), horizontally centered —
+       the icon IS the badge. badge.icon_filled inverts the glyph anatomy:
+       fill in the declared token color + white stroke (solid-state-glyph
+       look) instead of an all-colored stroke. Unknown values render
+       mono-raw — the flag-the-miss contract. -->
   {#snippet badgeValueCell(entry: string)}
     {@const spec = column.badge!.values[entry]}
     {@const hasLabel = !!(spec?.label_text || spec?.label_key)}
     {#if spec?.icon && !hasLabel}
+      {@const tokenColor = colorCssFromToken(spec.color ?? null)}
+      {@const filled = column.badge!.icon_filled === true}
       <span class="flex justify-center" data-testid="badge-icon-only-cell" title={entry}>
         <DynamicIcon
           name={spec.icon}
-          size={24}
+          size={16}
           class="shrink-0"
-          style={colorCssFromToken(spec.color ?? null) ? `color: ${colorCssFromToken(spec.color ?? null)}` : undefined}
+          filled={filled}
+          style={tokenColor ? `color: ${tokenColor}${filled ? '; stroke: white' : ''}` : filled ? 'stroke: white' : undefined}
         />
       </span>
     {:else}

@@ -28,7 +28,32 @@ import { execFile } from 'node:child_process';
 import type { Plugin } from 'vite';
 
 const TTL_MS = 10_000;
-const PG_CONTAINER = 'primebrick-postgres-18';
+
+// The fabric postgres container is DISCOVERED, never hardcoded: the fabric
+// orchestration may recreate it under a different name (primebrick-postgres-18
+// → postgres observed 2026-12-28) and a stale constant silently kills pin
+// resolution — pins:{} degrades to unpinned and the browser path goes
+// round-robin-flaky again. A recreate mid-run is picked up at the next TTL
+// window because the discovery result is cached only on success.
+let pgContainer: string | null = null;
+function resolvePgContainer(): Promise<string | null> {
+	if (pgContainer) return Promise.resolve(pgContainer);
+	return new Promise((resolve) => {
+		execFile(
+			'docker',
+			['ps', '--filter', 'name=postgres', '--format', '{{.Names}}'],
+			{ timeout: 5_000 },
+			(err, stdout) => {
+				if (err || !stdout.trim()) return resolve(null);
+				// prefer the primebrick-named one when several match; the fabric
+				// runs exactly one postgres by contract, any single match wins
+				const names = stdout.split('\n').map((n) => n.trim()).filter(Boolean);
+				pgContainer = names.find((n) => n.includes('primebrick')) ?? names[0] ?? null;
+				resolve(pgContainer);
+			}
+		);
+	});
+}
 
 type PinMap = Map<string, string>;
 
@@ -38,22 +63,25 @@ function queryLaneInstances(lane: string): Promise<PinMap> {
 		`SELECT code || '|' || instance_id FROM public.service_registry ` +
 		`WHERE status='online' AND base_url LIKE '%${safeLane}%' ORDER BY code, updated_at DESC`;
 	return new Promise((resolve) => {
-		execFile(
-			'docker',
-			['exec', '-i', PG_CONTAINER, 'psql', '-U', 'primebrick', '-d', 'primebrick', '-qAt', '-c', sql],
-			{ timeout: 10_000 },
-			(err, stdout) => {
-				const map: PinMap = new Map();
-				if (!err && stdout) {
-					for (const line of stdout.split('\n')) {
-						const [code, id] = line.split('|');
-						// first row per code wins — rows are ordered by updated_at DESC
-						if (code && id && !map.has(code)) map.set(code, id.trim());
+		void resolvePgContainer().then((container) => {
+			if (!container) return resolve(new Map());
+			execFile(
+				'docker',
+				['exec', '-i', container, 'psql', '-U', 'primebrick', '-d', 'primebrick', '-qAt', '-c', sql],
+				{ timeout: 10_000 },
+				(err, stdout) => {
+					const map: PinMap = new Map();
+					if (!err && stdout) {
+						for (const line of stdout.split('\n')) {
+							const [code, id] = line.split('|');
+							// first row per code wins — rows are ordered by updated_at DESC
+							if (code && id && !map.has(code)) map.set(code, id.trim());
+						}
 					}
+					resolve(map);
 				}
-				resolve(map);
-			}
-		);
+			);
+		});
 	});
 }
 
@@ -99,6 +127,20 @@ export function laneInstancePinPlugin(lane: string): Plugin {
 						res.setHeader('content-type', 'application/json');
 						res.end(JSON.stringify({ lane, pins: Object.fromEntries(map), cache_age_ms: Date.now() - cache.at }));
 					});
+					return;
+				}
+				// `/api/v1/modules` is gateway-aggregated, never routed to an
+				// instance — yet it merges per-instance registry declarations
+				// (E5). The pin carries every lane instance id comma-joined:
+				// discovery picks the pinned instance's declaration for its code.
+				if (url.startsWith('/api/v1/modules')) {
+					pins()
+						.then((map) => {
+							const all = [...new Set(map.values())].join(',');
+							if (all && !req.headers['x-pb-instance-pin']) req.headers['x-pb-instance-pin'] = all;
+							next();
+						})
+						.catch(() => next());
 					return;
 				}
 				if (!url.startsWith('/svc/')) return next();

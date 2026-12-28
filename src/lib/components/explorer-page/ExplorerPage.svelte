@@ -515,7 +515,7 @@
 </div>
 
 {#snippet treePane()}
-	<aside class="flex h-full w-full flex-col overflow-x-hidden" data-testid="explorer-tree">
+	<aside class="flex h-full w-full flex-col overflow-x-hidden bg-border" data-testid="explorer-tree">
 		<div class="min-h-0 flex-1 overflow-y-auto p-2">
 		<TreeView.Root>
 			<!-- virtual spaces ALWAYS ON TOP (user ratification 2026-12-23):
@@ -529,7 +529,7 @@
 					class={rowChrome(nav_mode === 'shared' && shared_filter.kind === 'root')}
 				>
 					{#snippet icon()}
-						<DynamicIcon name="folder-users" size={20} />
+						<DynamicIcon name="folder-users" size={20} filled class="text-amber-400 stroke-amber-600" />
 					{/snippet}
 					{#if shared_open}
 						<!-- ONLY FOLDERS in the tree, always — a file is not a filter
@@ -557,7 +557,7 @@
 					class={rowChrome(nav_mode === 'disk' && current_prefix === '')}
 				>
 					{#snippet icon()}
-						<DynamicIcon name="folder-user" size={20} />
+						<DynamicIcon name="folder-user" size={20} filled class="text-amber-400 stroke-amber-600" />
 					{/snippet}
 					{#if personal_open}
 						<ExplorerTreeBranch prefix="" {service} bind:current_prefix {refresh_token} />
