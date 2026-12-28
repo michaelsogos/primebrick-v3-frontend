@@ -1232,9 +1232,5 @@
   "app.widgets.sequence.sez_sez2": "Section 2",
   "app.widgets.sequence.sez_sez3": "Section 3",
   "app.widgets.sequence.start": "Start",
-  "app.widgets.sequence.step": "Step",
-  "app.common.export_started": "Export started — you can follow it in your requests page.",
-  "app.common.export_delivery_email_link": "You will receive an email with a secure link to your file — nothing downloads to this browser.",
-  "app.common.export_delivery_email_attachment": "You will receive the file as an email attachment — nothing downloads to this browser.",
-  "app.common.export_delivery_fe_download": "The download starts by itself as soon as the file is ready — if it takes long, you can follow it in your requests page."
+  "app.widgets.sequence.step": "Step"
 }
