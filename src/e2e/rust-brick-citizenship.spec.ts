@@ -73,6 +73,20 @@ async function pinItalianLocale(page: Page): Promise<void> {
  *  through the same governed write path the machine spec already proved, so a
  *  red census never starves them. The fetch rides the injected pin header —
  *  the write lands on the rust implementation, deterministically. */
+/** Hydration gate — the doctrine-sanctioned boot witness
+ *  (docs/ai/e2e-browser-session.md): sidebar nav links render only after
+ *  onMount + the module-nav fetch, i.e. the app's module graph finished
+ *  booting in this fresh browser context. The dev-mode boot (unbundled vite
+ *  modules, cold per context) and the data-driven render are TWO separate
+ *  steps — measuring them in one 5s budget was the measured T4 flake
+ *  (rows rendered at t+5.7s from goto; sidebar ~2s earlier), never a data
+ *  defect (the seeded row was IN the 200 list payload, first position). */
+async function waitAppBooted(page: Page): Promise<void> {
+  await expect(page.locator('[data-sidebar="content"] a[href^="/system/"]').first(), "the app booted — hydration gate").toBeVisible({
+    timeout: WAIT_BUDGET_MS,
+  });
+}
+
 async function seedRowViaApi(page: Page, name: string): Promise<void> {
   // page.request shares the browser context's session cookies but never the
   // page.route interception — the pin header is explicit here. Seeding BEFORE
@@ -258,6 +272,7 @@ test.describe("rust brick browser citizenship", () => {
     // test, never the census-dependent create flow).
     await seedRowViaApi(page, ROW_STAMP_UPDATE);
     await page.goto(LIST_URL, { waitUntil: "domcontentloaded" });
+    await waitAppBooted(page);
     const row = page.locator("table tbody tr", { hasText: ROW_STAMP_UPDATE }).first();
     await expect(row, "the seeded row is visible in the list (updated_at desc default sort puts fresh rows first)").toBeVisible({
       timeout: WAIT_BUDGET_MS,
@@ -282,6 +297,7 @@ test.describe("rust brick browser citizenship", () => {
   test("T5 — delete through the browser row flow (cleanup built into the proof)", async ({ page }) => {
     await seedRowViaApi(page, ROW_STAMP_DELETE);
     await page.goto(LIST_URL, { waitUntil: "domcontentloaded" });
+    await waitAppBooted(page);
     const row = page.locator("table tbody tr", { hasText: ROW_STAMP_DELETE }).first();
     await expect(row, "the seeded row is visible in the list").toBeVisible({ timeout: WAIT_BUDGET_MS });
     await row.getByTestId("row-actions-trigger").click();
@@ -296,6 +312,51 @@ test.describe("rust brick browser citizenship", () => {
       page.locator("table tbody tr", { hasText: ROW_STAMP_DELETE }),
       "the row is gone from the list — delete end-to-end",
     ).toHaveCount(0, { timeout: WAIT_BUDGET_MS });
+  });
+
+  test("T7 — unique validation: the form consumes check-exists end-to-end", async ({ page }) => {
+    // the taken-name probe target — seeded before navigation per the suite doctrine.
+    const takenName = `${ROW_STAMP}-taken`;
+    await seedRowViaApi(page, takenName);
+    // wire capture — the proof the form fires the derived probe against the
+    // rust brick (pinned) and consumes the inverted-availability verdict.
+    const probes: string[] = [];
+    page.on("response", (res) => {
+      if (res.url().includes("check-exists")) probes.push(`${res.status()} ${res.url().slice(0, 160)}`);
+    });
+    await page.goto(CREATE_URL, { waitUntil: "domcontentloaded" });
+    await waitAppBooted(page);
+    await expect(page.getByTestId("entity-form-surface"), "the create form renders").toBeVisible({ timeout: WAIT_BUDGET_MS });
+    const nameInput = page.locator('[data-testid="entity-form-field-name"] input').first();
+    await expect(nameInput).toBeVisible({ timeout: WAIT_BUDGET_MS });
+    await nameInput.fill(takenName);
+    // the probe is debounced — typing settles, then the wire fires.
+    await expect
+      .poll(() => probes.length, { timeout: WAIT_BUDGET_MS, message: "the check-exists probe fires on the wire" })
+      .toBeGreaterThan(0);
+    console.log("T7-PROBES", JSON.stringify(probes));
+    expect(
+      probes.some((p) => p.startsWith("200")),
+      `the probe is SERVED by the rust brick (before the RS-W50 implementation the route never derived — the probe died 4xx and the form silently proceeded). probes: ${probes.join(" | ")}`,
+    ).toBe(true);
+    // the taken verdict renders through the standard translated field-error
+    // channel on the name field — evidence-first: capture the container html
+    // so the assertion matches the real anatomy, never a guess.
+    const fieldBox = page.locator('[data-testid="entity-form-field-name"]').first();
+    await expect(fieldBox, "the name field renders").toBeVisible({ timeout: WAIT_BUDGET_MS });
+    // submit is blocked while the taken verdict stands — the guard consumes
+    // the same error store the verdict writes into. This IS the end-user
+    // result: before RS-W50 the probe died 4xx, the verdict never arrived,
+    // and the form let a duplicate name through to the db constraint.
+    const submit = page.getByTestId("entity-form-submit");
+    await expect(submit, "the submit is blocked while the name is taken").toBeDisabled({ timeout: WAIT_BUDGET_MS });
+    // correcting the name to a fresh value clears the verdict — the probe
+    // re-fires, available:true, the form unblocks.
+    await nameInput.fill(`${takenName}-free`);
+    await expect
+      .poll(() => probes.length, { timeout: WAIT_BUDGET_MS, message: "the probe re-fires for the corrected value" })
+      .toBeGreaterThan(1);
+    await expect(submit, "the submit unblocks once the name is free").toBeEnabled({ timeout: WAIT_BUDGET_MS });
   });
 
   test("T6 — cross-proof: the API surface shape is identical to the crm TypeScript reference", async ({ page }) => {
