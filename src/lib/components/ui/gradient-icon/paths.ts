@@ -31,22 +31,6 @@ export const GRADIENT_ICON_PATHS = {
     'M8 11h8',
     'M8 7h8',
   ],
-  /** lucide `folder-user` — the personal drive root (primary gradient, filled).
-   *  The lucide circle(18,15,3) is expressed as an arc path — GradientIcon
-   *  renders path geometry only. */
-  folder_user: [
-    'M10.254 20H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h3.9a2 2 0 0 1 1.69.9l.81 1.2a2 2 0 0 0 1.67.9H20a2 2 0 0 1 2 2V9.255',
-    'M22 22a4 4 0 0 0-8 0',
-    'M15 15a3 3 0 1 0 6 0 3 3 0 1 0-6 0',
-  ],
-  /** lucide `folder-users` — the shared-with-me drive root (star amber gradient,
-   *  filled). The lucide circle(13,15,3) is expressed as an arc path. */
-  folder_users: [
-    'M5.254 20H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h3.9a2 2 0 0 1 1.69.9l.81 1.2a2 2 0 0 0 1.67.9H20a2 2 0 0 1 2 2V9.255',
-    'M10 15a3 3 0 1 0 6 0 3 3 0 1 0-6 0',
-    'M17 22a4 4 0 0 0-8 0',
-    'M22 22A4 4 0 0 0 20.24 18.686 1 1 0 0 1 20.1 17.143 3 3 0 0 0 19.5 12.402',
-  ],
   /** lucide `external-link` — open-in-new affordance. */
   external_link: [
     'M15 3h6v6',

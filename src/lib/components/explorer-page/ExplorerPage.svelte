@@ -16,6 +16,8 @@
 		Input,
 		DynamicIcon,
 		SplitPaneView,
+		FolderUserGradientIcon,
+		FolderUsersGradientIcon,
 		Divider,
 		menuListHoverNeutral,
 		menuListSelectedSurfaceDropdownClasses,
@@ -29,7 +31,6 @@
 	import { t } from '$lib/i18n';
 	import { page } from '$app/state';
 	import type { CensusRoute } from '$lib/api';
-	import { GradientIcon, GRADIENT_ICON_PATHS, GRADIENT_ICON_STOPS } from '$lib/components/ui/gradient-icon';
 	import ExplorerTreeBranch from './ExplorerTreeBranch.svelte';
 	import ExplorerSharedFolder, { type SharedNode } from './ExplorerSharedFolder.svelte';
 	import ExplorerFileTable, { type ExplorerFileRow } from './ExplorerFileTable.svelte';
@@ -512,7 +513,7 @@
 </script>
 
 <div class="flex flex-1 min-h-0" data-testid="explorer-page" bind:this={page_el}>
-	<SplitPaneView bind:sizes={split_sizes} specs={EXPLORER_SPECS} panes={[treePane, contentPane]} oncommit={persistSizes} class="flex-1" />
+	<SplitPaneView bind:sizes={split_sizes} specs={EXPLORER_SPECS} panes={[treePane, contentPane]} oncommit={persistSizes} class="flex-1 explorer-split" />
 </div>
 
 {#snippet treePane()}
@@ -530,9 +531,10 @@
 					class={rowChrome(nav_mode === 'shared' && shared_filter.kind === 'root')}
 				>
 					{#snippet icon()}
-						<!-- shared root: the filled star-amber gradient (user verbatim
-						     2026-12-28: the yellow of the page-pin star, never orange) -->
-						<GradientIcon size={20} paths={GRADIENT_ICON_PATHS.folder_users} stops={GRADIENT_ICON_STOPS.amber} filled stroke_width={1.5} />
+						<!-- shared root: gradient STROKE outline (never filled), the two
+						     people filled in the two gradient tips — strongest in front,
+						     lightest behind (user verbatim design iteration 2026-12-28) -->
+						<FolderUsersGradientIcon size={20} stroke_width={1.5} />
 					{/snippet}
 					{#if shared_open}
 						<!-- ONLY FOLDERS in the tree, always — a file is not a filter
@@ -560,9 +562,10 @@
 					class={rowChrome(nav_mode === 'disk' && current_prefix === '')}
 				>
 					{#snippet icon()}
-						<!-- personal root: the filled primary gradient (user verbatim
-						     2026-12-28: "folder-user sia primary, di fill primary gradiente") -->
-						<GradientIcon size={20} paths={GRADIENT_ICON_PATHS.folder_user} stops={GRADIENT_ICON_STOPS.primary} filled stroke_width={1.5} />
+						<!-- personal root: gradient STROKE outline (never filled), only
+						     the person filled with the same gradient (user verbatim
+						     design iteration 2026-12-28) -->
+						<FolderUserGradientIcon size={20} stroke_width={1.5} />
 					{/snippet}
 					{#if personal_open}
 						<ExplorerTreeBranch prefix="" {service} bind:current_prefix {refresh_token} />
@@ -702,3 +705,22 @@
 		}}
 	/>
 {/if}
+
+<style>
+	/* the split boundary line is hidden at rest — user ratification 2026-12-28:
+	   the pane background contrast already marks the boundary, the 1px line was
+	   redundant chrome. Consumer-side override ONLY (the shared SplitPaneView
+	   is never touched): drag hit-area and WAI-ARIA separator stay intact, and
+	   the primary-tinted feedback is re-asserted on hover/focus exactly like
+	   the stock component, because unlayered CSS beats tailwind v4 layered
+	   utilities regardless of specificity. */
+	:global(.explorer-split [role='separator'] > div) {
+		background-color: transparent;
+	}
+	:global(.explorer-split [role='separator']:hover > div) {
+		background-color: color-mix(in oklab, var(--color-primary) 50%, transparent);
+	}
+	:global(.explorer-split [role='separator']:focus-visible > div) {
+		background-color: color-mix(in oklab, var(--color-primary) 60%, transparent);
+	}
+</style>
