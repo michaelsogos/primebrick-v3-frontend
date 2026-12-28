@@ -620,7 +620,7 @@
 			{#if drag_active && nav_mode !== 'shared'}
 				<!-- the drop veil (ratified D5): tells you WHERE the files land
 				     before you let go — the folder name is the answer -->
-				<div class="pointer-events-none absolute inset-0 z-40 flex items-center justify-center border-2 border-dashed border-primary bg-primary/10" data-testid="explorer-drop-overlay">
+				<div class="pointer-events-none absolute inset-0 z-90 flex items-center justify-center border-2 border-dashed border-primary bg-primary/10 backdrop-blur" data-testid="explorer-drop-overlay">
 					<span class="rounded-md bg-background/90 px-3 py-1.5 text-sm font-medium">
 						{$t('avalon.files.drop.overlay_prefix')}
 						{current_prefix ? current_prefix.replace(/\/+$/, '').split('/').pop() : $t('avalon.nav.files_personal')}
