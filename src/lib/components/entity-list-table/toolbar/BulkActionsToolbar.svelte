@@ -30,13 +30,12 @@
     onAdvancedFiltersChange,
     onToggleToolbarMode,
     onBulkExport,
-    onHtmlExport,
     onBulkDuplicate,
     onBulkDelete,
     onBulkRestore,
     onBulkEdit,
     bulkEditChrome,
-    bulkCapabilities = { export: true, htmlExport: true, duplicate: true, delete: true, restore: true },
+    bulkCapabilities = { export: true, duplicate: true, delete: true, restore: true },
     bulkCustomActions = [],
     onBulkCustomAction,
     bulkDeleteChrome,
@@ -61,13 +60,12 @@
     onAdvancedFiltersChange: (filters: AdvancedFilter[], logic: 'AND' | 'OR') => void;
     onToggleToolbarMode: () => void;
     onBulkExport: () => void;
-    onHtmlExport: () => void;
     onBulkDuplicate: () => void;
     onBulkDelete: () => void;
     onBulkRestore: () => void;
     onBulkEdit?: () => void;
     /** Capability + permission gate per bulk CTA (from `meta.actions`). */
-    bulkCapabilities?: { export: boolean; htmlExport: boolean; duplicate: boolean; delete: boolean; restore: boolean; edit?: boolean };
+    bulkCapabilities?: { export: boolean; duplicate: boolean; delete: boolean; restore: boolean; edit?: boolean };
     /** `meta.actions["update.bulk"]` chrome — primary edit affordance. */
     bulkEditChrome?: ActionChrome;
     /** `meta.table.bulk_custom_actions` CTAs (permission-filtered upstream). */
@@ -118,7 +116,6 @@
    *  divider are useless, so the bar stays fixed on the FilterBar. */
   const hasAnyBulkCapability = $derived(
     bulkCapabilities.export ||
-      bulkCapabilities.htmlExport ||
       bulkCapabilities.duplicate ||
       bulkCapabilities.delete ||
       bulkCapabilities.restore ||
@@ -218,17 +215,6 @@
         >
           <Download class="size-3.5" />
           {$t('system.entities.list.bulk_actions.export')}
-        </Button>
-      {/if}
-      {#if bulkCapabilities.htmlExport}
-        <Button
-          {...actionChromeButtonProps(bulkExportChrome, 'outline')}
-          size="xs"
-          onclick={onHtmlExport}
-          data-testid="entity-bulk-export-html"
-        >
-          <Download class="size-3.5" />
-          {$t('system.entities.list.bulk_actions.export_html')}
         </Button>
       {/if}
       {#if bulkCapabilities.edit && onBulkEdit}

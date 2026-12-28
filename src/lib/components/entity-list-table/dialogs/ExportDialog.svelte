@@ -22,6 +22,11 @@
     onExportScopeChange: (scope: 'selected' | 'all') => void;
     fileType: string | null;
     isExporting: boolean;
+    /** How this installation delivers generated documents (P9 dynamic
+     *  disclaimer — read from blaise at dialog open). null while loading:
+     *  the confirm buttons stay disabled so the user always knows BEFORE
+     *  confirming; 'unknown' hides the disclaimer, never a lied copy. */
+    deliveryMode?: string | null;
     onFileTypeChange: (type: string) => void;
     onConfirm: () => void;
     onCancel: () => void;
@@ -41,6 +46,7 @@
     onExportScopeChange,
     fileType,
     isExporting,
+    deliveryMode = null,
     onFileTypeChange,
     onConfirm,
     onCancel,
@@ -49,6 +55,23 @@
 
   const ns = $derived(entities_ns ?? getEntitiesNsContext());
   let severity = $derived(chrome?.color ?? 'primary');
+  /** The disclaimer copy per delivery mode — dynamic by ratification
+   *  (2026-12-28): the dialog is never redesigned for a mode change,
+   *  the copy follows the configuration. `fe-download` honestly says the
+   *  download starts by itself; no copy only when the mode is unreadable. */
+  const disclaimerKey = $derived(
+    deliveryMode === 'email-link'
+      ? 'app.common.export_delivery_email_link'
+      : deliveryMode === 'email-attachment'
+        ? 'app.common.export_delivery_email_attachment'
+        : deliveryMode === 'fe-download'
+          ? 'app.common.export_delivery_fe_download'
+          : null
+  );
+  /** Confirm stays disabled while the mode is loading — milliseconds in
+   *  practice, but the ratified semantics is the user knows BEFORE they
+   *  confirm. Once known (or honestly unknown) the dialog unblocks. */
+  const confirmDisabled = $derived(isExporting || deliveryMode === null);
 </script>
 
 <BorderedDialog bind:open={open} {onOpenChange} {severity} class="sm:max-w-md" showCloseButton={false}>
@@ -62,6 +85,11 @@
       {/if}
     </Dialog.Description>
   </Dialog.Header>
+  {#if disclaimerKey}
+    <div class="rounded-md border border-border bg-muted/40 px-3 py-2 text-sm text-muted-foreground" data-testid="export-delivery-disclaimer">
+      {$t(disclaimerKey)}
+    </div>
+  {/if}
   {#if selectedCount > 0}
     <div class="py-4">
       <Choicebox.Root bind:value={exportScope} onValueChange={(v) => onExportScopeChange(v as 'selected' | 'all')}>
@@ -92,7 +120,8 @@
         variant={actionColorButtonVariant(severity)}
         class="hover:scale-105 transition-all flex-1 sm:flex-none"
         onclick={() => { onFileTypeChange('xlsx'); onConfirm(); }}
-        disabled={isExporting}
+        disabled={confirmDisabled}
+        data-testid="export-confirm-xlsx"
       >
         {#if isExporting && fileType === 'xlsx'}
           {$t('app.common.exporting')}
@@ -105,7 +134,8 @@
         variant={actionColorButtonVariant(severity)}
         class="hover:scale-105 transition-all flex-1 sm:flex-none"
         onclick={() => { onFileTypeChange('csv'); onConfirm(); }}
-        disabled={isExporting}
+        disabled={confirmDisabled}
+        data-testid="export-confirm-csv"
       >
         {#if isExporting && fileType === 'csv'}
           {$t('app.common.exporting')}

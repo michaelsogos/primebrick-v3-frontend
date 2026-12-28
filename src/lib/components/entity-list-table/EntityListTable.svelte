@@ -622,10 +622,11 @@
     onCreateAction && opAllowed('create.single') ? onCreateAction : undefined
   );
 
-  /** Bulk toolbar CTA capabilities — each maps to its canonical op. */
+  /** Bulk toolbar CTA capabilities — each maps to its canonical op.
+   *  P9: the html-export animal is dead (ratifica utente 2026-12-28) —
+   *  one async export channel, previews reborn in the explorer. */
   const bulkCapabilities = $derived({
     export: opAllowed('export'),
-    htmlExport: opAllowed('export'),
     duplicate: opAllowed('duplicate.bulk'),
     delete: opAllowed('delete.bulk'),
     restore: opAllowed('restore.bulk'),
@@ -827,7 +828,6 @@
     onAdvancedFiltersChange={onAdvancedFiltersChange}
     onToggleToolbarMode={toolbarModeState.toggle}
     onBulkExport={() => exportComposable.openExportDialog()}
-    onHtmlExport={() => exportComposable.openHtmlExportConfirmDialog()}
     onBulkDuplicate={() => bulkActions.handleBulkDuplicate()}
     onBulkDelete={() => bulkActions.handleBulkDelete()}
     onBulkRestore={() => bulkActions.handleBulkRestore()}
