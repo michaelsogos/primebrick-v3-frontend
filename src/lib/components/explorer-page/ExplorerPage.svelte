@@ -515,7 +515,7 @@
 </div>
 
 {#snippet treePane()}
-	<aside class="flex h-full w-full flex-col overflow-x-hidden bg-border" data-testid="explorer-tree">
+	<aside class="flex h-full w-full flex-col overflow-x-hidden bg-muted/30" data-testid="explorer-tree">
 		<div class="min-h-0 flex-1 overflow-y-auto p-2">
 		<TreeView.Root>
 			<!-- virtual spaces ALWAYS ON TOP (user ratification 2026-12-23):

@@ -1,22 +1,28 @@
 <script lang="ts">
 	/**
-	 * ExplorerBreadcrumb — the thin strip on top of the content pane
-	 * (R7.2 E1+E2 ratified): the positional breadcrumb LEFT in the platform
-	 * visual grammar (ui/breadcrumb primitives, zero style invention) and
-	 * the compact quota RIGHT — OneDrive/Drive/Dropbox all put the path
-	 * inside the content area, never in the page header (competitive census
-	 * piano :961).
+	 * ExplorerBreadcrumb — the toolbar strip on top of the content pane
+	 * (R7.2 E1+E2 ratified; toolbar reframe ratified verbatim 2026-12-28:
+	 * "sta diventando una toolbar, la prima linea della pagina — ha bisogno
+	 * del suo spazio e del suo colore"): the positional breadcrumb LEFT in
+	 * the platform visual grammar and the full quota breakdown RIGHT — the
+	 * canonical StorageBreakdownBar, never a hand-rolled mini-bar.
 	 *
 	 * Navigation honesty: every ancestor click writes the SAME state
 	 * variable the tree writes (`current_prefix` bindable) — tree selection
 	 * and breadcrumb can never disagree because they are the same fact.
 	 *
-	 * Quota honesty: numbers come from files_usage — the server owns the
-	 * math (used/cap/warn level at the 10/5/1 remaining thresholds), the
-	 * strip only renders it, compact because it lives in a 36px strip.
+	 * Quota honesty (ratified verbatim 2026-12-28): numbers come from
+	 * files_usage — the server owns the math. The breakdown is the honest
+	 * one the server already serves: live_bytes (the files as they are
+	 * today) + history_bytes (the old versions retention keeps alive) —
+	 * the sum IS used_bytes by construction. Colors: two blues, the white
+	 * track is the available space. The 10/5/1 thresholds are ALERTING
+	 * (the mails), not a color gradient — the monitoring is binary: when
+	 * the first threshold hits (warn_level ≠ none) BOTH segments flip to
+	 * the red mirror pair. No amber anywhere — it was never ratified.
 	 */
 	import * as Breadcrumb from '$lib/components/ui/breadcrumb/index.js';
-	import { DynamicIcon } from '@primebrick/ui';
+	import { DynamicIcon, StorageBreakdownBar, Toolbar, formatBytes } from '@primebrick/ui';
 	import { apiFetch, laneService } from '$lib/api';
 	import { extJsonParse, extJsonStringify } from '$lib/api-ext';
 	import { t } from '$lib/i18n';
@@ -57,9 +63,11 @@
 		return out;
 	});
 
-	// ── the compact quota ────────────────────────────────────────────────
+	// ── the quota breakdown ──────────────────────────────────────────────
 	type Usage = {
 		used_bytes: number;
+		live_bytes: number;
+		history_bytes: number;
 		cap_bytes: number;
 		percent_used: number;
 		warn_level: string;
@@ -81,6 +89,8 @@
 			usage = {
 				...parsed,
 				used_bytes: Number(parsed.used_bytes),
+				live_bytes: Number(parsed.live_bytes),
+				history_bytes: Number(parsed.history_bytes),
 				cap_bytes: Number(parsed.cap_bytes),
 				percent_used: Number(parsed.percent_used),
 			};
@@ -92,113 +102,122 @@
 		void loadUsage();
 	});
 
-	function formatBytes(bytes: number): string {
-		const n = Number(bytes);
-		if (n < 1024) return `${n} B`;
-		if (n < 1024 * 1024) return `${(n / 1024).toFixed(1)} KB`;
-		if (n < 1024 * 1024 * 1024) return `${(n / (1024 * 1024)).toFixed(1)} MB`;
-		return `${(n / (1024 * 1024 * 1024)).toFixed(2)} GB`;
-	}
-
-	// the warn gradient — the server already computed the level against the
-	// ratified remaining-space thresholds; the color vocabulary rides the
-	// platform tones, zero invention
-	const quotaTone = $derived(
-		usage?.warn_level === 'critical'
-			? 'text-red-600 dark:text-red-400'
-			: usage?.warn_level === 'warn'
-				? 'text-amber-600 dark:text-amber-400'
-				: usage?.warn_level === 'notice'
-					? 'text-amber-600/80 dark:text-amber-400/80'
-					: 'text-muted-foreground',
-	);
-	const barTone = $derived(
-		usage?.warn_level === 'critical'
-			? 'bg-red-500'
-			: usage?.warn_level === 'warn' || usage?.warn_level === 'notice'
-				? 'bg-amber-500'
-				: 'bg-primary',
+	// the ratified color pairs (user verbatim 2026-12-28): files-current in
+	// one blue, version-history in another blue; at the first alerting
+	// threshold both flip red — darker/lighter mirroring the two blues.
+	// The bar renders what it is told — the threshold logic lives HERE in
+	// the domain caller, never in the primitive.
+	const BLUE = { current: '#2563eb', history: '#93c5fd' } as const;
+	const RED = { current: '#b91c1c', history: '#fca5a5' } as const;
+	const quotaSegments = $derived.by(() => {
+		if (!usage) return [];
+		const warn = usage.warn_level !== 'none';
+		const pair = warn ? RED : BLUE;
+		return [
+			{
+				key: 'current',
+				label: $t('avalon.files.quota.seg_current'),
+				bytes: usage.live_bytes,
+				color: pair.current,
+			},
+			{
+				key: 'history',
+				label: $t('avalon.files.quota.seg_history'),
+				bytes: usage.history_bytes,
+				color: pair.history,
+			},
+		];
+	});
+	const quotaUsedText = $derived(
+		usage ? `${formatBytes(usage.used_bytes)} ${$t('avalon.files.quota.of')} ${formatBytes(usage.cap_bytes)}` : '',
 	);
 </script>
 
-<div class="flex h-9 shrink-0 items-center justify-between gap-3 border-b px-3" data-testid="explorer-breadcrumb">
-	<!-- Unix-path grammar (user verbatim 2026-12-28): leading slash, the
-	     root icon + translated label, segments separated by text slashes,
-	     the trailing slash ALWAYS (it says "we are inside that folder" —
-	     the same grammar an admin will read browsing the whole S3 root).
-	     The visual anatomy replicates the app breadcrumb (slash spans,
-	     gap rhythm, size-14 icons). Tone re-ratified 2026-12-28: foreground
-	     pieno — the info blue experiment read illegible to the user's eye,
-	     never muted chrome though: the path IS the content locator. -->
-	<Breadcrumb.Root class="min-w-0 flex-1">
-		<Breadcrumb.List class="flex-nowrap text-foreground gap-x-1.5">
-			<Breadcrumb.Separator aria-hidden="true" class="text-foreground/50">
-				<span>/</span>
-			</Breadcrumb.Separator>
-			<Breadcrumb.Item data-testid="explorer-breadcrumb-segment-0">
-				{#if segments.length === 0 && !shared_label}
-					<Breadcrumb.Page class="inline-flex items-center gap-1 text-foreground">
-						<DynamicIcon name={nav_mode === 'shared' ? 'folder-users' : 'folder-user'} size={14} class="shrink-0" />
-						<span class="truncate">{nav_mode === 'shared' ? $t('avalon.files.shared_with_me') : $t('avalon.nav.files_personal')}</span>
-					</Breadcrumb.Page>
-				{:else}
-					<button
-						type="button"
-						class="inline-flex items-center gap-1 hover:underline transition-colors cursor-pointer"
-						onclick={() => {
-							if (nav_mode === 'shared') onsharedroot?.();
-							else current_prefix = '';
-						}}
-					>
-						<DynamicIcon name={nav_mode === 'shared' ? 'folder-users' : 'folder-user'} size={14} class="shrink-0" />
-						<span class="truncate">{nav_mode === 'shared' ? $t('avalon.files.shared_with_me') : $t('avalon.nav.files_personal')}</span>
-					</button>
-				{/if}
-			</Breadcrumb.Item>
-			{#if nav_mode === 'shared' && shared_label}
+<!-- the strip IS a toolbar (user verbatim 2026-12-28): the canonical ui
+     Toolbar primitive carries it — bare chrome, the same bg-muted/30 the
+     EntityListTable toolbars wear. Height follows the breakdown anatomy,
+     the 36px one-liner is dead. Proportion ratified: breadcrumb 80 /
+     breakdown 20, falling back to 70/30 when 20 reads too small. -->
+<Toolbar card={false} class="shrink-0 gap-3 rounded-none border-b px-3" data-testid="explorer-strip">
+	{#snippet left()}
+		<!-- Unix-path grammar (user verbatim 2026-12-28): leading slash, the
+		     root icon + translated label, segments separated by text slashes,
+		     the trailing slash ALWAYS (it says "we are inside that folder" —
+		     the same grammar an admin will read browsing the whole S3 root).
+		     The visual anatomy replicates the app breadcrumb (slash spans,
+		     gap rhythm, size-14 icons). Tone re-ratified 2026-12-28: foreground
+		     pieno — the info blue experiment read illegible to the user's eye,
+		     never muted chrome though: the path IS the content locator. -->
+		<Breadcrumb.Root class="min-w-0 flex-1" data-testid="explorer-breadcrumb">
+			<Breadcrumb.List class="flex-nowrap text-foreground gap-x-1.5">
 				<Breadcrumb.Separator aria-hidden="true" class="text-foreground/50">
 					<span>/</span>
 				</Breadcrumb.Separator>
-				<Breadcrumb.Item data-testid="explorer-breadcrumb-segment-1">
-					<Breadcrumb.Page class="text-foreground">{shared_label}</Breadcrumb.Page>
+				<Breadcrumb.Item data-testid="explorer-breadcrumb-segment-0">
+					{#if segments.length === 0 && !shared_label}
+						<Breadcrumb.Page class="inline-flex items-center gap-1 text-foreground">
+							<DynamicIcon name={nav_mode === 'shared' ? 'folder-users' : 'folder-user'} size={14} class="shrink-0" />
+							<span class="truncate">{nav_mode === 'shared' ? $t('avalon.files.shared_with_me') : $t('avalon.nav.files_personal')}</span>
+						</Breadcrumb.Page>
+					{:else}
+						<button
+							type="button"
+							class="inline-flex items-center gap-1 hover:underline transition-colors cursor-pointer"
+							onclick={() => {
+								if (nav_mode === 'shared') onsharedroot?.();
+								else current_prefix = '';
+							}}
+						>
+							<DynamicIcon name={nav_mode === 'shared' ? 'folder-users' : 'folder-user'} size={14} class="shrink-0" />
+							<span class="truncate">{nav_mode === 'shared' ? $t('avalon.files.shared_with_me') : $t('avalon.nav.files_personal')}</span>
+						</button>
+					{/if}
 				</Breadcrumb.Item>
-			{:else}
-				{#each segments as seg, i (seg.prefix)}
+				{#if nav_mode === 'shared' && shared_label}
 					<Breadcrumb.Separator aria-hidden="true" class="text-foreground/50">
 						<span>/</span>
 					</Breadcrumb.Separator>
-					<Breadcrumb.Item data-testid="explorer-breadcrumb-segment-{i + 1}">
-						{#if i === segments.length - 1}
-							<Breadcrumb.Page class="text-foreground">{seg.label}</Breadcrumb.Page>
-						{:else}
-							<button
-								type="button"
-								class="hover:underline transition-colors cursor-pointer"
-								onclick={() => (current_prefix = seg.prefix)}
-							>
-								{seg.label}
-							</button>
-						{/if}
+					<Breadcrumb.Item data-testid="explorer-breadcrumb-segment-1">
+						<Breadcrumb.Page class="text-foreground">{shared_label}</Breadcrumb.Page>
 					</Breadcrumb.Item>
-				{/each}
-			{/if}
-			<Breadcrumb.Separator aria-hidden="true" class="text-foreground/50">
-				<span>/</span>
-			</Breadcrumb.Separator>
-		</Breadcrumb.List>
-	</Breadcrumb.Root>
+				{:else}
+					{#each segments as seg, i (seg.prefix)}
+						<Breadcrumb.Separator aria-hidden="true" class="text-foreground/50">
+							<span>/</span>
+						</Breadcrumb.Separator>
+						<Breadcrumb.Item data-testid="explorer-breadcrumb-segment-{i + 1}">
+							{#if i === segments.length - 1}
+								<Breadcrumb.Page class="text-foreground">{seg.label}</Breadcrumb.Page>
+							{:else}
+								<button
+									type="button"
+									class="hover:underline transition-colors cursor-pointer"
+									onclick={() => (current_prefix = seg.prefix)}
+								>
+									{seg.label}
+								</button>
+							{/if}
+						</Breadcrumb.Item>
+					{/each}
+				{/if}
+				<Breadcrumb.Separator aria-hidden="true" class="text-foreground/50">
+					<span>/</span>
+				</Breadcrumb.Separator>
+			</Breadcrumb.List>
+		</Breadcrumb.Root>
+	{/snippet}
 
 	{#if usage && usage.cap_bytes > 0}
-		<!-- the compact quota (D2 posizione-c ratificata): mini bar + "used of
-		     cap" — the full segmented breakdown lives on the future disk
-		     surface; here the strip only ever gets 36px -->
-		<div class="flex shrink-0 items-center gap-2" data-testid="explorer-quota">
-			<div class="h-1.5 w-20 overflow-hidden rounded-full bg-muted">
-				<div class="h-full rounded-full {barTone}" style="width: {Math.min(100, usage.percent_used)}%"></div>
-			</div>
-			<span class="text-xs tabular-nums {quotaTone}">
-				{formatBytes(usage.used_bytes)} {$t('avalon.files.quota.of')} {formatBytes(usage.cap_bytes)}
-			</span>
+		<!-- the quota zone — 20% of the strip width (80/20 ratified), the
+		     full canonical anatomy: used-of-quota above, the stacked bar,
+		     the legend below. -->
+		<div class="w-[20%] min-w-[240px] shrink-0 py-0.5" data-testid="explorer-quota">
+			<StorageBreakdownBar
+				usage={usage.used_bytes}
+				quota={usage.cap_bytes}
+				segments={quotaSegments}
+				used_text={quotaUsedText}
+			/>
 		</div>
 	{/if}
-</div>
+</Toolbar>
