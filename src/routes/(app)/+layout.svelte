@@ -21,7 +21,8 @@
   import { CORE_DICT_MODULES } from '$lib/i18n';
   import { uiLang } from '$lib/i18n/store.svelte';
   import { get } from 'svelte/store';
-  import { extJsonParse } from '$lib/api-ext';
+  import { extJsonParse, extJsonStringify } from '$lib/api-ext';
+  import { SvelteSet } from 'svelte/reactivity';
 
   let { children }: { children: Snippet } = $props();
 
@@ -83,7 +84,7 @@
    * the user's landing — the file is already theirs, tracking is the
    * delivery bubble, not the delivery.
    */
-  const recordedOpenTokens = new Set<string>();
+  const recordedOpenTokens = new SvelteSet<string>();
   $effect(() => {
     if (!browser) return;
     const token = page.url.searchParams.get('oc');
@@ -97,7 +98,7 @@
     void apiFetch('/svc/blaise/api/v1/actions/mark_document_opened', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ token })
+      body: extJsonStringify({ token })
     }).catch((error) => {
       logger.warn('open-tracking record failed (invisible by design):', error);
     });

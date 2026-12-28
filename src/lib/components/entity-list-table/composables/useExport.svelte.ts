@@ -3,8 +3,8 @@ import { pushNotification } from '$lib/errors/app-errors';
 import type { RFC7807Error } from '$lib/errors/rfc7807';
 import type { MetaColumn, AdvancedFilter, EntityAction } from '$lib/entity-list/types';
 import { findActionEndpoint } from '$lib/entity-list';
-import type { DeepReadonly } from '@primebrick/ui';
-import { extJsonParse } from '$lib/api-ext';
+import { toDisplayString, type DeepReadonly } from '@primebrick/ui';
+import { extJsonParse, extJsonStringify } from '$lib/api-ext';
 import { createLogger } from '$lib/observability/logger';
 
 const logger = createLogger('useExport.svelte');
@@ -73,9 +73,9 @@ function buildStructuredFilters(opts: {
     const op = col?.type === 'text' && !col?.options_source ? 'ILIKE' : '=';
     if (Array.isArray(value)) {
       if (value.length === 0) continue;
-      out.push({ field, op: 'IN', value: value.map(String), connector: 'AND' });
+      out.push({ field, op: 'IN', value: value.map(toDisplayString), connector: 'AND' });
     } else {
-      out.push({ field, op, value: String(value), connector: 'AND' });
+      out.push({ field, op, value: toDisplayString(value), connector: 'AND' });
     }
   }
 
@@ -95,20 +95,20 @@ function buildStructuredFilters(opts: {
     let operator: string = filter.operator;
     let value: unknown = filter.value;
     if (operator === 'BETWEEN' && typeof value === 'object' && value !== null && 'start' in value && 'end' in value) {
-      out.push({ field: filter.field, op: operator, value: { start: String((value as { start: unknown }).start), end: String((value as { end: unknown }).end) } });
+      out.push({ field: filter.field, op: operator, value: { start: toDisplayString((value as { start: unknown }).start), end: toDisplayString((value as { end: unknown }).end) } });
       continue;
     }
     if (Array.isArray(value)) {
       operator = operator === '!=' ? 'NOT IN' : 'IN';
     } else if (operator === 'startsWith') {
       operator = 'ILIKE';
-      value = `${value}%`;
+      value = `${toDisplayString(value)}%`;
     } else if (operator === 'endsWith') {
       operator = 'ILIKE';
-      value = `%${value}`;
+      value = `%${toDisplayString(value)}`;
     } else if (operator === 'contains') {
       operator = 'ILIKE';
-      value = `%${value}%`;
+      value = `%${toDisplayString(value)}%`;
     }
     out.push({ field: filter.field, op: operator, value, connector: 'AND' });
   }
@@ -234,7 +234,7 @@ export function useExport(options: ExportOptions) {
       const response = await apiFetch(exportBase(entity), {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(body)
+        body: extJsonStringify(body)
       });
 
       if (!response.ok) {

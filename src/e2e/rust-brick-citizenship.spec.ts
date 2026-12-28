@@ -290,36 +290,50 @@ test.describe("rust brick browser citizenship", () => {
     // in-browser authenticated fetch — the comparison runs with the user's
     // session through the same gateway path the app itself uses, and the
     // boilerplate fetches ride the injected pin (deterministic rust answers).
-    const comparison = await page.evaluate(async () => {
-      const fetchJson = async (url: string) => {
+    const raw = await page.evaluate(async () => {
+      const fetchText = async (url: string) => {
         const res = await fetch(url, { credentials: "include" });
-        return { status: res.status, body: await res.json().catch(() => null) };
+        return { status: res.status, body: await res.text().catch(() => null) };
       };
       const [rsOpenapi, crmOpenapi, rsList, crmList] = await Promise.all([
-        fetchJson("/svc/boilerplate/api/v1/openapi.json"),
-        fetchJson("/svc/crm/api/v1/openapi.json"),
-        fetchJson("/svc/boilerplate/api/v1/entities/test_item/list?page=1&page_size=1"),
-        fetchJson("/svc/crm/api/v1/entities/customer/list?page=1&page_size=1"),
+        fetchText("/svc/boilerplate/api/v1/openapi.json"),
+        fetchText("/svc/crm/api/v1/openapi.json"),
+        fetchText("/svc/boilerplate/api/v1/entities/test_item/list?page=1&page_size=1"),
+        fetchText("/svc/crm/api/v1/entities/customer/list?page=1&page_size=1"),
       ]);
-      // exact entity-segment match — crm hosts sibling entities whose names
-      // share the prefix (customer_account, customer_contact, ...); a loose
-      // includes() would contaminate the comparison surface.
-      const normalize = (paths: string[], entity: string) =>
-        paths
-          .filter((p) => new RegExp(`/entities/${entity}(/|$)`).test(p))
-          .map((p) => p.replace(`/entities/${entity}`, "/entities/{entity}"))
-          .sort();
       return {
         rsOpenapiStatus: rsOpenapi.status,
         crmOpenapiStatus: crmOpenapi.status,
-        rsEntityPaths: normalize(Object.keys(rsOpenapi.body?.paths ?? {}), "test_item"),
-        crmEntityPaths: normalize(Object.keys(crmOpenapi.body?.paths ?? {}), "customer"),
+        rsOpenapiBody: rsOpenapi.body,
+        crmOpenapiBody: crmOpenapi.body,
         rsListStatus: rsList.status,
         crmListStatus: crmList.status,
-        rsListKeys: Object.keys(rsList.body ?? {}).sort(),
-        crmListKeys: Object.keys(crmList.body ?? {}).sort(),
+        rsListBody: rsList.body,
+        crmListBody: crmList.body,
       };
     });
+    // exact entity-segment match — crm hosts sibling entities whose names
+    // share the prefix (customer_account, customer_contact, ...); a loose
+    // includes() would contaminate the comparison surface.
+    const normalize = (paths: string[], entity: string) =>
+      paths
+        .filter((p) => new RegExp(`/entities/${entity}(/|$)`).test(p))
+        .map((p) => p.replace(`/entities/${entity}`, "/entities/{entity}"))
+        .sort();
+    const rsOpenapiBody = raw.rsOpenapiBody ? extJsonParse<{ paths?: Record<string, unknown> }>(raw.rsOpenapiBody) : {};
+    const crmOpenapiBody = raw.crmOpenapiBody ? extJsonParse<{ paths?: Record<string, unknown> }>(raw.crmOpenapiBody) : {};
+    const rsListBody = raw.rsListBody ? extJsonParse<Record<string, unknown>>(raw.rsListBody) : {};
+    const crmListBody = raw.crmListBody ? extJsonParse<Record<string, unknown>>(raw.crmListBody) : {};
+    const comparison = {
+      rsOpenapiStatus: raw.rsOpenapiStatus,
+      crmOpenapiStatus: raw.crmOpenapiStatus,
+      rsEntityPaths: normalize(Object.keys(rsOpenapiBody.paths ?? {}), "test_item"),
+      crmEntityPaths: normalize(Object.keys(crmOpenapiBody.paths ?? {}), "customer"),
+      rsListStatus: raw.rsListStatus,
+      crmListStatus: raw.crmListStatus,
+      rsListKeys: Object.keys(rsListBody).sort(),
+      crmListKeys: Object.keys(crmListBody).sort(),
+    };
     expect(comparison.rsOpenapiStatus, "rust openapi reachable").toBe(200);
     expect(comparison.crmOpenapiStatus, "crm openapi reachable — the comparison reference must exist").toBe(200);
     expect(
