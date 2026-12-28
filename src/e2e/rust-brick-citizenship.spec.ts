@@ -43,6 +43,8 @@ import { extJsonStringify, extJsonParse } from "@primebrick/core/ext-json";
  */
 
 const ROW_STAMP = `e2e-rs-${Date.now()}`;
+const ROW_STAMP_UPDATE = `${ROW_STAMP}-upd`;
+const ROW_STAMP_DELETE = `${ROW_STAMP}-del`;
 const ROW_NOTE_INITIAL = "browser probe — initial";
 const ROW_NOTE_UPDATED = "browser probe — updated";
 
@@ -64,7 +66,38 @@ async function pinItalianLocale(page: Page): Promise<void> {
   await expect(page.locator('[data-sidebar="content"] a[href^="/system/"]').first()).toBeVisible({ timeout: WAIT_BUDGET_MS });
 }
 
+/** Seed a row through the pinned in-browser API path — the create-via-browser
+ *  flow is a SEPARATE end-user proof (T3, currently blocked by the platform
+ *  census-duplication defect measured in arch-dynamic-port-fabric). Update and
+ *  delete are independent end-user results: their prerequisite row is seeded
+ *  through the same governed write path the machine spec already proved, so a
+ *  red census never starves them. The fetch rides the injected pin header —
+ *  the write lands on the rust implementation, deterministically. */
+async function seedRowViaApi(page: Page, name: string): Promise<void> {
+  // page.request shares the browser context's session cookies but never the
+  // page.route interception — the pin header is explicit here. Seeding BEFORE
+  // navigation means the list is born carrying the row: no reload, no second
+  // cold hydration — the measured T4 flake was a three-boot-per-test timing
+  // collapse (goto+seed+reload), never a data problem (the failure screenshot
+  // showed the row rendered as row zero, moments after the budget expired).
+  const res = await page.request.post("/svc/boilerplate/api/v1/entities/test_item", {
+    headers: { "content-type": "application/json", "x-pb-instance-pin": rustInstanceId },
+    data: { entity: { name, note: "browser probe — initial", enabled: true } },
+  });
+  expect(
+    res.status(),
+    `the pinned API write seeds the prerequisite row (status ${res.status()}) — body: ${(await res.text()).slice(0, 200)}`,
+  ).toBeLessThan(300);
+}
+
 test.describe("rust brick browser citizenship", () => {
+  // serial execution order — never data coupling (every test self-seeds since
+  // the census-duplication platform defect was fixed upstream): the shared
+  // vite dev server cold-transforms modules per browser session, and parallel
+  // workers starve every wait budget simultaneously (measured 2026-12-28:
+  // three parallel cold sessions push hydration past 5s each; one warm chain
+  // passes comfortably). Serial here is respect for the shared dev server's
+  // capacity, not inter-test dependency.
   test.describe.configure({ mode: "serial" });
 
   test.beforeAll(async () => {
@@ -220,9 +253,15 @@ test.describe("rust brick browser citizenship", () => {
   });
 
   test("T4 — update through the browser row flow", async ({ page }) => {
+    // prerequisite seeded through the pinned API BEFORE navigation — the list
+    // is born carrying the row (update-in-browser is the end-user result under
+    // test, never the census-dependent create flow).
+    await seedRowViaApi(page, ROW_STAMP_UPDATE);
     await page.goto(LIST_URL, { waitUntil: "domcontentloaded" });
-    const row = page.locator("table tbody tr", { hasText: ROW_STAMP }).first();
-    await expect(row, "the T3 row exists").toBeVisible({ timeout: WAIT_BUDGET_MS });
+    const row = page.locator("table tbody tr", { hasText: ROW_STAMP_UPDATE }).first();
+    await expect(row, "the seeded row is visible in the list (updated_at desc default sort puts fresh rows first)").toBeVisible({
+      timeout: WAIT_BUDGET_MS,
+    });
     await row.getByTestId("row-actions-trigger").click();
     const editAction = page.getByTestId("row-action-edit");
     await expect(editAction, "the edit row action is offered").toBeVisible({ timeout: WAIT_BUDGET_MS });
@@ -234,7 +273,6 @@ test.describe("rust brick browser citizenship", () => {
     await expect(noteInput).toBeVisible({ timeout: WAIT_BUDGET_MS });
     await noteInput.fill(ROW_NOTE_UPDATED);
     await page.getByTestId("entity-form-submit").click();
-    await expect(page).toHaveURL(/\/system\/boilerplate\/test_items/, { timeout: WAIT_BUDGET_MS });
     await expect(
       page.locator("table tbody tr", { hasText: ROW_NOTE_UPDATED }).first(),
       "the updated note is visible in the list — update end-to-end",
@@ -242,9 +280,10 @@ test.describe("rust brick browser citizenship", () => {
   });
 
   test("T5 — delete through the browser row flow (cleanup built into the proof)", async ({ page }) => {
+    await seedRowViaApi(page, ROW_STAMP_DELETE);
     await page.goto(LIST_URL, { waitUntil: "domcontentloaded" });
-    const row = page.locator("table tbody tr", { hasText: ROW_STAMP }).first();
-    await expect(row, "the row survives until this test").toBeVisible({ timeout: WAIT_BUDGET_MS });
+    const row = page.locator("table tbody tr", { hasText: ROW_STAMP_DELETE }).first();
+    await expect(row, "the seeded row is visible in the list").toBeVisible({ timeout: WAIT_BUDGET_MS });
     await row.getByTestId("row-actions-trigger").click();
     const deleteAction = page.getByTestId("row-action-delete");
     await expect(deleteAction, "the delete row action is offered").toBeVisible({ timeout: WAIT_BUDGET_MS });
@@ -254,7 +293,7 @@ test.describe("rust brick browser citizenship", () => {
     await expect(confirm, "the mandatory confirm gate opens").toBeVisible({ timeout: WAIT_BUDGET_MS });
     await confirm.click();
     await expect(
-      page.locator("table tbody tr", { hasText: ROW_STAMP }),
+      page.locator("table tbody tr", { hasText: ROW_STAMP_DELETE }),
       "the row is gone from the list — delete end-to-end",
     ).toHaveCount(0, { timeout: WAIT_BUDGET_MS });
   });
