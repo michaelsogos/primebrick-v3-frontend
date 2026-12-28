@@ -1,5 +1,5 @@
 <script lang="ts" generics="TRow extends Record<string, unknown>">
-  import { ExportDialog, HtmlExportDialog, DuplicateDialog, ExportPreviewDialog } from '../dialogs';
+  import { ExportDialog, DuplicateDialog } from '../dialogs';
   import type { useDialogs } from '../composables/useDialogs.svelte';
   import type { useRowActions } from '../composables/useRowActions.svelte';
   import type { useBulkActions } from '../composables/useBulkActions.svelte';
@@ -36,8 +36,7 @@
      *  confirm message, busy label, accent severity). */
     duplicateChrome?: ActionChrome;
     /** `meta.actions["export"]` chrome — the op's `color` IS the export
-     *  dialogs' severity (primary by served default). Both export
-     *  confirms and the preview share the op's chrome. */
+     *  dialog's severity (primary by served default). */
     exportChrome?: ActionChrome;
   };
 
@@ -66,34 +65,6 @@
     dialogs.setSingleRowToDuplicate(null);
   }
 
-  function cancelHtmlExport() {
-    exportComposable.closeHtmlExportConfirmDialog();
-  }
-
-  async function confirmHtmlExport() {
-    await exportComposable.handleHtmlExport();
-  }
-
-  function closeHtmlPreview() {
-    exportComposable.closeHtmlPreview();
-  }
-
-  async function copyHtmlToClipboard() {
-    await exportComposable.copyHtmlToClipboard();
-  }
-
-  async function generatePdfPreview() {
-    await exportComposable.generatePdfPreview();
-  }
-
-  async function prepareEmailHtml() {
-    await exportComposable.prepareEmailHtml();
-  }
-
-  async function copyEmailHtmlToClipboard() {
-    await exportComposable.copyEmailHtmlToClipboard();
-  }
-
 </script>
 
 <ExportDialog
@@ -107,22 +78,10 @@
   onExportScopeChange={(scope) => exportComposable.setExportScope(scope)}
   fileType={exportComposable.state.fileType}
   isExporting={exportComposable.state.isExporting}
+  deliveryMode={exportComposable.state.deliveryMode}
   onFileTypeChange={(type) => exportComposable.setFileType(type as 'xlsx' | 'csv')}
   onConfirm={confirmExportRow}
   onCancel={cancelExportRow}
-  chrome={exportChrome}
-/>
-
-<HtmlExportDialog
-  open={exportComposable.state.htmlExportConfirmDialogOpen}
-  onOpenChange={(open: boolean) => { if (!open) exportComposable.closeHtmlExportConfirmDialog(); }}
-  selectedCount={selectedKeys.length}
-  totalCount={total}
-  entity={translationKey ?? entity}
-  entities_ns={entities_ns}
-  isExporting={exportComposable.state.isHtmlExporting}
-  onConfirm={confirmHtmlExport}
-  onCancel={cancelHtmlExport}
   chrome={exportChrome}
 />
 
@@ -137,23 +96,4 @@
   isDuplicating={rowActionsComposable.state.isDuplicating}
   onConfirm={confirmDuplicate}
   onCancel={cancelDuplicate}
-/>
-
-<!-- HTML preview full-screen dialog -->
-<ExportPreviewDialog
-  open={exportComposable.state.htmlPreviewDialogOpen}
-  onOpenChange={(open) => { if (!open) exportComposable.closeHtmlExportDialog(); }}
-  previewMode={exportComposable.state.previewMode}
-  onPreviewModeChange={(mode: 'html' | 'pdf' | 'email') => exportComposable.setPreviewMode(mode)}
-  htmlPreviewContent={exportComposable.state.htmlPreviewContent}
-  pdfBlobUrl={exportComposable.state.pdfBlobUrl}
-  emailHtmlContent={exportComposable.state.emailHtmlContent}
-  isEmailPreparing={exportComposable.state.isEmailPreparing}
-  emailCopied={exportComposable.state.emailCopied}
-  onGeneratePdfPreview={generatePdfPreview}
-  onPrepareEmailHtml={prepareEmailHtml}
-  onCopyHtmlToClipboard={copyHtmlToClipboard}
-  onCopyEmailHtmlToClipboard={copyEmailHtmlToClipboard}
-  onClose={closeHtmlPreview}
-  chrome={exportChrome}
 />

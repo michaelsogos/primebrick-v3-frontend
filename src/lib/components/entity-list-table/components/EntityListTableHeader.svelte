@@ -44,7 +44,6 @@
     onAdvancedFiltersChange,
     onToggleToolbarMode,
     onBulkExport,
-    onHtmlExport,
     onBulkDuplicate,
     onBulkDelete,
     onBulkRestore,
@@ -106,13 +105,12 @@
     onAdvancedFiltersChange?: (filters: AdvancedFilter[], connector: 'AND' | 'OR') => void;
     onToggleToolbarMode: () => void;
     onBulkExport: () => void;
-    onHtmlExport: () => void;
     onBulkDuplicate: () => void;
     onBulkDelete: () => void;
     onBulkRestore: () => void;
     onBulkEdit?: () => void;
     bulkEditChrome?: ActionChrome;
-    bulkCapabilities?: { export: boolean; htmlExport: boolean; duplicate: boolean; delete: boolean; restore: boolean; edit?: boolean };
+    bulkCapabilities?: { export: boolean; duplicate: boolean; delete: boolean; restore: boolean; edit?: boolean };
     bulkCustomActions?: BulkCustomAction[];
     onBulkCustomAction?: (action: BulkCustomAction) => void;
     /** First-toolbar entity-level custom CTAs — rendered beside the create
@@ -197,7 +195,6 @@
   onAdvancedFiltersChange={(filters: AdvancedFilter[]) => onAdvancedFiltersChange?.(filters, 'AND')}
   onToggleToolbarMode={onToggleToolbarMode}
   onBulkExport={onBulkExport}
-  onHtmlExport={onHtmlExport}
   onBulkDuplicate={onBulkDuplicate}
   onBulkDelete={onBulkDelete}
   onBulkRestore={onBulkRestore}
