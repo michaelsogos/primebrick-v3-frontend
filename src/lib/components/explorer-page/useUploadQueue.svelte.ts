@@ -19,6 +19,7 @@
  */
 import { apiFetch, laneService } from '$lib/api';
 import { extJsonParse, extJsonStringify } from '$lib/api-ext';
+import { SvelteMap, SvelteSet } from 'svelte/reactivity';
 
 export type UploadItemStatus = 'queued' | 'uploading' | 'completing' | 'done' | 'error' | 'cancelled';
 
@@ -132,9 +133,9 @@ export function useUploadQueue(moduleName: string, onAllSettled?: (touchedPrefix
 		etags: { part_number: number; etag: string }[];
 		signal: { aborted: boolean; xhr?: XMLHttpRequest };
 	};
-	let pending: Array<() => void> = [];
+	const pending: Array<() => void> = [];
 
-	function pump(task: PartTask, chunk: Blob, partLoaded: Map<number, number>) {
+	function pump(task: PartTask, chunk: Blob, partLoaded: SvelteMap<number, number>) {
 		inFlight += 1;
 		uploadPart(task.upload_url_template, task.part_number, chunk, (loaded) => {
 			partLoaded.set(task.part_number, loaded);
@@ -159,7 +160,7 @@ export function useUploadQueue(moduleName: string, onAllSettled?: (touchedPrefix
 			});
 	}
 
-	function dispatchPart(task: PartTask, chunk: Blob, partLoaded: Map<number, number>) {
+	function dispatchPart(task: PartTask, chunk: Blob, partLoaded: SvelteMap<number, number>) {
 		if (inFlight < PART_CONCURRENCY) {
 			pump(task, chunk, partLoaded);
 		} else {
@@ -192,7 +193,7 @@ export function useUploadQueue(moduleName: string, onAllSettled?: (touchedPrefix
 		const signal: { aborted: boolean; xhr?: XMLHttpRequest } = { aborted: false };
 		abortSignals.set(item.id, signal);
 		const etags: { part_number: number; etag: string }[] = [];
-		const partLoaded = new Map<number, number>();
+		const partLoaded = new SvelteMap<number, number>();
 		const startedAt = Date.now();
 
 		const taskBase = { item, file, upload_id: init.upload_id, upload_url_template: init.part_upload_url, etags, signal };
@@ -247,7 +248,7 @@ export function useUploadQueue(moduleName: string, onAllSettled?: (touchedPrefix
 		settle();
 	}
 
-	const abortSignals = new Map<string, { aborted: boolean; xhr?: XMLHttpRequest }>();
+	const abortSignals = new SvelteMap<string, { aborted: boolean; xhr?: XMLHttpRequest }>();
 
 	let settleTimer: ReturnType<typeof setTimeout> | null = null;
 	function settle() {
@@ -257,7 +258,7 @@ export function useUploadQueue(moduleName: string, onAllSettled?: (touchedPrefix
 		settleTimer = setTimeout(() => {
 			const active = items.some((i) => i.status === 'queued' || i.status === 'uploading' || i.status === 'completing');
 			if (!active && onAllSettled) {
-				const touched = [...new Set(items.filter((i) => i.status === 'done').map((i) => i.prefix))];
+				const touched = [...new SvelteSet(items.filter((i) => i.status === 'done').map((i) => i.prefix))];
 				if (touched.length > 0) onAllSettled(touched);
 			}
 		}, 400);
