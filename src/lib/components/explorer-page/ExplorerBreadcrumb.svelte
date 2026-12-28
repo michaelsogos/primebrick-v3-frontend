@@ -214,6 +214,8 @@
 		<div class="w-[20%] min-w-[240px] shrink-0 py-0.5" data-testid="explorer-quota">
 			<StorageBreakdownBar
 				hide_zero_segments={false}
+				collapsible_legend
+				legend_toggle_label={$t('avalon.files.quota.legend_toggle')}
 				usage={usage.used_bytes}
 				quota={usage.cap_bytes}
 				segments={quotaSegments}
