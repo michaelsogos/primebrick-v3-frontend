@@ -14,7 +14,6 @@
 	import {
 		TreeView,
 		Input,
-		DynamicIcon,
 		SplitPaneView,
 		FolderUserGradientIcon,
 		FolderUsersGradientIcon,
