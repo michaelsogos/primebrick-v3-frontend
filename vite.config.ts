@@ -3,6 +3,7 @@ import { defineConfig, loadEnv } from 'vite';
 import { fileURLToPath } from 'node:url';
 import Icons from 'unplugin-icons/vite';
 import tailwindcss from '@tailwindcss/vite';
+import { laneInstancePinPlugin } from './vite-plugin-lane-pin';
 
 
 
@@ -14,6 +15,10 @@ const coreSrc = (sub = '') =>
 export default defineConfig(({ mode }) => {
 	const env = loadEnv(mode, process.cwd(), '');
 	const apiOrigin = (env.API_ORIGIN || 'http://localhost:3001').replace(/\/+$/, '');
+	// Dev-lane coherence: when PB_LANE is set (lane-local `.env.local`, never
+	// committed — it is gitignored via `*.local`), /svc traffic for services
+	// that have a lane instance online is pinned to it. Absent → fully inert.
+	const pbLane = env.PB_LANE || process.env.PB_LANE || '';
 	// Shared by server (dev) and preview: `server.proxy` does NOT apply to
 	// `vite preview` — without this block a previewed build cannot reach the BE.
 	// SSE endpoints need long-lived connections without proxy timeout — the
@@ -28,6 +33,7 @@ export default defineConfig(({ mode }) => {
 
 	return {
 		plugins: [
+			...(pbLane ? [laneInstancePinPlugin(pbLane)] : []),
 			tailwindcss(),
 			sveltekit(),
 			Icons({

@@ -108,7 +108,7 @@ const col = (
 	flags: { sticky?: boolean; audited?: boolean } = {},
 ): Col => ({
 	key,
-	label_key: `test.fields.${key}`,
+	label_key: `app.test.fields.${key}`,
 	type: "text",
 	order,
 	...flags,
@@ -132,7 +132,7 @@ function headerOrder(container: HTMLElement): string[] {
 	const order: string[] = [];
 	for (const th of heads) {
 		for (const key of Object.keys(META_ORDER)) {
-			if (th.textContent?.includes(`test.fields.${key}`)) {
+			if (th.textContent?.includes(`app.test.fields.${key}`)) {
 				order.push(key);
 				break;
 			}

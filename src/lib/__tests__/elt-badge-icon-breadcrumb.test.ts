@@ -98,19 +98,19 @@ import ExplorerBreadcrumb from "../components/explorer-page/ExplorerBreadcrumb.s
 const BADGE_COLUMNS = [
 	{
 		key: "state_full",
-		label_key: "test.fields.state_full",
+		label_key: "app.test.fields.state_full",
 		type: "badge",
 		order: 1,
 		badge: {
 			values: {
-				active: { label_key: "test.values.active", color: "emerald-300", icon: "shield-check" },
-				paused: { label_key: "test.values.paused", color: "amber-300", icon: "shield-ellipsis" },
+				active: { label_key: "app.test.values.active", color: "emerald-300", icon: "shield-check" },
+				paused: { label_key: "app.test.values.paused", color: "amber-300", icon: "shield-ellipsis" },
 			},
 		},
 	},
 	{
 		key: "state_icon",
-		label_key: "test.fields.state_icon",
+		label_key: "app.test.fields.state_icon",
 		type: "badge",
 		order: 2,
 		icon: "shield",
@@ -174,7 +174,7 @@ describe("badge-icona canonica — convergenza della colonna-icona nella macchin
 		const { container } = mountTable(BADGE_COLUMNS, [
 			{ uuid: "r1", state_full: "active", state_icon: "active" },
 		]);
-		const cell = cellOf(container, 0, "test.fields.state_full");
+		const cell = cellOf(container, 0, "app.test.fields.state_full");
 		const pill = cell.querySelector("[data-slot='badge'], span.inline-flex.items-center");
 		expect(pill, "una pill badge deve esistere nella cella").toBeTruthy();
 		// DynamicIcon risolve le icone con import asincrono — la verita'
@@ -182,17 +182,17 @@ describe("badge-icona canonica — convergenza della colonna-icona nella macchin
 		await waitFor(() => {
 			expect(pill!.querySelector("svg"), "la pill deve contenere l'icona svg").toBeTruthy();
 		});
-		expect(pill!.textContent ?? "", "la pill deve portare la label").toContain("test.values.active");
+		expect(pill!.textContent ?? "", "la pill deve portare la label").toContain("app.test.values.active");
 		// icona a sinistra: l'svg precede il testo nel dom order
 		const html = pill!.innerHTML;
-		expect(html.indexOf("<svg")).toBeLessThan(html.indexOf("test.values.active"));
+		expect(html.indexOf("<svg")).toBeLessThan(html.indexOf("app.test.values.active"));
 	});
 
 	it("2. icon-only: nessuna pill, icona nuda colorata centrata size 24", async () => {
 		const { container } = mountTable(BADGE_COLUMNS, [
 			{ uuid: "r1", state_full: "active", state_icon: "active" },
 		]);
-		const cell = cellOf(container, 0, "test.fields.state_icon");
+		const cell = cellOf(container, 0, "app.test.fields.state_icon");
 		const pill = cell.querySelector("[data-slot='badge']");
 		expect(pill, "icon-only NON deve renderizzare la pill").toBeNull();
 		await waitFor(() => {
@@ -214,7 +214,7 @@ describe("badge-icona canonica — convergenza della colonna-icona nella macchin
 		const { container } = mountTable(BADGE_COLUMNS, [
 			{ uuid: "r1", state_full: "paused", state_icon: "blocked" },
 		]);
-		const cell = cellOf(container, 0, "test.fields.state_icon");
+		const cell = cellOf(container, 0, "app.test.fields.state_icon");
 		await waitFor(() => {
 			expect(cell.querySelector("[style*='color']"), "il colore del token deve essere applicato inline").toBeTruthy();
 		});
@@ -243,7 +243,7 @@ describe("header icon-only — la caption non occupa la colonna", () => {
 			{ uuid: "r1", state_full: "active", state_icon: "active" },
 		]);
 		const heads = Array.from(container.querySelectorAll("th"));
-		const securityHead = heads.find((th) => (th.textContent ?? "").includes("test.fields.state_icon"));
+		const securityHead = heads.find((th) => (th.textContent ?? "").includes("app.test.fields.state_icon"));
 		expect(securityHead, "la header della colonna deve esistere").toBeTruthy();
 		// il glyph icona e' presente
 		expect(securityHead!.querySelector("svg"), "il glyph shield resta in header").toBeTruthy();
@@ -251,7 +251,7 @@ describe("header icon-only — la caption non occupa la colonna", () => {
 		// la label devono essere TUTTI sr-only (il wrapper esterno aggrega il
 		// testo dei figli nel textContent — non e' una caption visibile)
 		const labelSpans = Array.from(securityHead!.querySelectorAll("span")).filter(
-			(s) => (s.textContent ?? "").trim() === "test.fields.state_icon" && s.children.length === 0,
+			(s) => (s.textContent ?? "").trim() === "app.test.fields.state_icon" && s.children.length === 0,
 		);
 		expect(labelSpans.length, "la label sopravvive in esattamente uno span").toBe(1);
 		expect(labelSpans[0].className, "quello span e' sr-only").toContain("sr-only");
