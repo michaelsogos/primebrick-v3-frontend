@@ -163,54 +163,7 @@ test.describe("rust brick browser citizenship", () => {
   });
 
   test("T2 — the meta-driven entity list renders real database rows", async ({ page }) => {
-    // diagnostic probe (sharpening phase) — capture every outgoing request
-    // the FE itself fires at the brick surface, with the exact status the
-    // wire returns. Evidence gathering inside the final spec, never a
-    // throwaway file. Registered BEFORE navigation or the initial burst is missed.
-    page.on("console", (msg) => {
-      if (msg.type() === "error" || msg.type() === "warning") {
-        console.log("T2-CONSOLE", msg.type(), msg.text().slice(0, 200));
-      }
-    });
-    page.on("pageerror", (err) => console.log("T2-PAGEERROR", err.message.slice(0, 240)));
-    page.on("response", (res) => {
-      if (!res.url().includes("/svc/boilerplate/")) return;
-      console.log("T2-NET", res.status(), res.url().slice(res.url().indexOf("/svc/"), res.url().indexOf("/svc/") + 160));
-      if (res.url().includes("/list?")) {
-        void res
-          .text()
-          .then((body) => {
-            try {
-              const parsed = extJsonParse<{ rows?: unknown[]; total?: unknown; page?: unknown }>(body);
-              console.log(
-                "T2-PARSE ok — rows:",
-                Array.isArray(parsed.rows) ? parsed.rows.length : "not-array",
-                "total:",
-                String(parsed.total),
-                "typeof total:",
-                typeof parsed.total,
-                "row0 keys:",
-                Array.isArray(parsed.rows) && parsed.rows[0] ? Object.keys(parsed.rows[0] as object).join(",").slice(0, 140) : "-",
-              );
-            } catch (err) {
-              console.log("T2-PARSE THROWS:", (err as Error).message.slice(0, 220));
-            }
-          })
-          .catch((err) => console.log("T2-BODY unreadable:", (err as Error).message));
-      }
-    });
     await page.goto(LIST_URL, { waitUntil: "domcontentloaded" });
-    // diagnostic probe (sharpening phase) — what the DOM actually carries
-    // when the assertion budget expires: exact element census per selector.
-    await page.waitForTimeout(WAIT_BUDGET_MS + 1000);
-    const census = await page.evaluate(() => ({
-      tr_data_row_index: document.querySelectorAll("table tbody tr[data-row-index]").length,
-      tbody_tr: document.querySelectorAll("table tbody tr").length,
-      role_row: document.querySelectorAll("[role='row']").length,
-      any_data_row_index: document.querySelectorAll("[data-row-index]").length,
-      loading_cells: document.querySelectorAll("table tbody tr td").length,
-    }));
-    console.log("T2-DOM", JSON.stringify(census));
     const rows = page.locator("table tbody tr[data-row-index]");
     await expect(rows.first(), "the generic ELT renderer shows rows — meta+data contract working in the browser").toBeVisible({
       timeout: WAIT_BUDGET_MS,
@@ -220,34 +173,8 @@ test.describe("rust brick browser citizenship", () => {
   });
 
   test("T3 — create through the auto-derived form", async ({ page }) => {
-    // diagnostic probe (sharpening phase) — what the create-page resolution
-    // consumes: the module census payload carrying page_props, and the meta.
-    page.on("response", (res) => {
-      const url = res.url();
-      if (url.includes("/api/v1/modules") || url.includes("/svc/boilerplate/")) {
-        console.log("T3-NET", res.status(), url.slice(url.indexOf("/", 8), url.indexOf("/", 8) + 130));
-      }
-    });
     await page.goto(CREATE_URL, { waitUntil: "domcontentloaded" });
-    await page.waitForTimeout(3000);
-    const census = await page.evaluate(async () => {
-      const res = await fetch("/api/v1/modules?lang=en-US", { credentials: "include" });
-      if (!res.ok) return { status: res.status };
-      const body = (await res.json()) as { modules?: { code?: string; module?: string; routes?: { route: string; kind: string; entity?: string; page_props?: unknown }[] }[] };
-      const mods = (body.modules ?? []) as Record<string, unknown>[];
-      const first = mods[0] ?? {};
-      const bp = mods.find((m) => JSON.stringify(m).includes("boilerplate"));
-      const bps = mods
-        .map((m, idx) => ({ m, idx }))
-        .filter(({ m }) => (m as { id?: string }).id === "boilerplate")
-        .map(({ m, idx }) => {
-          const routes = ((m as { routes?: { kind: string; entity?: string; page_props?: unknown }[] }).routes ?? []) as { kind: string; entity?: string; page_props?: unknown }[];
-          const create = routes.find((r) => r.kind === "create" && r.entity === "test_item");
-          return `#${idx} routes:${routes.length} create:${create ? "fields=" + JSON.stringify((create.page_props as { form?: { fields?: unknown[] } })?.form?.fields?.length ?? "?") : "ABSENT"}`;
-        });
-      return { status: res.status, boilerplate_entries: bps.join(" | ") };
-    });
-    console.log("T3-CENSUS", JSON.stringify(census));
+    await waitAppBooted(page);
     await expect(page.getByTestId("entity-form-surface"), "the auto-derived create form renders").toBeVisible({ timeout: WAIT_BUDGET_MS });
     const nameInput = page.locator('[data-testid="entity-form-field-name"] input').first();
     const noteInput = page.locator('[data-testid="entity-form-field-note"] :is(input, textarea)').first();
@@ -334,7 +261,6 @@ test.describe("rust brick browser citizenship", () => {
     await expect
       .poll(() => probes.length, { timeout: WAIT_BUDGET_MS, message: "the check-exists probe fires on the wire" })
       .toBeGreaterThan(0);
-    console.log("T7-PROBES", JSON.stringify(probes));
     expect(
       probes.some((p) => p.startsWith("200")),
       `the probe is SERVED by the rust brick (before the RS-W50 implementation the route never derived — the probe died 4xx and the form silently proceeded). probes: ${probes.join(" | ")}`,
