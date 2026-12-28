@@ -213,6 +213,7 @@
 		     the legend below. -->
 		<div class="w-[20%] min-w-[240px] shrink-0 py-0.5" data-testid="explorer-quota">
 			<StorageBreakdownBar
+				hide_zero_segments={false}
 				usage={usage.used_bytes}
 				quota={usage.cap_bytes}
 				segments={quotaSegments}

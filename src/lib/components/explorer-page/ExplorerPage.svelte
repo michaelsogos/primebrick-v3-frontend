@@ -29,6 +29,7 @@
 	import { t } from '$lib/i18n';
 	import { page } from '$app/state';
 	import type { CensusRoute } from '$lib/api';
+	import { GradientIcon, GRADIENT_ICON_PATHS, GRADIENT_ICON_STOPS } from '$lib/components/ui/gradient-icon';
 	import ExplorerTreeBranch from './ExplorerTreeBranch.svelte';
 	import ExplorerSharedFolder, { type SharedNode } from './ExplorerSharedFolder.svelte';
 	import ExplorerFileTable, { type ExplorerFileRow } from './ExplorerFileTable.svelte';
@@ -529,7 +530,9 @@
 					class={rowChrome(nav_mode === 'shared' && shared_filter.kind === 'root')}
 				>
 					{#snippet icon()}
-						<DynamicIcon name="folder-users" size={20} filled class="text-amber-400 stroke-amber-600" />
+						<!-- shared root: the filled star-amber gradient (user verbatim
+						     2026-12-28: the yellow of the page-pin star, never orange) -->
+						<GradientIcon size={20} paths={GRADIENT_ICON_PATHS.folder_users} stops={GRADIENT_ICON_STOPS.amber} filled stroke_width={1.5} />
 					{/snippet}
 					{#if shared_open}
 						<!-- ONLY FOLDERS in the tree, always — a file is not a filter
@@ -557,7 +560,9 @@
 					class={rowChrome(nav_mode === 'disk' && current_prefix === '')}
 				>
 					{#snippet icon()}
-						<DynamicIcon name="folder-user" size={20} filled class="text-amber-400 stroke-amber-600" />
+						<!-- personal root: the filled primary gradient (user verbatim
+						     2026-12-28: "folder-user sia primary, di fill primary gradiente") -->
+						<GradientIcon size={20} paths={GRADIENT_ICON_PATHS.folder_user} stops={GRADIENT_ICON_STOPS.primary} filled stroke_width={1.5} />
 					{/snippet}
 					{#if personal_open}
 						<ExplorerTreeBranch prefix="" {service} bind:current_prefix {refresh_token} />

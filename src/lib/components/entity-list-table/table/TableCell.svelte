@@ -417,10 +417,10 @@
       <span class="flex justify-center" data-testid="badge-icon-only-cell" title={entry}>
         <DynamicIcon
           name={spec.icon}
-          size={16}
+          size={filled ? 20 : 16}
           class="shrink-0"
           filled={filled}
-          style={tokenColor ? `color: ${tokenColor}${filled ? '; stroke: white' : ''}` : filled ? 'stroke: white' : undefined}
+          style={tokenColor ? `color: ${tokenColor}${filled ? '; stroke: white; paint-order: stroke' : ''}` : filled ? 'stroke: white; paint-order: stroke' : undefined}
         />
       </span>
     {:else}
