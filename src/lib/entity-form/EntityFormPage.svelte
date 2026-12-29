@@ -29,7 +29,7 @@
 	import { serviceCodeOf, useServiceAvailability } from '$lib/composables/use-service-availability.svelte';
 	import EntityFormSurface from './EntityFormSurface.svelte';
 	import { fetchEntityMeta } from '$lib/entity-list/meta-cache';
-	import { entityApiBase, type CensusRoute, type ModuleInfo } from '$lib/api';
+	import { entityApiBase, entityIsMultiService, type CensusRoute, type ModuleInfo } from '$lib/api';
 	import { apiFetchExt } from '$lib/api-ext';
 	import { t } from '$lib/i18n';
 	import { buildAuditData } from '$lib/utils/audit-data';
@@ -42,7 +42,16 @@
 	}
 	let { decl, modules }: Props = $props();
 
-	const basePath = $derived(entityApiBase(decl.entity!));
+	// Multi-service entities (the same entity name mounted by several
+	// services — polyglot citizens like boilerplate/py_boilerplate/rs_boilerplate,
+	// or builtins) are last-wins ambiguous in the flat census: the owner MUST
+	// come from route context — decl.module, sibling ids strip to the parent
+	// service (same documented pattern as EntityDictPage). Single-service and
+	// BE-owned entities keep the census/direct resolution byte-identical.
+	const threadedService = $derived(
+		decl.entity && entityIsMultiService(decl.entity) ? decl.module.split('-')[0] : undefined,
+	);
+	const basePath = $derived(entityApiBase(decl.entity!, threadedService));
 	const formDecl = $derived(decl.page_props?.form);
 	const isDetail = $derived(decl.kind === 'detail');
 	const listHref = $derived(decl.route.replace(/\/[^/]*$/, ''));
