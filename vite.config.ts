@@ -4,6 +4,7 @@ import { fileURLToPath } from 'node:url';
 import Icons from 'unplugin-icons/vite';
 import tailwindcss from '@tailwindcss/vite';
 import { laneInstancePinPlugin } from './vite-plugin-lane-pin';
+import { laneEdgePlugin } from './vite-plugin-lane-edge';
 
 
 
@@ -33,7 +34,7 @@ export default defineConfig(({ mode }) => {
 
 	return {
 		plugins: [
-			...(pbLane ? [laneInstancePinPlugin(pbLane)] : []),
+			...(pbLane ? [laneInstancePinPlugin(pbLane), laneEdgePlugin(pbLane)] : []),
 			tailwindcss(),
 			sveltekit(),
 			Icons({
