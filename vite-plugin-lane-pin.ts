@@ -57,11 +57,44 @@ function resolvePgContainer(): Promise<string | null> {
 
 type PinMap = Map<string, string>;
 
+/** Mesh-native resolution — the lane-container path. Inside fe-<lane> there
+ * is no docker CLI and no socket: the docker-exec door does not exist. But
+ * the container lives INSIDE the fabric mesh, where postgres answers
+ * natively by service name — the same reachability every brick lane uses.
+ * DATABASE_URL is injected by the lane compose (the fabric dev contract,
+ * same as the bricks). `pg` is a devDependency of this repo, always present.
+ * Any failure degrades to an empty map — the caller's unpinned fallback. */
+async function queryViaMesh(sql: string): Promise<PinMap> {
+	const map: PinMap = new Map();
+	try {
+		const { Client } = await import('pg');
+		const client = new Client({ connectionString: process.env.DATABASE_URL, connectionTimeoutMillis: 5000 });
+		await client.connect();
+		try {
+			const res = await client.query(sql);
+			for (const row of res.rows as { ['?column?']: string }[]) {
+				const line = String(Object.values(row)[0] ?? '');
+				const [code, id] = line.split('|');
+				if (code && id && !map.has(code)) map.set(code, id.trim());
+			}
+		} finally {
+			void client.end().catch(() => {});
+		}
+	} catch {
+		// mesh unreachable / auth drift / pg missing — empty map, unpinned
+	}
+	return map;
+}
+
 function queryLaneInstances(lane: string): Promise<PinMap> {
 	const safeLane = lane.replace(/[^a-zA-Z0-9_-]/g, '');
 	const sql =
 		`SELECT code || '|' || instance_id FROM public.service_registry ` +
 		`WHERE status='online' AND base_url LIKE '%${safeLane}%' ORDER BY code, updated_at DESC`;
+	// Container branch: mesh-native, no docker anywhere in the chain.
+	if (process.env.PRIMEBRICK_CONTAINER_DEV && process.env.DATABASE_URL) {
+		return queryViaMesh(sql);
+	}
 	return new Promise((resolve) => {
 		void resolvePgContainer().then((container) => {
 			if (!container) return resolve(new Map());
