@@ -54,14 +54,15 @@ test.describe("ELT export chrome — CTA & dialog wired to meta", () => {
 			if ((await exportCta.count()) === 0) await toggle.click();
 			await expect(exportCta).toBeVisible({ timeout: 1_000 });
 		}).toPass({ timeout: WAIT_BUDGET_MS });
-		const exportHtmlCta = page.getByTestId("entity-bulk-export-html");
 		await expect(exportCta).toBeVisible({ timeout: WAIT_BUDGET_MS });
-		await expect(exportHtmlCta).toBeVisible({ timeout: WAIT_BUDGET_MS });
 
-		// CTA chrome: outline + primary → border-primary-gradient on BOTH.
-		for (const cta of [exportCta, exportHtmlCta]) {
-			await expect(cta).toHaveClass(/border-primary-gradient/);
-		}
+		// P9 (ratifica utente 2026-12-28): the html-export animal is dead —
+		// ONE async export channel, previews reborn in the explorer (drivex
+		// territory). The dead CTA must NOT exist.
+		await expect(page.getByTestId("entity-bulk-export-html")).toHaveCount(0);
+
+		// CTA chrome: outline + primary → border-primary-gradient.
+		await expect(exportCta).toHaveClass(/border-primary-gradient/);
 
 		// Open the export confirmation dialog.
 		await exportCta.click();

@@ -21,6 +21,7 @@ import { SvelteMap, SvelteSet } from 'svelte/reactivity';
 
 import { apiFetch, laneService } from '$lib/api';
 import { extJsonParse, extJsonStringify } from '$lib/api-ext';
+import { SvelteMap, SvelteSet } from 'svelte/reactivity';
 
 export type UploadItemStatus = 'queued' | 'uploading' | 'completing' | 'done' | 'error' | 'cancelled';
 
@@ -136,7 +137,7 @@ export function useUploadQueue(moduleName: string, onAllSettled?: (touchedPrefix
 	};
 	const pending: Array<() => void> = [];
 
-	function pump(task: PartTask, chunk: Blob, partLoaded: Map<number, number>) {
+	function pump(task: PartTask, chunk: Blob, partLoaded: SvelteMap<number, number>) {
 		inFlight += 1;
 		uploadPart(task.upload_url_template, task.part_number, chunk, (loaded) => {
 			partLoaded.set(task.part_number, loaded);
@@ -161,7 +162,7 @@ export function useUploadQueue(moduleName: string, onAllSettled?: (touchedPrefix
 			});
 	}
 
-	function dispatchPart(task: PartTask, chunk: Blob, partLoaded: Map<number, number>) {
+	function dispatchPart(task: PartTask, chunk: Blob, partLoaded: SvelteMap<number, number>) {
 		if (inFlight < PART_CONCURRENCY) {
 			pump(task, chunk, partLoaded);
 		} else {

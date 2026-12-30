@@ -902,7 +902,6 @@
    *  route; delete/restore follow the entity_op gates. */
   const bulkCapabilities = $derived({
     export: false,
-    htmlExport: false,
     duplicate: false,
     delete: canBulkDelete,
     restore: canRestore,
@@ -1272,7 +1271,6 @@
       onAdvancedFiltersChange={list.onAdvancedFiltersChange}
       onToggleToolbarMode={toolbarMode.toggle}
       onBulkExport={() => {}}
-      onHtmlExport={() => {}}
       onBulkDuplicate={() => {}}
       onBulkDelete={() => void bulkDelete()}
       onBulkRestore={() => void bulkRestore()}

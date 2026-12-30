@@ -21,7 +21,8 @@
   import { CORE_DICT_MODULES } from '$lib/i18n';
   import { uiLang } from '$lib/i18n/store.svelte';
   import { get } from 'svelte/store';
-  import { extJsonParse } from '$lib/api-ext';
+  import { extJsonParse, extJsonStringify } from '$lib/api-ext';
+  import { SvelteSet } from 'svelte/reactivity';
 
   let { children }: { children: Snippet } = $props();
 
@@ -69,6 +70,38 @@
       severity: 'HIGH',
     });
     void goto(resolve(safePageFor(pathname, mods) as '/'));
+  });
+
+  /**
+   * P9 open-tracking intercept (ratifica utente 2026-12-28) — the mail
+   * deep-link lands the owner on the authenticated explorer carrying the
+   * unguessable magic code as `?oc=<token>` (UTM mechanics: the URL is
+   * ours, authentication is still required, the code only records). The
+   * shell — never the explorer page, which is drivex territory — posts
+   * the open to blaise and strips the code from the visible URL. The
+   * record is owner-verified server-side: a forwarded link records
+   * nothing. Fire-and-forget by design: a failed record must never break
+   * the user's landing — the file is already theirs, tracking is the
+   * delivery bubble, not the delivery.
+   */
+  const recordedOpenTokens = new SvelteSet<string>();
+  $effect(() => {
+    if (!browser) return;
+    const token = page.url.searchParams.get('oc');
+    if (!token || recordedOpenTokens.has(token)) return;
+    recordedOpenTokens.add(token);
+    // Strip first — the code is single-use in the UX regardless of the
+    // record outcome, and a refresh must not re-fire meaningfully.
+    const clean = new URL(page.url);
+    clean.searchParams.delete('oc');
+    window.history.replaceState(window.history.state, '', clean);
+    void apiFetch('/svc/blaise/api/v1/actions/mark_document_opened', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: extJsonStringify({ token })
+    }).catch((error) => {
+      logger.warn('open-tracking record failed (invisible by design):', error);
+    });
   });
 
   onMount(async () => {
