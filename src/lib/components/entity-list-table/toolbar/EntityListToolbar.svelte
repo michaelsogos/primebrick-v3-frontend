@@ -127,7 +127,7 @@
       data-testid="elt-toolbar-column-selector"
     >
       <Columns3 class="size-4" />
-      <span class="hidden lg:inline">{$t('system.entities.list.columns')}</span>
+      <span class="hidden @4xl:inline">{$t('system.entities.list.columns')}</span>
     </Button>
 
     {#if filterableColumns.length > 0}
@@ -140,7 +140,7 @@
         title={$t('system.entities.list.filters')}
       >
         <Funnel class="size-4" />
-        <span class="hidden lg:inline">{$t('system.entities.list.filters')}</span>
+        <span class="hidden @4xl:inline">{$t('system.entities.list.filters')}</span>
       </Button>
     {/if}
 
