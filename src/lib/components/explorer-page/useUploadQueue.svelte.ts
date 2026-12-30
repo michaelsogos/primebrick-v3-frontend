@@ -17,8 +17,6 @@
  * small); cancel aborts in-flight parts and fires files_upload_abort so
  * the staged bytes die within the hour instead of the day.
  */
-import { SvelteMap, SvelteSet } from 'svelte/reactivity';
-
 import { apiFetch, laneService } from '$lib/api';
 import { extJsonParse, extJsonStringify } from '$lib/api-ext';
 import { SvelteMap, SvelteSet } from 'svelte/reactivity';
