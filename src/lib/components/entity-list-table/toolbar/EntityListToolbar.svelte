@@ -160,11 +160,13 @@
         type="button"
         data-testid={`entity-custom-action-${action.action_name}`}
         onclick={() => onEntityLevelCustomAction?.(action)}
+        aria-label={$t(action.translation_key)}
+        title={$t(action.translation_key)}
       >
         {#if action.icon}
           <DynamicIcon name={action.icon} size={16} />
         {/if}
-        {$t(action.translation_key)}
+        <span class="hidden @4xl:inline">{$t(action.translation_key)}</span>
       </Button>
     {/each}
     {#if onCreateAction}
@@ -174,13 +176,15 @@
         type="button"
         data-testid="entity-create-cta"
         onclick={onCreateAction}
+        aria-label={$t(create_cta?.label_key ?? 'system.entities.list.new')}
+        title={$t(create_cta?.label_key ?? 'system.entities.list.new')}
       >
         {#if create_cta?.icon}
           <DynamicIcon name={create_cta.icon} size={16} />
         {:else}
           <Plus size={16} />
         {/if}
-        {$t(create_cta?.label_key ?? 'system.entities.list.new')}
+        <span class="hidden @4xl:inline">{$t(create_cta?.label_key ?? 'system.entities.list.new')}</span>
       </Button>
     {/if}
   </div>
