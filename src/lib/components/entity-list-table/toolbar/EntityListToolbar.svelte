@@ -184,7 +184,7 @@
         {:else}
           <Plus size={16} />
         {/if}
-        <span class="hidden @4xl:inline">{$t(create_cta?.label_key ?? 'system.entities.list.new')}</span>
+        <span class="hidden @3xl:inline">{$t(create_cta?.label_key ?? 'system.entities.list.new')}</span>
       </Button>
     {/if}
   </div>
