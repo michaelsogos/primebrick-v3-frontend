@@ -81,6 +81,10 @@ test.describe.serial("Suite C — MFA enrollment + login MFA challenge", () => {
   });
 
   test("Step 2: enroll a new MFA factor", async () => {
+    // The custody ceremony (W3.5-A): the factor activates ONLY after custody
+    // of the recovery codes is proven — the final form collects TWO proofs
+    // together: the 6-digit app code and one recovery code retyped.
+    //
     // We're in the empty state (factors were deleted in beforeAll).
     // Scroll to the MFA section and click the "enroll" button.
     const enrollButton = adminPage.getByTestId("mfa-enroll-button");
@@ -88,12 +92,23 @@ test.describe.serial("Suite C — MFA enrollment + login MFA challenge", () => {
     await enrollButton.waitFor({ state: "visible", timeout: WAIT_BUDGET_MS });
     await enrollButton.click();
 
-    // Wait for the enrollment dialog to open and the QR step to appear.
+    // Intro step — the identity re-proof: the password opens the ceremony.
+    const passwordInput = adminPage.getByTestId("mfa-enroll-password-input");
+    await passwordInput.waitFor({ state: "visible", timeout: WAIT_BUDGET_MS });
+    await passwordInput.fill(E2E_MFA_PASSWORD);
+    await adminPage.getByTestId("mfa-enroll-begin-button").click();
+
+    // QR step — the scan surface and the recovery codes.
     // The secret is displayed in a <code> element with data-testid="mfa-enroll-secret".
     const secretEl = adminPage.getByTestId("mfa-enroll-secret");
     await secretEl.waitFor({ state: "visible", timeout: WAIT_BUDGET_MS });
     totpSecret = await secretEl.textContent() ?? "";
     expect(totpSecret).toMatch(/^[A-Z2-7]+$/); // base32
+
+    // Extract the first recovery code — the custody echo retypes it verbatim.
+    const codesText = (await adminPage.getByTestId("mfa-recovery-codes").textContent()) ?? "";
+    const firstRecoveryCode = codesText.trim().split(/\s+/)[0] ?? "";
+    expect(firstRecoveryCode.length).toBeGreaterThanOrEqual(6);
 
     // Click "Continue" to move to the verify step.
     await adminPage.getByTestId("mfa-enroll-continue-button").click();
@@ -110,16 +125,11 @@ test.describe.serial("Suite C — MFA enrollment + login MFA challenge", () => {
     const code = generateTotp(totpSecret);
     await codeInput.fill(code);
 
-    // The OtpInput auto-submits on the 6th digit (enrolling disables the
-    // finish button while the request runs). If auto-submit didn't fire,
-    // click verify manually; otherwise the dialog closes on its own.
-    try {
-      await adminPage
-        .getByTestId("mfa-management-list")
-        .waitFor({ state: "visible", timeout: WAIT_BUDGET_MS });
-    } catch {
-      await adminPage.getByTestId("mfa-enroll-finish-button").click();
-    }
+    // The custody echo — retype the first recovery code. The OTP auto-submit
+    // is gated on the echo being present, so the finish click is the normal
+    // completion path.
+    await adminPage.getByTestId("mfa-enroll-echo-input").fill(firstRecoveryCode);
+    await adminPage.getByTestId("mfa-enroll-finish-button").click();
 
     // Wait for the dialog to close and the factor to appear in the list.
     await adminPage.getByTestId("mfa-management-list").waitFor({ state: "visible", timeout: WAIT_BUDGET_MS });

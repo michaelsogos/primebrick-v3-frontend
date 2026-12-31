@@ -9,6 +9,7 @@
   import { userProfileStore } from '$lib/user-profile-store.svelte';
   import { Button } from '@primebrick/ui/components/button';
   import { OtpInput } from '@primebrick/ui/components/otp-input';
+  import { TextInput } from '@primebrick/ui';
   import { useOtpInput } from '@primebrick/ui/composables/useOtpInput';
   import { Label } from '@primebrick/ui/components/label';
   import { Alert, AlertDescription } from '$lib/components/ui/alert';
@@ -38,6 +39,10 @@
   let submitting = $state(false);
   let errorMsg = $state<string | null>(null);
   const otp = useOtpInput({ onSubmit: () => handleVerify(), disabled: () => submitting || !challengeReady });
+  // Recovery-code mode — the lost-device path: one backup code typed in place
+  // of the app code. The shape of the code IS the method server-side.
+  let useRecovery = $state(false);
+  let recoveryCode = $state('');
 
   // The challenge token carried in from the login response may already be
   // stale (page reload, HMR, long idle on this form, BE restart). Every time
@@ -76,7 +81,8 @@
   const factor = $derived(factors[0]);
 
   async function handleVerify() {
-    if (otp.code.length !== 6) {
+    const presented = useRecovery ? recoveryCode.trim() : otp.code;
+    if (useRecovery ? !presented : otp.code.length !== 6) {
       errorMsg = $t('app.auth.login.mfa.code_required');
       return;
     }
@@ -89,7 +95,7 @@
         body: extJsonStringify({
           mfa_challenge_token: challengeToken,
           factor_id: factor.factor_id,
-          code: otp.code,
+          code: presented,
         }),
       });
 
@@ -141,14 +147,35 @@
     {/if}
 
     <div class="space-y-2">
-      <Label for="mfa-code-input">{$t('app.auth.login.mfa.code')}</Label>
-      <OtpInput
-        id="mfa-code-input"
-        data-testid="mfa-code-input"
-        bind:value={otp.code}
-        onsubmit={otp.requestSubmit}
-        disabled={submitting || !challengeReady}
-      />
+      {#if useRecovery}
+        <Label for="mfa-recovery-input">{$t('app.auth.mfa.recovery_code_input')}</Label>
+        <TextInput
+          id="mfa-recovery-input"
+          data-testid="mfa-recovery-input"
+          type="text"
+          autocomplete="off"
+          bind:value={recoveryCode}
+          disabled={submitting || !challengeReady}
+        />
+        <p class="text-xs text-muted-foreground">{$t('app.auth.mfa.recovery_code_help')}</p>
+      {:else}
+        <Label for="mfa-code-input">{$t('app.auth.login.mfa.code')}</Label>
+        <OtpInput
+          id="mfa-code-input"
+          data-testid="mfa-code-input"
+          bind:value={otp.code}
+          onsubmit={otp.requestSubmit}
+          disabled={submitting || !challengeReady}
+        />
+      {/if}
+      <button
+        type="button"
+        class="text-xs text-primary hover:underline"
+        data-testid="mfa-toggle-recovery"
+        onclick={() => { useRecovery = !useRecovery; errorMsg = null; }}
+      >
+        {useRecovery ? $t('app.auth.mfa.use_app_code') : $t('app.auth.mfa.use_recovery_code')}
+      </button>
     </div>
 
     <Button type="button" data-testid="mfa-verify-button" class="w-full" disabled={submitting || !challengeReady} onclick={handleVerify}>

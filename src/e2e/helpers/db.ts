@@ -20,6 +20,12 @@ export const DATABASE_URL =
   process.env.DATABASE_URL ??
   "postgres://primebrick:primebrick_dev@127.0.0.1:5432/primebrick";
 
+/**
+ * Kratos admin API — the identity engine holds live MFA credentials.
+ * Default matches the dev-stack published port (4434).
+ */
+export const E2E_KRATOS_ADMIN = process.env.E2E_KRATOS_ADMIN ?? "http://127.0.0.1:4434";
+
 let pool: Pool | null = null;
 
 /** Get the shared Pool (lazily created on first call). */
@@ -508,6 +514,38 @@ export async function deleteMfaFactorsByUsername(username: string): Promise<void
      )`,
     [username],
   );
+  // The ory world: kratos holds the LIVE credentials — the PG rows are a
+  // mirror. Deleting rows alone leaves live orphaned TOTP/lookup credentials
+  // in the engine and the next login keeps mandating a factor that no longer
+  // exists anywhere in the product plane. The cleanup retires the engine-side
+  // credentials too (measured primitive: DELETE credentials/{type} → 204,
+  // 404 tolerated = the type is absent on this identity).
+  try {
+    const orgRow = await pool.query(
+      `SELECT idp_org FROM public.user_profiles WHERE idp_username = $1 LIMIT 1`,
+      [username],
+    );
+    const org = orgRow.rows[0]?.idp_org as string | undefined;
+    if (!org) return;
+    const loginId = `${org}:${username}`;
+    const listResp = await fetch(
+      `${E2E_KRATOS_ADMIN}/admin/identities?credentials_identifier=${encodeURIComponent(loginId)}`,
+    );
+    if (!listResp.ok) {
+      console.warn(`[deleteMfaFactorsByUsername] kratos identity lookup answered ${listResp.status}`);
+      return;
+    }
+    const identities = (await listResp.json()) as Array<{ id: string }>;
+    const identityId = identities[0]?.id;
+    if (!identityId) return;
+    for (const credType of ["totp", "lookup_secret"]) {
+      await fetch(`${E2E_KRATOS_ADMIN}/admin/identities/${identityId}/credentials/${credType}`, {
+        method: "DELETE",
+      }).catch(() => undefined);
+    }
+  } catch (error) {
+    console.warn("[deleteMfaFactorsByUsername] kratos-side cleanup failed:", error);
+  }
 }
 
 /**
