@@ -3,6 +3,7 @@ import { defineConfig, loadEnv } from 'vite';
 import { fileURLToPath } from 'node:url';
 import Icons from 'unplugin-icons/vite';
 import tailwindcss from '@tailwindcss/vite';
+import { laneInstancePinPlugin } from './vite-plugin-lane-pin';
 
 
 
@@ -13,7 +14,21 @@ const coreSrc = (sub = '') =>
 
 export default defineConfig(({ mode }) => {
 	const env = loadEnv(mode, process.cwd(), '');
-	const apiOrigin = (env.API_ORIGIN || 'http://localhost:3001').replace(/\/+$/, '');
+	// process.env fallback: inside the lane container API_ORIGIN arrives as a
+	// real environment variable (compose injects the mesh gateway address),
+	// and loadEnv alone only covers .env files.
+	const apiOrigin = (env.API_ORIGIN || process.env.API_ORIGIN || 'http://localhost:3001').replace(/\/+$/, '');
+	// Container dev shape (PRIMEBRICK_CONTAINER_DEV — injected by the lane
+	// compose/Dockerfile, unset on any surviving host-era run): fs events
+	// never cross the Windows→Linux bind mount (measured fleet-wide), so the
+	// watcher polls — the same mechanism the bricks' dev-watch converged on.
+	// And the server must bind the container LAN interface for traefik to
+	// reach it through the mesh — loopback-only would be invisible outside.
+	const inContainer = !!process.env.PRIMEBRICK_CONTAINER_DEV;
+	// Dev-lane coherence: when PB_LANE is set (lane-local `.env.local`, never
+	// committed — it is gitignored via `*.local`), /svc traffic for services
+	// that have a lane instance online is pinned to it. Absent → fully inert.
+	const pbLane = env.PB_LANE || process.env.PB_LANE || '';
 	// Shared by server (dev) and preview: `server.proxy` does NOT apply to
 	// `vite preview` — without this block a previewed build cannot reach the BE.
 	// SSE endpoints need long-lived connections without proxy timeout — the
@@ -28,6 +43,7 @@ export default defineConfig(({ mode }) => {
 
 	return {
 		plugins: [
+			...(pbLane ? [laneInstancePinPlugin(pbLane)] : []),
 			tailwindcss(),
 			sveltekit(),
 			Icons({
@@ -115,10 +131,17 @@ export default defineConfig(({ mode }) => {
 			exclude: ['@primebrick/ui', '@primebrick/core']
 		},
 		server: {
-			// Bind IPv4 loopback only — the default 'localhost' resolves to ::1
-			// on Windows, which put the dev server on an IPv6-only socket that
-			// curl/127.0.0.1 probes (and some tooling) could not reach.
-			host: '127.0.0.1',
+			// Host: loopback on the Windows host era (the default 'localhost'
+			// resolves to ::1 there, an IPv6-only socket tooling could not reach);
+			// 0.0.0.0 inside the lane container — the interface traefik reaches
+			// through the mesh. The container namespace is private and nothing is
+			// ever published on the host, so the wide bind exposes nothing.
+			host: inContainer ? '0.0.0.0' : '127.0.0.1',
+			// vite's host check (CVE-hardened default: only localhost answers).
+			// Every proxied request through the edge carries Host <lane>.localhost —
+			// without this the container vite 403s the entire lane. Container-only:
+			// the host era serves direct browser traffic on real localhost.
+			...(inContainer ? { allowedHosts: ['.localhost'] } : {}),
 		warmup: {
 			// Pre-transform the login chain at server start — first-load dev UX only.
 			// Measured NOT to be the fix for parallel-e2e login timeouts (batch
@@ -136,18 +159,30 @@ export default defineConfig(({ mode }) => {
 			// unaffected — only restart-coldness is absorbed. Dynamic imports stay
 			// cold BY DESIGN (that is what lazy means). Contract enforced by
 			// primebrick-workspace/scripts/fe-cold-mount-perf.test.mjs.
-			clientFiles: [
-				'./src/routes/login/+page.svelte',
-				'./src/routes/+layout.svelte',
-				'./src/routes/**/+page.svelte',
-				'./src/routes/**/+layout.svelte',
-				'./src/routes/**/+page.ts',
-				'./src/routes/**/+layout.ts',
-			],
+			// CONTAINER PROFILE (2026-12-29 — arch-dynamic-port-fabric): the whole-graph
+			// warmup is a host-era tradeoff — it absorbs restart-coldness while the
+			// machine is idle because host disk latency is negligible. Inside the
+			// container every file crosses the virtiofs bind at per-file latency
+			// measured in milliseconds; the crawl of the entire route graph saturates
+			// vite's single transform pipeline for tens of minutes and SSR requests
+			// starve behind it indefinitely (measured: fetchModule invoke timeout
+			// 60s on @sveltejs/kit runtime itself, zero pages served in 30+ minutes).
+			// In-container the tradeoff inverts: no warmup, transform on demand —
+			// pages serve in seconds and only the visited graph is ever paid.
+			clientFiles: inContainer
+				? []
+				: [
+						'./src/routes/login/+page.svelte',
+						'./src/routes/+layout.svelte',
+						'./src/routes/**/+page.svelte',
+						'./src/routes/**/+layout.svelte',
+						'./src/routes/**/+page.ts',
+						'./src/routes/**/+layout.ts',
+					],
 			// SSR variants are separate compilation outputs with a separate cache —
 			// a fresh browser load of any static route pays them on first hit.
 			// (No +*.server.ts files exist in this app — nothing else to seed.)
-			ssrFiles: ['./src/routes/**/+page.svelte', './src/routes/**/+layout.svelte'],
+			ssrFiles: inContainer ? [] : ['./src/routes/**/+page.svelte', './src/routes/**/+layout.svelte'],
 		},
 			fs: {
 				allow: [
@@ -158,6 +193,31 @@ export default defineConfig(({ mode }) => {
 				]
 			},
 			watch: {
+				// Container dev: fs events die at the virtiofs boundary (measured —
+				// the whole reason the brick lanes poll), so chokidar must poll.
+				// 500ms is the brick-proven cadence; on the host these stay unset
+				// and native events do the work.
+				// CONTAINER IO PROFILE (2026-12-30 — arch-dynamic-port-fabric WAVE IO-9P):
+			// every stat through the Windows→Linux 9p bind costs measured ~1.3ms
+			// even with kernel-level pipelining (10ms serialized). chokidar polling
+			// stats the WHOLE watched tree every cycle — with static/ inside root
+			// (11.945 files of 13.121 total, 86% pure ballast) a cycle costs ~17s
+			// of continuous 9p traffic and NEVER completes within the interval:
+			// the watcher permanently saturates the channel and SSR module reads
+			// starve to death behind it (measured: zero pages served in 30+ min,
+			// fetchModule timeout 60s on ext4-resident files — victims, not causes).
+			// The narrowed ignore list below cuts the watched population ~10x to the
+			// HMR-real set (src 818 + aliased ui/core sources ~440): cycle ~1.5-3s.
+			// interval 1000ms — detection latency budget measured end-to-end by
+			// scripts/prime-fe-container-io.spec.mjs (S3), never tuned by feel.
+			// PB_NATIVE_FS=1 — the lane tree lives on linux-native storage
+			// (arch-dynamic-port-fabric W-NATIVE: volume-resident clone, never a
+			// Windows bind): inotify events are real and instant, polling would
+			// be pure waste. Set by the lane compose in the native shape.
+			...(inContainer && !process.env.PB_NOWATCH && !process.env.PB_NATIVE_FS ? { usePolling: true, interval: 1000 } : {}),
+			// PB_NOWATCH=1 — diagnostic escape hatch: disables fs watching entirely
+			// (HMR dead, serving unaffected). Exists to bisect IO pathology on the
+			// 9p boundary — never set in real dev, the HMR is the point of dev.
 				// Mitigation for vitejs/vite#24172 (Windows): when a watched folder is
 				// deleted AND recreated, libuv ≤1.52.1 reports the deletion in an
 				// endless loop and chokidar 3.x never closes the leaked handle — the
@@ -173,7 +233,15 @@ export default defineConfig(({ mode }) => {
 					'**/build/**',
 					'**/.svelte-kit/output/**',
 					'**/playwright-report/**',
-					'**/test-results/**'
+					'**/test-results/**',
+					// IO-9P narrowing — never-HMR trees. static/ is served per-request
+					// straight from disk (no transform, no module graph, no cache):
+					// watching it buys nothing and costs 12k stats a cycle. docs/ and
+					// the root scripts/ are tooling, never imported by the app graph.
+					// Safe on the host era too — vite never HMRs these paths anywhere.
+					'**/static/**',
+					'**/docs/**',
+					'**/scripts/**'
 				]
 			},
 			proxy: apiProxy
