@@ -69,11 +69,11 @@ const TRACEPARENT_RE = /^00-[0-9a-f]{32}-[0-9a-f]{16}-01$/;
 
 function installFetchMock() {
   fetchCalls.length = 0;
-  vi.stubGlobal("fetch", vi.fn(async (url: unknown, init?: RequestInit) => {
+  vi.stubGlobal("fetch", vi.fn(async (url: string, init?: RequestInit) => {
     const h: Record<string, string> = {};
     const src = (init?.headers ?? {}) as Record<string, string>;
-    for (const k of Object.keys(src)) h[k.toLowerCase()] = String(src[k]);
-    fetchCalls.push({ url: String(url), headers: h });
+    for (const k of Object.keys(src)) h[k.toLowerCase()] = src[k];
+    fetchCalls.push({ url, headers: h });
     return new Response("{}", { status: 200, headers: { "content-type": "application/json" } });
   }));
 }
