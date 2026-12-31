@@ -29,6 +29,8 @@
  * the machine constellation changes.
  */
 import http from "node:http";
+import { extJsonParse } from '@primebrick/core/ext-json';
+import { WAIT_BUDGET_MS } from './wait-budget';
 
 /** True when the run targets a lane edge instead of the machine constellation. */
 export function isEdgeMode(): boolean {
@@ -81,7 +83,7 @@ class EdgeResponse {
     return Promise.resolve(this.bodyText);
   }
   json(): Promise<unknown> {
-    return Promise.resolve(JSON.parse(this.bodyText));
+    return Promise.resolve(extJsonParse(this.bodyText));
   }
 }
 
@@ -107,7 +109,7 @@ function edgeRequest(url: string, init: RequestInit = {}): Promise<EdgeResponse>
         path: `${parsed.pathname}${parsed.search}`,
         method: init.method ?? "GET",
         headers,
-        timeout: 15000,
+        timeout: WAIT_BUDGET_MS,
       },
       (res) => {
         const chunks: Buffer[] = [];
