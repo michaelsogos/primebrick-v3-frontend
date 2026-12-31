@@ -10,7 +10,7 @@
  */
 import { getBrevoProviderSnapshot, getFakeBrevo } from "./helpers/global-state";
 import { closePool, restoreBrevoProvider, deleteBrevoSentinel } from "./helpers/db";
-import { destroyE2eAdminActor, destroyE2eCollabActor, destroyE2eMfaActor, destroyE2eUserActor, destroyE2eWorkerAdminActor } from "./helpers/test-users";
+import { destroyE2eAdminActor, destroyE2eCollabActor, destroyE2eMfaActor, destroyE2eMfaEnforcerActor, destroyE2eUserActor, destroyE2eWorkerAdminActor } from "./helpers/test-users";
 import { MAX_CONCURRENT_CLIENTS } from "./helpers/parallelism-budget";
 import { createLogger } from '../lib/observability/logger';
 
@@ -52,6 +52,12 @@ export default async function globalTeardown(): Promise<void> {
     logger.info("[globalTeardown] Ephemeral MFA actor destroyed.");
   } catch (e) {
     logger.warn("[globalTeardown] MFA actor cleanup failed:", e);
+  }
+  try {
+    await destroyE2eMfaEnforcerActor();
+    logger.info("[globalTeardown] Ephemeral MFA enforcer actor destroyed.");
+  } catch (e) {
+    logger.warn("[globalTeardown] MFA enforcer actor cleanup failed:", e);
   }
   try {
     await destroyE2eCollabActor();

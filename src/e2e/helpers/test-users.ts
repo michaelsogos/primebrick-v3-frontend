@@ -42,8 +42,10 @@ const ADMIN_ROLE = "administrators";
 // ~40 collateral failures. This actor is an admin twin whose MFA state the
 // suite may mutate freely; nothing else may log in as it.
 const MFA_ACTOR_NAME = process.env.E2E_MFA_ACTOR_NAME ?? "e2e_mfa_user";
+const MFA_ENFORCER_ACTOR_NAME = process.env.E2E_MFA_ENFORCER_ACTOR_NAME ?? "e2e_mfa_enforcer_user";
 const MFA_ACTOR_DISPLAY = "E2E Test MFA User";
 const MFA_ACTOR_EMAIL = `${MFA_ACTOR_NAME}@e2e.local`;
+const MFA_ENFORCER_ACTOR_EMAIL = `${MFA_ENFORCER_ACTOR_NAME}@e2e.local`;
 
 // Second admin twin for the collaboration suite: merge/conflict assertions
 // need a saver whose user_uuid differs from the observer — a save by the
@@ -263,6 +265,18 @@ export function createE2eMfaActor(): Promise<{ username: string; password: strin
   return createE2eAdminLikeActor(MFA_ACTOR_NAME, MFA_ACTOR_DISPLAY, MFA_ACTOR_EMAIL, "E2E_MFA");
 }
 
+/**
+ * Dedicated enforcer-suite MFA twin — the enforcer-refresh spec and
+ * auth-mfa.spec.ts run in parallel workers; sharing one actor means one
+ * suite's factor deletion races the other's enrollment mid-flight
+ * (measured: 30s test-timeout deadlock in the merged-validation run).
+ * The covenant stands per-suite: only auth-mfa-enforcer-refresh.spec.ts
+ * may authenticate as this actor.
+ */
+export function createE2eMfaEnforcerActor(): Promise<{ username: string; password: string }> {
+  return createE2eAdminLikeActor(MFA_ENFORCER_ACTOR_NAME, "E2E MFA Enforcer", MFA_ENFORCER_ACTOR_EMAIL, "E2E_MFA_ENFORCER");
+}
+
 export function createE2eCollabActor(): Promise<{ username: string; password: string }> {
   return createE2eAdminLikeActor(
     COLLAB_ACTOR_NAME,
@@ -337,6 +351,10 @@ export function destroyE2eWorkerAdminActor(index: number): Promise<void> {
 
 export function destroyE2eMfaActor(): Promise<void> {
   return destroyAdminLikeActor(MFA_ACTOR_NAME);
+}
+
+export function destroyE2eMfaEnforcerActor(): Promise<void> {
+  return destroyAdminLikeActor(MFA_ENFORCER_ACTOR_NAME);
 }
 
 export function destroyE2eCollabActor(): Promise<void> {
