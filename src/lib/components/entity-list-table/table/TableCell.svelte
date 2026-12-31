@@ -399,31 +399,52 @@
     />
   {/if}
 {:else if column.badge?.values && value}
+  <!-- Badge — ONE mechanism, two shapes per value (icon-badge extension,
+       user-ratified 2026-12-28): label present → the canonical pill, the
+       declared icon at the label's left; NO label but an icon → the
+       icon-only form: no pill chrome, the bare icon token-colored at size
+       16 (user re-ratification: 24 was too big), horizontally centered —
+       the icon IS the badge. badge.icon_filled inverts the glyph anatomy:
+       fill in the declared token color + white stroke (solid-state-glyph
+       look) instead of an all-colored stroke. Unknown values render
+       mono-raw — the flag-the-miss contract. -->
+  {#snippet badgeValueCell(entry: string)}
+    {@const spec = column.badge!.values[entry]}
+    {@const hasLabel = !!(spec?.label_text || spec?.label_key)}
+    {#if spec?.icon && !hasLabel}
+      {@const tokenColor = colorCssFromToken(spec.color ?? null)}
+      {@const filled = column.badge!.icon_filled === true}
+      <span class="flex justify-center" data-testid="badge-icon-only-cell" title={entry}>
+        <DynamicIcon
+          name={spec.icon}
+          size={filled ? 20 : 16}
+          class="shrink-0"
+          filled={filled}
+          style={tokenColor ? `color: ${tokenColor}${filled ? '; stroke: white; paint-order: stroke' : ''}` : filled ? 'stroke: white; paint-order: stroke' : undefined}
+        />
+      </span>
+    {:else}
+      {@const entryColors = badgeClassesFromToken(spec?.color ?? null)}
+      <Badge
+        class="shadow-none {spec?.icon ? 'gap-1' : ''}"
+        style="background-color: {entryColors.bgColor}; color: {entryColors.textColor}; border-color: {entryColors.borderColor};"
+      >
+        {#if spec?.icon}<DynamicIcon name={spec.icon} size={12} class="shrink-0" />{/if}
+        {spec?.label_text ?? (spec?.label_key ? $t(spec.label_key) : String(entry))}
+      </Badge>
+    {/if}
+  {/snippet}
   {#if Array.isArray(value)}
     <!-- Multi-value badge (jsonb array storage — e.g. s3_credential
-         permissions): one badge per entry, same label/color resolution
-         as the scalar branch. Unknown values render mono-raw — the same
-         flag-the-miss contract the scalar branch owns. -->
-    <span class="inline-flex flex-wrap gap-1" data-testid="badge-multi-cell">
+         permissions): one badge per entry, same resolution as the scalar
+         branch. -->
+    <span class="inline-flex flex-wrap items-center gap-1" data-testid="badge-multi-cell">
       {#each value as badgeEntry, i (i)}
-        {@const entryColors = badgeClassesFromToken(column.badge.values[badgeEntry as string]?.color ?? null)}
-        <Badge
-          class="shadow-none"
-          style="background-color: {entryColors.bgColor}; color: {entryColors.textColor}; border-color: {entryColors.borderColor};"
-        >
-          {column.badge.values[badgeEntry as string]?.label_text ?? (column.badge.values[badgeEntry as string]?.label_key ? $t(column.badge.values[badgeEntry as string].label_key!) : String(badgeEntry))}
-        </Badge>
+        {@render badgeValueCell(badgeEntry as string)}
       {/each}
     </span>
   {:else}
-    {@const badgeValue = value as string}
-    {@const badgeColors = badgeClassesFromToken(column.badge.values[badgeValue]?.color ?? null)}
-    <Badge
-      class="shadow-none"
-      style="background-color: {badgeColors.bgColor}; color: {badgeColors.textColor}; border-color: {badgeColors.borderColor};"
-    >
-      {column.badge.values[badgeValue]?.label_text ?? (column.badge.values[badgeValue]?.label_key ? $t(column.badge.values[badgeValue].label_key!) : String(badgeValue))}
-    </Badge>
+    {@render badgeValueCell(value as string)}
   {/if}
 {:else if column.format === 'schedule_spec' && typeof value === 'string' && value !== ''}
   <ScheduleSpecCell {value} />

@@ -21,7 +21,7 @@
 
   let { children }: { children: Snippet } = $props();
 
-  const SIDEBAR_EXPANDED_MIN_WIDTH = 1280;
+  const SIDEBAR_EXPANDED_MIN_WIDTH = 1440;
 
   function readSidebarCookiePreference(): boolean | null {
     if (!browser) return null;

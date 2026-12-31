@@ -20,6 +20,12 @@ export const DATABASE_URL =
   process.env.DATABASE_URL ??
   "postgres://primebrick:primebrick_dev@127.0.0.1:5432/primebrick";
 
+/**
+ * Kratos admin API — the identity engine holds live MFA credentials.
+ * Default matches the dev-stack published port (4434).
+ */
+export const E2E_KRATOS_ADMIN = process.env.E2E_KRATOS_ADMIN ?? "http://127.0.0.1:4434";
+
 let pool: Pool | null = null;
 
 /** Get the shared Pool (lazily created on first call). */
@@ -30,35 +36,12 @@ export function getPool(): Pool {
   return pool;
 }
 
-/**
- * Casdoor database URL — same Postgres instance, `casdoor` database
- * (mirrors primebrick-be-v3/scripts/setup-casdoor.ts). The IDP persists
- * its own data there; the application machine credential lives ONLY in
- * casdoor post-migration (arch-vault-kms V2 swept primebrick's mirror copy).
- */
-export const CASDOOR_DATABASE_URL = DATABASE_URL.endsWith("/primebrick")
-  ? DATABASE_URL.replace(/\/primebrick$/, "/casdoor")
-  : DATABASE_URL;
-
-let casdoorPool: Pool | null = null;
-
-/** Get the casdoor-database Pool (lazily created on first call). */
-export function getCasdoorPool(): Pool {
-  if (!casdoorPool) {
-    casdoorPool = new Pool({ connectionString: CASDOOR_DATABASE_URL });
-  }
-  return casdoorPool;
-}
 
 /** Close the shared Pools. Called by global teardown. */
 export async function closePool(): Promise<void> {
   if (pool) {
     await pool.end();
     pool = null;
-  }
-  if (casdoorPool) {
-    await casdoorPool.end();
-    casdoorPool = null;
   }
 }
 
@@ -508,6 +491,35 @@ export async function deleteMfaFactorsByUsername(username: string): Promise<void
      )`,
     [username],
   );
+  // The ory world: kratos holds the LIVE credentials — the PG rows are a
+  // mirror. Deleting rows alone leaves live orphaned TOTP/lookup credentials
+  // in the engine and the next login keeps mandating a factor that no longer
+  // exists anywhere in the product plane. The cleanup retires the engine-side
+  // credentials too (measured primitive: DELETE credentials/{type} → 204,
+  // 404 tolerated = the type is absent on this identity).
+  try {
+    const orgRow = await pool.query(
+      `SELECT idp_org FROM public.user_profiles WHERE idp_username = $1 LIMIT 1`,
+      [username],
+    );
+    const org = orgRow.rows[0]?.idp_org as string | undefined;
+    if (!org) return;
+    const loginId = `${org}:${username}`;
+    const listResp = await fetch(
+      `${E2E_KRATOS_ADMIN}/admin/identities?credentials_identifier=${encodeURIComponent(loginId)}`,
+    );
+    if (!listResp.ok) return;
+    const identities = extJsonParse(await listResp.text()) as Array<{ id: string }>;
+    const identityId = identities[0]?.id;
+    if (!identityId) return;
+    for (const credType of ["totp", "lookup_secret"]) {
+      await fetch(`${E2E_KRATOS_ADMIN}/admin/identities/${identityId}/credentials/${credType}`, {
+        method: "DELETE",
+      }).catch(() => undefined);
+    }
+  } catch {
+    // best-effort cleanup — a kratos-side failure must never fail the test run
+  }
 }
 
 /**

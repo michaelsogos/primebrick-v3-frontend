@@ -47,6 +47,32 @@
 | crm | 3007 | `pnpm run dev` in `primebrick-us-v3/crm` |
 | (other microservices) | 3003–3005 | `bun --hot src/index.ts` in each `primebrick-us-v3/<service>` |
 
+## Lane coherence — `PB_LANE` instance pinning (dev lanes only)
+
+The gateway round-robins unpinned `/svc/*` traffic across ALL online
+instances of a service (production semantics, correct). In a lane checkout
+this makes the browser incoherent BY CONSTRUCTION: vite serves the lane's
+NEW frontend while meta/rows can be answered by a shared/UAT instance
+running older code — measured 2026-12-28 alternating row by row
+(`LANE vecchio LANE vecchio …`).
+
+The fix lives in `vite-plugin-lane-pin.ts` (wired in `vite.config.ts`):
+
+- Active ONLY when `PB_LANE` is set — lane-local `.env.local` (gitignored
+  via `*.local`), e.g. `PB_LANE=drivex`. Absent → fully inert, zero impact
+  on any other checkout/CI/preview.
+- Resolves ONLINE instances whose `base_url` contains the lane name from
+  `public.service_registry` (docker-exec psql against
+  `primebrick-postgres-18` — no credentials in code), cached 10 s.
+- Injects `x-pb-instance-pin` on `/svc/<service>` requests ONLY for
+  services with a lane instance online; everything else flows untouched.
+- An explicit `x-pb-instance-pin` from the client ALWAYS wins — the pin
+  doctrine is "never silently rerouted", probes are never overwritten.
+- Diagnostic door: `GET /__lane-pin` → `{lane, pins, cache_age_ms}` — the
+  injection is measurable end-to-end, never a matter of luck.
+- Resolution failure degrades to unpinned (pre-existing behavior), never
+  breaks the request.
+
 **One-shot detached start** (idempotent — skips ports already listening):
 `powershell -ExecutionPolicy Bypass -File primebrick-workspace/scripts/dev-stack.ps1`
 

@@ -73,6 +73,18 @@ type EntityMeta = {
   column label in table headers), CTA `icon`. Absent icon renders nothing
   and reserves no space; never render `DynamicIcon` with an empty name (it
   shows a `?` placeholder).
+- **`type:"badge"` renders in two shapes per value** (user-ratified
+  2026-12-28, ONE mechanism — never a private cell type for state icons):
+  label present → the pill, declared `icon` inside at the label's left
+  (size 12); no label but an `icon` → the icon-only form — no pill, the
+  bare icon token-colored (`colorCssFromToken` on the declared `color`),
+  horizontally centered, canonical size 24. Multi-value arrays resolve each
+  entry identically. Unknown values still render mono-raw.
+- **`header_label_hidden` suppresses the visible header caption** — the
+  label survives sr-only (assistive tech) and stays the column name in the
+  picker/filters/forms. The truthful use is the icon-only column paired
+  with `icon`: the glyph IS the header, the column never widens for a
+  caption that carries no information.
 - **`format` is the semantic renderer discriminator** — `TableCell` switches
   on it BEFORE `type`:
   - `schedule_spec` → `ScheduleSpecCell` (badge + localized prose via

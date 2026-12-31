@@ -40,6 +40,7 @@ export const SHEET_PANEL_IDS = [
   'shell.docs',
   'i18n.translationEditor',
   'explorer.security',
+  'explorer.preview',
 ] as const;
 
 export type SheetPanelId = (typeof SHEET_PANEL_IDS)[number];
@@ -67,6 +68,12 @@ export type SheetPanelPropsMap = {
     service: string;
     object_uuid: string;
     object_name?: string;
+  };
+  'explorer.preview': {
+    service: string;
+    object_uuid: string;
+    object_name?: string;
+    mime?: string | null;
   };
   'shell.errors': Record<string, never>;
   'shell.versions': Record<string, never>;

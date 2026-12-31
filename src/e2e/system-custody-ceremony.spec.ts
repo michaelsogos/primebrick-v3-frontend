@@ -220,14 +220,14 @@ test.describe("system custody — the KMS ceremony chrome (M8)", () => {
     // M7.1 oblivion suite: the secret comes out of the platform response.
     const cookie = await loginE2eActorCookie(process.env.E2E_FLE_USERNAME ?? "", process.env.E2E_FLE_PASSWORD ?? "");
     const headers = { "content-type": "application/json", cookie };
-    const begin = await fetch(`${BE_BASE}/api/v1/auth/mfa/enroll/begin`, { method: "POST", headers, body: "{}" });
-    const beginBody = await begin.text().then((t) => extJsonParse<{ secret?: string; enrollment_token?: string }>(t));
+    const begin = await fetch(`${BE_BASE}/api/v1/auth/mfa/enroll/begin`, { method: "POST", headers, body: extJsonStringify({ current_password: process.env.E2E_FLE_PASSWORD ?? "" }) });
+    const beginBody = await begin.text().then((t) => extJsonParse<{ secret?: string; enrollment_token?: string; recovery_codes?: string[] }>(t));
     expect(begin.ok, `enroll/begin succeeds through the real ceremony (got ${begin.status})`).toBe(true);
     totpSecret = beginBody.secret as string;
     const finish = await fetch(`${BE_BASE}/api/v1/auth/mfa/enroll/finish`, {
       method: "POST",
       headers,
-      body: extJsonStringify({ enrollment_token: beginBody.enrollment_token, passcode: generateTotp(totpSecret), label: "e2e-custody" }),
+      body: extJsonStringify({ enrollment_token: beginBody.enrollment_token, passcode: generateTotp(totpSecret), recovery_echo: (beginBody.recovery_codes ?? [])[0], label: "e2e-custody" }),
     });
     expect(finish.ok, `enroll/finish completes the real ceremony (got ${finish.status})`).toBe(true);
     // The ratified reset, THEN the boot — ordering is contract.

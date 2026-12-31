@@ -30,7 +30,7 @@ import {
   setInvitationToken,
   setInvitationOtp,
 } from "./helpers/db";
-import { cleanupCasdoorUser } from "./helpers/test-users";
+import { cleanupKratosUser } from "./helpers/test-users";
 
 import { extJsonParse } from '@primebrick/core/ext-json';
 import { WAIT_BUDGET_MS } from "./helpers/wait-budget";
@@ -67,7 +67,7 @@ test.describe.serial("Suite A — User creation + password login", () => {
   test.afterAll(async () => {
     // Cleanup: close admin page, delete test data from DB.
     await adminPage?.close();
-    await cleanupCasdoorUser(testUser.username);
+    await cleanupKratosUser(testUser.username);
     await deleteEmailLogsForRecipient(testUser.email);
     await deleteInvitationByEmail(testUser.email);
     await deleteUserProfileByEmail(testUser.email);

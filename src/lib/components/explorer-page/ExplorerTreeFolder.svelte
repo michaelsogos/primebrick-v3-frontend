@@ -6,6 +6,7 @@
 	 * (force+toggle = permanently closed rows, measured 2026-12-21).
 	 * Children mount only while expanded — lazy branches by construction.
 	 */
+	import { untrack } from 'svelte';
 	import { TreeView, menuListHoverNeutral, menuListSelectedSurfaceDropdownClasses } from '@primebrick/ui';
 	import ExplorerTreeBranch from './ExplorerTreeBranch.svelte';
 
@@ -25,7 +26,7 @@
 	// prefix mounts OPEN, so the tree always reveals where you are. The
 	// initializer captures mount-time only — after that the user's toggle
 	// owns the state, never fought (the force+toggle trap of 2026-12-21)
-	let open = $state(current_prefix.startsWith(folder.prefix) && current_prefix.length > folder.prefix.length);
+	let open = $state(untrack(() => current_prefix.startsWith(folder.prefix) && current_prefix.length > folder.prefix.length));
 
 	const selected = $derived(current_prefix === folder.prefix);
 
