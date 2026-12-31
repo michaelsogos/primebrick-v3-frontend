@@ -54,6 +54,10 @@ export const E2E_USER_PASSWORD = process.env.E2E_USER_PASSWORD ?? "";
 // gate every concurrent suite's login with a challenge until afterAll.
 export const E2E_MFA_USERNAME = process.env.E2E_MFA_USERNAME ?? "";
 export const E2E_MFA_PASSWORD = process.env.E2E_MFA_PASSWORD ?? "";
+// Dedicated enforcer-suite MFA twin — parallel-worker collision isolation,
+// same covenant as the MFA-suite actor: only the enforcer-refresh spec.
+export const E2E_MFA_ENFORCER_USERNAME = process.env.E2E_MFA_ENFORCER_USERNAME ?? "";
+export const E2E_MFA_ENFORCER_PASSWORD = process.env.E2E_MFA_ENFORCER_PASSWORD ?? "";
 // Dedicated collaboration-suite admin twin — a second identity is required
 // because a same-user save is filtered as a self-change (changed_by === me).
 export const E2E_COLLAB_USERNAME = process.env.E2E_COLLAB_USERNAME ?? "";

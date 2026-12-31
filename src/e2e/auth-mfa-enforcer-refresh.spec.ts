@@ -27,7 +27,7 @@
  */
 import { test, expect, type Page } from "@playwright/test";
 import { generateTotp } from "./helpers/totp";
-import { E2E_MFA_USERNAME, E2E_MFA_PASSWORD } from "./helpers/admin-login";
+import { E2E_MFA_ENFORCER_USERNAME as E2E_MFA_USERNAME, E2E_MFA_ENFORCER_PASSWORD as E2E_MFA_PASSWORD } from "./helpers/admin-login";
 import { deleteMfaFactorsByUsername, setAuthMethodEnforcerDismissed } from "./helpers/db";
 import { WAIT_BUDGET_MS } from "./helpers/wait-budget";
 
