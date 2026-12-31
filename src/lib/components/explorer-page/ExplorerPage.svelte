@@ -11,6 +11,7 @@
 	 * is the documented evolution, blocked on permission semantics of generic
 	 * entity endpoints (personal users never hold admin entity perms).
 	 */
+	import { untrack } from 'svelte';
 	import {
 		TreeView,
 		Input,
@@ -391,7 +392,7 @@
 	// the disk-mode forcing fires only on a REAL navigation (a tree click
 	// writing current_prefix) — never on the initial run, where it would
 	// clobber the shared-mode session restore before it can live
-	let prev_prefix = current_prefix;
+	let prev_prefix = untrack(() => current_prefix);
 	$effect(() => {
 		if (current_prefix !== prev_prefix) {
 			prev_prefix = current_prefix;
@@ -422,7 +423,7 @@
 	// The picker and the drop zone feed the same enqueue; the launcher panel
 	// renders the queue state; the listing invalidates exactly when a burst
 	// settles (not per-file — a 20-file drop is one refresh)
-	const uploadQueue = useUploadQueue(decl.module, () => invalidate());
+	const uploadQueue = useUploadQueue(untrack(() => decl.module), () => invalidate());
 
 	function onUploadFiles(files: FileList | null) {
 		if (!files || files.length === 0) return;
