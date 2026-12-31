@@ -26,6 +26,7 @@ import { createE2eAdminActor, createE2eCollabActor, createE2eMfaActor, createE2e
 import { MAX_CONCURRENT_CLIENTS } from "./helpers/parallelism-budget";
 import { createLogger } from '../lib/observability/logger';
 import { assertReachable } from './helpers/reachable';
+import { e2eProbeTargets, e2eNetHeaders } from './helpers/edge';
 
 const logger = createLogger('global.setup');
 
@@ -44,12 +45,13 @@ export default async function globalSetup(): Promise<void> {
   }
   logger.info("[globalSetup] Starting E2E preconditions...");
 
-  // 1. Precondition: FE dev server reachable.
-  const feUrl = process.env.PLAYWRIGHT_BASE_URL ?? "http://localhost:5173";
-  await assertReachable(feUrl, "FE dev server");
-
-  // 2. Precondition: BE reachable (health endpoint).
-  await assertReachable("http://localhost:3001/api/v1/health", "BE dev server");
+  // 1+2. Preconditions: FE and BE reachable — lane-edge geometry aware
+  //    (helpers/edge.ts): when E2E_EDGE_HOST is set the probes dial the
+  //    loopback edge port with the explicit lane Host rule, measuring the
+  //    exact path the run will use; machine mode is byte-identical to before.
+  const probes = e2eProbeTargets();
+  await assertReachable(probes.fe.url, probes.fe.label, { headers: e2eNetHeaders() });
+  await assertReachable(probes.be.url, probes.be.label, { headers: e2eNetHeaders() });
 
   // 3. Precondition: Postgres reachable (the Pool constructor doesn't connect
   //    immediately, so we run a trivial query to force a connection).

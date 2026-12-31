@@ -19,6 +19,7 @@ import { randomBytes } from "crypto";
 import { e2eUuidV7 } from "./uuid";
 import { Socket } from "net";
 import { getPool, getCasdoorPool } from "./db";
+import { e2eBeBase, e2eNetHeaders, edgeFetch } from "./edge";
 
 import { extJsonStringify, extJsonParse } from '@primebrick/core/ext-json';
 import { createLogger } from '../../lib/observability/logger';
@@ -260,6 +261,157 @@ async function invalidateRoleMappingsCache(): Promise<void> {
   });
 }
 
+// ─── Ory-era fixture machinery (dual-mode by auth_engine) ───────────────────
+// Ratified interim shape, ported from the drivex-lane reference implementation
+// (primebrick-workspace/scripts/test-auth-actor.mjs, proven green against the
+// live mesh): fixture creation rides the kratos admin API directly because the
+// product onboarding path still writes to casdoor — the iam-lane E4 migration
+// moves fixture creation to product APIs. Dual-mode by the platform
+// `auth_engine` config row: the casdoor paths above stay byte-intact for
+// pre-migration environments; when the row reads `ory` the casdoor dance
+// (add-user / add-role / role.users linking) is skipped ENTIRELY — in era-ory
+// the role claim lives in user_profiles.roles and the permission resolution
+// reads role_mappings, both platform-native, so casdoor has nothing left to do.
+const KRATOS_ADMIN =
+  process.env.KRATOS_ADMIN ?? process.env.SPEC_KRATOS_ADMIN ?? "http://127.0.0.1:4434";
+
+/** Read the platform auth engine row — null when unresolvable. */
+async function readAuthEngine(): Promise<string | null> {
+  try {
+    const res = await getPool().query(
+      `SELECT value FROM system.config_entries WHERE key = 'auth_engine' LIMIT 1`,
+    );
+    const v = (res.rows[0]?.value as string | undefined)?.trim();
+    return v || null;
+  } catch {
+    return null;
+  }
+}
+
+async function kratosAdmin(
+  path: string,
+  init: RequestInit = {},
+): Promise<{ status: number; json: Record<string, unknown> | null; text: string }> {
+  const res = await fetch(`${KRATOS_ADMIN}${path}`, {
+    ...init,
+    headers: { "content-type": "application/json", ...(init.headers ?? {}) },
+    signal: AbortSignal.timeout(10000),
+  });
+  const text = await res.text();
+  let json: Record<string, unknown> | null = null;
+  try {
+    json = extJsonParse<Record<string, unknown>>(text);
+  } catch {
+    /* non-json */
+  }
+  return { status: res.status, json, text };
+}
+
+/** era-ory login identifiers are org-composite: `<org>:<username>`. */
+function compositeLoginId(org: string, username: string): string {
+  return `${org}:${username}`;
+}
+
+/** Resolve the fixture org — config first, admin profile fallback, never hardcoded. */
+async function resolveFixtureOrg(): Promise<string> {
+  const res = await getPool().query(
+    `SELECT value FROM system.config_entries WHERE key = 'idp_organization' LIMIT 1`,
+  );
+  const org = (res.rows[0]?.value as string | undefined)?.trim();
+  if (org) return org;
+  const fallback = await getPool().query(
+    `SELECT idp_org FROM public.user_profiles WHERE idp_username = 'admin' AND deleted_at IS NULL LIMIT 1`,
+  );
+  const orgRow = (fallback.rows[0]?.idp_org as string | undefined)?.trim();
+  if (!orgRow) throw new Error("[E2E] fixture org unresolvable — no config row, admin row carries no idp_org");
+  return orgRow;
+}
+
+/**
+ * Drop a leftover Ory-era actor: the user_profiles row carries idp_code =
+ * kratos identity uuid — the linkage home — so the kratos delete is exact,
+ * never a search. Tolerant by construction: missing pieces are fine.
+ */
+async function deleteOryActor(actorName: string): Promise<void> {
+  const pool = getPool();
+  const rowRes = await pool.query(
+    `SELECT idp_code FROM public.user_profiles WHERE idp_username = $1`,
+    [actorName],
+  );
+  const idpCode = rowRes.rows[0]?.idp_code as string | undefined;
+  if (idpCode && idpCode.length > 10) {
+    await kratosAdmin(`/identities/${idpCode}`, { method: "DELETE" }).catch(() => {});
+  }
+  await pool.query(
+    `DELETE FROM public.user_mfa_factors WHERE user_profile_uuid IN
+       (SELECT uuid FROM public.user_profiles WHERE idp_username = $1)`,
+    [actorName],
+  );
+  await pool.query(`DELETE FROM public.user_profiles WHERE idp_username = $1`, [actorName]);
+}
+
+/**
+ * Mint the actor in kratos + mirror the user_profiles row — the canonical
+ * fixture shape of the drivex-lane reference extended with the roles jsonb
+ * object shape censited on the live admin row
+ * ([{name, display_name, owner}]).
+ * Returns the kratos identity uuid (which becomes user_profiles.idp_code).
+ */
+async function mintOryActor(opts: {
+  actorName: string;
+  email: string;
+  password: string;
+  display: string;
+  isAdmin: boolean;
+  /** roles the profile row carries — owner is stamped with the resolved org. */
+  roles: { name: string; display_name: string }[];
+  avatarColor: string;
+  avatarInitials: string;
+}): Promise<{ org: string; identityId: string }> {
+  const org = await resolveFixtureOrg();
+  const loginId = compositeLoginId(org, opts.actorName);
+  const create = await kratosAdmin("/identities", {
+    method: "POST",
+    body: extJsonStringify({
+      schema_id: "default",
+      traits: {
+        login_id: loginId,
+        email: opts.email,
+        org_code: org,
+        name: { first: "E2E", last: opts.actorName },
+      },
+      credentials: { password: { config: { password: opts.password } } },
+    }),
+  });
+  if (create.status !== 201) {
+    throw new Error(`[E2E] kratos identity creation failed: ${create.status} ${create.text.slice(0, 200)}`);
+  }
+  const identityId = create.json?.id as string | undefined;
+  if (!identityId) throw new Error("[E2E] kratos creation answered 201 but carries no id — contract drift");
+
+  const pool = getPool();
+  const now = new Date();
+  try {
+    await pool.query(
+      `INSERT INTO public.user_profiles
+       (uuid, idp_code, email, display_name, idp_org, idp_username, avatar_color, avatar_initials,
+        idp_is_admin, idp_is_verified, idp_email_verified, roles, last_synced_at,
+        created_at, created_by, updated_at, updated_by, version,
+        auth_method_enforcer_dismissed, onboarding_completed)
+       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,true,true,$10::json,$11,$11,'e2e-setup',$11,'e2e-setup',1,true,true)`,
+      [
+        e2eUuidV7(), identityId, opts.email, opts.display, org, opts.actorName,
+        opts.avatarColor, opts.avatarInitials, opts.isAdmin,
+        extJsonStringify(opts.roles.map((r) => ({ ...r, owner: org }))), now,
+      ],
+    );
+  } catch (err) {
+    await kratosAdmin(`/identities/${identityId}`, { method: "DELETE" }).catch(() => {});
+    throw err;
+  }
+  return { org, identityId };
+}
+
 /**
  * Create the ephemeral admin test actor. Returns its credentials and also
  * publishes them as E2E_ADMIN_USERNAME / E2E_ADMIN_PASSWORD env vars (visible
@@ -276,9 +428,29 @@ async function createE2eAdminLikeActor(
   email: string,
   envPrefix: string,
 ): Promise<{ username: string; password: string }> {
+  const password = `E2E-${randomBytes(12).toString("hex")}!`;
+
+  // Dual-mode (auth_engine census): ory mints in kratos + mirrors the profile —
+  // no casdoor dance at all; casdoor environments fall through byte-intact.
+  if ((await readAuthEngine()) === "ory") {
+    await deleteOryActor(name);
+    await mintOryActor({
+      actorName: name,
+      email,
+      password,
+      display,
+      isAdmin: true,
+      roles: [{ name: ADMIN_ROLE, display_name: "Administrators" }],
+      avatarColor: "#4f46e5",
+      avatarInitials: "TA",
+    });
+    process.env[`${envPrefix}_USERNAME`] = name;
+    process.env[`${envPrefix}_PASSWORD`] = password;
+    return { username: name, password };
+  }
+
   const cfg = await loadIdpConfig();
   const pool = getPool();
-  const password = `E2E-${randomBytes(12).toString("hex")}!`;
 
   // 1. Drop leftovers from a previous crashed run (Casdoor + profile + MFA).
   await deleteCasdoorUser(cfg, name);
@@ -389,24 +561,29 @@ export function createE2eCollabActor(): Promise<{ username: string; password: st
  * drives, for an actor with a random password minted this run.
  */
 export async function loginE2eActorCookie(username: string, password: string): Promise<string> {
-  const beBase = process.env.PLAYWRIGHT_BE_URL ?? "http://localhost:3001";
-  const res = await fetch(`${beBase}/api/v1/auth/login`, {
+  const beBase = e2eBeBase();
+  const res = await edgeFetch(`${beBase}/api/v1/auth/login`, {
     method: "POST",
-    headers: { "content-type": "application/json" },
+    headers: e2eNetHeaders({ "content-type": "application/json" }),
     body: extJsonStringify({ username, password }),
   });
   if (!res.ok) {
     throw new Error(`[E2E] fixture actor login failed ${res.status}: ${(await res.text()).slice(0, 300)}`);
   }
-  const cookieHeader = res.headers
+  // Dual-era extraction (drivex-lane census, integrate-develop 2026-12-31):
+  // the ory chain mints pb_at/pb_rt, the casdoor chain access_token/
+  // refresh_token — legacy names are gone in era-ory. The login response
+  // also emits the cookie twice (a clearing one, then the real JWT) —
+  // later wins, never the first match.
+  const accessValues = res.headers
     .getSetCookie()
+    .filter((c) => c.startsWith("access_token=") || c.startsWith("pb_at="))
     .map((c) => c.split(";")[0])
-    .filter((c) => c.startsWith("access_token=") && c.length > "access_token=".length)
-    .join("; ");
-  if (!cookieHeader) {
-    throw new Error("[E2E] fixture login returned no non-empty access_token cookie — MFA challenge or contract drift");
+    .filter((c) => c.slice(c.indexOf("=") + 1).length > 0);
+  if (accessValues.length === 0) {
+    throw new Error("[E2E] fixture login returned no non-empty access_token/pb_at cookie — MFA challenge or contract drift");
   }
-  return cookieHeader;
+  return accessValues[accessValues.length - 1];
 }
 
 /**
@@ -426,6 +603,16 @@ export async function cleanupCasdoorUser(username: string): Promise<void> {
  */
 async function destroyAdminLikeActor(name: string): Promise<void> {
   const pool = getPool();
+  // Dual-mode: in era-ory the actor lives in kratos — deleteOryActor covers
+  // identity + profile + MFA rows exactly; the casdoor dance below is skipped.
+  if ((await readAuthEngine()) === "ory") {
+    try {
+      await deleteOryActor(name);
+    } catch (e) {
+      logger.warn("[E2E] Ory cleanup of test actor failed:", e);
+    }
+    return;
+  }
   try {
     const cfg = await loadIdpConfig();
     await deleteCasdoorUser(cfg, name);
@@ -497,9 +684,44 @@ interface ScopedActorSpec {
 }
 
 async function createE2eScopedActor(spec: ScopedActorSpec): Promise<{ username: string; password: string }> {
+  const password = `E2E-${randomBytes(12).toString("hex")}!`;
+
+  // Dual-mode (auth_engine census): in era-ory the scoped actor needs NO
+  // casdoor role at all — the JWT/session role claim is mirrored from
+  // user_profiles.roles and the permission resolution reads role_mappings,
+  // both platform-native. Mint = kratos identity + profile mirror + the same
+  // role_mappings row the casdoor path writes. The permission mutation mid-run
+  // (updateE2eRolePermissions) is already pure platform SQL in both eras.
+  if ((await readAuthEngine()) === "ory") {
+    const poolOry = getPool();
+    await deleteOryActor(spec.name);
+    await poolOry.query(`DELETE FROM public.role_mappings WHERE idp_role = $1`, [spec.role]);
+    await mintOryActor({
+      actorName: spec.name,
+      email: spec.email,
+      password,
+      display: spec.display,
+      isAdmin: false,
+      roles: [{ name: spec.role, display_name: spec.roleDisplay }],
+      avatarColor: spec.avatarColor,
+      avatarInitials: spec.avatarInitials,
+    });
+    const nowOry = new Date();
+    await poolOry.query(
+      `INSERT INTO public.role_mappings
+       (uuid, idp_role, idp_org, permissions, is_admin,
+        created_at, created_by, updated_at, updated_by, version)
+       VALUES ($1,$2,$3,$4::json,false,$5,'e2e-setup',$5,'e2e-setup',1)`,
+      [e2eUuidV7(), spec.role, await resolveFixtureOrg(), extJsonStringify(spec.permissions), nowOry],
+    );
+    await invalidateRoleMappingsCache();
+    process.env[`${spec.envPrefix}_USERNAME`] = spec.name;
+    process.env[`${spec.envPrefix}_PASSWORD`] = password;
+    return { username: spec.name, password };
+  }
+
   const cfg = await loadIdpConfig();
   const pool = getPool();
-  const password = `E2E-${randomBytes(12).toString("hex")}!`;
 
   // 1. Drop leftovers from a previous crashed run.
   await deleteCasdoorUser(cfg, spec.name);
@@ -599,7 +821,15 @@ async function createE2eScopedActor(spec: ScopedActorSpec): Promise<{ username: 
 
 async function destroyE2eScopedActor(spec: Pick<ScopedActorSpec, "name" | "role">): Promise<void> {
   const pool = getPool();
-  try {
+  // Dual-mode: in era-ory there is no casdoor role to unlink/delete — the
+  // identity lives in kratos, the mapping row is platform SQL below.
+  if ((await readAuthEngine()) === "ory") {
+    try {
+      await deleteOryActor(spec.name);
+    } catch (e) {
+      logger.warn("[E2E] Ory cleanup of non-admin actor failed:", e);
+    }
+  } else try {
     const cfg = await loadIdpConfig();
     const role = await getNamedRole(cfg, spec.role);
     if (role) {
