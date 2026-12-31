@@ -531,11 +531,8 @@ export async function deleteMfaFactorsByUsername(username: string): Promise<void
     const listResp = await fetch(
       `${E2E_KRATOS_ADMIN}/admin/identities?credentials_identifier=${encodeURIComponent(loginId)}`,
     );
-    if (!listResp.ok) {
-      console.warn(`[deleteMfaFactorsByUsername] kratos identity lookup answered ${listResp.status}`);
-      return;
-    }
-    const identities = (await listResp.json()) as Array<{ id: string }>;
+    if (!listResp.ok) return;
+    const identities = extJsonParse(await listResp.text()) as Array<{ id: string }>;
     const identityId = identities[0]?.id;
     if (!identityId) return;
     for (const credType of ["totp", "lookup_secret"]) {
@@ -543,8 +540,8 @@ export async function deleteMfaFactorsByUsername(username: string): Promise<void
         method: "DELETE",
       }).catch(() => undefined);
     }
-  } catch (error) {
-    console.warn("[deleteMfaFactorsByUsername] kratos-side cleanup failed:", error);
+  } catch {
+    // best-effort cleanup — a kratos-side failure must never fail the test run
   }
 }
 
