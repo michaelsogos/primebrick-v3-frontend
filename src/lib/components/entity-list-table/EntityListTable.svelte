@@ -34,7 +34,7 @@
   import { createSortingHandlers } from './handlers/sorting';
   import { createClickHandlers } from './handlers/click-handlers';
   import type { MetaColumn } from '$lib/entity-list/types';
-  import { isColumnFilterable, isColumnSortable, searchableTextColumns } from '$lib/entity-list/types';
+  import { isColumnFilterable, isColumnSortable, orderedColumns, searchableTextColumns } from '$lib/entity-list/types';
   import { setAuditColumnsContext, setActiveRolesContext, setEntitiesNsContext, setMetaUidContext, setTableEntityContext } from './context';
   import { useActiveRoles } from '$lib/composables/useActiveRoles.svelte';
   import { setEntitiesNsContext as uiSetEntitiesNsContext } from '@primebrick/ui';
@@ -245,9 +245,12 @@
   const columnOrder = useColumnOrder(() => columnOrderStorageKey);
   const orderState = columnOrder.state;
 
-  // Columns arrive as the single root-level `columns` array (pre-ordered via
-  // `orderedColumns`); the sticky/audited groups are derived from column flags.
-  const allColumns = $derived(columns);
+  // The contract (docs/ai/entity-meta-schema.md): `order` is explicit per
+  // column — array position MUST NOT matter. The machine enforces it at
+  // intake: `orderedColumns` normalizes sticky → normal → audited, each by
+  // meta `order`, idempotent for producers already feeding order. The
+  // sticky/audited groups are then derived from column flags.
+  const allColumns = $derived(orderedColumns(columns));
   const datetimeIanaToggleColumns = $derived(allColumns.filter((c) => !!c.datetime_iana_toggle));
   const sortableColumns = $derived(allColumns.filter((c) => isColumnSortable(c)));
   const searchableColumns = $derived(searchableTextColumns(allColumns));

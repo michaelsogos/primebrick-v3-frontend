@@ -6,17 +6,16 @@
 	 * P2.2 ratified). Zero remote chunks — the ratified architecture: the host
 	 * renders, the service (avalon) serves only the files_* RPC contract.
 	 *
-	 * Slice-1 honesty ledger: the listing is a plain table wired to files_list —
-	 * the full EntityListTable integration (bulk ops, column config, card grid)
-	 * is the documented evolution, blocked on permission semantics of generic
-	 * entity endpoints (personal users never hold admin entity perms).
+	 * Slice F (R8, 2026-12-30): the disk listing rides the canonical entity
+	 * machine — the file entity first-class server-side (slice S), the fork dead.
 	 */
 	import { untrack } from 'svelte';
 	import {
 		TreeView,
 		Input,
-		DynamicIcon,
 		SplitPaneView,
+		FolderUserGradientIcon,
+		FolderUsersGradientIcon,
 		Divider,
 		menuListHoverNeutral,
 		menuListSelectedSurfaceDropdownClasses,
@@ -33,6 +32,11 @@
 	import ExplorerTreeBranch from './ExplorerTreeBranch.svelte';
 	import ExplorerSharedFolder, { type SharedNode } from './ExplorerSharedFolder.svelte';
 	import ExplorerFileTable, { type ExplorerFileRow } from './ExplorerFileTable.svelte';
+	import ExplorerCanonicalTable from './ExplorerCanonicalTable.svelte';
+	// the row gestures use only what both row shapes share (uuid/object_uuid/scan_state
+	// arrive as Record unknowns, name is the one typed field) — the minimal contract
+	// makes the handlers assignable to BOTH the canonical and the shared-mode table.
+	type ExplorerActionRow = Record<string, unknown> & { name: string };
 	import ShareDialog from './ShareDialog.svelte';
 	import ExplorerBreadcrumb from './ExplorerBreadcrumb.svelte';
 	import ExplorerUploadPanel from './ExplorerUploadPanel.svelte';
@@ -46,20 +50,6 @@
 	// instance; absent the lane env it is the identity, byte-identical.
 	const service = $derived(laneService(decl.module));
 
-	type Row = {
-		uuid: string;
-		key: string;
-		name: string;
-		// ext-json codec doctrine: every integer is always bigint — PG bigint
-		// columns never arrive as number, typing them so is a lie that crashes
-		// on the first arithmetic touch (measured 2026-12-22: `bytes / 1024`
-		// TypeError on files ≥ 1 KiB, small files survive because `<` and
-		// template interpolation are cross-type safe)
-		size_bytes: bigint | number | null;
-		mime: string | null;
-		visibility: string;
-		updated_at: string | null;
-	};
 	type SharedItem = {
 		kind: string;
 		object_uuid?: string;
@@ -107,8 +97,6 @@
 					: ''
 			: (restored_nav?.prefix ?? ''),
 	);
-	let rows = $state<Row[]>([]);
-	let loading_list = $state(false);
 	let refresh_token = $state(0);
 	let new_folder_open = $state(false);
 	let new_folder_name = $state('');
@@ -116,6 +104,9 @@
 	// row menu or many from the bulk action (round-6: the machine owns selection)
 	let file_input = $state<HTMLInputElement | null>(null);
 	let share_target = $state<{ uuid: string; name: string } | null>(null);
+	// the canonical table instance — upload bursts and share closure scatter
+	// its refresh through the exported machine-shaped hook (slice F)
+	let canonicalTable = $state<{ refresh: () => void } | null>(null);
 	// nav mode: 'disk' is the personal tree browsing; 'shared' is the
 	// "Condivisi con me" discovery read-model (S-SHARE Q2=A ratifica).
 	let nav_mode = $state<'disk' | 'shared'>(restored_nav?.mode ?? 'disk');
@@ -181,15 +172,6 @@
 		return extJsonParse<T>(await res.text());
 	}
 
-	async function loadList() {
-		loading_list = true;
-		try {
-			const r = await call<{ rows: Row[] }>('files_list', { prefix: current_prefix });
-			rows = r?.rows ?? [];
-		} finally {
-			loading_list = false;
-		}
-	}
 
 	async function loadShared() {
 		const r = await call<{ items: SharedItem[] }>('files_shared_with_me', {});
@@ -322,11 +304,11 @@
 			updated_at: (r.updated_at as string | null) ?? null,
 		})) as ExplorerFileRow[];
 	}
-	const elt_rows = $derived(normalizeFileRows(nav_mode === 'shared' ? (shared_view_rows as unknown as Record<string, unknown>[]) : (rows as unknown as Record<string, unknown>[])));
+	const elt_rows = $derived(normalizeFileRows(shared_view_rows as unknown as Record<string, unknown>[]));
 
 	function invalidate() {
 		refresh_token += 1;
-		void loadList();
+		canonicalTable?.refresh();
 		void loadShared();
 	}
 
@@ -398,7 +380,8 @@
 			prev_prefix = current_prefix;
 			nav_mode = 'disk';
 		}
-		void loadList();
+		// the disk listing reacts through the canonical table's prefix prop —
+		// zero manual reload wiring here (slice F: the machine owns the rows path)
 	});
 
 	// R7.2 E6 — the position persists on every navigation: the payload is
@@ -461,7 +444,7 @@
 
 	// R7.2 D3 — the "Stato di sicurezza" gesture opens the hosted sheet;
 	// the sheet itself fetches the files_object_security read-model
-	function securityRow(row: ExplorerFileRow) {
+	function securityRow(row: ExplorerActionRow) {
 		openSheet('explorer.security', {
 			service: decl.module,
 			object_uuid: toDisplayString(row.uuid ?? row.object_uuid),
@@ -483,14 +466,14 @@
 	// round-6: every operation is row-scoped and fired by the ELT machine —
 	// the meta declares the action, the machine renders the gesture, these
 	// handlers own the bytepath RPCs
-	function rowShadowed(row: ExplorerFileRow): boolean {
+	function rowShadowed(row: ExplorerActionRow): boolean {
 		const state = toDisplayString((row as Record<string, unknown>).scan_state ?? 'clean');
 		if (state === 'clean') return false;
 		pushNotification({ impact: 'MEDIUM', message: $t('avalon.files.security.byte_action_blocked') });
 		return true;
 	}
 
-	async function downloadRow(row: ExplorerFileRow) {
+	async function downloadRow(row: ExplorerActionRow) {
 		if (rowShadowed(row)) return;
 		const r = await call<{ download_url: string; name: string }>('files_download_init', { object_uuid: toDisplayString(row.uuid ?? row.object_uuid) });
 		if (!r?.download_url) return;
@@ -502,9 +485,23 @@
 		a.remove();
 	}
 
-	function shareRow(row: ExplorerFileRow) {
+	function shareRow(row: ExplorerActionRow) {
 		if (rowShadowed(row)) return;
 		share_target = { uuid: toDisplayString(row.uuid ?? row.object_uuid), name: row.name };
+	}
+
+	// read-only preview slice (ratifiche 2026-12-31): the gesture opens the
+	// canonical right sheet — width contract verbatim user: 960px when the
+	// viewport keeps it under 80% (vw>1200), full-width takeover at vw<=1200.
+	// The scan gate is the same byte-action discipline as download/share.
+	function previewRow(row: ExplorerActionRow) {
+		if (rowShadowed(row)) return;
+		openSheet('explorer.preview', {
+			service: decl.module,
+			object_uuid: toDisplayString(row.uuid ?? row.object_uuid),
+			object_name: row.name,
+			mime: (row as Record<string, unknown>).mime as string | null,
+		}, { contentClass: 'p-0 w-[960px] max-[1200px]:w-screen sm:max-w-none' });
 	}
 
 
@@ -516,7 +513,7 @@
 </div>
 
 {#snippet treePane()}
-	<aside class="flex h-full w-full flex-col overflow-x-hidden" data-testid="explorer-tree">
+	<aside class="flex h-full w-full flex-col overflow-x-hidden bg-muted/30" data-testid="explorer-tree">
 		<div class="min-h-0 flex-1 overflow-y-auto p-2">
 		<TreeView.Root>
 			<!-- virtual spaces ALWAYS ON TOP (user ratification 2026-12-23):
@@ -530,7 +527,10 @@
 					class={rowChrome(nav_mode === 'shared' && shared_filter.kind === 'root')}
 				>
 					{#snippet icon()}
-						<DynamicIcon name="folder-users" size={20} />
+						<!-- shared root: gradient STROKE outline (never filled), the two
+						     people filled in the two gradient tips — strongest in front,
+						     lightest behind (user verbatim design iteration 2026-12-28) -->
+						<FolderUsersGradientIcon size={20} stroke_width={1.5} />
 					{/snippet}
 					{#if shared_open}
 						<!-- ONLY FOLDERS in the tree, always — a file is not a filter
@@ -558,7 +558,10 @@
 					class={rowChrome(nav_mode === 'disk' && current_prefix === '')}
 				>
 					{#snippet icon()}
-						<DynamicIcon name="folder-user" size={20} />
+						<!-- personal root: gradient STROKE outline (never filled), only
+						     the person filled with the same gradient (user verbatim
+						     design iteration 2026-12-28) -->
+						<FolderUserGradientIcon size={20} stroke_width={1.5} />
 					{/snippet}
 					{#if personal_open}
 						<ExplorerTreeBranch prefix="" {service} bind:current_prefix {refresh_token} />
@@ -613,41 +616,61 @@
 			{#if drag_active && nav_mode !== 'shared'}
 				<!-- the drop veil (ratified D5): tells you WHERE the files land
 				     before you let go — the folder name is the answer -->
-				<div class="pointer-events-none absolute inset-0 z-40 flex items-center justify-center border-2 border-dashed border-primary bg-primary/10" data-testid="explorer-drop-overlay">
+				<div class="pointer-events-none absolute inset-0 z-90 flex items-center justify-center border-2 border-dashed border-primary bg-primary/10 backdrop-blur" data-testid="explorer-drop-overlay">
 					<span class="rounded-md bg-background/90 px-3 py-1.5 text-sm font-medium">
 						{$t('avalon.files.drop.overlay_prefix')}
 						{current_prefix ? current_prefix.replace(/\/+$/, '').split('/').pop() : $t('avalon.nav.files_personal')}
 					</span>
 				</div>
 			{/if}
-			<!-- the pane IS the meta-driven EntityListTable (user verbatim
-			     2026-12-23) — the slice-1 plain tables are dead; the adapter owns
-			     search/sort/pagination client-side at personal scale, selection
-			     bridges back to the page action bar while exactly one row is
-			     selected, the share affordance rides the rowActions injection
-			     point so the S5 share surface never regresses -->
+			<!-- slice F (R8-ter, user verbatim 2026-12-27): in disk mode the pane IS
+		     the canonical composition — useEntityList + EntityListTable exactly
+		     like every entity page, the folder position a fixedFilters entry on
+		     the calculated folder_path column. The hand-rolled adapter is dead:
+		     search/sort/pagination/persistence/deletion are machine work. The
+		     shared mode is genuinely extra-entity (cross-namespace discovery
+		     read-model — FilesService scopes personal by contract) and keeps
+		     the controlled table on the RPC projection-->
 			<!-- R9-A1 (user verbatim 2026-12-24: "le ELT hanno già gli stati di
 			     vuoto") — the table mounts ALWAYS, zero rows included: the machine
 			     owns the designed empty surface (centered watermark + copy) and the
 			     chrome never dies with the rows. The pre-machine short-circuit that
 			     rendered a bare text div INSTEAD of the table is dead. -->
-			<ExplorerFileTable
+			{#if nav_mode === 'disk'}
+			<ExplorerCanonicalTable
+				bind:this={canonicalTable}
+				{service}
+				prefix={current_prefix}
+				onUpload={() => file_input?.click()}
+				onNewFolder={() => {
+					new_folder_open = true;
+				}}
+				onDownloadRow={downloadRow}
+				onShareRow={shareRow}
+				onSecurityRow={securityRow}
+				onPreviewRow={previewRow}
+				empty_text={$t('avalon.files.empty')}
+			/>
+		{:else}
+		<ExplorerFileTable
 				meta={serverMeta}
 				error={serverMetaError ?? undefined}
 				rows={elt_rows}
-				rowsLoading={loading_list}
+				rowsLoading={false}
 				onRefresh={invalidate}
 				onUpload={() => file_input?.click()}
 				onNewFolder={() => {
 					new_folder_open = true;
 				}}
 				onDownloadRow={downloadRow}
-				onShareRow={nav_mode === 'shared' ? undefined : shareRow}
+				onShareRow={undefined}
 				onSecurityRow={securityRow}
-				readonly={nav_mode === 'shared'}
+				onPreviewRow={previewRow}
+				readonly={true}
 				context_key={nav_mode === 'shared' ? `shared:${extJsonStringify(shared_filter)}` : `disk:${current_prefix}`}
 				empty_text={nav_mode === 'shared' ? $t('avalon.files.shared_empty') : $t('avalon.files.empty')}
 			/>
+		{/if}
 		</div>
 	</div>
 {/snippet}
@@ -698,3 +721,4 @@
 		}}
 	/>
 {/if}
+

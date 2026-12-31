@@ -42,6 +42,7 @@
   placeholder={$t('system.entities.list.search_placeholder')}
   trailing_button={{
     label: searchScopeLabel(),
+    icon: 'type',
     'data-testid': data_testid ? `${data_testid}-scope` : undefined,
     onclick: () =>
       openSheet('entity.searchIn', {
