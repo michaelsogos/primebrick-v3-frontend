@@ -89,6 +89,73 @@ async function fetchAuditEntries(page: import("@playwright/test").Page, uuid: st
   return { raw, entries };
 }
 
+/**
+ * The async export channel (architettura P8 ratificata 2026-12-27 — the sync
+ * GET stream is dead, 405 EXPORT_CHANNEL_MIGRATED): the POST returns a 202
+ * ack carrying the generation identity and nothing else; Blaise pulls the
+ * rows service-to-service under the REQUESTER's permission context, renders
+ * with its own template and deposits the file in the requester's Downloads;
+ * the bytes are read back through avalon's user-context presigned ticket.
+ * The content contract is unchanged — only the delivery is asynchronous.
+ *
+ * The permission context is captured when the requester's SESSION was minted
+ * (P8 measured live): a permission change is visible only to a session born
+ * after it — every grant mutation in this suite is followed by a re-login,
+ * and the generation inherits exactly that snapshot.
+ */
+async function exportAndDownload(page: import("@playwright/test").Page, fileType: "csv" | "html"): Promise<string> {
+  const submit = await page.request.post(`${CRM_BASE}/customer/export`, {
+    data: { file_type: fileType },
+  });
+  expect(submit.status(), "the export submit is an immediate async ack (202), never a file stream").toBe(202);
+  const ack = extJsonParse<{ generation_uuid?: string; uuid?: string }>(await submit.text());
+  const generationId = ack.generation_uuid ?? ack.uuid;
+  expect(generationId, "the ack carries the generation identity").toBeTruthy();
+
+  const pool = getPool();
+  const doneDeadline = Date.now() + 300_000;
+  let objectUuid = "";
+  while (Date.now() < doneDeadline) {
+    const log = await pool.query(`SELECT status, output_object_uuid FROM blaise.generation_logs WHERE request_uuid = $1`, [generationId]);
+    const row = log.rows[0] as { status?: string; output_object_uuid?: string } | undefined;
+    if (row?.status === "done" && row.output_object_uuid) {
+      objectUuid = row.output_object_uuid;
+      break;
+    }
+    if (row?.status && row.status !== "done" && row.status !== "pending" && row.status !== "running") {
+      throw new Error(`generation ${generationId} ended in status '${row.status}' — the export never materializes`);
+    }
+    await new Promise((resolve) => setTimeout(resolve, 2_000));
+  }
+  expect(objectUuid, "the generation completes and deposits the output object").toBeTruthy();
+
+  // Scan writeback is asynchronous itself: a fresh deposit can honestly
+  // answer 403 SCAN_GATE for a few seconds — patience, never a failure.
+  let ticketUrl = "";
+  const ticketDeadline = Date.now() + 90_000;
+  while (Date.now() < ticketDeadline) {
+    const dl = await page.request.post(`/svc/avalon/api/v1/actions/create_presigned_download_url`, {
+      data: { object_uuid: objectUuid },
+    });
+    if (dl.status() === 200 || dl.status() === 201) {
+      const body = extJsonParse<{ url?: string; download_url?: string }>(await dl.text());
+      ticketUrl = body.url ?? body.download_url ?? "";
+      break;
+    }
+    const errText = await dl.text();
+    if (dl.status() === 403 && errText.includes("SCAN_GATE")) {
+      await new Promise((resolve) => setTimeout(resolve, 3_000));
+      continue;
+    }
+    throw new Error(`download ticket refused: ${dl.status()} ${errText.slice(0, 150)}`);
+  }
+  expect(ticketUrl, "the download ticket is issued through the user-context surface").toBeTruthy();
+
+  const fileRes = await page.request.get(ticketUrl);
+  expect(fileRes.status(), "the exported file downloads through the ticket").toBe(200);
+  return fileRes.text();
+}
+
 /** The suite-owned customer uuid — resolved once after seeding. */
 let customerUuid = "";
 /** Clone uuids to clean up — the clone display_name is service-mangled,
@@ -267,30 +334,33 @@ test.describe("crm customer fieldsecurity — audit/export/clone wire-leak due d
   });
 
   test("export per-viewer — leaf export admits the column, read never suffices, no leaf no column", async ({ page }) => {
+    // The async channel serializes five real generations below (csv+html twice,
+    // csv once) — the sync-era budget is meaningless here.
+    test.setTimeout(1_200_000);
+
     // ── 5a: entity-level ACTION grant only (customer.export), no leaf — the
     //    file must carry NO secured trace: no values, no ciphertext. ──
     await updateE2eRolePermissions(FLE_AUDIT_ROLE_NAME, [...FLE_AUDIT_BASE_PERMISSIONS]);
     await loginAsFleAuditUser(page);
 
-    const csvNoLeaf = await page.request.get(`${CRM_BASE}/customer/export?file_type=csv`);
-    expect(csvNoLeaf.status(), "the action permission alone already entitles the export file").toBe(200);
-    const csvNoLeafText = await csvNoLeaf.text();
+    const csvNoLeafText = await exportAndDownload(page, "csv");
     expect(csvNoLeafText, "without the leaf no secured plaintext enters the csv").not.toContain(UPDATED_EMAIL);
     expect(csvNoLeafText, "without the leaf the tax code never enters the csv").not.toContain(TAX_CODE);
     expect(csvNoLeafText, "ciphertext never enters the csv in any case").not.toContain("enc:v1");
 
-    const htmlNoLeaf = await page.request.get(`${CRM_BASE}/customer/export?file_type=html`);
-    expect(htmlNoLeaf.status()).toBe(200);
-    const htmlNoLeafText = await htmlNoLeaf.text();
+    const htmlNoLeafText = await exportAndDownload(page, "html");
     expect(htmlNoLeafText, "without the leaf no secured plaintext enters the html").not.toContain(UPDATED_EMAIL);
     expect(htmlNoLeafText, "ciphertext never enters the html in any case").not.toContain("enc:v1");
 
     // ── 5b: the leaf `fieldsecurity.customer.email.export` — the column IS
-    //    in the file, in plaintext, while tax_code (ungranted) stays out. ──
+    //    in the file, in plaintext, while tax_code (ungranted) stays out.
+    //    Re-login after the grant mutation (P8 measured live): the session
+    //    carries the permission snapshot minted at login — the generation
+    //    inherits exactly that snapshot, never a fresher one. ──
     await updateE2eRolePermissions(FLE_AUDIT_ROLE_NAME, [...FLE_AUDIT_BASE_PERMISSIONS, "fieldsecurity.customer.email.export"]);
-    const csvWithLeaf = await page.request.get(`${CRM_BASE}/customer/export?file_type=csv`);
-    expect(csvWithLeaf.status()).toBe(200);
-    const csvWithLeafText = await csvWithLeaf.text();
+    await loginAsFleAuditUser(page);
+
+    const csvWithLeafText = await exportAndDownload(page, "csv");
     expect(
       csvWithLeafText,
       "the export leaf admits the email column into the csv — the data is THEIRS in this channel (decrypt-on-export)",
@@ -298,18 +368,16 @@ test.describe("crm customer fieldsecurity — audit/export/clone wire-leak due d
     expect(csvWithLeafText, "the ungranted tax code stays out of the same file — orthogonality per column").not.toContain(TAX_CODE);
     expect(csvWithLeafText, "what enters the file is plaintext, never ciphertext").not.toContain("enc:v1");
 
-    const htmlWithLeaf = await page.request.get(`${CRM_BASE}/customer/export?file_type=html`);
-    expect(htmlWithLeaf.status()).toBe(200);
-    const htmlWithLeafText = await htmlWithLeaf.text();
+    const htmlWithLeafText = await exportAndDownload(page, "html");
     expect(htmlWithLeafText, "the same leaf admits the email column into the html export").toContain(UPDATED_EMAIL);
     expect(htmlWithLeafText, "what enters the html is plaintext, never ciphertext").not.toContain("enc:v1");
 
     // ── 5c: `.read` WITHOUT `.export` — the column stays OUT: read is data
     //    access in the DISPLAY channel, never in the export channel. ──
     await updateE2eRolePermissions(FLE_AUDIT_ROLE_NAME, [...FLE_AUDIT_BASE_PERMISSIONS, "fieldsecurity.customer.email.read"]);
-    const csvReadOnly = await page.request.get(`${CRM_BASE}/customer/export?file_type=csv`);
-    expect(csvReadOnly.status()).toBe(200);
-    const csvReadOnlyText = await csvReadOnly.text();
+    await loginAsFleAuditUser(page);
+
+    const csvReadOnlyText = await exportAndDownload(page, "csv");
     expect(
       csvReadOnlyText,
       "the read leaf NEVER suffices for export — the channels are orthogonal data accesses, neither implies the other",

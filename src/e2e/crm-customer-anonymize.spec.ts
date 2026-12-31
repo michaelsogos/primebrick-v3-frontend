@@ -124,15 +124,15 @@ async function enrollTotpFixture(): Promise<void> {
   const cookie = await loginE2eActorCookie(process.env.E2E_FLE_USERNAME ?? "", process.env.E2E_FLE_PASSWORD ?? "");
   const beBase = process.env.PLAYWRIGHT_BE_URL ?? "http://localhost:3001";
   const headers = { "content-type": "application/json", cookie };
-  const begin = await fetch(`${beBase}/api/v1/auth/mfa/enroll/begin`, { method: "POST", headers, body: "{}" });
-  const beginBody = await begin.text().then((t) => extJsonParse<{ secret?: string; enrollment_token?: string }>(t));
+  const begin = await fetch(`${beBase}/api/v1/auth/mfa/enroll/begin`, { method: "POST", headers, body: extJsonStringify({ current_password: process.env.E2E_FLE_PASSWORD ?? "" }) });
+  const beginBody = await begin.text().then((t) => extJsonParse<{ secret?: string; enrollment_token?: string; recovery_codes?: string[] }>(t));
   expect(begin.ok, `enroll/begin succeeds through the real ceremony (got ${begin.status})`).toBe(true);
   expect(beginBody.secret, "the enrollment response carries the platform-minted secret").toBeTruthy();
   totpSecret = beginBody.secret as string;
   const finish = await fetch(`${beBase}/api/v1/auth/mfa/enroll/finish`, {
     method: "POST",
     headers,
-    body: extJsonStringify({ enrollment_token: beginBody.enrollment_token, passcode: generateTotp(totpSecret), label: "e2e-oblivion" }),
+    body: extJsonStringify({ enrollment_token: beginBody.enrollment_token, passcode: generateTotp(totpSecret), recovery_echo: (beginBody.recovery_codes ?? [])[0], label: "e2e-oblivion" }),
   });
   expect(finish.ok, `enroll/finish completes the real ceremony (got ${finish.status})`).toBe(true);
 }

@@ -6,6 +6,7 @@
   import { BorderedDialog } from '@primebrick/ui';
   import { Button } from '@primebrick/ui';
   import { OtpInput } from '@primebrick/ui';
+  import { TextInput } from '@primebrick/ui';
   import { ComboSelect } from '@primebrick/ui';
   import { useOtpInput } from '@primebrick/ui';
   import { Label } from '@primebrick/ui';
@@ -41,6 +42,11 @@
   let verifying = $state(false);
   let error = $state<string | null>(null);
   const otp = useOtpInput({ onSubmit: () => verify(), disabled: () => verifying });
+  // Recovery-code mode — the user types either proof in the same dialog: the
+  // 6-digit app code or one backup code (the lost-device path). The code
+  // shape IS the method server-side; the wire never changes.
+  let useRecovery = $state(false);
+  let recoveryCode = $state('');
 
   // Reset state when dialog opens
   $effect(() => {
@@ -49,6 +55,8 @@
       availableFactors = [];
       factorId = '';
       otp.reset();
+      useRecovery = false;
+      recoveryCode = '';
       error = null;
       void initiate();
     }
@@ -81,7 +89,8 @@
   }
 
   async function verify() {
-    if (otp.code.length !== 6) {
+    const presented = useRecovery ? recoveryCode.trim() : otp.code;
+    if (useRecovery ? !presented : otp.code.length !== 6) {
       error = $t('app.auth.mfa.code_required');
       return;
     }
@@ -94,7 +103,7 @@
         body: extJsonStringify({
           mfa_challenge_token: challengeToken,
           factor_id: factorId,
-          code: otp.code,
+          code: presented,
         }),
       });
       if (!resp.ok) {
@@ -113,6 +122,7 @@
       // makes PinInput re-fire onComplete in the effect flush → duplicate
       // step-up verify with the consumed challenge token.
       otp.reset();
+      recoveryCode = '';
       onauthorized?.(data.action_authorization_token);
       open = false;
     } catch (e) {
@@ -180,14 +190,35 @@
         {/if}
 
         <div class="space-y-2">
-          <Label for="mfa-stepup-code">{$t('app.auth.mfa.verify_code')}</Label>
-          <OtpInput
-            id="mfa-stepup-code"
-            data-testid="mfa-stepup-code-input"
-            bind:value={otp.code}
-            onsubmit={otp.requestSubmit}
-            disabled={verifying}
-          />
+          {#if useRecovery}
+            <Label for="mfa-stepup-recovery">{$t('app.auth.mfa.recovery_code_input')}</Label>
+            <TextInput
+              id="mfa-stepup-recovery"
+              data-testid="mfa-stepup-recovery-input"
+              type="text"
+              autocomplete="off"
+              bind:value={recoveryCode}
+              disabled={verifying}
+            />
+            <p class="text-xs text-muted-foreground">{$t('app.auth.mfa.recovery_code_help')}</p>
+          {:else}
+            <Label for="mfa-stepup-code">{$t('app.auth.mfa.verify_code')}</Label>
+            <OtpInput
+              id="mfa-stepup-code"
+              data-testid="mfa-stepup-code-input"
+              bind:value={otp.code}
+              onsubmit={otp.requestSubmit}
+              disabled={verifying}
+            />
+          {/if}
+          <button
+            type="button"
+            class="text-xs text-primary hover:underline"
+            data-testid="mfa-stepup-toggle-recovery"
+            onclick={() => { useRecovery = !useRecovery; error = null; }}
+          >
+            {useRecovery ? $t('app.auth.mfa.use_app_code') : $t('app.auth.mfa.use_recovery_code')}
+          </button>
         </div>
 
         {#if error}
