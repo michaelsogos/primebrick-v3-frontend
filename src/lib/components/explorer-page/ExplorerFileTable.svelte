@@ -46,6 +46,7 @@
 		onDownloadRow,
 		onShareRow,
 		onSecurityRow,
+	onPreviewRow,
 		readonly = false,
 		context_key = '',
 		empty_text,
@@ -70,6 +71,7 @@
 		/** R7.2 D3 — the "Stato di sicurezza" gesture: always available, even on
 		 *  non-clean rows, because it is the way to understand WHY */
 		onSecurityRow?: (row: ExplorerFileRow) => void;
+		onPreviewRow?: (row: ExplorerFileRow) => void;
 		/** the folder/mode identity — selection is context-scoped (Windows
 		 *  doctrine): navigating elsewhere clears it, refreshing never does */
 		context_key?: string;
@@ -107,7 +109,7 @@
 	);
 	const rowCustomActions = $derived(
 		(((meta?.table as { row_custom_actions?: unknown[] } | undefined)?.row_custom_actions ?? []) as RowCustomAction[]).filter(
-			(a) => !readonly || a.action_name === 'download',
+			(a) => !readonly || a.action_name === 'download' || a.action_name === 'preview',
 		),
 	);
 	// the create CTA chrome is read off the served create.single entry — the
@@ -138,6 +140,7 @@
 		download: (row) => onDownloadRow(row),
 		share: (row) => onShareRow?.(row),
 		security_state: (row) => onSecurityRow?.(row),
+		preview: (row) => onPreviewRow?.(row),
 	};
 	const entityLevelCustomActionHandlers = {
 		new_folder: () => onNewFolder(),

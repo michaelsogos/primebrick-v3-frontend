@@ -36,6 +36,7 @@
   import ServiceRecordPanel from '$lib/shell/sheets/panels/ServiceRecordPanel.svelte';
   import TranslationEditorPanel from '$lib/shell/sheets/panels/TranslationEditorPanel.svelte';
   import ExplorerSecuritySheet from '$lib/components/explorer-page/ExplorerSecuritySheet.svelte';
+  import ExplorerPreviewSheet from '$lib/components/explorer-page/ExplorerPreviewSheet.svelte';
   import SequencePatternPanel from '$lib/shell/sheets/panels/SequencePatternPanel.svelte';
   import DictExtrasPanel from '$lib/components/entity-dict-page/DictExtrasPanel.svelte';
   import BulkEditorPanel from '$lib/entity-list/sheets/panels/BulkEditorPanel.svelte';
@@ -75,6 +76,7 @@
     'shell.docs': DocsPanel,
     'i18n.translationEditor': TranslationEditorPanel,
     'explorer.security': ExplorerSecuritySheet,
+    'explorer.preview': ExplorerPreviewSheet,
     'entity.sequencePattern': SequencePatternPanel
   };
 

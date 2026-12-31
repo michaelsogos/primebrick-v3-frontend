@@ -49,6 +49,7 @@
 		onDownloadRow,
 		onShareRow,
 		onSecurityRow,
+		onPreviewRow,
 		empty_text,
 	}: {
 		/** lane-aware service id (laneService already applied by the page) —
@@ -63,6 +64,7 @@
 		onDownloadRow: (row: ExplorerCanonicalRow) => void;
 		onShareRow?: (row: ExplorerCanonicalRow) => void;
 		onSecurityRow?: (row: ExplorerCanonicalRow) => void;
+		onPreviewRow?: (row: ExplorerCanonicalRow) => void;
 		empty_text?: string;
 	} = $props();
 
@@ -121,6 +123,7 @@
 		download: (row) => onDownloadRow(row),
 		share: (row) => onShareRow?.(row),
 		security_state: (row) => onSecurityRow?.(row),
+		preview: (row) => onPreviewRow?.(row),
 	};
 	const entityLevelCustomActionHandlers = {
 		new_folder: () => onNewFolder(),

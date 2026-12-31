@@ -489,6 +489,20 @@
 		share_target = { uuid: toDisplayString(row.uuid ?? row.object_uuid), name: row.name };
 	}
 
+	// read-only preview slice (ratifiche 2026-12-31): the gesture opens the
+	// canonical right sheet — width contract verbatim user: 960px when the
+	// viewport keeps it under 80% (vw>1200), full-width takeover at vw<=1200.
+	// The scan gate is the same byte-action discipline as download/share.
+	function previewRow(row: ExplorerActionRow) {
+		if (rowShadowed(row)) return;
+		openSheet('explorer.preview', {
+			service: decl.module,
+			object_uuid: toDisplayString(row.uuid ?? row.object_uuid),
+			object_name: row.name,
+			mime: (row as Record<string, unknown>).mime as string | null,
+		}, { contentClass: 'p-0 w-[960px] max-[1200px]:w-screen sm:max-w-none' });
+	}
+
 
 
 </script>
@@ -633,6 +647,7 @@
 				onDownloadRow={downloadRow}
 				onShareRow={shareRow}
 				onSecurityRow={securityRow}
+				onPreviewRow={previewRow}
 				empty_text={$t('avalon.files.empty')}
 			/>
 		{:else}
@@ -649,6 +664,7 @@
 				onDownloadRow={downloadRow}
 				onShareRow={undefined}
 				onSecurityRow={securityRow}
+				onPreviewRow={previewRow}
 				readonly={true}
 				context_key={nav_mode === 'shared' ? `shared:${extJsonStringify(shared_filter)}` : `disk:${current_prefix}`}
 				empty_text={nav_mode === 'shared' ? $t('avalon.files.shared_empty') : $t('avalon.files.empty')}
