@@ -81,6 +81,7 @@
   "app.auth.mfa_step_up.step_up_initiate_error": "Failed to start verification. Please try again.",
   "app.auth.mfa_step_up.step_up_title": "Verify your identity",
   "app.auth.mfa_step_up.verify_and_authorize": "Verify and continue",
+  "app.auth.mfa.already_enrolled": "You already have a verification method set up. To use a different one, remove the current one first.",
   "app.auth.mfa.code_required": "Please enter the 6-digit code",
   "app.auth.mfa.codes_copied": "Copied",
   "app.auth.mfa.connection_error": "Connection error or verification failed",

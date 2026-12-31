@@ -6,6 +6,7 @@
   import { t } from '$lib/i18n';
   import { apiFetch } from '$lib/api';
   import { pushNotification } from '$lib/errors/app-errors';
+  import { bumpAuthMethodsVersion } from '$lib/auth-methods-invalidation-store.svelte';
   import type { RFC7807Error } from '$lib/errors/rfc7807';
   import { userProfileStore } from '$lib/user-profile-store.svelte';
   import { decodeCredentialCreationOptions, encodeAuthenticatorAttestation } from '$lib/webauthn/codec';
@@ -85,6 +86,7 @@
         scope: 'auth',
       });
 
+      bumpAuthMethodsVersion();
       oncomplete();
     } catch (error) {
       if (error instanceof DOMException && error.name === 'AbortError') {
