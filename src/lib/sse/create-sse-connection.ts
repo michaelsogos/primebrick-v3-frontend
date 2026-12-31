@@ -28,6 +28,7 @@ import { sessionExpiredStore } from '$lib/auth/session-expired-store.svelte';
 import { userProfileStore } from '$lib/user-profile-store.svelte';
 import { saveRedirectUrl } from '$lib/auth/redirect-cache';
 import { createLogger } from '$lib/observability/logger';
+import { currentTraceparent } from '$lib/observability/trace-session';
 
 const logger = createLogger('create-sse-connection');
 
@@ -118,6 +119,7 @@ export function createSseConnection(opts: SseConnectionOptions): () => void {
       await fetchEventSource(url, {
         method: 'GET',
         credentials: 'include',
+        headers: { traceparent: currentTraceparent() },
         signal: ctrl.signal,
 
         onopen: async (res) => {
@@ -310,7 +312,7 @@ export function createSsePostStream(opts: SsePostStreamOptions): () => void {
       await fetchEventSource(url, {
         method: 'POST',
         credentials: 'include',
-        headers: { 'Content-Type': 'application/json' },
+        headers: { 'Content-Type': 'application/json', traceparent: currentTraceparent() },
         body: extJsonStringify(body),
         signal: ctrl.signal,
 

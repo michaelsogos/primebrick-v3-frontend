@@ -30,6 +30,7 @@ import { appendListFilterTerm } from '$lib/entity-list/entity-links';
 import type { FilterCondition } from '$lib/entity-list/types';
 import { getCachedETag, setCachedETag } from '@primebrick/ui/cache';
 import { createLogger } from '$lib/observability/logger';
+import { currentTraceparent } from '$lib/observability/trace-session';
 
 const logger = createLogger('api');
 
@@ -226,6 +227,20 @@ export async function apiFetch(input: RequestInfo | URL, init?: RequestInit): Pr
         ...nextInit.headers as Record<string, string>,
         'If-None-Match': cachedETag.etag,
       };
+    }
+  }
+
+  // Trace origin (observability-fe-logs-rum-apm.md Phase 0): every backend-bound
+  // request carries the browser's W3C trace identity, so the whole cascade
+  // aggregates under one trace per user journey instead of disconnected
+  // per-request traces minted at the gateway. Backend-bound = same-origin
+  // relative URLs or the configured API origin — never third-party origins
+  // (a foreign traceparent would force a CORS preflight they may not survive).
+  const backendBound = url.startsWith('/') || (PUBLIC_API_ORIGIN !== '' && url.startsWith(PUBLIC_API_ORIGIN));
+  if (backendBound) {
+    const prior = (nextInit.headers ?? {}) as Record<string, string>;
+    if (!('traceparent' in prior)) {
+      nextInit.headers = { ...prior, traceparent: currentTraceparent() };
     }
   }
 

@@ -8,6 +8,15 @@
 	import SessionExpiredDialog from '$lib/components/auth/SessionExpiredDialog.svelte';
 	import { loadAuthConfig } from '$lib/auth-config-store.svelte';
 	import { registerRegexAiSw } from '$lib/ai/sw-manager';
+	import { afterNavigate } from '$app/navigation';
+	import { rotateTraceRoot } from '$lib/observability/trace-session';
+
+	// Trace-origin rotation: every route journey gets its own trace root, so
+	// all backend work caused by one navigation aggregates under one trace in
+	// the observability backend. Browser-only by construction (afterNavigate).
+	afterNavigate(() => {
+		rotateTraceRoot();
+	});
 
 	let { children }: { children: Snippet } = $props();
 
