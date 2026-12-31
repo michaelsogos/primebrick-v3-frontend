@@ -15,41 +15,67 @@
   import { ShieldCheck } from '@primebrick/ui/vendor/lucide';
   import { Smartphone } from '@primebrick/ui/vendor/lucide';
   import { TriangleAlert } from '@primebrick/ui/vendor/lucide';
+  import { Copy } from '@primebrick/ui/vendor/lucide';
+  import { Download } from '@primebrick/ui/vendor/lucide';
+  import { CircleCheck } from '@primebrick/ui/vendor/lucide';
   import { extJsonParse, extJsonStringify } from '$lib/api-ext';
 
   // ─── Props ─────────────────────────────────────────────────────────────────
   let { oncomplete }: { oncomplete: () => void } = $props();
 
   // ─── State ──────────────────────────────────────────────────────────────────
+  // The ceremony (W3.5-A — same security design as the KMS key custody
+  // ceremony): the factor activates ONLY after custody of the recovery codes
+  // is proven. intro collects the identity re-proof (password — the begin is
+  // a sensitive ceremony); qr shows the scan surface and the codes with copy/
+  // download; verify collects the TWO proofs together — the 6-digit app code
+  // and one recovery code retyped (the custody echo, mandatory, never
+  // optional).
   let enrolling = $state(false);
   let enrollStep = $state<"intro" | "qr" | "verify">("intro");
+  let currentPassword = $state("");
   let enrollmentToken = $state("");
   let secret = $state("");
-  let qrCodeUrl = $state("");
+  let qrImageDataUri = $state("");
   let recoveryCodes = $state<string[]>([]);
+  let recoveryEcho = $state("");
   let enrollLabel = $state("");
-  const otp = useOtpInput({ onSubmit: () => finishEnrollment(), disabled: () => enrolling });
+  // Auto-submit fires ONLY when both proofs of the ceremony are present —
+  // the 6th digit alone never submits a half-complete ceremony.
+  const otp = useOtpInput({ onSubmit: () => { if (recoveryEcho.trim()) void finishEnrollment(); }, disabled: () => enrolling });
   let enrollError = $state<string | null>(null);
+  let codesCopied = $state(false);
 
   // ─── Derived ────────────────────────────────────────────────────────────────
   const profile = $derived(userProfileStore.current);
 
   // ─── Actions ────────────────────────────────────────────────────────────────
   async function startEnrollment() {
+    if (!currentPassword) {
+      enrollError = $t('app.auth.mfa.password_required');
+      return;
+    }
     enrolling = true;
     enrollError = null;
     try {
-      const resp = await apiFetch('/api/v1/auth/mfa/enroll/begin', { method: 'POST' });
+      const resp = await apiFetch('/api/v1/auth/mfa/enroll/begin', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: extJsonStringify({ current_password: currentPassword }),
+      });
       if (!resp.ok) {
         const err = await resp.text().then((t) => extJsonParse<RFC7807Error>(t));
-        pushNotification({ ...err, toast: false });
+        enrollError = err.detail || $t('app.auth.mfa.enrollment_error');
         return;
       }
-      const data = await resp.text().then((t) => extJsonParse<{ enrollment_token: string; secret: string; qr_code_url: string; recovery_codes?: string[] }>(t));
+      const data = await resp.text().then((t) => extJsonParse<{ enrollment_token: string; secret: string; qr_image_data_uri: string; recovery_codes?: string[] }>(t));
       enrollmentToken = data.enrollment_token;
       secret = data.secret;
-      qrCodeUrl = data.qr_code_url;
+      qrImageDataUri = data.qr_image_data_uri;
       recoveryCodes = data.recovery_codes ?? [];
+      // the password never outlives the begin — it was the identity re-proof,
+      // not a session artifact.
+      currentPassword = "";
       enrollStep = 'qr';
     } catch (error) {
       logger.error('[MfaEnrollmentSection] Failed to start enrollment:', error);
@@ -63,9 +89,33 @@
     }
   }
 
+  async function copyRecoveryCodes() {
+    try {
+      await navigator.clipboard.writeText(recoveryCodes.join('\n'));
+      codesCopied = true;
+      setTimeout(() => (codesCopied = false), 2500);
+    } catch {
+      pushNotification({ impact: 'LOW', message: $t('app.auth.mfa.copy_failed'), scope: 'auth' });
+    }
+  }
+
+  function downloadRecoveryCodes() {
+    const blob = new Blob([recoveryCodes.join('\n') + '\n'], { type: 'text/plain' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = 'primebrick-recovery-codes.txt';
+    a.click();
+    URL.revokeObjectURL(url);
+  }
+
   async function finishEnrollment() {
     if (otp.code.length !== 6) {
       enrollError = $t('app.auth.mfa.code_required');
+      return;
+    }
+    if (!recoveryEcho.trim()) {
+      enrollError = $t('app.auth.mfa.recovery_echo_required');
       return;
     }
     enrolling = true;
@@ -77,6 +127,7 @@
         body: extJsonStringify({
           enrollment_token: enrollmentToken,
           passcode: otp.code,
+          recovery_echo: recoveryEcho.trim(),
           label: enrollLabel || undefined,
         }),
       });
@@ -148,6 +199,24 @@
     </div>
   </div>
 
+  <!-- Identity re-proof — the enrollment is a sensitive ceremony: the password
+       is required to open it (never stored, never reused beyond the begin). -->
+  <div class="space-y-2 pt-2">
+    <Label for="mfa-enroller-password">{$t('app.auth.mfa.current_password')}</Label>
+    <TextInput
+      id="mfa-enroller-password"
+      data-testid="mfa-enroller-password-input"
+      type="password"
+      autocomplete="current-password"
+      bind:value={currentPassword}
+    />
+    <p class="text-xs text-muted-foreground">{$t('app.auth.mfa.current_password_help')}</p>
+  </div>
+
+  {#if enrollError}
+    <p class="text-sm text-destructive">{enrollError}</p>
+  {/if}
+
   {#if enrolling}
     <div class="flex items-center justify-center py-4">
       <Spinner class="size-6" />
@@ -160,7 +229,7 @@
     <Button
       data-testid="auth-method-enforcer-enroll-mfa-button"
       onclick={startEnrollment}
-      disabled={enrolling}
+      disabled={enrolling || !currentPassword}
     >
       <ShieldCheck class="size-4 mr-2" />
       {$t('app.auth.auth_method_enforcer.enroll_mfa_button')}
@@ -169,10 +238,12 @@
 {:else if enrollStep === 'qr'}
   <div class="space-y-4 py-2">
     <div class="flex justify-center">
+      <!-- In-perimeter QR: the engine emits the image itself as a data-uri —
+           rendered directly, never re-encoded, never transiting third parties. -->
       <img
-        src={`https://api.qrserver.com/v1/create-qr-code/?size=200x200&data=${encodeURIComponent(qrCodeUrl)}`}
+        src={qrImageDataUri}
         alt="OTP QR Code®"
-        class="rounded-lg border"
+        class="rounded-lg border bg-white p-2"
         width="200"
         height="200"
       />
@@ -184,16 +255,31 @@
     {#if recoveryCodes.length > 0}
       <div class="space-y-2">
         <p class="text-xs text-muted-foreground">{$t('app.auth.mfa.recovery_codes')}</p>
-        <div class="bg-muted rounded p-2 space-y-1">
+        <div class="bg-muted rounded p-2 grid grid-cols-2 gap-x-4 gap-y-1" data-testid="mfa-recovery-codes">
           {#each recoveryCodes as code (code)}
             <code class="block text-xs font-mono">{code}</code>
           {/each}
+        </div>
+        <div class="flex gap-2">
+          <Button variant="outline" size="sm" onclick={copyRecoveryCodes} data-testid="mfa-copy-codes-button">
+            {#if codesCopied}
+              <CircleCheck class="size-4 mr-1.5 text-emerald-500" />
+              {$t('app.auth.mfa.codes_copied')}
+            {:else}
+              <Copy class="size-4 mr-1.5" />
+              {$t('app.auth.mfa.copy_codes')}
+            {/if}
+          </Button>
+          <Button variant="outline" size="sm" onclick={downloadRecoveryCodes} data-testid="mfa-download-codes-button">
+            <Download class="size-4 mr-1.5" />
+            {$t('app.auth.mfa.download_codes')}
+          </Button>
         </div>
         <p class="text-xs text-destructive">{$t('app.auth.mfa.recovery_codes_warning')}</p>
       </div>
     {/if}
     <div class="flex justify-end">
-      <Button onclick={() => (enrollStep = 'verify')}>
+      <Button onclick={() => (enrollStep = 'verify')} data-testid="mfa-ceremony-continue-button">
         {$t('app.auth.mfa.continue')}
       </Button>
     </div>
@@ -220,11 +306,27 @@
         disabled={enrolling}
       />
     </div>
+    <!-- The custody echo — the second proof of the ceremony: one recovery code
+         retyped verbatim. Mandatory, never optional: the factor activates only
+         after custody is proven (abort-harmless on mismatch — nothing commits). -->
+    <div class="space-y-2">
+      <Label for="mfa-enroller-echo">{$t('app.auth.mfa.recovery_echo')}</Label>
+      <TextInput
+        id="mfa-enroller-echo"
+        data-testid="mfa-enroller-echo-input"
+        type="text"
+        autocomplete="off"
+        placeholder={$t('app.auth.mfa.recovery_echo_placeholder')}
+        bind:value={recoveryEcho}
+        disabled={enrolling}
+      />
+      <p class="text-xs text-muted-foreground">{$t('app.auth.mfa.recovery_echo_help')}</p>
+    </div>
     {#if enrollError}
       <p class="text-sm text-destructive">{enrollError}</p>
     {/if}
     <div class="flex justify-end">
-      <Button onclick={finishEnrollment} disabled={enrolling}>
+      <Button onclick={finishEnrollment} disabled={enrolling} data-testid="mfa-enroller-finish-button">
         {#if enrolling}
           <Spinner class="size-4 mr-2" />
         {/if}
