@@ -19,6 +19,8 @@
   import { Download } from '@primebrick/ui/vendor/lucide';
   import { CircleCheck } from '@primebrick/ui/vendor/lucide';
   import { extJsonParse, extJsonStringify } from '$lib/api-ext';
+  import { bumpAuthMethodsVersion } from '$lib/auth-methods-invalidation-store.svelte';
+  import { authErrorKeyFor } from '$lib/auth/error-copy';
 
   // ─── Props ─────────────────────────────────────────────────────────────────
   let { oncomplete }: { oncomplete: () => void } = $props();
@@ -65,7 +67,7 @@
       });
       if (!resp.ok) {
         const err = await resp.text().then((t) => extJsonParse<RFC7807Error>(t));
-        enrollError = err.detail || $t('app.auth.mfa.enrollment_error');
+        enrollError = authErrorKeyFor(err) ? $t(authErrorKeyFor(err)!) : (err.detail || $t('app.auth.mfa.enrollment_error'));
         return;
       }
       const data = await resp.text().then((t) => extJsonParse<{ enrollment_token: string; secret: string; qr_image_data_uri: string; recovery_codes?: string[] }>(t));
@@ -133,7 +135,7 @@
       });
       if (!resp.ok) {
         const err = await resp.text().then((t) => extJsonParse<RFC7807Error>(t));
-        enrollError = err.detail || $t('app.auth.mfa.invalid_code');
+        enrollError = authErrorKeyFor(err) ? $t(authErrorKeyFor(err)!) : (err.detail || $t('app.auth.mfa.invalid_code'));
         otp.reset();
         return;
       }
@@ -142,6 +144,11 @@
       if (profile) {
         userProfileStore.set({ ...profile, has_mfa: true });
       }
+
+      // Invalidate every mounted management surface — the credentials page
+      // may be open underneath the enforcer dialog and must reflect the new
+      // factor without a manual reload.
+      bumpAuthMethodsVersion();
 
       pushNotification({
         impact: 'NONE',
@@ -250,7 +257,7 @@
     </div>
     <div class="space-y-2">
       <p class="text-xs text-muted-foreground">{$t('app.auth.mfa.manual_entry')}:</p>
-      <code class="block bg-muted px-2 py-1 rounded text-xs font-mono break-all">{secret}</code>
+      <code class="block bg-muted px-2 py-1 rounded text-xs font-mono break-all" data-testid="mfa-enroller-secret">{secret}</code>
     </div>
     {#if recoveryCodes.length > 0}
       <div class="space-y-2">
