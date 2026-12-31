@@ -35,12 +35,12 @@ test("prova del 9 — fragment search on the encrypted email column", async ({ p
   ]);
   const cookie = await loginE2eActorCookie(process.env.E2E_FLE_USERNAME ?? "", process.env.E2E_FLE_PASSWORD ?? "");
   const headers = { "content-type": "application/json", cookie };
-  const begin = await fetch(`${BE_BASE}/api/v1/auth/mfa/enroll/begin`, { method: "POST", headers, body: "{}" });
-  const beginBody = extJsonParse<{ secret?: string; enrollment_token?: string }>(await begin.text());
+  const begin = await fetch(`${BE_BASE}/api/v1/auth/mfa/enroll/begin`, { method: "POST", headers, body: extJsonStringify({ current_password: process.env.E2E_FLE_PASSWORD ?? "" }) });
+  const beginBody = extJsonParse<{ secret?: string; enrollment_token?: string; recovery_codes?: string[] }>(await begin.text());
   totpSecret = beginBody.secret as string;
   await fetch(`${BE_BASE}/api/v1/auth/mfa/enroll/finish`, {
     method: "POST", headers,
-    body: extJsonStringify({ enrollment_token: beginBody.enrollment_token, passcode: generateTotp(totpSecret), label: "prova9-search" }),
+    body: extJsonStringify({ enrollment_token: beginBody.enrollment_token, passcode: generateTotp(totpSecret), recovery_echo: (beginBody.recovery_codes ?? [])[0], label: "prova9-search" }),
   });
 
   // browser — the operator's own chrome
