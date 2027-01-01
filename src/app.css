@@ -128,6 +128,7 @@
   border: 0 solid transparent;
   border-left-width: 3px;
   background:
+    linear-gradient(to right, rgb(56 189 248 / 0.14), rgb(129 140 248 / 0.1) 35%, transparent 70%) padding-box,
     linear-gradient(hsl(var(--background)), hsl(var(--background))) padding-box,
     linear-gradient(to bottom right, #38bdf8, #818cf8) border-box;
 }

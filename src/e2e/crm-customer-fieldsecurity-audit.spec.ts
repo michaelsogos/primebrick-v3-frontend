@@ -90,6 +90,43 @@ async function fetchAuditEntries(page: import("@playwright/test").Page, uuid: st
 }
 
 /**
+ * The disease this suite's UI driving is armored against — the hydration
+ * race. The dev stack SSRs the shell fast, then hydration must wait for the
+ * module waterfall; interacting with the SSR DOM before it hits dead
+ * handlers: the fill lands in inputs that hydration then rebinds empty, the
+ * click reaches no listener at all. In the edge era the race is systemic,
+ * not marginal — the dev module waterfall through the edge measured in this
+ * lane (P14-EXEC: 2776 module requests for the customers list, first row at
+ * 4.1-5.2s best-case) stretches hydration seconds past the SSR paint, and
+ * host memory pressure (the host is shared across parallel lanes) stretches
+ * it further at random.
+ */
+/**
+ * Hydration-race-resilient action — doctrine e2e-browser-session.md verbatim:
+ * "if a click may have raced hydration, retry the click inside the poll until
+ * the expected element mounts". A click landing before hydration is a no-op
+ * by construction (no listener is bound yet), so retrying is safe; the loop
+ * ends the moment the expected effect mounts, never after. This is the
+ * edge-era answer to the dev module waterfall — correct under arbitrary host
+ * pressure, without weakening a single assertion.
+ */
+async function actUntilMounted(
+  act: () => Promise<void>,
+  mounted: () => Promise<boolean>,
+  { attempts = 12, settleMs = 2_500 }: { attempts?: number; settleMs?: number } = {},
+): Promise<void> {
+  for (let i = 0; i < attempts; i++) {
+    if (await mounted()) return;
+    // Actions attempted before hydration throw or hang on dead surfaces —
+    // expected, never a failure: the next attempt runs a little more hydrated.
+    await act().catch(() => {});
+    await new Promise((resolve) => setTimeout(resolve, settleMs));
+    if (await mounted()) return;
+  }
+  // The caller's own assertion fails with its message — the loop never hides it.
+}
+
+/**
  * The async export channel (architettura P8 ratificata 2026-12-27 — the sync
  * GET stream is dead, 405 EXPORT_CHANNEL_MIGRATED): the POST returns a 202
  * ack carrying the generation identity and nothing else; Blaise pulls the
@@ -122,8 +159,13 @@ async function exportAndDownload(page: import("@playwright/test").Page, fileType
       objectUuid = row.output_object_uuid;
       break;
     }
-    if (row?.status && row.status !== "done" && row.status !== "pending" && row.status !== "running") {
-      throw new Error(`generation ${generationId} ended in status '${row.status}' — the export never materializes`);
+    // The generation state machine is queued → taken → rendering → delivering
+    // → done | failed (blaise generation_request_entity): every non-terminal
+    // state is a legitimate in-flight observation — only `failed` condemns the
+    // generation. Slow renders under host memory pressure legitimately expose
+    // the intermediate states to a 2s poll.
+    if (row?.status === "failed") {
+      throw new Error(`generation ${generationId} ended in status 'failed' — the export never materializes`);
     }
     await new Promise((resolve) => setTimeout(resolve, 2_000));
   }
@@ -187,15 +229,23 @@ test.describe("crm customer fieldsecurity — audit/export/clone wire-leak due d
     // ── CREATE through the real write path — a SQL insert of plaintext
     //    into an encrypted column would be fake custody (forbidden). ──
     await page.goto("/crm/customers/create", { waitUntil: "domcontentloaded" });
-    await expect(page.getByTestId("entity-form-surface")).toBeVisible({ timeout: WAIT_BUDGET_MS });
-    await page.getByTestId("entity-form-field-display_name").locator("input").first().fill(DISPLAY_NAME);
-    await page.getByTestId("entity-form-field-status").locator('[role="combobox"]').click();
-    await page.getByRole("option", { name: "Active", exact: true }).first().click();
-    await page.getByTestId("entity-form-field-email").locator("input").first().fill(EMAIL);
-    await page.getByTestId("entity-form-field-tax_code").locator("input").first().fill(TAX_CODE);
-    const submit = page.getByTestId("entity-form-submit");
-    await expect(submit).toBeEnabled({ timeout: WAIT_BUDGET_MS });
-    await submit.click();
+    // Fill+submit as one retried unit — pre-hydration fills are wiped by the
+    // hydration rebind and pre-hydration clicks reach no listener, so only a
+    // fully-hydrated iteration can ever navigate; fills are idempotent and
+    // the exactly-one-row assertion below turns any theoretical double-submit
+    // into a loud failure, never a silent pass.
+    await actUntilMounted(
+      async () => {
+        await page.getByTestId("entity-form-field-display_name").locator("input").first().fill(DISPLAY_NAME, { timeout: 3_000 });
+        await page.getByTestId("entity-form-field-status").locator('[role="combobox"]').click({ timeout: 3_000 });
+        await page.getByRole("option", { name: "Active", exact: true }).first().click({ timeout: 3_000 });
+        await page.getByTestId("entity-form-field-email").locator("input").first().fill(EMAIL, { timeout: 3_000 });
+        await page.getByTestId("entity-form-field-tax_code").locator("input").first().fill(TAX_CODE, { timeout: 3_000 });
+        await page.getByTestId("entity-form-submit").click({ timeout: 3_000 });
+      },
+      () => Promise.resolve(/\/crm\/customers$/.test(page.url())),
+      { settleMs: 3_000 },
+    );
     await expect.poll(() => page.url(), { timeout: WAIT_BUDGET_MS }).toMatch(/\/crm\/customers$/);
 
     // Resolve the uuid through the wire list (never a DB shortcut for identity).
@@ -288,6 +338,13 @@ test.describe("crm customer fieldsecurity — audit/export/clone wire-leak due d
   });
 
   test("version history UI — granted values visible, ungranted shield-marked, ciphertext never rendered", async ({ page }) => {
+    // The sheet content is a lazy module island: in the dev-through-edge
+    // waterfall (measured in this lane — the anatomy atop this file) the record
+    // footer and the badge stream in over tens of seconds and the click's
+    // actionability retries need room the 30s default never gives. Per-shape
+    // evidence budget, same pattern as the export test below.
+    test.setTimeout(120_000);
+
     // State inherited from the serial predecessor, re-asserted for determinism.
     await updateE2eRolePermissions(FLE_AUDIT_ROLE_NAME, [...FLE_AUDIT_BASE_PERMISSIONS, "fieldsecurity.customer.email.read"]);
     await loginAsFleAuditUser(page);
@@ -295,11 +352,20 @@ test.describe("crm customer fieldsecurity — audit/export/clone wire-leak due d
     await page.goto("/crm/customers", { waitUntil: "domcontentloaded" });
     const row = page.locator("tr").filter({ hasText: DISPLAY_NAME }).first();
     await expect(row, "the seeded row is served in the list").toBeVisible({ timeout: WAIT_BUDGET_MS });
-    await row.dblclick();
     const sheet = page.getByTestId("entity-record-sheet");
+    await actUntilMounted(
+      () => row.dblclick({ timeout: 4_000 }),
+      () => sheet.isVisible(),
+    );
     await expect(sheet, "the record sheet opens").toBeVisible({ timeout: WAIT_BUDGET_MS });
 
-    await page.getByTestId("entity-record-sheet-version-badge").click();
+    // The stack is proven structurally: a successful badge click slides the
+    // record sheet into the SECONDARY pane — never mounted otherwise.
+    const secondaryPane = page.getByTestId("sheet-secondary-pane");
+    await actUntilMounted(
+      () => page.getByTestId("entity-record-sheet-version-badge").click({ timeout: 4_000 }),
+      () => secondaryPane.isVisible(),
+    );
     // The stacked version-history sheet mounts as the PRIMARY pane (the
     // record sheet slides into the left secondary one — SheetHost anatomy:
     // the newest sheet is always primary). Scoping every assertion to it

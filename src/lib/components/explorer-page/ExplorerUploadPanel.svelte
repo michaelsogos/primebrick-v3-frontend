@@ -102,7 +102,9 @@
 				{#each queue.items as item (item.id)}
 					<div class="flex items-center gap-2 rounded px-1 py-1 text-xs" data-testid="explorer-upload-file-{item.name}">
 						<span class="shrink-0">
-							{#if item.status === 'done'}
+							{#if item.status === 'done' && item.scan_state === 'invalid'}
+								<DynamicIcon name="shield-ban" size={13} class="text-red-500" />
+							{:else if item.status === 'done'}
 								<DynamicIcon name="circle-check" size={13} class="text-emerald-500" />
 							{:else if item.status === 'error'}
 								<DynamicIcon name="circle-exclamation-point" size={13} class="text-red-500" />
@@ -119,12 +121,16 @@
 							</div>
 							<div class="mt-0.5 h-1 w-full overflow-hidden rounded-full bg-muted">
 								<div
-									class="h-full rounded-full {item.status === 'error' ? 'bg-red-500' : item.status === 'done' ? 'bg-emerald-500' : 'bg-primary'}"
+									class="h-full rounded-full {item.status === 'error' || (item.status === 'done' && item.scan_state === 'invalid') ? 'bg-red-500' : item.status === 'done' ? 'bg-emerald-500' : 'bg-primary'}"
 									style="width: {itemPercent(item)}%"
 								></div>
 							</div>
 							{#if item.status === 'error'}
 								<div class="mt-0.5 text-[11px] text-red-500">{$t('avalon.files.upload.state.error')}</div>
+							{:else if item.status === 'done' && item.scan_state === 'invalid'}
+								<!-- the conviction feedback (D1/D3): immediate, explicit, in the upload
+								     queue itself — the file never appeared clean even for a heartbeat -->
+								<div class="mt-0.5 text-[11px] text-red-500" data-testid="upload-invalid-feedback">{$t('avalon.files.upload.state.invalid')}</div>
 							{/if}
 						</div>
 						<span class="flex shrink-0 items-center gap-1">

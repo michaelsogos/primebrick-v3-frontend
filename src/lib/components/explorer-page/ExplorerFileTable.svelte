@@ -47,6 +47,7 @@
 		onShareRow,
 		onSecurityRow,
 	onPreviewRow,
+		onRescanRows,
 		readonly = false,
 		context_key = '',
 		empty_text,
@@ -72,6 +73,11 @@
 		 *  non-clean rows, because it is the way to understand WHY */
 		onSecurityRow?: (row: ExplorerFileRow) => void;
 		onPreviewRow?: (row: ExplorerFileRow) => void;
+		/** D2 ratificata 2027-01-01 — the user-driven rescan gesture. ONE prop
+		 *  serves both surfaces: the row menu passes a one-element array, the
+		 *  selection toolbar passes every selected row — the backend processes
+		 *  them serially either way, outcomes explicit per file. */
+		onRescanRows?: (rows: ExplorerFileRow[]) => void;
 		/** the folder/mode identity — selection is context-scoped (Windows
 		 *  doctrine): navigating elsewhere clears it, refreshing never does */
 		context_key?: string;
@@ -112,6 +118,19 @@
 			(a) => !readonly || a.action_name === 'download' || a.action_name === 'preview',
 		),
 	);
+	// the selection-toolbar handlers — consumer-first doctrine exactly like the
+	// row menu: the machine asks BEFORE endpoint-dispatching, the explorer owns
+	// the bytepath RPC. selectedKeys are row_key values = object uuids.
+	const bulkRescanHandler = $derived<Record<string, (action: BulkCustomAction) => void> | undefined>(
+		onRescanRows
+			? {
+					rescan: () => {
+						const chosen = rows.filter((r) => selectedKeys.includes(r.row_key));
+						if (chosen.length) onRescanRows(chosen);
+					},
+				}
+			: undefined,
+	);
 	// the create CTA chrome is read off the served create.single entry — the
 	// files_upload_init entity_op declaration owns label/icon; nothing here
 	// authors them (falling back to the machine default while meta loads)
@@ -141,6 +160,7 @@
 		share: (row) => onShareRow?.(row),
 		security_state: (row) => onSecurityRow?.(row),
 		preview: (row) => onPreviewRow?.(row),
+		rescan: (row) => onRescanRows?.([row]),
 	};
 	const entityLevelCustomActionHandlers = {
 		new_folder: () => onNewFolder(),
@@ -231,16 +251,6 @@
 		});
 	});
 
-	function formatSize(bytes: number | null): string {
-		if (bytes == null) return '';
-		// display-only conversion: file sizes fit Number safe range by many
-		// orders of magnitude — the formatting boundary is the honest point
-		const n = Number(bytes);
-		if (n < 1024) return `${n} B`;
-		if (n < 1024 * 1024) return `${(n / 1024).toFixed(1)} KB`;
-		return `${(n / (1024 * 1024)).toFixed(1)} MB`;
-	}
-
 	function onSortChange(key: string | null, dir: SortDir) {
 		sortKey = key;
 		sortDir = dir;
@@ -286,6 +296,7 @@
 	entityCustomActions={rowCustomActions}
 	{customActionHandlers}
 	entityBulkCustomActions={bulkCustomActions}
+	bulkCustomActionHandlers={bulkRescanHandler}
 	{entityLevelCustomActions}
 	{entityLevelCustomActionHandlers}
 	onCreateAction={readonly ? undefined : onUpload}
@@ -295,8 +306,23 @@
 	{#snippet cell({ row, column, datetimeIanaModeByKey, sparklineData }: CellArgs<ExplorerFileRow>)}
 		{@const scanState = toDisplayString((row as Record<string, unknown>).scan_state ?? 'clean')}
 		{@const shadow = scanState !== 'clean'}
-		{#if column.key === 'size_bytes'}
-			<span class={shadow ? 'text-muted-foreground/50' : 'text-muted-foreground'}>{formatSize(row.size_bytes)}</span>
+		{#if column.key === 'name'}
+			<!-- convict-row arc (user verbatim 2027-01-01): the inline reason
+			     text is DEAD — the shield icon carries the fail state and the
+			     machine-owned tooltip tells why. The name cell is a plain cell
+			     again, dimmed with the rest of the shadow row. -->
+			<span class={shadow ? 'truncate text-muted-foreground/50' : 'truncate'}>
+				<TableCell {row} {column} datetimeIanaModeByKey={datetimeIanaModeByKey ?? {}} {sparklineData} />
+			</span>
+		{:else if column.key === 'security'}
+			<!-- the shield NEVER dims: the row reads disabled but the red
+			     shield screams why at full intensity — dimming the alarm in
+			     the muted sea would defeat its purpose -->
+			<TableCell {row} {column} datetimeIanaModeByKey={datetimeIanaModeByKey ?? {}} {sparklineData} />
+		{:else if column.key === 'size_bytes'}
+			<span class={shadow ? 'text-muted-foreground/50' : 'text-muted-foreground'}>
+				<TableCell {row} {column} datetimeIanaModeByKey={datetimeIanaModeByKey ?? {}} {sparklineData} />
+			</span>
 		{:else if column.key === 'mime'}
 			<!-- mime humanization (R7.2, mime-loss repair): the server-seeded
 			     avalon.files.mime.* vocabulary wins; an unknown type renders

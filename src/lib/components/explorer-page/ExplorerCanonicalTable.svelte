@@ -50,6 +50,7 @@
 		onShareRow,
 		onSecurityRow,
 		onPreviewRow,
+		onRescanRows,
 		empty_text,
 	}: {
 		/** lane-aware service id (laneService already applied by the page) —
@@ -65,6 +66,10 @@
 		onShareRow?: (row: ExplorerCanonicalRow) => void;
 		onSecurityRow?: (row: ExplorerCanonicalRow) => void;
 		onPreviewRow?: (row: ExplorerCanonicalRow) => void;
+		/** D2 ratificata 2027-01-01 — the user-driven rescan gesture, ONE prop
+		 *  for both surfaces exactly like the controlled-table sibling: the row
+		 *  menu passes a one-element array, the selection toolbar the selection. */
+		onRescanRows?: (rows: ExplorerCanonicalRow[]) => void;
 		empty_text?: string;
 	} = $props();
 
@@ -124,7 +129,22 @@
 		share: (row) => onShareRow?.(row),
 		security_state: (row) => onSecurityRow?.(row),
 		preview: (row) => onPreviewRow?.(row),
+		rescan: (row) => onRescanRows?.([row]),
 	};
+	// the selection-toolbar surface of the same gesture — the machine owns the
+	// selection, the handler maps keys back to rows through the live listing
+	const bulkRescanHandler = $derived<Record<string, () => void> | undefined>(
+		onRescanRows
+			? {
+					rescan: () => {
+						// the file entity's uid IS uuid — the selection keys carry
+						// exactly those values, zero indirection
+						const chosen = list.rows.filter((r) => list.selectedKeys.includes(r.uuid));
+						if (chosen.length) onRescanRows(chosen);
+					},
+				}
+			: undefined,
+	);
 	const entityLevelCustomActionHandlers = {
 		new_folder: () => onNewFolder(),
 	};
@@ -137,15 +157,6 @@
 		return entry?.label_key ? { label_key: entry.label_key, icon: entry.icon } : undefined;
 	});
 
-	function formatSize(bytes: bigint | number | null): string {
-		if (bytes == null) return '';
-		// display-only conversion: file sizes fit Number safe range by many
-		// orders of magnitude — the formatting boundary is the honest point
-		const n = Number(bytes);
-		if (n < 1024) return `${n} B`;
-		if (n < 1024 * 1024) return `${(n / 1024).toFixed(1)} KB`;
-		return `${(n / (1024 * 1024)).toFixed(1)} MB`;
-	}
 </script>
 
 <div class="flex h-full min-h-0 flex-1 flex-col">
@@ -162,6 +173,7 @@
 		rowActionsEnabled={true}
 		entityCustomActions={meta?.table?.row_custom_actions}
 		entityBulkCustomActions={meta?.table?.bulk_custom_actions}
+		bulkCustomActionHandlers={bulkRescanHandler}
 		entityLevelCustomActions={meta?.table?.entity_custom_actions}
 		entityActions={meta?.actions}
 		{customActionHandlers}
@@ -209,8 +221,27 @@
 		{#snippet cell({ row, column, datetimeIanaModeByKey, sparklineData }: CellArgs<ExplorerCanonicalRow>)}
 			{@const scanState = toDisplayString((row as Record<string, unknown>).scan_state ?? 'clean')}
 			{@const shadow = scanState !== 'clean'}
-			{#if column.key === 'size_bytes'}
-				<span class={shadow ? 'text-muted-foreground/50' : 'text-muted-foreground'}>{formatSize(row.size_bytes)}</span>
+			{#if column.key === 'name'}
+				<!-- convict-row arc (user verbatim 2027-01-01): the inline reason
+				     text is DEAD — the shield icon carries the fail state and the
+				     machine-owned tooltip tells why. The name cell is a plain cell
+				     again, dimmed with the rest of the shadow row. -->
+				<span class={shadow ? 'truncate text-muted-foreground/50' : 'truncate'}>
+					<TableCell {row} {column} datetimeIanaModeByKey={datetimeIanaModeByKey ?? {}} {sparklineData} />
+				</span>
+			{:else if column.key === 'security'}
+				<!-- the shield NEVER dims: the row reads disabled but the red
+				     shield screams why at full intensity — dimming the alarm in
+				     the muted sea would defeat its purpose -->
+				<TableCell {row} {column} datetimeIanaModeByKey={datetimeIanaModeByKey ?? {}} {sparklineData} />
+			{:else if column.key === 'size_bytes'}
+				<!-- arc convergence 2027-01-01 (ordine utente): the size cell is the
+				     MACHINE rendering the uom-digital declaration — auto-scaled bytes,
+				     locale-aware — the hand-rolled formatSize is dead. The wrapper
+				     span survives only for the shadow/muted anatomy. -->
+				<span class={shadow ? 'text-muted-foreground/50' : 'text-muted-foreground'}>
+					<TableCell {row} {column} datetimeIanaModeByKey={datetimeIanaModeByKey ?? {}} {sparklineData} />
+				</span>
 			{:else if column.key === 'mime'}
 				<!-- mime humanization (R7.2, mime-loss repair): the server-seeded
 				     avalon.files.mime.* vocabulary wins; an unknown type renders
