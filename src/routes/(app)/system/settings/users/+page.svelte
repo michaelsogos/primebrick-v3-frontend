@@ -1,6 +1,7 @@
 <script lang="ts">
   import EntityTablePage from '$lib/components/entity-table-page/EntityTablePage.svelte';
   import ChangePasswordDialog from '$lib/components/entity-list-table/dialogs/ChangePasswordDialog.svelte';
+  import ResetMfaDialog from '$lib/components/entity-list-table/dialogs/ResetMfaDialog.svelte';
   import type { RowCustomAction } from '@primebrick/core';
 
   type UserProfileListRow = {
@@ -22,6 +23,8 @@
 
   let changePasswordOpen = $state(false);
   let changePasswordRow = $state<UserProfileListRow | null>(null);
+  let resetMfaOpen = $state(false);
+  let resetMfaRow = $state<UserProfileListRow | null>(null);
 </script>
 
 <EntityTablePage
@@ -35,11 +38,17 @@
     change_password: (row: UserProfileListRow) => {
       changePasswordRow = row;
       changePasswordOpen = true;
+    },
+    reset_mfa: (row: UserProfileListRow) => {
+      resetMfaRow = row;
+      resetMfaOpen = true;
     }
   }}
 >
   {#snippet extraDialogs(uid: string, rowCustomActions: RowCustomAction[] | undefined)}
     {@const changePasswordAction = rowCustomActions?.find((a) => a.action_name === 'change_password')}
     <ChangePasswordDialog bind:open={changePasswordOpen} row={changePasswordRow} {uid} chrome={{ color: changePasswordAction?.color }} />
+    {@const resetMfaAction = rowCustomActions?.find((a) => a.action_name === 'reset_mfa')}
+    <ResetMfaDialog bind:open={resetMfaOpen} row={resetMfaRow} {uid} chrome={{ color: resetMfaAction?.color }} />
   {/snippet}
 </EntityTablePage>
