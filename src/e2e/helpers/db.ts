@@ -16,6 +16,7 @@ import { createHash } from "crypto";
 import { Pool, type PoolClient } from "pg";
 
 import { extJsonStringify, extJsonParse } from '@primebrick/core/ext-json';
+import { e2eBeBase, e2eNetHeaders, edgeFetch } from "./edge";
 export const DATABASE_URL =
   process.env.DATABASE_URL ??
   "postgres://primebrick:primebrick_dev@127.0.0.1:5432/primebrick";
@@ -36,35 +37,12 @@ export function getPool(): Pool {
   return pool;
 }
 
-/**
- * Casdoor database URL — same Postgres instance, `casdoor` database
- * (mirrors primebrick-be-v3/scripts/setup-casdoor.ts). The IDP persists
- * its own data there; the application machine credential lives ONLY in
- * casdoor post-migration (arch-vault-kms V2 swept primebrick's mirror copy).
- */
-export const CASDOOR_DATABASE_URL = DATABASE_URL.endsWith("/primebrick")
-  ? DATABASE_URL.replace(/\/primebrick$/, "/casdoor")
-  : DATABASE_URL;
-
-let casdoorPool: Pool | null = null;
-
-/** Get the casdoor-database Pool (lazily created on first call). */
-export function getCasdoorPool(): Pool {
-  if (!casdoorPool) {
-    casdoorPool = new Pool({ connectionString: CASDOOR_DATABASE_URL });
-  }
-  return casdoorPool;
-}
 
 /** Close the shared Pools. Called by global teardown. */
 export async function closePool(): Promise<void> {
   if (pool) {
     await pool.end();
     pool = null;
-  }
-  if (casdoorPool) {
-    await casdoorPool.end();
-    casdoorPool = null;
   }
 }
 
@@ -366,13 +344,13 @@ export async function upsertFakeBrevoProvider(
     from_name: "Primebrick E2E",
   };
   if (existing) entity.version = existing.version;
-  const beBase = process.env.PLAYWRIGHT_BE_URL ?? "http://localhost:3001";
+  const beBase = e2eBeBase();
   const url = existing
     ? `${beBase}/svc/herald/api/v1/entities/provider/${existing.uuid}`
     : `${beBase}/svc/herald/api/v1/entities/provider`;
-  const res = await fetch(url, {
+  const res = await edgeFetch(url, {
     method: existing ? "PUT" : "POST",
-    headers: { "content-type": "application/json", cookie: authCookie },
+    headers: e2eNetHeaders({ "content-type": "application/json", cookie: authCookie }),
     body: extJsonStringify({ entity }),
   });
   if (!res.ok) {

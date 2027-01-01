@@ -145,7 +145,7 @@
           </Choicebox.Item>
         {/if}
         {#if canEnrollMfa}
-          <Choicebox.Item value="mfa">
+          <Choicebox.Item value="mfa" data-testid="auth-method-enforcer-choice-mfa">
             <Choicebox.Title class="flex items-center gap-2">
               <Smartphone class="size-4 text-primary" />
               {$t('app.auth.auth_method_enforcer.method_mfa')}

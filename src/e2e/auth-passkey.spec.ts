@@ -37,7 +37,7 @@ import {
   setInvitationToken,
   setInvitationOtp,
 } from "./helpers/db";
-import { cleanupCasdoorUser } from "./helpers/test-users";
+import { cleanupKratosUser } from "./helpers/test-users";
 import {
   installVirtualAuthenticator,
   captureEnrolledPasskey,
@@ -83,7 +83,7 @@ test.describe.serial("Suite B — User creation + passkey enrollment + passkey l
   test.afterAll(async () => {
     await adminPage?.close();
     await deletePasskeyFile();
-    await cleanupCasdoorUser(testUser.username);
+    await cleanupKratosUser(testUser.username);
     await deleteEmailLogsForRecipient(testUser.email);
     await deleteInvitationByEmail(testUser.email);
     await deleteUserProfileByEmail(testUser.email);

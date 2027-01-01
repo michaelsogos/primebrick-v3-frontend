@@ -989,7 +989,7 @@
           "column": 0
         },
         "end": {
-          "line": 173,
+          "line": 200,
           "column": 0
         }
       },
@@ -1008,11 +1008,11 @@
           "reactive": false,
           "source": {
             "start": {
-              "line": 27,
+              "line": 28,
               "column": 4
             },
             "end": {
-              "line": 27,
+              "line": 28,
               "column": 23
             }
           }
@@ -1029,11 +1029,11 @@
           "reactive": false,
           "source": {
             "start": {
-              "line": 28,
+              "line": 29,
               "column": 4
             },
             "end": {
-              "line": 28,
+              "line": 29,
               "column": 21
             }
           }
@@ -1050,11 +1050,11 @@
           "reactive": false,
           "source": {
             "start": {
-              "line": 29,
+              "line": 30,
               "column": 4
             },
             "end": {
-              "line": 29,
+              "line": 30,
               "column": 13
             }
           }
@@ -1071,11 +1071,11 @@
           "reactive": false,
           "source": {
             "start": {
-              "line": 30,
+              "line": 31,
               "column": 4
             },
             "end": {
-              "line": 30,
+              "line": 31,
               "column": 12
             }
           }
@@ -1100,7 +1100,7 @@
           "column": 0
         },
         "end": {
-          "line": 236,
+          "line": 345,
           "column": 0
         }
       },
@@ -1119,11 +1119,11 @@
           "reactive": false,
           "source": {
             "start": {
-              "line": 21,
+              "line": 26,
               "column": 8
             },
             "end": {
-              "line": 21,
+              "line": 26,
               "column": 18
             }
           }
@@ -1148,7 +1148,7 @@
           "column": 0
         },
         "end": {
-          "line": 412,
+          "line": 599,
           "column": 0
         }
       },
@@ -1174,7 +1174,7 @@
           "column": 0
         },
         "end": {
-          "line": 206,
+          "line": 237,
           "column": 0
         }
       },
@@ -1200,11 +1200,11 @@
           "reactive": true,
           "source": {
             "start": {
-              "line": 26,
+              "line": 27,
               "column": 4
             },
             "end": {
-              "line": 26,
+              "line": 27,
               "column": 27
             }
           }
@@ -1221,11 +1221,11 @@
           "reactive": false,
           "source": {
             "start": {
-              "line": 27,
+              "line": 28,
               "column": 4
             },
             "end": {
-              "line": 27,
+              "line": 28,
               "column": 10
             }
           }
@@ -1242,11 +1242,11 @@
           "reactive": false,
           "source": {
             "start": {
-              "line": 28,
+              "line": 29,
               "column": 4
             },
             "end": {
-              "line": 28,
+              "line": 29,
               "column": 19
             }
           }
@@ -1263,11 +1263,11 @@
           "reactive": false,
           "source": {
             "start": {
-              "line": 29,
+              "line": 30,
               "column": 4
             },
             "end": {
-              "line": 29,
+              "line": 30,
               "column": 16
             }
           }
@@ -1382,7 +1382,7 @@
           "column": 0
         },
         "end": {
-          "line": 331,
+          "line": 344,
           "column": 0
         }
       },
@@ -1408,7 +1408,7 @@
           "column": 0
         },
         "end": {
-          "line": 167,
+          "line": 169,
           "column": 0
         }
       },
@@ -1427,11 +1427,11 @@
           "reactive": false,
           "source": {
             "start": {
-              "line": 19,
+              "line": 20,
               "column": 8
             },
             "end": {
-              "line": 19,
+              "line": 20,
               "column": 18
             }
           }
@@ -4693,7 +4693,7 @@
           "column": 0
         },
         "end": {
-          "line": 1527,
+          "line": 1525,
           "column": 0
         }
       },
@@ -10146,7 +10146,7 @@
           "column": 0
         },
         "end": {
-          "line": 160,
+          "line": 100,
           "column": 0
         }
       },
@@ -10407,7 +10407,7 @@
           "column": 0
         },
         "end": {
-          "line": 209,
+          "line": 214,
           "column": 0
         }
       },
@@ -11252,27 +11252,6 @@
           }
         },
         {
-          "name": "onHtmlExport",
-          "kind": "let",
-          "type": "() => void",
-          "typeSource": "typescript",
-          "isFunction": true,
-          "isFunctionDeclaration": false,
-          "isRequired": true,
-          "constant": false,
-          "reactive": false,
-          "source": {
-            "start": {
-              "line": 47,
-              "column": 4
-            },
-            "end": {
-              "line": 47,
-              "column": 16
-            }
-          }
-        },
-        {
           "name": "onBulkDuplicate",
           "kind": "let",
           "type": "() => void",
@@ -11284,11 +11263,11 @@
           "reactive": false,
           "source": {
             "start": {
-              "line": 48,
+              "line": 47,
               "column": 4
             },
             "end": {
-              "line": 48,
+              "line": 47,
               "column": 19
             }
           }
@@ -11305,11 +11284,11 @@
           "reactive": false,
           "source": {
             "start": {
-              "line": 49,
+              "line": 48,
               "column": 4
             },
             "end": {
-              "line": 49,
+              "line": 48,
               "column": 16
             }
           }
@@ -11326,11 +11305,11 @@
           "reactive": false,
           "source": {
             "start": {
-              "line": 50,
+              "line": 49,
               "column": 4
             },
             "end": {
-              "line": 50,
+              "line": 49,
               "column": 17
             }
           }
@@ -11347,11 +11326,11 @@
           "reactive": false,
           "source": {
             "start": {
-              "line": 51,
+              "line": 50,
               "column": 4
             },
             "end": {
-              "line": 51,
+              "line": 50,
               "column": 14
             }
           }
@@ -11368,11 +11347,11 @@
           "reactive": false,
           "source": {
             "start": {
-              "line": 52,
+              "line": 51,
               "column": 4
             },
             "end": {
-              "line": 52,
+              "line": 51,
               "column": 18
             }
           }
@@ -11380,7 +11359,7 @@
         {
           "name": "bulkCapabilities",
           "kind": "let",
-          "type": "{ export: boolean; htmlExport: boolean; duplicate: boolean; delete: boolean; restore: boolean; edit?: boolean }",
+          "type": "{ export: boolean; duplicate: boolean; delete: boolean; restore: boolean; edit?: boolean }",
           "typeSource": "typescript",
           "isFunction": false,
           "isFunctionDeclaration": false,
@@ -11389,11 +11368,11 @@
           "reactive": false,
           "source": {
             "start": {
-              "line": 53,
+              "line": 52,
               "column": 4
             },
             "end": {
-              "line": 53,
+              "line": 52,
               "column": 20
             }
           }
@@ -11416,11 +11395,11 @@
           "reactive": false,
           "source": {
             "start": {
-              "line": 54,
+              "line": 53,
               "column": 4
             },
             "end": {
-              "line": 54,
+              "line": 53,
               "column": 26
             }
           }
@@ -11437,12 +11416,60 @@
           "reactive": false,
           "source": {
             "start": {
+              "line": 54,
+              "column": 4
+            },
+            "end": {
+              "line": 54,
+              "column": 22
+            }
+          }
+        },
+        {
+          "name": "entityLevelCustomActions",
+          "kind": "let",
+          "type": "EntityCustomAction[]",
+          "typeSource": "typescript",
+          "value": "[]",
+          "defaultValue": {
+            "raw": "[]",
+            "kind": "array",
+            "value": []
+          },
+          "isFunction": false,
+          "isFunctionDeclaration": false,
+          "isRequired": false,
+          "constant": false,
+          "reactive": false,
+          "source": {
+            "start": {
               "line": 55,
               "column": 4
             },
             "end": {
               "line": 55,
-              "column": 22
+              "column": 33
+            }
+          }
+        },
+        {
+          "name": "onEntityLevelCustomAction",
+          "kind": "let",
+          "type": "(action: EntityCustomAction) => void",
+          "typeSource": "typescript",
+          "isFunction": true,
+          "isFunctionDeclaration": false,
+          "isRequired": false,
+          "constant": false,
+          "reactive": false,
+          "source": {
+            "start": {
+              "line": 56,
+              "column": 4
+            },
+            "end": {
+              "line": 56,
+              "column": 29
             }
           }
         },
@@ -11458,11 +11485,11 @@
           "reactive": false,
           "source": {
             "start": {
-              "line": 56,
+              "line": 57,
               "column": 4
             },
             "end": {
-              "line": 56,
+              "line": 57,
               "column": 20
             }
           }
@@ -11479,11 +11506,11 @@
           "reactive": false,
           "source": {
             "start": {
-              "line": 57,
+              "line": 58,
               "column": 4
             },
             "end": {
-              "line": 57,
+              "line": 58,
               "column": 21
             }
           }
@@ -11500,11 +11527,11 @@
           "reactive": false,
           "source": {
             "start": {
-              "line": 58,
+              "line": 59,
               "column": 4
             },
             "end": {
-              "line": 58,
+              "line": 59,
               "column": 23
             }
           }
@@ -11521,11 +11548,11 @@
           "reactive": false,
           "source": {
             "start": {
-              "line": 59,
+              "line": 60,
               "column": 4
             },
             "end": {
-              "line": 59,
+              "line": 60,
               "column": 20
             }
           }
@@ -11542,11 +11569,11 @@
           "reactive": false,
           "source": {
             "start": {
-              "line": 60,
+              "line": 61,
               "column": 4
             },
             "end": {
-              "line": 60,
+              "line": 61,
               "column": 13
             }
           }
@@ -11563,11 +11590,11 @@
           "reactive": false,
           "source": {
             "start": {
-              "line": 61,
+              "line": 62,
               "column": 4
             },
             "end": {
-              "line": 61,
+              "line": 62,
               "column": 8
             }
           }
@@ -11584,11 +11611,11 @@
           "reactive": false,
           "source": {
             "start": {
-              "line": 62,
+              "line": 63,
               "column": 4
             },
             "end": {
-              "line": 62,
+              "line": 63,
               "column": 14
             }
           }
@@ -16777,7 +16804,7 @@
           "column": 0
         },
         "end": {
-          "line": 120,
+          "line": 150,
           "column": 0
         }
       },
@@ -16797,11 +16824,11 @@
           "reactive": true,
           "source": {
             "start": {
-              "line": 34,
+              "line": 39,
               "column": 4
             },
             "end": {
-              "line": 34,
+              "line": 39,
               "column": 22
             }
           }
@@ -16818,11 +16845,11 @@
           "reactive": false,
           "source": {
             "start": {
-              "line": 35,
+              "line": 40,
               "column": 4
             },
             "end": {
-              "line": 35,
+              "line": 40,
               "column": 16
             }
           }
@@ -16839,11 +16866,11 @@
           "reactive": false,
           "source": {
             "start": {
-              "line": 36,
+              "line": 41,
               "column": 4
             },
             "end": {
-              "line": 36,
+              "line": 41,
               "column": 17
             }
           }
@@ -16860,11 +16887,11 @@
           "reactive": false,
           "source": {
             "start": {
-              "line": 37,
+              "line": 42,
               "column": 4
             },
             "end": {
-              "line": 37,
+              "line": 42,
               "column": 14
             }
           }
@@ -16881,11 +16908,11 @@
           "reactive": false,
           "source": {
             "start": {
-              "line": 38,
+              "line": 43,
               "column": 4
             },
             "end": {
-              "line": 38,
+              "line": 43,
               "column": 10
             }
           }
@@ -16902,11 +16929,11 @@
           "reactive": false,
           "source": {
             "start": {
-              "line": 39,
+              "line": 44,
               "column": 4
             },
             "end": {
-              "line": 39,
+              "line": 44,
               "column": 15
             }
           }
@@ -16923,11 +16950,11 @@
           "reactive": true,
           "source": {
             "start": {
-              "line": 40,
+              "line": 45,
               "column": 4
             },
             "end": {
-              "line": 40,
+              "line": 45,
               "column": 15
             }
           }
@@ -16944,11 +16971,11 @@
           "reactive": false,
           "source": {
             "start": {
-              "line": 41,
+              "line": 46,
               "column": 4
             },
             "end": {
-              "line": 41,
+              "line": 46,
               "column": 23
             }
           }
@@ -16965,11 +16992,11 @@
           "reactive": false,
           "source": {
             "start": {
-              "line": 42,
+              "line": 47,
               "column": 4
             },
             "end": {
-              "line": 42,
+              "line": 47,
               "column": 12
             }
           }
@@ -16986,12 +17013,39 @@
           "reactive": false,
           "source": {
             "start": {
-              "line": 43,
+              "line": 48,
               "column": 4
             },
             "end": {
-              "line": 43,
+              "line": 48,
               "column": 15
+            }
+          }
+        },
+        {
+          "name": "deliveryMode",
+          "kind": "let",
+          "type": "string | null",
+          "typeSource": "typescript",
+          "value": "null",
+          "defaultValue": {
+            "raw": "null",
+            "kind": "literal",
+            "value": null
+          },
+          "isFunction": false,
+          "isFunctionDeclaration": false,
+          "isRequired": false,
+          "constant": false,
+          "reactive": false,
+          "source": {
+            "start": {
+              "line": 49,
+              "column": 4
+            },
+            "end": {
+              "line": 49,
+              "column": 23
             }
           }
         },
@@ -17007,11 +17061,11 @@
           "reactive": false,
           "source": {
             "start": {
-              "line": 44,
+              "line": 50,
               "column": 4
             },
             "end": {
-              "line": 44,
+              "line": 50,
               "column": 20
             }
           }
@@ -17028,11 +17082,11 @@
           "reactive": false,
           "source": {
             "start": {
-              "line": 45,
+              "line": 51,
               "column": 4
             },
             "end": {
-              "line": 45,
+              "line": 51,
               "column": 13
             }
           }
@@ -17049,11 +17103,11 @@
           "reactive": false,
           "source": {
             "start": {
-              "line": 46,
+              "line": 52,
               "column": 4
             },
             "end": {
-              "line": 46,
+              "line": 52,
               "column": 12
             }
           }
@@ -17070,592 +17124,11 @@
           "reactive": false,
           "source": {
             "start": {
-              "line": 47,
+              "line": 53,
               "column": 4
             },
             "end": {
-              "line": 47,
-              "column": 10
-            }
-          }
-        }
-      ],
-      "moduleExports": [],
-      "slots": [],
-      "events": [],
-      "typedefs": [],
-      "generics": null,
-      "contexts": [],
-      "diagnostics": []
-    }
-  },
-  {
-    "file": "src/lib/components/entity-list-table/dialogs/ExportPreviewDialog.svelte",
-    "component": "ExportPreviewDialog",
-    "data": {
-      "source": {
-        "start": {
-          "line": 1,
-          "column": 0
-        },
-        "end": {
-          "line": 212,
-          "column": 0
-        }
-      },
-      "syntaxMode": "runes",
-      "scriptLanguage": "ts",
-      "props": [
-        {
-          "name": "open",
-          "kind": "let",
-          "bindable": true,
-          "type": "boolean",
-          "typeSource": "typescript",
-          "isFunction": false,
-          "isFunctionDeclaration": false,
-          "isRequired": true,
-          "constant": false,
-          "reactive": true,
-          "source": {
-            "start": {
-              "line": 37,
-              "column": 4
-            },
-            "end": {
-              "line": 37,
-              "column": 22
-            }
-          }
-        },
-        {
-          "name": "onOpenChange",
-          "kind": "let",
-          "type": "(open: boolean) => void",
-          "typeSource": "typescript",
-          "isFunction": true,
-          "isFunctionDeclaration": false,
-          "isRequired": true,
-          "constant": false,
-          "reactive": false,
-          "source": {
-            "start": {
-              "line": 38,
-              "column": 4
-            },
-            "end": {
-              "line": 38,
-              "column": 16
-            }
-          }
-        },
-        {
-          "name": "previewMode",
-          "kind": "let",
-          "type": "'html' | 'pdf' | 'email'",
-          "typeSource": "typescript",
-          "isFunction": false,
-          "isFunctionDeclaration": false,
-          "isRequired": true,
-          "constant": false,
-          "reactive": false,
-          "source": {
-            "start": {
-              "line": 39,
-              "column": 4
-            },
-            "end": {
-              "line": 39,
-              "column": 15
-            }
-          }
-        },
-        {
-          "name": "onPreviewModeChange",
-          "kind": "let",
-          "type": "(mode: 'html' | 'pdf' | 'email') => void",
-          "typeSource": "typescript",
-          "isFunction": true,
-          "isFunctionDeclaration": false,
-          "isRequired": true,
-          "constant": false,
-          "reactive": false,
-          "source": {
-            "start": {
-              "line": 40,
-              "column": 4
-            },
-            "end": {
-              "line": 40,
-              "column": 23
-            }
-          }
-        },
-        {
-          "name": "htmlPreviewContent",
-          "kind": "let",
-          "type": "string",
-          "typeSource": "typescript",
-          "isFunction": false,
-          "isFunctionDeclaration": false,
-          "isRequired": true,
-          "constant": false,
-          "reactive": false,
-          "source": {
-            "start": {
-              "line": 41,
-              "column": 4
-            },
-            "end": {
-              "line": 41,
-              "column": 22
-            }
-          }
-        },
-        {
-          "name": "pdfBlobUrl",
-          "kind": "let",
-          "type": "string | null",
-          "typeSource": "typescript",
-          "isFunction": false,
-          "isFunctionDeclaration": false,
-          "isRequired": true,
-          "constant": false,
-          "reactive": false,
-          "source": {
-            "start": {
-              "line": 42,
-              "column": 4
-            },
-            "end": {
-              "line": 42,
-              "column": 14
-            }
-          }
-        },
-        {
-          "name": "emailHtmlContent",
-          "kind": "let",
-          "type": "string",
-          "typeSource": "typescript",
-          "isFunction": false,
-          "isFunctionDeclaration": false,
-          "isRequired": true,
-          "constant": false,
-          "reactive": false,
-          "source": {
-            "start": {
-              "line": 43,
-              "column": 4
-            },
-            "end": {
-              "line": 43,
-              "column": 20
-            }
-          }
-        },
-        {
-          "name": "isEmailPreparing",
-          "kind": "let",
-          "type": "boolean",
-          "typeSource": "typescript",
-          "isFunction": false,
-          "isFunctionDeclaration": false,
-          "isRequired": true,
-          "constant": false,
-          "reactive": false,
-          "source": {
-            "start": {
-              "line": 44,
-              "column": 4
-            },
-            "end": {
-              "line": 44,
-              "column": 20
-            }
-          }
-        },
-        {
-          "name": "emailCopied",
-          "kind": "let",
-          "type": "boolean",
-          "typeSource": "typescript",
-          "isFunction": false,
-          "isFunctionDeclaration": false,
-          "isRequired": true,
-          "constant": false,
-          "reactive": false,
-          "source": {
-            "start": {
-              "line": 45,
-              "column": 4
-            },
-            "end": {
-              "line": 45,
-              "column": 15
-            }
-          }
-        },
-        {
-          "name": "onGeneratePdfPreview",
-          "kind": "let",
-          "type": "() => void",
-          "typeSource": "typescript",
-          "isFunction": true,
-          "isFunctionDeclaration": false,
-          "isRequired": true,
-          "constant": false,
-          "reactive": false,
-          "source": {
-            "start": {
-              "line": 46,
-              "column": 4
-            },
-            "end": {
-              "line": 46,
-              "column": 24
-            }
-          }
-        },
-        {
-          "name": "onPrepareEmailHtml",
-          "kind": "let",
-          "type": "() => void",
-          "typeSource": "typescript",
-          "isFunction": true,
-          "isFunctionDeclaration": false,
-          "isRequired": true,
-          "constant": false,
-          "reactive": false,
-          "source": {
-            "start": {
-              "line": 47,
-              "column": 4
-            },
-            "end": {
-              "line": 47,
-              "column": 22
-            }
-          }
-        },
-        {
-          "name": "onCopyHtmlToClipboard",
-          "kind": "let",
-          "type": "() => void",
-          "typeSource": "typescript",
-          "isFunction": true,
-          "isFunctionDeclaration": false,
-          "isRequired": true,
-          "constant": false,
-          "reactive": false,
-          "source": {
-            "start": {
-              "line": 48,
-              "column": 4
-            },
-            "end": {
-              "line": 48,
-              "column": 25
-            }
-          }
-        },
-        {
-          "name": "onCopyEmailHtmlToClipboard",
-          "kind": "let",
-          "type": "() => void",
-          "typeSource": "typescript",
-          "isFunction": true,
-          "isFunctionDeclaration": false,
-          "isRequired": true,
-          "constant": false,
-          "reactive": false,
-          "source": {
-            "start": {
-              "line": 49,
-              "column": 4
-            },
-            "end": {
-              "line": 49,
-              "column": 30
-            }
-          }
-        },
-        {
-          "name": "onClose",
-          "kind": "let",
-          "type": "() => void",
-          "typeSource": "typescript",
-          "isFunction": true,
-          "isFunctionDeclaration": false,
-          "isRequired": true,
-          "constant": false,
-          "reactive": false,
-          "source": {
-            "start": {
-              "line": 50,
-              "column": 4
-            },
-            "end": {
-              "line": 50,
-              "column": 11
-            }
-          }
-        },
-        {
-          "name": "chrome",
-          "kind": "let",
-          "type": "ActionChrome",
-          "typeSource": "typescript",
-          "isFunction": false,
-          "isFunctionDeclaration": false,
-          "isRequired": false,
-          "constant": false,
-          "reactive": false,
-          "source": {
-            "start": {
-              "line": 51,
-              "column": 4
-            },
-            "end": {
-              "line": 51,
-              "column": 10
-            }
-          }
-        }
-      ],
-      "moduleExports": [],
-      "slots": [],
-      "events": [],
-      "typedefs": [],
-      "generics": null,
-      "contexts": [],
-      "diagnostics": []
-    }
-  },
-  {
-    "file": "src/lib/components/entity-list-table/dialogs/HtmlExportDialog.svelte",
-    "component": "HtmlExportDialog",
-    "data": {
-      "source": {
-        "start": {
-          "line": 1,
-          "column": 0
-        },
-        "end": {
-          "line": 77,
-          "column": 0
-        }
-      },
-      "syntaxMode": "runes",
-      "scriptLanguage": "ts",
-      "props": [
-        {
-          "name": "open",
-          "kind": "let",
-          "bindable": true,
-          "type": "boolean",
-          "typeSource": "typescript",
-          "isFunction": false,
-          "isFunctionDeclaration": false,
-          "isRequired": true,
-          "constant": false,
-          "reactive": true,
-          "source": {
-            "start": {
-              "line": 27,
-              "column": 4
-            },
-            "end": {
-              "line": 27,
-              "column": 22
-            }
-          }
-        },
-        {
-          "name": "onOpenChange",
-          "kind": "let",
-          "type": "(open: boolean) => void",
-          "typeSource": "typescript",
-          "isFunction": true,
-          "isFunctionDeclaration": false,
-          "isRequired": true,
-          "constant": false,
-          "reactive": false,
-          "source": {
-            "start": {
-              "line": 28,
-              "column": 4
-            },
-            "end": {
-              "line": 28,
-              "column": 16
-            }
-          }
-        },
-        {
-          "name": "selectedCount",
-          "kind": "let",
-          "type": "number",
-          "typeSource": "typescript",
-          "isFunction": false,
-          "isFunctionDeclaration": false,
-          "isRequired": true,
-          "constant": false,
-          "reactive": false,
-          "source": {
-            "start": {
-              "line": 29,
-              "column": 4
-            },
-            "end": {
-              "line": 29,
-              "column": 17
-            }
-          }
-        },
-        {
-          "name": "totalCount",
-          "kind": "let",
-          "type": "bigint",
-          "typeSource": "typescript",
-          "isFunction": false,
-          "isFunctionDeclaration": false,
-          "isRequired": true,
-          "constant": false,
-          "reactive": false,
-          "source": {
-            "start": {
-              "line": 30,
-              "column": 4
-            },
-            "end": {
-              "line": 30,
-              "column": 14
-            }
-          }
-        },
-        {
-          "name": "entity",
-          "kind": "let",
-          "type": "string",
-          "typeSource": "typescript",
-          "isFunction": false,
-          "isFunctionDeclaration": false,
-          "isRequired": true,
-          "constant": false,
-          "reactive": false,
-          "source": {
-            "start": {
-              "line": 31,
-              "column": 4
-            },
-            "end": {
-              "line": 31,
-              "column": 10
-            }
-          }
-        },
-        {
-          "name": "entities_ns",
-          "kind": "let",
-          "type": "string",
-          "typeSource": "typescript",
-          "isFunction": false,
-          "isFunctionDeclaration": false,
-          "isRequired": false,
-          "constant": false,
-          "reactive": false,
-          "source": {
-            "start": {
-              "line": 32,
-              "column": 4
-            },
-            "end": {
-              "line": 32,
-              "column": 15
-            }
-          }
-        },
-        {
-          "name": "isExporting",
-          "kind": "let",
-          "type": "boolean",
-          "typeSource": "typescript",
-          "isFunction": false,
-          "isFunctionDeclaration": false,
-          "isRequired": true,
-          "constant": false,
-          "reactive": false,
-          "source": {
-            "start": {
-              "line": 33,
-              "column": 4
-            },
-            "end": {
-              "line": 33,
-              "column": 15
-            }
-          }
-        },
-        {
-          "name": "onConfirm",
-          "kind": "let",
-          "type": "() => void",
-          "typeSource": "typescript",
-          "isFunction": true,
-          "isFunctionDeclaration": false,
-          "isRequired": true,
-          "constant": false,
-          "reactive": false,
-          "source": {
-            "start": {
-              "line": 34,
-              "column": 4
-            },
-            "end": {
-              "line": 34,
-              "column": 13
-            }
-          }
-        },
-        {
-          "name": "onCancel",
-          "kind": "let",
-          "type": "() => void",
-          "typeSource": "typescript",
-          "isFunction": true,
-          "isFunctionDeclaration": false,
-          "isRequired": true,
-          "constant": false,
-          "reactive": false,
-          "source": {
-            "start": {
-              "line": 35,
-              "column": 4
-            },
-            "end": {
-              "line": 35,
-              "column": 12
-            }
-          }
-        },
-        {
-          "name": "chrome",
-          "kind": "let",
-          "type": "ActionChrome",
-          "typeSource": "typescript",
-          "isFunction": false,
-          "isFunctionDeclaration": false,
-          "isRequired": false,
-          "constant": false,
-          "reactive": false,
-          "source": {
-            "start": {
-              "line": 36,
-              "column": 4
-            },
-            "end": {
-              "line": 36,
+              "line": 53,
               "column": 10
             }
           }
@@ -18360,7 +17833,7 @@
           "column": 0
         },
         "end": {
-          "line": 945,
+          "line": 956,
           "column": 0
         }
       },
@@ -19285,7 +18758,7 @@
           }
         },
         {
-          "name": "bulkCustomActionHandlers",
+          "name": "entityLevelCustomActions",
           "kind": "let",
           "typeSource": "unknown",
           "isFunction": false,
@@ -19305,7 +18778,7 @@
           }
         },
         {
-          "name": "entityActions",
+          "name": "bulkCustomActionHandlers",
           "kind": "let",
           "typeSource": "unknown",
           "isFunction": false,
@@ -19320,6 +18793,46 @@
             },
             "end": {
               "line": 98,
+              "column": 28
+            }
+          }
+        },
+        {
+          "name": "entityLevelCustomActionHandlers",
+          "kind": "let",
+          "typeSource": "unknown",
+          "isFunction": false,
+          "isFunctionDeclaration": false,
+          "isRequired": true,
+          "constant": false,
+          "reactive": false,
+          "source": {
+            "start": {
+              "line": 99,
+              "column": 4
+            },
+            "end": {
+              "line": 99,
+              "column": 35
+            }
+          }
+        },
+        {
+          "name": "entityActions",
+          "kind": "let",
+          "typeSource": "unknown",
+          "isFunction": false,
+          "isFunctionDeclaration": false,
+          "isRequired": true,
+          "constant": false,
+          "reactive": false,
+          "source": {
+            "start": {
+              "line": 100,
+              "column": 4
+            },
+            "end": {
+              "line": 100,
               "column": 17
             }
           }
@@ -19335,11 +18848,11 @@
           "reactive": false,
           "source": {
             "start": {
-              "line": 99,
+              "line": 101,
               "column": 4
             },
             "end": {
-              "line": 99,
+              "line": 101,
               "column": 24
             }
           }
@@ -19355,11 +18868,11 @@
           "reactive": false,
           "source": {
             "start": {
-              "line": 100,
+              "line": 102,
               "column": 4
             },
             "end": {
-              "line": 100,
+              "line": 102,
               "column": 18
             }
           }
@@ -19375,11 +18888,11 @@
           "reactive": false,
           "source": {
             "start": {
-              "line": 101,
+              "line": 103,
               "column": 4
             },
             "end": {
-              "line": 101,
+              "line": 103,
               "column": 14
             }
           }
@@ -19395,11 +18908,11 @@
           "reactive": false,
           "source": {
             "start": {
-              "line": 102,
+              "line": 104,
               "column": 4
             },
             "end": {
-              "line": 102,
+              "line": 104,
               "column": 16
             }
           }
@@ -19416,11 +18929,11 @@
           "reactive": false,
           "source": {
             "start": {
-              "line": 103,
+              "line": 105,
               "column": 4
             },
             "end": {
-              "line": 103,
+              "line": 105,
               "column": 36
             }
           }
@@ -19443,11 +18956,11 @@
           "reactive": false,
           "source": {
             "start": {
-              "line": 104,
+              "line": 106,
               "column": 4
             },
             "end": {
-              "line": 104,
+              "line": 106,
               "column": 21
             }
           }
@@ -19463,11 +18976,11 @@
           "reactive": false,
           "source": {
             "start": {
-              "line": 105,
+              "line": 107,
               "column": 4
             },
             "end": {
-              "line": 105,
+              "line": 107,
               "column": 24
             }
           }
@@ -19483,11 +18996,11 @@
           "reactive": false,
           "source": {
             "start": {
-              "line": 106,
+              "line": 108,
               "column": 4
             },
             "end": {
-              "line": 106,
+              "line": 108,
               "column": 18
             }
           }
@@ -19510,11 +19023,11 @@
           "reactive": false,
           "source": {
             "start": {
-              "line": 107,
+              "line": 109,
               "column": 4
             },
             "end": {
-              "line": 107,
+              "line": 109,
               "column": 24
             }
           }
@@ -19530,11 +19043,11 @@
           "reactive": false,
           "source": {
             "start": {
-              "line": 108,
+              "line": 110,
               "column": 4
             },
             "end": {
-              "line": 108,
+              "line": 110,
               "column": 27
             }
           }
@@ -19559,11 +19072,11 @@
           "reactive": true,
           "source": {
             "start": {
-              "line": 109,
+              "line": 111,
               "column": 4
             },
             "end": {
-              "line": 109,
+              "line": 111,
               "column": 73
             }
           }
@@ -19579,11 +19092,11 @@
           "reactive": false,
           "source": {
             "start": {
-              "line": 110,
+              "line": 112,
               "column": 4
             },
             "end": {
-              "line": 110,
+              "line": 112,
               "column": 30
             }
           }
@@ -19606,11 +19119,11 @@
           "reactive": false,
           "source": {
             "start": {
-              "line": 111,
+              "line": 113,
               "column": 4
             },
             "end": {
-              "line": 111,
+              "line": 113,
               "column": 22
             }
           }
@@ -19633,11 +19146,11 @@
           "reactive": false,
           "source": {
             "start": {
-              "line": 112,
+              "line": 114,
               "column": 4
             },
             "end": {
-              "line": 112,
+              "line": 114,
               "column": 25
             }
           }
@@ -19653,11 +19166,11 @@
           "reactive": false,
           "source": {
             "start": {
-              "line": 113,
+              "line": 115,
               "column": 4
             },
             "end": {
-              "line": 113,
+              "line": 115,
               "column": 18
             }
           }
@@ -19680,11 +19193,11 @@
           "reactive": false,
           "source": {
             "start": {
-              "line": 114,
+              "line": 116,
               "column": 4
             },
             "end": {
-              "line": 114,
+              "line": 116,
               "column": 22
             }
           }
@@ -19708,11 +19221,11 @@
           "reactive": true,
           "source": {
             "start": {
-              "line": 115,
+              "line": 117,
               "column": 4
             },
             "end": {
-              "line": 115,
+              "line": 117,
               "column": 79
             }
           }
@@ -19736,11 +19249,11 @@
           "reactive": true,
           "source": {
             "start": {
-              "line": 116,
+              "line": 118,
               "column": 4
             },
             "end": {
-              "line": 116,
+              "line": 118,
               "column": 41
             }
           }
@@ -19756,11 +19269,11 @@
           "reactive": false,
           "source": {
             "start": {
-              "line": 117,
+              "line": 119,
               "column": 4
             },
             "end": {
-              "line": 117,
+              "line": 119,
               "column": 8
             }
           }
@@ -19776,11 +19289,11 @@
           "reactive": false,
           "source": {
             "start": {
-              "line": 118,
+              "line": 120,
               "column": 4
             },
             "end": {
-              "line": 118,
+              "line": 120,
               "column": 19
             }
           }
@@ -19796,11 +19309,11 @@
           "reactive": false,
           "source": {
             "start": {
-              "line": 119,
+              "line": 121,
               "column": 4
             },
             "end": {
-              "line": 119,
+              "line": 121,
               "column": 19
             }
           }
@@ -19816,11 +19329,11 @@
           "reactive": false,
           "source": {
             "start": {
-              "line": 120,
+              "line": 122,
               "column": 4
             },
             "end": {
-              "line": 120,
+              "line": 122,
               "column": 13
             }
           }
@@ -19836,11 +19349,11 @@
           "reactive": false,
           "source": {
             "start": {
-              "line": 121,
+              "line": 123,
               "column": 4
             },
             "end": {
-              "line": 121,
+              "line": 123,
               "column": 13
             }
           }
@@ -19856,11 +19369,11 @@
           "reactive": false,
           "source": {
             "start": {
-              "line": 122,
+              "line": 124,
               "column": 4
             },
             "end": {
-              "line": 122,
+              "line": 124,
               "column": 18
             }
           }
@@ -19876,11 +19389,11 @@
           "reactive": false,
           "source": {
             "start": {
-              "line": 123,
+              "line": 125,
               "column": 4
             },
             "end": {
-              "line": 123,
+              "line": 125,
               "column": 20
             }
           }
@@ -20523,8 +20036,8 @@
         {
           "component": "src/lib/components/entity-list-table/EntityListTable.svelte",
           "kind": "prop-unknown-type",
-          "name": "bulkCustomActionHandlers",
-          "message": "Prop \"bulkCustomActionHandlers\" type could not be inferred; falling back to \"any\".",
+          "name": "entityLevelCustomActions",
+          "message": "Prop \"entityLevelCustomActions\" type could not be inferred; falling back to \"any\".",
           "source": {
             "start": {
               "line": 97,
@@ -20539,8 +20052,8 @@
         {
           "component": "src/lib/components/entity-list-table/EntityListTable.svelte",
           "kind": "prop-unknown-type",
-          "name": "entityActions",
-          "message": "Prop \"entityActions\" type could not be inferred; falling back to \"any\".",
+          "name": "bulkCustomActionHandlers",
+          "message": "Prop \"bulkCustomActionHandlers\" type could not be inferred; falling back to \"any\".",
           "source": {
             "start": {
               "line": 98,
@@ -20548,6 +20061,38 @@
             },
             "end": {
               "line": 98,
+              "column": 28
+            }
+          }
+        },
+        {
+          "component": "src/lib/components/entity-list-table/EntityListTable.svelte",
+          "kind": "prop-unknown-type",
+          "name": "entityLevelCustomActionHandlers",
+          "message": "Prop \"entityLevelCustomActionHandlers\" type could not be inferred; falling back to \"any\".",
+          "source": {
+            "start": {
+              "line": 99,
+              "column": 4
+            },
+            "end": {
+              "line": 99,
+              "column": 35
+            }
+          }
+        },
+        {
+          "component": "src/lib/components/entity-list-table/EntityListTable.svelte",
+          "kind": "prop-unknown-type",
+          "name": "entityActions",
+          "message": "Prop \"entityActions\" type could not be inferred; falling back to \"any\".",
+          "source": {
+            "start": {
+              "line": 100,
+              "column": 4
+            },
+            "end": {
+              "line": 100,
               "column": 17
             }
           }
@@ -20559,11 +20104,11 @@
           "message": "Prop \"customActionHandlers\" type could not be inferred; falling back to \"any\".",
           "source": {
             "start": {
-              "line": 99,
+              "line": 101,
               "column": 4
             },
             "end": {
-              "line": 99,
+              "line": 101,
               "column": 24
             }
           }
@@ -20575,11 +20120,11 @@
           "message": "Prop \"onCreateAction\" type could not be inferred; falling back to \"any\".",
           "source": {
             "start": {
-              "line": 100,
+              "line": 102,
               "column": 4
             },
             "end": {
-              "line": 100,
+              "line": 102,
               "column": 18
             }
           }
@@ -20591,11 +20136,11 @@
           "message": "Prop \"create_cta\" type could not be inferred; falling back to \"any\".",
           "source": {
             "start": {
-              "line": 101,
+              "line": 103,
               "column": 4
             },
             "end": {
-              "line": 101,
+              "line": 103,
               "column": 14
             }
           }
@@ -20607,11 +20152,11 @@
           "message": "Prop \"onEditAction\" type could not be inferred; falling back to \"any\".",
           "source": {
             "start": {
-              "line": 102,
+              "line": 104,
               "column": 4
             },
             "end": {
-              "line": 102,
+              "line": 104,
               "column": 16
             }
           }
@@ -20623,11 +20168,11 @@
           "message": "Prop \"onRowDblClick\" type could not be inferred; falling back to \"any\".",
           "source": {
             "start": {
-              "line": 103,
+              "line": 105,
               "column": 4
             },
             "end": {
-              "line": 103,
+              "line": 105,
               "column": 36
             }
           }
@@ -20639,11 +20184,11 @@
           "message": "Prop \"onFilterValuesChange\" type could not be inferred; falling back to \"any\".",
           "source": {
             "start": {
-              "line": 105,
+              "line": 107,
               "column": 4
             },
             "end": {
-              "line": 105,
+              "line": 107,
               "column": 24
             }
           }
@@ -20655,11 +20200,11 @@
           "message": "Prop \"onResetFilters\" type could not be inferred; falling back to \"any\".",
           "source": {
             "start": {
-              "line": 106,
+              "line": 108,
               "column": 4
             },
             "end": {
-              "line": 106,
+              "line": 108,
               "column": 18
             }
           }
@@ -20671,11 +20216,11 @@
           "message": "Prop \"onAdvancedFiltersChange\" type could not be inferred; falling back to \"any\".",
           "source": {
             "start": {
-              "line": 108,
+              "line": 110,
               "column": 4
             },
             "end": {
-              "line": 108,
+              "line": 110,
               "column": 27
             }
           }
@@ -20687,11 +20232,11 @@
           "message": "Prop \"onDeletionFilterModeChange\" type could not be inferred; falling back to \"any\".",
           "source": {
             "start": {
-              "line": 110,
+              "line": 112,
               "column": 4
             },
             "end": {
-              "line": 110,
+              "line": 112,
               "column": 30
             }
           }
@@ -20703,11 +20248,11 @@
           "message": "Prop \"onPresetChange\" type could not be inferred; falling back to \"any\".",
           "source": {
             "start": {
-              "line": 113,
+              "line": 115,
               "column": 4
             },
             "end": {
-              "line": 113,
+              "line": 115,
               "column": 18
             }
           }
@@ -20719,11 +20264,11 @@
           "message": "Prop \"cell\" type could not be inferred; falling back to \"any\".",
           "source": {
             "start": {
-              "line": 117,
+              "line": 119,
               "column": 4
             },
             "end": {
-              "line": 117,
+              "line": 119,
               "column": 8
             }
           }
@@ -20735,11 +20280,11 @@
           "message": "Prop \"metaLoadingView\" type could not be inferred; falling back to \"any\".",
           "source": {
             "start": {
-              "line": 118,
+              "line": 120,
               "column": 4
             },
             "end": {
-              "line": 118,
+              "line": 120,
               "column": 19
             }
           }
@@ -20751,11 +20296,11 @@
           "message": "Prop \"rowsLoadingView\" type could not be inferred; falling back to \"any\".",
           "source": {
             "start": {
-              "line": 119,
+              "line": 121,
               "column": 4
             },
             "end": {
-              "line": 119,
+              "line": 121,
               "column": 19
             }
           }
@@ -20767,11 +20312,11 @@
           "message": "Prop \"emptyView\" type could not be inferred; falling back to \"any\".",
           "source": {
             "start": {
-              "line": 120,
+              "line": 122,
               "column": 4
             },
             "end": {
-              "line": 120,
+              "line": 122,
               "column": 13
             }
           }
@@ -20783,11 +20328,11 @@
           "message": "Prop \"errorView\" type could not be inferred; falling back to \"any\".",
           "source": {
             "start": {
-              "line": 121,
+              "line": 123,
               "column": 4
             },
             "end": {
-              "line": 121,
+              "line": 123,
               "column": 13
             }
           }
@@ -20799,11 +20344,11 @@
           "message": "Prop \"loadingMessage\" type could not be inferred; falling back to \"any\".",
           "source": {
             "start": {
-              "line": 122,
+              "line": 124,
               "column": 4
             },
             "end": {
-              "line": 122,
+              "line": 124,
               "column": 18
             }
           }
@@ -20815,11 +20360,11 @@
           "message": "Prop \"noRecordsMessage\" type could not be inferred; falling back to \"any\".",
           "source": {
             "start": {
-              "line": 123,
+              "line": 125,
               "column": 4
             },
             "end": {
-              "line": 123,
+              "line": 125,
               "column": 20
             }
           }
@@ -21165,7 +20710,7 @@
           "column": 0
         },
         "end": {
-          "line": 700,
+          "line": 715,
           "column": 5
         }
       },
@@ -21184,11 +20729,11 @@
           "reactive": false,
           "source": {
             "start": {
-              "line": 31,
+              "line": 32,
               "column": 4
             },
             "end": {
-              "line": 31,
+              "line": 32,
               "column": 7
             }
           }
@@ -21205,11 +20750,11 @@
           "reactive": false,
           "source": {
             "start": {
-              "line": 32,
+              "line": 33,
               "column": 4
             },
             "end": {
-              "line": 32,
+              "line": 33,
               "column": 10
             }
           }
@@ -21226,11 +20771,11 @@
           "reactive": false,
           "source": {
             "start": {
-              "line": 33,
+              "line": 34,
               "column": 4
             },
             "end": {
-              "line": 33,
+              "line": 34,
               "column": 25
             }
           }
@@ -21247,11 +20792,11 @@
           "reactive": false,
           "source": {
             "start": {
-              "line": 34,
+              "line": 35,
               "column": 4
             },
             "end": {
-              "line": 34,
+              "line": 35,
               "column": 17
             }
           }
@@ -21265,11 +20810,11 @@
           "slot_props": "{\n  row: TRow;\n  column: MetaColumn;\n}",
           "source": {
             "start": {
-              "line": 330,
+              "line": 331,
               "column": 2
             },
             "end": {
-              "line": 330,
+              "line": 331,
               "column": 40
             }
           }
@@ -21295,7 +20840,7 @@
           "column": 0
         },
         "end": {
-          "line": 314,
+          "line": 300,
           "column": 0
         }
       },
@@ -21576,27 +21121,6 @@
           }
         },
         {
-          "name": "onHtmlExport",
-          "kind": "let",
-          "type": "() => void",
-          "typeSource": "typescript",
-          "isFunction": true,
-          "isFunctionDeclaration": false,
-          "isRequired": true,
-          "constant": false,
-          "reactive": false,
-          "source": {
-            "start": {
-              "line": 33,
-              "column": 4
-            },
-            "end": {
-              "line": 33,
-              "column": 16
-            }
-          }
-        },
-        {
           "name": "onBulkDuplicate",
           "kind": "let",
           "type": "() => void",
@@ -21608,11 +21132,11 @@
           "reactive": false,
           "source": {
             "start": {
-              "line": 34,
+              "line": 33,
               "column": 4
             },
             "end": {
-              "line": 34,
+              "line": 33,
               "column": 19
             }
           }
@@ -21629,11 +21153,11 @@
           "reactive": false,
           "source": {
             "start": {
-              "line": 35,
+              "line": 34,
               "column": 4
             },
             "end": {
-              "line": 35,
+              "line": 34,
               "column": 16
             }
           }
@@ -21650,11 +21174,11 @@
           "reactive": false,
           "source": {
             "start": {
-              "line": 36,
+              "line": 35,
               "column": 4
             },
             "end": {
-              "line": 36,
+              "line": 35,
               "column": 17
             }
           }
@@ -21671,11 +21195,11 @@
           "reactive": false,
           "source": {
             "start": {
-              "line": 37,
+              "line": 36,
               "column": 4
             },
             "end": {
-              "line": 37,
+              "line": 36,
               "column": 14
             }
           }
@@ -21692,11 +21216,11 @@
           "reactive": false,
           "source": {
             "start": {
-              "line": 38,
+              "line": 37,
               "column": 4
             },
             "end": {
-              "line": 38,
+              "line": 37,
               "column": 18
             }
           }
@@ -21704,15 +21228,14 @@
         {
           "name": "bulkCapabilities",
           "kind": "let",
-          "type": "{ export: boolean; htmlExport: boolean; duplicate: boolean; delete: boolean; restore: boolean; edit?: boolean }",
+          "type": "{ export: boolean; duplicate: boolean; delete: boolean; restore: boolean; edit?: boolean }",
           "typeSource": "typescript",
-          "value": "{ export: true, htmlExport: true, duplicate: true, delete: true, restore: true }",
+          "value": "{ export: true, duplicate: true, delete: true, restore: true }",
           "defaultValue": {
-            "raw": "{ export: true, htmlExport: true, duplicate: true, delete: true, restore: true }",
+            "raw": "{ export: true, duplicate: true, delete: true, restore: true }",
             "kind": "object",
             "value": {
               "export": true,
-              "htmlExport": true,
               "duplicate": true,
               "delete": true,
               "restore": true
@@ -21725,12 +21248,12 @@
           "reactive": false,
           "source": {
             "start": {
-              "line": 39,
+              "line": 38,
               "column": 4
             },
             "end": {
-              "line": 39,
-              "column": 103
+              "line": 38,
+              "column": 85
             }
           }
         },
@@ -21752,11 +21275,11 @@
           "reactive": false,
           "source": {
             "start": {
-              "line": 40,
+              "line": 39,
               "column": 4
             },
             "end": {
-              "line": 40,
+              "line": 39,
               "column": 26
             }
           }
@@ -21773,11 +21296,11 @@
           "reactive": false,
           "source": {
             "start": {
-              "line": 41,
+              "line": 40,
               "column": 4
             },
             "end": {
-              "line": 41,
+              "line": 40,
               "column": 22
             }
           }
@@ -21794,11 +21317,11 @@
           "reactive": false,
           "source": {
             "start": {
-              "line": 42,
+              "line": 41,
               "column": 4
             },
             "end": {
-              "line": 42,
+              "line": 41,
               "column": 20
             }
           }
@@ -21815,11 +21338,11 @@
           "reactive": false,
           "source": {
             "start": {
-              "line": 43,
+              "line": 42,
               "column": 4
             },
             "end": {
-              "line": 43,
+              "line": 42,
               "column": 21
             }
           }
@@ -21836,11 +21359,11 @@
           "reactive": false,
           "source": {
             "start": {
-              "line": 44,
+              "line": 43,
               "column": 4
             },
             "end": {
-              "line": 44,
+              "line": 43,
               "column": 23
             }
           }
@@ -21857,11 +21380,11 @@
           "reactive": false,
           "source": {
             "start": {
-              "line": 45,
+              "line": 44,
               "column": 4
             },
             "end": {
-              "line": 45,
+              "line": 44,
               "column": 20
             }
           }
@@ -21878,11 +21401,11 @@
           "reactive": false,
           "source": {
             "start": {
-              "line": 47,
+              "line": 46,
               "column": 4
             },
             "end": {
-              "line": 47,
+              "line": 46,
               "column": 13
             }
           }
@@ -21899,11 +21422,11 @@
           "reactive": false,
           "source": {
             "start": {
-              "line": 48,
+              "line": 47,
               "column": 4
             },
             "end": {
-              "line": 48,
+              "line": 47,
               "column": 8
             }
           }
@@ -21920,11 +21443,11 @@
           "reactive": false,
           "source": {
             "start": {
-              "line": 49,
+              "line": 48,
               "column": 4
             },
             "end": {
-              "line": 49,
+              "line": 48,
               "column": 14
             }
           }
@@ -21938,11 +21461,11 @@
           "slot_props": "Record<string, never>",
           "source": {
             "start": {
-              "line": 310,
+              "line": 296,
               "column": 28
             },
             "end": {
-              "line": 310,
+              "line": 296,
               "column": 56
             }
           }
@@ -21965,7 +21488,7 @@
           "column": 0
         },
         "end": {
-          "line": 165,
+          "line": 188,
           "column": 0
         }
       },
@@ -21984,11 +21507,11 @@
           "reactive": false,
           "source": {
             "start": {
-              "line": 48,
+              "line": 53,
               "column": 4
             },
             "end": {
-              "line": 48,
+              "line": 53,
               "column": 10
             }
           }
@@ -22005,11 +21528,11 @@
           "reactive": false,
           "source": {
             "start": {
-              "line": 49,
+              "line": 54,
               "column": 4
             },
             "end": {
-              "line": 49,
+              "line": 54,
               "column": 17
             }
           }
@@ -22026,11 +21549,11 @@
           "reactive": false,
           "source": {
             "start": {
-              "line": 50,
+              "line": 55,
               "column": 4
             },
             "end": {
-              "line": 50,
+              "line": 55,
               "column": 16
             }
           }
@@ -22047,11 +21570,11 @@
           "reactive": false,
           "source": {
             "start": {
-              "line": 51,
+              "line": 56,
               "column": 4
             },
             "end": {
-              "line": 51,
+              "line": 56,
               "column": 21
             }
           }
@@ -22068,11 +21591,11 @@
           "reactive": false,
           "source": {
             "start": {
-              "line": 52,
+              "line": 57,
               "column": 4
             },
             "end": {
-              "line": 52,
+              "line": 57,
               "column": 24
             }
           }
@@ -22089,11 +21612,11 @@
           "reactive": false,
           "source": {
             "start": {
-              "line": 53,
+              "line": 58,
               "column": 4
             },
             "end": {
-              "line": 53,
+              "line": 58,
               "column": 19
             }
           }
@@ -22110,11 +21633,11 @@
           "reactive": false,
           "source": {
             "start": {
-              "line": 54,
+              "line": 59,
               "column": 4
             },
             "end": {
-              "line": 54,
+              "line": 59,
               "column": 12
             }
           }
@@ -22131,11 +21654,11 @@
           "reactive": false,
           "source": {
             "start": {
-              "line": 55,
+              "line": 60,
               "column": 4
             },
             "end": {
-              "line": 55,
+              "line": 60,
               "column": 20
             }
           }
@@ -22152,11 +21675,11 @@
           "reactive": false,
           "source": {
             "start": {
-              "line": 56,
+              "line": 61,
               "column": 4
             },
             "end": {
-              "line": 56,
+              "line": 61,
               "column": 22
             }
           }
@@ -22173,11 +21696,11 @@
           "reactive": false,
           "source": {
             "start": {
-              "line": 57,
+              "line": 62,
               "column": 4
             },
             "end": {
-              "line": 57,
+              "line": 62,
               "column": 30
             }
           }
@@ -22200,11 +21723,11 @@
           "reactive": false,
           "source": {
             "start": {
-              "line": 58,
+              "line": 63,
               "column": 4
             },
             "end": {
-              "line": 58,
+              "line": 63,
               "column": 24
             }
           }
@@ -22221,11 +21744,11 @@
           "reactive": false,
           "source": {
             "start": {
-              "line": 59,
+              "line": 64,
               "column": 4
             },
             "end": {
-              "line": 59,
+              "line": 64,
               "column": 15
             }
           }
@@ -22242,11 +21765,11 @@
           "reactive": false,
           "source": {
             "start": {
-              "line": 60,
+              "line": 65,
               "column": 4
             },
             "end": {
-              "line": 60,
+              "line": 65,
               "column": 19
             }
           }
@@ -22263,11 +21786,11 @@
           "reactive": false,
           "source": {
             "start": {
-              "line": 61,
+              "line": 66,
               "column": 4
             },
             "end": {
-              "line": 61,
+              "line": 66,
               "column": 13
             }
           }
@@ -22284,11 +21807,11 @@
           "reactive": false,
           "source": {
             "start": {
-              "line": 62,
+              "line": 67,
               "column": 4
             },
             "end": {
-              "line": 62,
+              "line": 67,
               "column": 21
             }
           }
@@ -22305,11 +21828,11 @@
           "reactive": false,
           "source": {
             "start": {
-              "line": 63,
+              "line": 68,
               "column": 4
             },
             "end": {
-              "line": 63,
+              "line": 68,
               "column": 19
             }
           }
@@ -22326,11 +21849,11 @@
           "reactive": false,
           "source": {
             "start": {
-              "line": 64,
+              "line": 69,
               "column": 4
             },
             "end": {
-              "line": 64,
+              "line": 69,
               "column": 25
             }
           }
@@ -22347,11 +21870,11 @@
           "reactive": false,
           "source": {
             "start": {
-              "line": 65,
+              "line": 70,
               "column": 4
             },
             "end": {
-              "line": 65,
+              "line": 70,
               "column": 18
             }
           }
@@ -22368,12 +21891,60 @@
           "reactive": false,
           "source": {
             "start": {
-              "line": 66,
+              "line": 71,
               "column": 4
             },
             "end": {
-              "line": 66,
+              "line": 71,
               "column": 14
+            }
+          }
+        },
+        {
+          "name": "entityLevelCustomActions",
+          "kind": "let",
+          "type": "EntityCustomAction[]",
+          "typeSource": "typescript",
+          "value": "[]",
+          "defaultValue": {
+            "raw": "[]",
+            "kind": "array",
+            "value": []
+          },
+          "isFunction": false,
+          "isFunctionDeclaration": false,
+          "isRequired": false,
+          "constant": false,
+          "reactive": false,
+          "source": {
+            "start": {
+              "line": 72,
+              "column": 4
+            },
+            "end": {
+              "line": 72,
+              "column": 33
+            }
+          }
+        },
+        {
+          "name": "onEntityLevelCustomAction",
+          "kind": "let",
+          "type": "(action: EntityCustomAction) => void",
+          "typeSource": "typescript",
+          "isFunction": true,
+          "isFunctionDeclaration": false,
+          "isRequired": false,
+          "constant": false,
+          "reactive": false,
+          "source": {
+            "start": {
+              "line": 73,
+              "column": 4
+            },
+            "end": {
+              "line": 73,
+              "column": 29
             }
           }
         },
@@ -22395,11 +21966,11 @@
           "reactive": false,
           "source": {
             "start": {
-              "line": 67,
+              "line": 74,
               "column": 4
             },
             "end": {
-              "line": 67,
+              "line": 74,
               "column": 22
             }
           }
@@ -22422,11 +21993,11 @@
           "reactive": false,
           "source": {
             "start": {
-              "line": 68,
+              "line": 75,
               "column": 4
             },
             "end": {
-              "line": 68,
+              "line": 75,
               "column": 25
             }
           }
@@ -22443,11 +22014,11 @@
           "reactive": false,
           "source": {
             "start": {
-              "line": 69,
+              "line": 76,
               "column": 4
             },
             "end": {
-              "line": 69,
+              "line": 76,
               "column": 18
             }
           }
@@ -24317,6 +23888,179 @@
     }
   },
   {
+    "file": "src/lib/components/explorer-page/ExplorerBreadcrumb.svelte",
+    "component": "ExplorerBreadcrumb",
+    "data": {
+      "source": {
+        "start": {
+          "line": 1,
+          "column": 0
+        },
+        "end": {
+          "line": 184,
+          "column": 0
+        }
+      },
+      "syntaxMode": "runes",
+      "scriptLanguage": "ts",
+      "props": [
+        {
+          "name": "service",
+          "localName": "moduleName",
+          "kind": "let",
+          "type": "string",
+          "typeSource": "typescript",
+          "isFunction": false,
+          "isFunctionDeclaration": false,
+          "isRequired": true,
+          "constant": false,
+          "reactive": false,
+          "source": {
+            "start": {
+              "line": 24,
+              "column": 2
+            },
+            "end": {
+              "line": 24,
+              "column": 21
+            }
+          }
+        },
+        {
+          "name": "nav_mode",
+          "kind": "let",
+          "type": "'disk' | 'shared'",
+          "typeSource": "typescript",
+          "isFunction": false,
+          "isFunctionDeclaration": false,
+          "isRequired": true,
+          "constant": false,
+          "reactive": false,
+          "source": {
+            "start": {
+              "line": 25,
+              "column": 2
+            },
+            "end": {
+              "line": 25,
+              "column": 10
+            }
+          }
+        },
+        {
+          "name": "current_prefix",
+          "kind": "let",
+          "bindable": true,
+          "type": "string",
+          "typeSource": "typescript",
+          "value": "''",
+          "defaultValue": {
+            "raw": "''",
+            "kind": "literal",
+            "value": ""
+          },
+          "isFunction": false,
+          "isFunctionDeclaration": false,
+          "isRequired": false,
+          "constant": false,
+          "reactive": true,
+          "source": {
+            "start": {
+              "line": 26,
+              "column": 2
+            },
+            "end": {
+              "line": 26,
+              "column": 32
+            }
+          }
+        },
+        {
+          "name": "shared_label",
+          "kind": "let",
+          "type": "string | null",
+          "typeSource": "typescript",
+          "value": "null",
+          "defaultValue": {
+            "raw": "null",
+            "kind": "literal",
+            "value": null
+          },
+          "isFunction": false,
+          "isFunctionDeclaration": false,
+          "isRequired": false,
+          "constant": false,
+          "reactive": false,
+          "source": {
+            "start": {
+              "line": 27,
+              "column": 2
+            },
+            "end": {
+              "line": 27,
+              "column": 21
+            }
+          }
+        },
+        {
+          "name": "onsharedroot",
+          "kind": "let",
+          "type": "() => void",
+          "typeSource": "typescript",
+          "isFunction": true,
+          "isFunctionDeclaration": false,
+          "isRequired": false,
+          "constant": false,
+          "reactive": false,
+          "source": {
+            "start": {
+              "line": 28,
+              "column": 2
+            },
+            "end": {
+              "line": 28,
+              "column": 14
+            }
+          }
+        },
+        {
+          "name": "refresh_token",
+          "kind": "let",
+          "type": "number",
+          "typeSource": "typescript",
+          "value": "0",
+          "defaultValue": {
+            "raw": "0",
+            "kind": "literal",
+            "value": 0
+          },
+          "isFunction": false,
+          "isFunctionDeclaration": false,
+          "isRequired": false,
+          "constant": false,
+          "reactive": false,
+          "source": {
+            "start": {
+              "line": 29,
+              "column": 2
+            },
+            "end": {
+              "line": 29,
+              "column": 19
+            }
+          }
+        }
+      ],
+      "moduleExports": [],
+      "slots": [],
+      "events": [],
+      "typedefs": [],
+      "generics": null,
+      "contexts": [],
+      "diagnostics": []
+    }
+  },
+  {
     "file": "src/lib/components/explorer-page/ExplorerFileTable.svelte",
     "component": "ExplorerFileTable",
     "data": {
@@ -24326,7 +24070,7 @@
           "column": 0
         },
         "end": {
-          "line": 255,
+          "line": 334,
           "column": 0
         }
       },
@@ -24345,11 +24089,11 @@
           "reactive": false,
           "source": {
             "start": {
-              "line": 37,
+              "line": 39,
               "column": 2
             },
             "end": {
-              "line": 37,
+              "line": 39,
               "column": 6
             }
           }
@@ -24366,11 +24110,11 @@
           "reactive": false,
           "source": {
             "start": {
-              "line": 38,
+              "line": 40,
               "column": 2
             },
             "end": {
-              "line": 38,
+              "line": 40,
               "column": 6
             }
           }
@@ -24393,11 +24137,11 @@
           "reactive": false,
           "source": {
             "start": {
-              "line": 39,
+              "line": 41,
               "column": 2
             },
             "end": {
-              "line": 39,
+              "line": 41,
               "column": 21
             }
           }
@@ -24420,11 +24164,11 @@
           "reactive": false,
           "source": {
             "start": {
-              "line": 40,
+              "line": 42,
               "column": 2
             },
             "end": {
-              "line": 40,
+              "line": 42,
               "column": 14
             }
           }
@@ -24441,11 +24185,11 @@
           "reactive": false,
           "source": {
             "start": {
-              "line": 41,
+              "line": 43,
               "column": 2
             },
             "end": {
-              "line": 41,
+              "line": 43,
               "column": 11
             }
           }
@@ -24462,11 +24206,11 @@
           "reactive": false,
           "source": {
             "start": {
-              "line": 42,
+              "line": 44,
               "column": 2
             },
             "end": {
-              "line": 42,
+              "line": 44,
               "column": 10
             }
           }
@@ -24483,11 +24227,11 @@
           "reactive": false,
           "source": {
             "start": {
-              "line": 43,
+              "line": 45,
               "column": 2
             },
             "end": {
-              "line": 43,
+              "line": 45,
               "column": 13
             }
           }
@@ -24504,11 +24248,11 @@
           "reactive": false,
           "source": {
             "start": {
-              "line": 44,
+              "line": 46,
               "column": 2
             },
             "end": {
-              "line": 44,
+              "line": 46,
               "column": 15
             }
           }
@@ -24525,12 +24269,33 @@
           "reactive": false,
           "source": {
             "start": {
-              "line": 45,
+              "line": 47,
               "column": 2
             },
             "end": {
-              "line": 45,
+              "line": 47,
               "column": 12
+            }
+          }
+        },
+        {
+          "name": "onSecurityRow",
+          "kind": "let",
+          "type": "(row: ExplorerFileRow) => void",
+          "typeSource": "typescript",
+          "isFunction": true,
+          "isFunctionDeclaration": false,
+          "isRequired": false,
+          "constant": false,
+          "reactive": false,
+          "source": {
+            "start": {
+              "line": 48,
+              "column": 2
+            },
+            "end": {
+              "line": 48,
+              "column": 15
             }
           }
         },
@@ -24552,11 +24317,11 @@
           "reactive": false,
           "source": {
             "start": {
-              "line": 46,
+              "line": 49,
               "column": 2
             },
             "end": {
-              "line": 46,
+              "line": 49,
               "column": 18
             }
           }
@@ -24579,12 +24344,33 @@
           "reactive": false,
           "source": {
             "start": {
-              "line": 47,
+              "line": 50,
               "column": 2
             },
             "end": {
-              "line": 47,
+              "line": 50,
               "column": 18
+            }
+          }
+        },
+        {
+          "name": "empty_text",
+          "kind": "let",
+          "type": "string",
+          "typeSource": "typescript",
+          "isFunction": false,
+          "isFunctionDeclaration": false,
+          "isRequired": false,
+          "constant": false,
+          "reactive": false,
+          "source": {
+            "start": {
+              "line": 51,
+              "column": 2
+            },
+            "end": {
+              "line": 51,
+              "column": 12
             }
           }
         }
@@ -24608,7 +24394,7 @@
           "column": 0
         },
         "end": {
-          "line": 560,
+          "line": 701,
           "column": 0
         }
       },
@@ -24627,12 +24413,103 @@
           "reactive": false,
           "source": {
             "start": {
-              "line": 36,
+              "line": 42,
               "column": 7
             },
             "end": {
-              "line": 36,
+              "line": 42,
               "column": 11
+            }
+          }
+        }
+      ],
+      "moduleExports": [],
+      "slots": [],
+      "events": [],
+      "typedefs": [],
+      "generics": null,
+      "contexts": [],
+      "diagnostics": []
+    }
+  },
+  {
+    "file": "src/lib/components/explorer-page/ExplorerSecuritySheet.svelte",
+    "component": "ExplorerSecuritySheet",
+    "data": {
+      "source": {
+        "start": {
+          "line": 1,
+          "column": 0
+        },
+        "end": {
+          "line": 224,
+          "column": 0
+        }
+      },
+      "syntaxMode": "runes",
+      "scriptLanguage": "ts",
+      "props": [
+        {
+          "name": "service",
+          "localName": "moduleName",
+          "kind": "let",
+          "type": "string",
+          "typeSource": "typescript",
+          "isFunction": false,
+          "isFunctionDeclaration": false,
+          "isRequired": true,
+          "constant": false,
+          "reactive": false,
+          "source": {
+            "start": {
+              "line": 19,
+              "column": 2
+            },
+            "end": {
+              "line": 19,
+              "column": 21
+            }
+          }
+        },
+        {
+          "name": "object_uuid",
+          "kind": "let",
+          "type": "string",
+          "typeSource": "typescript",
+          "isFunction": false,
+          "isFunctionDeclaration": false,
+          "isRequired": true,
+          "constant": false,
+          "reactive": false,
+          "source": {
+            "start": {
+              "line": 20,
+              "column": 2
+            },
+            "end": {
+              "line": 20,
+              "column": 13
+            }
+          }
+        },
+        {
+          "name": "object_name",
+          "kind": "let",
+          "type": "string",
+          "typeSource": "typescript",
+          "isFunction": false,
+          "isFunctionDeclaration": false,
+          "isRequired": false,
+          "constant": false,
+          "reactive": false,
+          "source": {
+            "start": {
+              "line": 21,
+              "column": 2
+            },
+            "end": {
+              "line": 21,
+              "column": 13
             }
           }
         }
@@ -24876,7 +24753,7 @@
           "column": 0
         },
         "end": {
-          "line": 63,
+          "line": 68,
           "column": 0
         }
       },
@@ -24895,11 +24772,11 @@
           "reactive": false,
           "source": {
             "start": {
-              "line": 13,
+              "line": 14,
               "column": 2
             },
             "end": {
-              "line": 13,
+              "line": 14,
               "column": 8
             }
           }
@@ -24916,11 +24793,11 @@
           "reactive": false,
           "source": {
             "start": {
-              "line": 14,
+              "line": 15,
               "column": 2
             },
             "end": {
-              "line": 14,
+              "line": 15,
               "column": 9
             }
           }
@@ -24944,11 +24821,11 @@
           "reactive": true,
           "source": {
             "start": {
-              "line": 15,
+              "line": 16,
               "column": 2
             },
             "end": {
-              "line": 15,
+              "line": 16,
               "column": 32
             }
           }
@@ -24971,12 +24848,60 @@
           "reactive": false,
           "source": {
             "start": {
-              "line": 16,
+              "line": 17,
               "column": 2
             },
             "end": {
-              "line": 16,
+              "line": 17,
               "column": 19
+            }
+          }
+        }
+      ],
+      "moduleExports": [],
+      "slots": [],
+      "events": [],
+      "typedefs": [],
+      "generics": null,
+      "contexts": [],
+      "diagnostics": []
+    }
+  },
+  {
+    "file": "src/lib/components/explorer-page/ExplorerUploadPanel.svelte",
+    "component": "ExplorerUploadPanel",
+    "data": {
+      "source": {
+        "start": {
+          "line": 1,
+          "column": 0
+        },
+        "end": {
+          "line": 163,
+          "column": 0
+        }
+      },
+      "syntaxMode": "runes",
+      "scriptLanguage": "ts",
+      "props": [
+        {
+          "name": "queue",
+          "kind": "let",
+          "type": "ReturnType<typeof useUploadQueue>",
+          "typeSource": "typescript",
+          "isFunction": false,
+          "isFunctionDeclaration": false,
+          "isRequired": true,
+          "constant": false,
+          "reactive": false,
+          "source": {
+            "start": {
+              "line": 17,
+              "column": 2
+            },
+            "end": {
+              "line": 17,
+              "column": 7
             }
           }
         }

@@ -47,7 +47,7 @@
     "@nats-io/transport-node": "3.4.0",
     "@playwright/test": "1.64.1",
     "@primebrick/core": "workspace:*",
-    "@sveltejs/adapter-auto": "7.0.1",
+    "@sveltejs/adapter-node": "5.5.8",
     "@sveltejs/kit": "2.69.2",
     "@sveltejs/vite-plugin-svelte": "7.3.1",
     "@tailwindcss/vite": "4.3.3",
@@ -102,6 +102,7 @@
     "@microsoft/fetch-event-source": "2.0.1",
     "@primebrick/ui": "workspace:*",
     "@silurus/ooxml": "0.91.2",
+    "@silurus/ooxml-opendocument": "0.91.2",
     "class-variance-authority": "0.7.1",
     "codemirror": "6.0.2",
     "countries-list": "3.4.1",
@@ -120,7 +121,6 @@
     "sveltekit-superforms": "2.30.2",
     "vscode-json-languageservice": "5.7.2",
     "vscode-languageserver-textdocument": "1.0.15",
-    "zod": "4.6.7",
-    "@silurus/ooxml-opendocument": "0.91.2"
+    "zod": "4.6.7"
   }
 }

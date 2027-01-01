@@ -11,6 +11,7 @@
  * error — the budget delays the failure, it never hides it.
  */
 import { createLogger } from '../../lib/observability/logger';
+import { edgeFetch } from './edge';
 
 const logger = createLogger('reachable');
 
@@ -19,6 +20,8 @@ export interface ReachableOptions {
   budgetMs?: number;
   /** pause between attempts */
   intervalMs?: number;
+  /** extra headers — the lane-edge geometry carries an explicit Host rule */
+  headers?: Record<string, string>;
 }
 
 const DEFAULT_BUDGET_MS = 60_000; // prova del 9 evidence 2026-12-05: semi-warm window already 29s — 30s was nearly exhausted
@@ -35,7 +38,7 @@ export async function assertReachable(url: string, label: string, options: Reach
   let lastError: unknown;
   for (;;) {
     try {
-      const res = await fetch(url, { signal: AbortSignal.timeout(5000) });
+      const res = await edgeFetch(url, { headers: options.headers });
       if (res.status < 500) {
         logger.info(`[globalSetup] ${label} reachable (${res.status}).`);
         return;
