@@ -47,6 +47,7 @@
 		onShareRow,
 		onSecurityRow,
 	onPreviewRow,
+		onRescanRows,
 		readonly = false,
 		context_key = '',
 		empty_text,
@@ -72,6 +73,11 @@
 		 *  non-clean rows, because it is the way to understand WHY */
 		onSecurityRow?: (row: ExplorerFileRow) => void;
 		onPreviewRow?: (row: ExplorerFileRow) => void;
+		/** D2 ratificata 2027-01-01 — the user-driven rescan gesture. ONE prop
+		 *  serves both surfaces: the row menu passes a one-element array, the
+		 *  selection toolbar passes every selected row — the backend processes
+		 *  them serially either way, outcomes explicit per file. */
+		onRescanRows?: (rows: ExplorerFileRow[]) => void;
 		/** the folder/mode identity — selection is context-scoped (Windows
 		 *  doctrine): navigating elsewhere clears it, refreshing never does */
 		context_key?: string;
@@ -112,6 +118,19 @@
 			(a) => !readonly || a.action_name === 'download' || a.action_name === 'preview',
 		),
 	);
+	// the selection-toolbar handlers — consumer-first doctrine exactly like the
+	// row menu: the machine asks BEFORE endpoint-dispatching, the explorer owns
+	// the bytepath RPC. selectedKeys are row_key values = object uuids.
+	const bulkRescanHandler = $derived<Record<string, (action: BulkCustomAction) => void> | undefined>(
+		onRescanRows
+			? {
+					rescan: () => {
+						const chosen = rows.filter((r) => selectedKeys.includes(r.row_key));
+						if (chosen.length) onRescanRows(chosen);
+					},
+				}
+			: undefined,
+	);
 	// the create CTA chrome is read off the served create.single entry — the
 	// files_upload_init entity_op declaration owns label/icon; nothing here
 	// authors them (falling back to the machine default while meta loads)
@@ -141,6 +160,7 @@
 		share: (row) => onShareRow?.(row),
 		security_state: (row) => onSecurityRow?.(row),
 		preview: (row) => onPreviewRow?.(row),
+		rescan: (row) => onRescanRows?.([row]),
 	};
 	const entityLevelCustomActionHandlers = {
 		new_folder: () => onNewFolder(),
@@ -286,6 +306,7 @@
 	entityCustomActions={rowCustomActions}
 	{customActionHandlers}
 	entityBulkCustomActions={bulkCustomActions}
+	bulkCustomActionHandlers={bulkRescanHandler}
 	{entityLevelCustomActions}
 	{entityLevelCustomActionHandlers}
 	onCreateAction={readonly ? undefined : onUpload}
@@ -295,7 +316,29 @@
 	{#snippet cell({ row, column, datetimeIanaModeByKey, sparklineData }: CellArgs<ExplorerFileRow>)}
 		{@const scanState = toDisplayString((row as Record<string, unknown>).scan_state ?? 'clean')}
 		{@const shadow = scanState !== 'clean'}
-		{#if column.key === 'size_bytes'}
+		{#if column.key === 'name'}
+			{@const scanClass = toDisplayString((row as Record<string, unknown>).scan_class ?? '')}
+			{@const claimedRaw = toDisplayString((row as Record<string, unknown>).scan_claimed_format ?? '')}
+			{@const detectedRaw = toDisplayString((row as Record<string, unknown>).scan_detected_format ?? '')}
+			{@const claimedKey = claimedRaw ? `avalon.files.format.${claimedRaw.replace(/[^a-z0-9]+/gi, '_').toLowerCase()}` : ''}
+			{@const detectedKey = detectedRaw ? `avalon.files.format.${detectedRaw.replace(/[^a-z0-9]+/gi, '_').toLowerCase()}` : ''}
+			{@const claimed = claimedKey && $t(claimedKey) !== claimedKey ? $t(claimedKey) : claimedRaw}
+			{@const detected = detectedKey && $t(detectedKey) !== detectedKey ? $t(detectedKey) : detectedRaw}
+			<div class="flex min-w-0 flex-col">
+				<span class={shadow ? 'truncate text-muted-foreground/50' : 'truncate'}>
+					<TableCell {row} {column} datetimeIanaModeByKey={datetimeIanaModeByKey ?? {}} {sparklineData} />
+				</span>
+				{#if scanState === 'invalid' && scanClass}
+					<!-- D3 verbatim: the row CARRIES the specific reason — humanized from
+					     the structured facts, in the user's language, never wire jargon.
+					     The security sheet remains the deep-dive; this line is why the
+					     file is off, readable without opening anything. -->
+					<span class="truncate text-[11px] text-red-500/90" data-testid="row-invalid-reason">
+						{$t(`avalon.files.invalid_reason.${scanClass}`, { claimed, detected })}
+					</span>
+				{/if}
+			</div>
+		{:else if column.key === 'size_bytes'}
 			<span class={shadow ? 'text-muted-foreground/50' : 'text-muted-foreground'}>{formatSize(row.size_bytes)}</span>
 		{:else if column.key === 'mime'}
 			<!-- mime humanization (R7.2, mime-loss repair): the server-seeded

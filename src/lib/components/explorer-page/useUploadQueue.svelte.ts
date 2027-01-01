@@ -37,6 +37,11 @@ export type UploadItem = {
 	error_key: string | null;
 	/** instantaneous smoothed speed for the launcher readout */
 	speed_bps: number;
+	/** the scan verdict the complete call returned (TIC 2027-01-01): 'invalid'
+	 *  means the file was born convicted — format validation failed at ingest
+	 *  and the bytes already live in the quarantine bucket. NOT an upload
+	 *  error: the pipeline worked exactly as designed, the file is the problem. */
+	scan_state: string | null;
 };
 
 type InitResponse = {
@@ -235,11 +240,12 @@ export function useUploadQueue(moduleName: string, onAllSettled?: (touchedPrefix
 
 		item.status = 'completing';
 		try {
-			await call(service, 'files_upload_complete', {
+			const completed = await call<{ object_uuid: string; version_uuid: string; scan_state: string }>(service, 'files_upload_complete', {
 				upload_id: init.upload_id,
 				parts: etags.sort((a, b) => a.part_number - b.part_number),
 			});
 			item.status = 'done';
+			item.scan_state = completed?.scan_state ?? null;
 			item.bytes_sent = item.size_bytes;
 		} catch (err) {
 			item.status = 'error';
@@ -273,6 +279,7 @@ export function useUploadQueue(moduleName: string, onAllSettled?: (touchedPrefix
 				mime: file.type || 'application/octet-stream',
 				prefix,
 				status: 'queued',
+				scan_state: null,
 				parts_total: 0,
 				parts_done: 0,
 				bytes_sent: 0,
