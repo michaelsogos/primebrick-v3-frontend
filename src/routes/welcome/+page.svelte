@@ -17,7 +17,7 @@
   import * as Password from '$lib/components/ui/password';
   import PasswordChecklist from '$lib/components/forms/PasswordChecklist.svelte';
   import { usePasswordPolicy } from '$lib/composables/usePasswordPolicy.svelte';
-  import { authConfigState } from '$lib/auth-config-store.svelte';
+  import { authConfigState, isMethodAvailable, isMethodRequired } from '$lib/auth-config-store.svelte';
   import { isWebauthnSupported } from '$lib/webauthn/codec';
   import ThemeToggle from '$lib/components/ThemeToggle.svelte';
   import LangSelect from '$lib/components/LangSelect.svelte';
@@ -51,10 +51,9 @@
   });
 
   // ─── Derived: passkey enrollment availability ───────────────────────────────
-  const webauthnEnabled = $derived(authConfigState.config?.enable_webauthn ?? false);
   const webauthnSupported = $derived(isWebauthnSupported());
-  const passkeyRequired = $derived(authConfigState.config?.passkey_required ?? false);
-  const showPasskeyStep = $derived(webauthnEnabled && webauthnSupported);
+  const passkeyRequired = $derived(isMethodRequired(authConfigState.config?.passkey_policy));
+  const showPasskeyStep = $derived(isMethodAvailable(authConfigState.config?.passkey_policy) && webauthnSupported);
 
   // ─── Derived ────────────────────────────────────────────────────────────────
   const passwordValid = $derived(

@@ -15,6 +15,8 @@ import type { RFC7807Error } from '$lib/errors/rfc7807';
 
 const AUTH_ERROR_KEY_BY_CODE: Record<string, string> = {
   MFA_ALREADY_ENROLLED: 'app.auth.mfa.already_enrolled',
+  MFA_REQUIRED: 'app.auth.auth_method_enforcer.dismiss_refused_mfa',
+  PASSKEY_REQUIRED: 'app.auth.auth_method_enforcer.dismiss_refused_passkey',
 };
 
 /**
