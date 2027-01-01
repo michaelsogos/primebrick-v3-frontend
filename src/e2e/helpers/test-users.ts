@@ -547,6 +547,14 @@ export const FLE_AUDIT_BASE_PERMISSIONS = [
   "crm.qualification.read.all",
   "crm.marketing_qualification.read.all",
   "crm.company_dimension.read.all",
+  // The export journey ends with the download: avalon's
+  // create_presigned_download_url route gates on `avalon.download`
+  // (actions-route.ts:114) BEFORE the object ACL — the leaf a realistic
+  // operator carries alongside the export action, exact and narrow as the
+  // rest of the set. The object's own ACL already passes: the generation
+  // deposits the artifact owned by the requesting user (measured
+  // 2027-01-01 — owner_user_uuid = requester on Downloads/customer-export-*).
+  "avalon.download",
 ];
 
 /**
