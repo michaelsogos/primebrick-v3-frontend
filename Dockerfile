@@ -110,11 +110,14 @@ RUN cd primebrick-workspace && CI=true pnpm install --frozen-lockfile --filter '
 RUN cd primebrick-fe-v3 && PUBLIC_API_ORIGIN=http://lancelot:3001 pnpm vendor:build \
     && PUBLIC_API_ORIGIN=http://lancelot:3001 pnpm vite build
 
-FROM node:24-bookworm-slim AS uat
-WORKDIR /app
-# adapter-node output is self-contained: server + client assets bundled by
-# rollup into build/ — no node_modules copy needed, no sources, no toolchain.
-COPY --from=uat-build /lane/primebrick-fe-v3/build ./
+# uat v1 is the FAT in-place form — measured 2027-01-01: adapter-node does
+# NOT bundle node_modules deps (json-bigint crash ERR_MODULE_NOT_FOUND in
+# the lean two-stage form). The server runs where the workspace closure
+# lives, node resolution walks up to the member node_modules exactly like
+# the dev shape. DEBT ledgered: the lean form is pnpm deploy (self-contained
+# prod deployment) — the fat image costs disk, never correctness.
+FROM uat-build AS uat
+WORKDIR /lane/primebrick-fe-v3
 ENV NODE_ENV=production
 # adapter-node contract: HOST/PORT env drive the listener. 0.0.0.0 is
 # mandatory — traefik reaches the container inside primebrick-infra-net.
@@ -126,4 +129,4 @@ ENV PORT=3000
 # behavior the dev shape has, kept coherent.
 ENV API_ORIGIN=http://lancelot:3001
 EXPOSE 3000
-CMD ["node", "index.js"]
+CMD ["node", "build/index.js"]
