@@ -537,6 +537,16 @@ export const FLE_AUDIT_BASE_PERMISSIONS = [
   "customer.read.audit",
   "customer.export",
   "customer.duplicate.bulk",
+  // Reference-dictionary reads mirroring a realistic CRM operator: the
+  // record sheet loads the meta of every lazy-ref entity the customer
+  // carries (customer_entity.ts:63-75) and those meta routes require the
+  // dictionary's own read permission (entities-route.ts:234+). Without
+  // them the sheet load crashes with ApiListError. Exact grants, never
+  // wildcards — the FLE measure must stay narrow.
+  "crm.customer_type.read.all",
+  "crm.qualification.read.all",
+  "crm.marketing_qualification.read.all",
+  "crm.company_dimension.read.all",
 ];
 
 /**
