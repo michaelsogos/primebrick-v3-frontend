@@ -49,6 +49,7 @@
 		onDownloadRow,
 		onShareRow,
 		onSecurityRow,
+		onRenameRow,
 		onPreviewRow,
 		onRescanRows,
 		empty_text,
@@ -65,6 +66,7 @@
 		onDownloadRow: (row: ExplorerCanonicalRow) => void;
 		onShareRow?: (row: ExplorerCanonicalRow) => void;
 		onSecurityRow?: (row: ExplorerCanonicalRow) => void;
+		onRenameRow?: (row: ExplorerCanonicalRow) => void;
 		onPreviewRow?: (row: ExplorerCanonicalRow) => void;
 		/** D2 ratificata 2027-01-01 — the user-driven rescan gesture, ONE prop
 		 *  for both surfaces exactly like the controlled-table sibling: the row
@@ -130,6 +132,7 @@
 		security_state: (row) => onSecurityRow?.(row),
 		preview: (row) => onPreviewRow?.(row),
 		rescan: (row) => onRescanRows?.([row]),
+		rename: (row) => onRenameRow?.(row),
 	};
 	// the selection-toolbar surface of the same gesture — the machine owns the
 	// selection, the handler maps keys back to rows through the live listing

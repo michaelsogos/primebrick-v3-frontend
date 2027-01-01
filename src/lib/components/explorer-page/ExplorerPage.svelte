@@ -26,6 +26,7 @@
 	import { extJsonParse, extJsonStringify } from '$lib/api-ext';
 	import type { RFC7807Error } from '$lib/errors/rfc7807';
 	import { pushNotification } from '$lib/errors/app-errors';
+	import ExplorerRenameDialog from './ExplorerRenameDialog.svelte';
 	import { t } from '$lib/i18n';
 	import { page } from '$app/state';
 	import type { CensusRoute } from '$lib/api';
@@ -449,6 +450,7 @@
 			service: decl.module,
 			object_uuid: toDisplayString(row.uuid ?? row.object_uuid),
 			object_name: row.name,
+			onChanged: () => invalidate(),
 		});
 	}
 
@@ -488,6 +490,43 @@
 	function shareRow(row: ExplorerActionRow) {
 		if (rowShadowed(row)) return;
 		share_target = { uuid: toDisplayString(row.uuid ?? row.object_uuid), name: row.name };
+	}
+
+	// rename — design ratificato verbatim utente 2027-01-01 notte: DIALOG mai
+	// inline editing, RPC files_rename, la cura mismatch preseleziona
+	// l'estensione onesta con hint umano. Il gate rowShadowed NON si applica:
+	// rinominare un convict e' esattamente la cura, mai un gesto vietato.
+	let rename_target = $state<{ uuid: string; name: string; cure_detected_format: string | null } | null>(null);
+	function renameRow(row: ExplorerActionRow) {
+		rename_target = {
+			uuid: toDisplayString(row.uuid ?? row.object_uuid),
+			name: String(row.name ?? ''),
+			cure_detected_format: null,
+		};
+	}
+	function renameCureRow(row: ExplorerActionRow, detectedFormat: string | null) {
+		rename_target = {
+			uuid: toDisplayString(row.uuid ?? row.object_uuid),
+			name: String(row.name ?? ''),
+			cure_detected_format: detectedFormat,
+		};
+	}
+	async function confirmRename(new_name: string): Promise<{ ok: boolean; error_key?: string }> {
+		if (!rename_target) return { ok: false };
+		const r = await call<{ renamed: boolean; key: string; name: string }>(`files_rename/${rename_target.uuid}`, {
+			new_name,
+		});
+		if (!r?.renamed) return { ok: false, error_key: 'avalon.files.rename_collision' };
+		pushNotification({ impact: 'NONE', message: $t('avalon.files.rename') + ': ' + r.name });
+		invalidate();
+		// la cura mismatch si chiude con la riscansione automatica (ordine
+		// verbatim: dopo il rename che cura, la riscansione parte da sola) —
+		// il file torna pulito senza gesto ulteriore.
+		if (rename_target.cure_detected_format) {
+			const row = { uuid: rename_target.uuid, object_uuid: rename_target.uuid, name: r.name } as ExplorerActionRow;
+			rescanRows([row]);
+		}
+		return { ok: true };
 	}
 
 	// D2 ratificata 2027-01-01 — the rescan orchestration: one RPC for the
@@ -676,6 +715,7 @@
 				onSecurityRow={securityRow}
 				onPreviewRow={previewRow}
 				onRescanRows={rescanRows}
+				onRenameRow={renameRow}
 				empty_text={$t('avalon.files.empty')}
 			/>
 		{:else}
@@ -694,6 +734,7 @@
 				onSecurityRow={securityRow}
 				onPreviewRow={previewRow}
 				onRescanRows={rescanRows}
+				onRenameRow={renameRow}
 				readonly={true}
 				context_key={nav_mode === 'shared' ? `shared:${extJsonStringify(shared_filter)}` : `disk:${current_prefix}`}
 				empty_text={nav_mode === 'shared' ? $t('avalon.files.shared_empty') : $t('avalon.files.empty')}
@@ -750,3 +791,12 @@
 	/>
 {/if}
 
+{#if rename_target}
+	<ExplorerRenameDialog
+		open={true}
+		object_name={rename_target.name}
+		cure_detected_format={rename_target.cure_detected_format}
+		onConfirm={confirmRename}
+		onOpenChange={(o) => { if (!o) rename_target = null; }}
+	/>
+{/if}

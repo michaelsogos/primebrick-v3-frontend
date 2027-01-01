@@ -46,6 +46,7 @@
 		onDownloadRow,
 		onShareRow,
 		onSecurityRow,
+		onRenameRow,
 	onPreviewRow,
 		onRescanRows,
 		readonly = false,
@@ -72,6 +73,7 @@
 		/** R7.2 D3 — the "Stato di sicurezza" gesture: always available, even on
 		 *  non-clean rows, because it is the way to understand WHY */
 		onSecurityRow?: (row: ExplorerFileRow) => void;
+		onRenameRow?: (row: ExplorerFileRow) => void;
 		onPreviewRow?: (row: ExplorerFileRow) => void;
 		/** D2 ratificata 2027-01-01 — the user-driven rescan gesture. ONE prop
 		 *  serves both surfaces: the row menu passes a one-element array, the
@@ -159,6 +161,7 @@
 		download: (row) => onDownloadRow(row),
 		share: (row) => onShareRow?.(row),
 		security_state: (row) => onSecurityRow?.(row),
+		rename: (row) => onRenameRow?.(row),
 		preview: (row) => onPreviewRow?.(row),
 		rescan: (row) => onRescanRows?.([row]),
 	};

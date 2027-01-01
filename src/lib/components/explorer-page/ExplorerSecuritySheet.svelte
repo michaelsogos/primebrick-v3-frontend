@@ -13,16 +13,21 @@
 	import { apiFetch, laneService } from '$lib/api';
 	import { extJsonParse, extJsonStringify } from '$lib/api-ext';
 	import { t } from '$lib/i18n';
-	import { DynamicIcon, formatBytes } from '@primebrick/ui';
+	import { DynamicIcon, formatBytes, Button } from '@primebrick/ui';
+	import ExplorerRenameDialog from './ExplorerRenameDialog.svelte';
 
 	let {
 		service: moduleName,
 		object_uuid,
 		object_name,
+		onChanged,
 	}: {
 		service: string;
 		object_uuid: string;
 		object_name?: string;
+		/** the parent list invalidation — after a rename-cure the rows must
+		 *  re-read their truth, exactly like the explicit rescan gesture. */
+		onChanged?: () => void;
 	} = $props();
 
 	const service = $derived(laneService(moduleName));
@@ -143,6 +148,41 @@
 			},
 		};
 	});
+
+	// the mismatch cure — ordine verbatim utente 2027-01-01 notte: "se è un
+	// mismatch basta fare il rename... attenzione il rename non è valido sempre
+	// ma solo per lo scan error MISMATCH che appunto necessita della cura".
+	// The cure CTA exists ONLY on mime_mismatch convictions; it opens the
+	// rename dialog with the honest extension preselected; on success the
+	// rescan fires by itself and the sheet re-reads its own truth — the
+	// outcome of the re-examination IS the sheet content.
+	let rename_open = $state(false);
+	const cureDetectedFormat = $derived.by(() => {
+		const ev = data?.scan.events
+			.filter((e) => e.result === 'invalid')
+			.map((e) => e.detail as ScanDetail)
+			.find((d) => d?.invalid_class === 'mime_mismatch');
+		return ev?.detected_format ?? null;
+	});
+	const curable = $derived(cureDetectedFormat != null);
+	async function confirmCureRename(new_name: string): Promise<{ ok: boolean; error_key?: string }> {
+		const res = await apiFetch(`/svc/${service}/api/v1/actions/files_rename/${object_uuid}`, {
+			method: 'POST',
+			headers: { 'content-type': 'application/json' },
+			body: extJsonStringify({ new_name }),
+		});
+		if (!res.ok) return { ok: false, error_key: 'avalon.files.rename_collision' };
+		// rescan by itself — the cured file re-proves its honesty with zero
+		// further gestures; then the sheet re-reads and the list re-reads.
+		await apiFetch(`/svc/${service}/api/v1/actions/files_rescan`, {
+			method: 'POST',
+			headers: { 'content-type': 'application/json' },
+			body: extJsonStringify({ object_uuids: [object_uuid] }),
+		});
+		void load();
+		onChanged?.();
+		return { ok: true };
+	}
 </script>
 
 <div class="flex h-full flex-col gap-4 overflow-y-auto p-4" data-testid="explorer-security-sheet">
@@ -206,6 +246,17 @@
 			</div>
 		</section>
 
+		<!-- cura — the resolution action exists ONLY for the mismatch
+		     conviction (never a general rename affordance here): one primary
+		     button, the dialog carries the honest extension preselected. -->
+		{#if curable}
+			<section data-testid="security-cure-section">
+				<Button data-testid="security-cure-rename" onclick={() => { rename_open = true; }}>
+					{$t('avalon.files.rename_cure_cta')}
+				</Button>
+			</section>
+		{/if}
+
 		<!-- conservazione — retention state as governed -->
 		<section>
 			<h3 class="mb-1.5 text-xs font-semibold uppercase tracking-wide text-muted-foreground">{$t('avalon.files.security.retention_section')}</h3>
@@ -262,3 +313,13 @@
 		{/if}
 	{/if}
 </div>
+
+{#if rename_open}
+	<ExplorerRenameDialog
+		bind:open={rename_open}
+		object_name={object_name ?? data?.key ?? ''}
+		cure_detected_format={cureDetectedFormat}
+		onConfirm={confirmCureRename}
+		onOpenChange={(o) => { rename_open = o; }}
+	/>
+{/if}
