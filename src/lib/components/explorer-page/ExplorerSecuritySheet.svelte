@@ -318,6 +318,8 @@
 	<ExplorerRenameDialog
 		bind:open={rename_open}
 		object_name={object_name ?? data?.key ?? ''}
+		object_uuid={object_uuid}
+		service={moduleName}
 		cure_detected_format={cureDetectedFormat}
 		onConfirm={confirmCureRename}
 		onOpenChange={(o) => { rename_open = o; }}

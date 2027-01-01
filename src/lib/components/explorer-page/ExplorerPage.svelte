@@ -519,10 +519,14 @@
 		if (!r?.renamed) return { ok: false, error_key: 'avalon.files.rename_collision' };
 		pushNotification({ impact: 'NONE', message: $t('avalon.files.rename') + ': ' + r.name });
 		invalidate();
-		// la cura mismatch si chiude con la riscansione automatica (ordine
-		// verbatim: dopo il rename che cura, la riscansione parte da sola) —
-		// il file torna pulito senza gesto ulteriore.
-		if (rename_target.cure_detected_format) {
+		// la riscansione automatica segue la stessa legge di invalidazione
+		// della scansione stessa: il verdetto misura contenuto contro
+		// estensione dichiarata — un rename che CAMBIA l'estensione invalida
+		// sempre il verdetto (la cura mismatch lo chiude, un rename pulito
+		// che cambia estensione crea un nuovo claim da misurare). Mai legata
+		// al punto di ingresso (ordine verbatim: la cura è del file).
+		const extOf = (n: string) => { const d = n.lastIndexOf('.'); return d > 0 && d < n.length - 1 ? n.slice(d + 1).toLowerCase() : ''; };
+		if (rename_target.cure_detected_format || extOf(rename_target.name) !== extOf(r.name ?? new_name)) {
 			const row = { uuid: rename_target.uuid, object_uuid: rename_target.uuid, name: r.name } as ExplorerActionRow;
 			rescanRows([row]);
 		}
@@ -795,6 +799,8 @@
 	<ExplorerRenameDialog
 		open={true}
 		object_name={rename_target.name}
+		object_uuid={rename_target.uuid}
+		service={decl.module}
 		cure_detected_format={rename_target.cure_detected_format}
 		onConfirm={confirmRename}
 		onOpenChange={(o) => { if (!o) rename_target = null; }}
