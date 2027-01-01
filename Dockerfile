@@ -69,3 +69,52 @@ ENV WORKSPACE_ROOT_IN_CONTAINER=""
 #     docker stop. Host binding and polling watcher are config-owned
 #     (vite.config.ts reads PRIMEBRICK_CONTAINER_DEV) — one source of truth.
 CMD ["sh", "-c", "test -n \"$WORKSPACE_ROOT_IN_CONTAINER\" || { echo 'dev: WORKSPACE_ROOT_IN_CONTAINER unset — boot through the lane compose, never raw docker run' >&2; exit 2; }; cd \"$WORKSPACE_ROOT_IN_CONTAINER/primebrick-workspace\" && CI=true pnpm install --frozen-lockfile --filter 'frontend...' && cd \"$WORKSPACE_ROOT_IN_CONTAINER/primebrick-fe-v3\" && pnpm run predev && node vendor/vendor-ensure.mjs && exec node node_modules/vite/bin/vite.js dev"]
+
+# ═══════════════════════════════════════════════════════════════════════
+# uat — the production shape (prime-hosting UAT, user-ratified design
+# 2026-12-31: ONE frontend container named `webapp` under group
+# prime-hosting, edge-routed as uat.localhost, never a published port).
+# Unlike dev, sources are COPYed in — the artifact is self-contained and
+# reproducible, never a bind mount. The machinery (`dev-stack hosting uat`)
+# assembles the context from the machine checkouts: workspace files with a
+# TRIMMED member list (measured 2026-12-31: --frozen-lockfile tolerates
+# absent importers) + full sources of the frontend import closure only
+# (frontend → @primebrick/ui → @primebrick/core → @primebrick/decimal).
+# Build:
+#   docker build --target uat -t primebrick-fe:uat <assembled-context>
+# ═══════════════════════════════════════════════════════════════════════
+FROM base AS uat-build
+WORKDIR /lane
+# store-dir cure for the build layer: the workspace .npmrc carries a
+# windows-shaped store-dir that linux reads as RELATIVE — env precedence
+# wins over the project npmrc, same mechanism as the dev shape (measured).
+ENV npm_config_store_dir=/pnpm-store
+COPY . .
+# The full prebuild gate chain runs here on purpose: the artifact that ships
+# to the edge must be the same honesty the host workflow enforces — never a
+# build that skipped the gates. i18n-fallback degrades gracefully without a
+# reachable backend (keeps the committed file — measured in the host chain).
+# PUBLIC_API_ORIGIN is baked for SSR fetches only — in the browser every API
+# call stays a relative same-origin path and the EDGE routes /api to the
+# fleet gateway; the baked value satisfies the hooks.server.ts boot-time
+# validation and serves the in-container SSR/health paths.
+RUN cd primebrick-workspace && CI=true pnpm install --frozen-lockfile --filter 'frontend...' \
+    && cd ../primebrick-fe-v3 && PUBLIC_API_ORIGIN=http://lancelot:3001 pnpm build
+
+FROM node:24-bookworm-slim AS uat
+WORKDIR /app
+# adapter-node output is self-contained: server + client assets bundled by
+# rollup into build/ — no node_modules copy needed, no sources, no toolchain.
+COPY --from=uat-build /lane/primebrick-fe-v3/build ./
+ENV NODE_ENV=production
+# adapter-node contract: HOST/PORT env drive the listener. 0.0.0.0 is
+# mandatory — traefik reaches the container inside primebrick-infra-net.
+ENV HOST=0.0.0.0
+ENV PORT=3000
+# API_ORIGIN is runtime dynamic-private env for the hooks.server.ts /api
+# proxy fallback — the fleet gateway by container name. The edge normally
+# routes /api before it ever reaches this server; the hook is the same
+# behavior the dev shape has, kept coherent.
+ENV API_ORIGIN=http://lancelot:3001
+EXPOSE 3000
+CMD ["node", "index.js"]
