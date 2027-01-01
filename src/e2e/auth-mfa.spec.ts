@@ -106,8 +106,10 @@ test.describe.serial("Suite C — MFA enrollment + login MFA challenge", () => {
     expect(totpSecret).toMatch(/^[A-Z2-7]+$/); // base32
 
     // Extract the first recovery code — the custody echo retypes it verbatim.
-    const codesText = (await adminPage.getByTestId("mfa-recovery-codes").textContent()) ?? "";
-    const firstRecoveryCode = codesText.trim().split(/\s+/)[0] ?? "";
+    // Each code is its own <code> block — container textContent concatenates
+    // all twelve with no separator (measured: server rejects the echo with
+    // VALIDATION_ERROR on recovery_echo).
+    const firstRecoveryCode = ((await adminPage.getByTestId("mfa-recovery-codes").locator("code").first().textContent()) ?? "").trim();
     expect(firstRecoveryCode.length).toBeGreaterThanOrEqual(6);
 
     // Click "Continue" to move to the verify step.
@@ -121,15 +123,17 @@ test.describe.serial("Suite C — MFA enrollment + login MFA challenge", () => {
     const labelInput = adminPage.getByTestId("mfa-enroll-label-input");
     await labelInput.fill("E2E Test Authenticator");
 
-    // Generate a TOTP code from the secret and enter it.
-    const code = generateTotp(totpSecret);
-    await codeInput.fill(code);
-
-    // The custody echo — retype the first recovery code. The OTP auto-submit
-    // is gated on the echo being present, so the finish click is the normal
-    // completion path.
+    // The custody echo — retype the first recovery code BEFORE the OTP:
+    // bits-ui PinInput processes real keystrokes, not value injection —
+    // .fill() never reaches the widget (measured), so the digits go in with
+    // pressSequentially, and the auto-submit at the 6th digit needs the echo
+    // already present.
     await adminPage.getByTestId("mfa-enroll-echo-input").fill(firstRecoveryCode);
-    await adminPage.getByTestId("mfa-enroll-finish-button").click();
+    const code = generateTotp(totpSecret);
+    await codeInput.pressSequentially(code);
+    // Completion path: either the auto-submit fired at the 6th digit, or the
+    // finish button — wait for the dialog to close either way.
+    await adminPage.getByTestId("mfa-enroll-finish-button").click({ timeout: WAIT_BUDGET_MS }).catch(() => { /* auto-submit already fired — button gone */ });
 
     // Wait for the dialog to close and the factor to appear in the list.
     await adminPage.getByTestId("mfa-management-list").waitFor({ state: "visible", timeout: WAIT_BUDGET_MS });
@@ -169,7 +173,7 @@ test.describe.serial("Suite C — MFA enrollment + login MFA challenge", () => {
 
     // Generate a TOTP code and enter it.
     const code = generateTotp(totpSecret);
-    await mfaCodeInput.fill(code);
+    await mfaCodeInput.pressSequentially(code);
     // The OtpInput auto-submits on the 6th digit — the verify click is only a
     // fallback when auto-submit doesn't fire (button stays disabled while the
     // request runs and detaches when the page navigates away).
@@ -206,7 +210,7 @@ test.describe.serial("Suite C — MFA enrollment + login MFA challenge", () => {
 
     // Enter a wrong code (all zeros — unlikely to match).
     // The OtpInput auto-submits on the 6th digit — no verify click needed.
-    await mfaCodeInput.fill("000000");
+    await mfaCodeInput.pressSequentially("000000");
 
     // The login page should NOT redirect — the user stays on /login. A wrong
     // code either surfaces a destructive alert inside the MFA challenge or, if

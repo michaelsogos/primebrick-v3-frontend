@@ -2,6 +2,7 @@
   import { createLogger } from '$lib/observability/logger';
   const logger = createLogger('PasskeyEnrollment');
   import { onMount } from "svelte";
+  import { authMethodsInvalidationStore, bumpAuthMethodsVersion } from "$lib/auth-methods-invalidation-store.svelte";
   import { apiFetch } from "$lib/api";
   import { pushNotification } from "$lib/errors/app-errors";
   import type { RFC7807Error } from "$lib/errors/rfc7807";
@@ -162,6 +163,7 @@
         pushNotification({ ...err, toast: false });
         return;
       }
+      bumpAuthMethodsVersion();
       await loadCredentials();
     } catch (error) {
       logger.error("[PasskeyEnrollment] Failed to delete passkey:", error);
@@ -204,6 +206,17 @@
       void loadCredentials();
     } else {
       loading = false;
+    }
+  });
+
+  // Live invalidation — passkey/TOTP enrollment or removal anywhere in the
+  // app (e.g. the enforcer dialog over this page) reloads the list.
+  let seenInvalidationVersion = $state(authMethodsInvalidationStore.version);
+  $effect(() => {
+    const v = authMethodsInvalidationStore.version;
+    if (v !== seenInvalidationVersion) {
+      seenInvalidationVersion = v;
+      if (supported) void loadCredentials();
     }
   });
 </script>

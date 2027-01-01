@@ -14,6 +14,8 @@
   import { DialogHeader, DialogTitle, DialogDescription, DialogFooter } from '@primebrick/ui';
   import { BorderedDialog } from '@primebrick/ui';
   import { t } from "$lib/i18n";
+  import { bumpAuthMethodsVersion, authMethodsInvalidationStore } from "$lib/auth-methods-invalidation-store.svelte";
+  import { authErrorKeyFor } from "$lib/auth/error-copy";
   import { authConfigState, loadAuthConfig } from "$lib/auth-config-store.svelte";
   import { Smartphone } from '@primebrick/ui/vendor/lucide';
   import { Plus } from '@primebrick/ui/vendor/lucide';
@@ -117,7 +119,7 @@
       });
       if (!resp.ok) {
         const err = await resp.text().then((t) => extJsonParse<RFC7807Error>(t));
-        enrollError = err.detail || $t("app.auth.mfa.enrollment_error");
+        enrollError = authErrorKeyFor(err) ? $t(authErrorKeyFor(err)!) : (err.detail || $t("app.auth.mfa.enrollment_error"));
         return;
       }
       const data = await resp.text().then((t) => extJsonParse<{ enrollment_token: string; secret: string; qr_image_data_uri: string; recovery_codes?: string[] }>(t));
@@ -185,7 +187,7 @@
       });
       if (!resp.ok) {
         const err = await resp.text().then((t) => extJsonParse<RFC7807Error>(t));
-        enrollError = err.detail || $t("app.auth.mfa.invalid_code");
+        enrollError = authErrorKeyFor(err) ? $t(authErrorKeyFor(err)!) : (err.detail || $t("app.auth.mfa.invalid_code"));
         otp.reset();
         return;
       }
@@ -201,6 +203,7 @@
       // already-consumed token (MFA_ENROLLMENT_TOKEN_INVALID).
       otp.reset();
       enrollmentToken = "";
+      bumpAuthMethodsVersion();
       await loadFactors();
     } catch (error) {
       logger.error("[MfaManagement] Failed to finish enrollment:", error);
@@ -244,6 +247,7 @@
       });
       deleteDialogOpen = false;
       deleteTargetUuid = null;
+      bumpAuthMethodsVersion();
       await loadFactors();
     } catch (error) {
       logger.error("[MfaManagement] Failed to delete factor:", error);
@@ -273,6 +277,18 @@
     if (mfaEnabled && !factorsLoaded && !loading) {
       factorsLoaded = true;
       void loadFactors();
+    }
+  });
+
+  // Live invalidation — an enrollment/removal anywhere in the app (e.g. the
+  // auth-method enforcer dialog completing over this very page) bumps the
+  // shared version; every mounted surface reloads, no manual refresh needed.
+  let seenInvalidationVersion = $state(authMethodsInvalidationStore.version);
+  $effect(() => {
+    const v = authMethodsInvalidationStore.version;
+    if (v !== seenInvalidationVersion) {
+      seenInvalidationVersion = v;
+      if (mfaEnabled) void loadFactors();
     }
   });
 </script>
@@ -419,7 +435,7 @@
             <p class="text-xs text-muted-foreground">{$t("app.auth.mfa.current_password_help")}</p>
           </div>
           {#if enrollError}
-            <p class="text-sm text-destructive">{enrollError}</p>
+            <p class="text-sm text-destructive" data-testid="mfa-enroll-error">{enrollError}</p>
           {/if}
           <Button onclick={startEnrollment} disabled={enrolling || !currentPassword} class="w-full" data-testid="mfa-enroll-begin-button">
             {#if enrolling}
@@ -517,7 +533,7 @@
             <p class="text-xs text-muted-foreground">{$t("app.auth.mfa.recovery_echo_help")}</p>
           </div>
           {#if enrollError}
-            <p class="text-sm text-destructive">{enrollError}</p>
+            <p class="text-sm text-destructive" data-testid="mfa-enroll-error">{enrollError}</p>
           {/if}
           <Button onclick={finishEnrollment} disabled={enrolling} class="w-full" data-testid="mfa-enroll-finish-button">
             {#if enrolling}

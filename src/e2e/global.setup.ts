@@ -22,7 +22,7 @@ import {
   writeBrevoSentinel,
 } from "./helpers/db";
 import { setBrevoProviderSnapshot, setFakeBrevo } from "./helpers/global-state";
-import { createE2eAdminActor, createE2eCollabActor, createE2eMfaActor, createE2eUserActor, createE2eWorkerAdminActor, loginE2eActorCookie } from "./helpers/test-users";
+import { createE2eAdminActor, createE2eCollabActor, createE2eMfaActor, createE2eMfaEnforcerActor, createE2eUserActor, createE2eWorkerAdminActor, loginE2eActorCookie } from "./helpers/test-users";
 import { MAX_CONCURRENT_CLIENTS } from "./helpers/parallelism-budget";
 import { createLogger } from '../lib/observability/logger';
 import { assertReachable } from './helpers/reachable';
@@ -121,6 +121,13 @@ export default async function globalSetup(): Promise<void> {
   } catch (err) {
     await fakeBrevo.close();
     throw new Error(`[globalSetup] Failed to create MFA E2E actor: ${err}`, { cause: err });
+  }
+  try {
+    const actor = await createE2eMfaEnforcerActor();
+    logger.info(`[globalSetup] Ephemeral MFA enforcer actor created: ${actor.username}`);
+  } catch (err) {
+    await fakeBrevo.close();
+    throw new Error(`[globalSetup] Failed to create MFA enforcer E2E actor: ${err}`, { cause: err });
   }
 
   // 9. Mint the collaboration-suite admin twin — merge/conflict assertions

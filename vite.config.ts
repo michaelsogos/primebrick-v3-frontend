@@ -107,6 +107,12 @@ export default defineConfig(({ mode }) => {
 			// invariant with the dep name.
 			include: [
 				'html2pdf.js',
+				// explorer read-only preview — the silurus viewers and the csv parser
+				// load behind dynamic imports inside the preview sheet; unpinned they
+				// would surface as mid-session discoveries (boot-log-quality invariant).
+				'@silurus/ooxml/docx', '@silurus/ooxml/xlsx', '@silurus/ooxml/pptx',
+				'@silurus/ooxml-opendocument/odt', '@silurus/ooxml-opendocument/ods', '@silurus/ooxml-opendocument/odp',
+				'papaparse',
 				'@codemirror/lang-json', '@codemirror/language', '@codemirror/lint',
 				'@internationalized/date', '@lezer/highlight', '@lucide/svelte',
 				'@zxcvbn-ts/core', '@zxcvbn-ts/language-common', '@zxcvbn-ts/language-en',

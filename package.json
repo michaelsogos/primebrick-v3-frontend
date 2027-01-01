@@ -57,6 +57,7 @@
     "@tsconfig/svelte": "5.0.8",
     "@types/json-bigint": "1.0.4",
     "@types/node": "24.13.3",
+    "@types/papaparse": "5.5.3",
     "@types/pg": "8.23.1",
     "@vitest/coverage-v8": "4.1.10",
     "@vitest/ui": "4.1.10",
@@ -100,6 +101,7 @@
     "@lezer/highlight": "1.2.5",
     "@microsoft/fetch-event-source": "2.0.1",
     "@primebrick/ui": "workspace:*",
+    "@silurus/ooxml": "0.91.2",
     "class-variance-authority": "0.7.1",
     "codemirror": "6.0.2",
     "countries-list": "3.4.1",
@@ -111,12 +113,14 @@
     "libphonenumber-js": "1.13.15",
     "marked": "18.1.1",
     "mermaid": "12.1.0",
+    "papaparse": "5.7.2",
     "shiki": "4.5.0",
     "svelte-motion": "0.12.2",
     "svelte-sonner": "1.2.1",
     "sveltekit-superforms": "2.30.2",
     "vscode-json-languageservice": "5.7.2",
     "vscode-languageserver-textdocument": "1.0.15",
-    "zod": "4.6.7"
+    "zod": "4.6.7",
+    "@silurus/ooxml-opendocument": "0.91.2"
   }
 }
