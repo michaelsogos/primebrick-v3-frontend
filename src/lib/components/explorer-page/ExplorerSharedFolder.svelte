@@ -38,7 +38,7 @@
 
 	const selected = $derived(selected_prefix === `${node.namespace_uuid}:${node.prefix}`);
 	const chrome = $derived(
-		`w-full px-1 py-0.5 text-sm rounded-md border border-transparent ${menuListHoverNeutral}` +
+		`w-full px-2 py-1.5 text-sm rounded-md border border-transparent ${menuListHoverNeutral}` +
 			(selected ? ` ${menuListSelectedSurfaceDropdownClasses}` : ''),
 	);
 </script>
