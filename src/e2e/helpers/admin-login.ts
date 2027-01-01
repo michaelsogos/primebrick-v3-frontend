@@ -331,11 +331,45 @@ export async function submitLoginFormAsWorkerAdmin(page: Page): Promise<void> {
 }
 
 async function loginAs(page: Page, username: string, password: string): Promise<Page> {
+  // A re-login on an already-authenticated page is impossible as written:
+  // the login route bounces a live session straight back into the app — the
+  // form never renders and the input wait hangs (measured in the
+  // fieldsecurity-audit suite 2027-01-01, second login of the export test).
+  // Force the clean slate first: the first navigation lands on the app
+  // origin whatever it renders, the mirror wipe + cookie clear kill the
+  // session, and the second navigation finally shows the real form. The
+  // extra navigation is the deterministic cost of a raw login primitive —
+  // callers choose loginAs exactly because they need the real thing.
+  const hadSession = (await page.context().cookies()).length > 0;
+  if (hadSession) {
+    await page.goto("/login", { waitUntil: "domcontentloaded" });
+    await page.evaluate(() => sessionStorage.clear()).catch(() => {});
+    await page.context().clearCookies();
+  }
   await page.goto("/login", { waitUntil: "domcontentloaded" });
 
   // Wait for the LoginForm to hydrate — the username input is always visible
-  // (form auth is an invariant, not gated by any config flag).
-  await page.getByTestId("login-username-input").waitFor({ state: "visible", timeout: WAIT_BUDGET_MS });
+  // (form auth is an invariant, not gated by any config flag). Dev-edge
+  // hydration is a race the test cannot win by waiting harder: a blank page
+  // at budget expiry means one of the hundreds of dev modules stalled in
+  // flight, never that the form does not exist (measured 2027-01-01 — blank
+  // screenshot, edge answering in single-digit ms right after). The reload
+  // is the resilient pattern applied to navigation: unsafe actions retried
+  // inside a poll — a re-navigation of a not-yet-hydrated page is a no-op
+  // for the app, and the second load runs on the warm browser cache.
+  const loginInput = page.getByTestId("login-username-input");
+  let hydrated = false;
+  for (let attempt = 0; attempt < 3 && !hydrated; attempt++) {
+    try {
+      await loginInput.waitFor({ state: "visible", timeout: WAIT_BUDGET_MS });
+      hydrated = true;
+    } catch {
+      if (attempt < 2) await page.reload({ waitUntil: "domcontentloaded" });
+    }
+  }
+  if (!hydrated) {
+    await loginInput.waitFor({ state: "visible", timeout: WAIT_BUDGET_MS });
+  }
 
   await page.getByTestId("login-username-input").fill(username);
   await page.getByTestId("login-password-input").fill(password);
