@@ -7,18 +7,34 @@
  * exported directly as a module-level singleton, ensuring reactivity works
  * across components.
  *
- * If the fetch fails (BE unreachable, config not loaded), all flags default
- * to `false` — fail closed.
+ * If the fetch fails (BE unreachable, config not loaded), every method is
+ * treated as absent — fail closed (inert never active).
  */
 
 import { apiFetch } from "$lib/api";
-import { readAuthConfigCache, writeAuthConfigCache } from "$lib/auth-config-cache";
+import { readAuthConfigCache, writeAuthConfigCache, type AuthMethodPolicy } from "$lib/auth-config-cache";
 import { extJsonParse } from '$lib/api-ext';
 
+/** Three-level auth method policy — mirrors the BE badge values verbatim. */
+export type { AuthMethodPolicy };
+
 export interface AuthConfigPublic {
-  enable_webauthn: boolean;
-  passkey_required: boolean;
-  enable_mfa: boolean;
+  passkey_policy: AuthMethodPolicy;
+  mfa_policy: AuthMethodPolicy;
+}
+
+/**
+ * Fail-closed availability: the method exists in this deployment only when
+ * the policy is exactly optional|required. Mirrors the BE predicate —
+ * garbage or absence degrades to inert, never to active.
+ */
+export function isMethodAvailable(policy: string | undefined): boolean {
+  return policy === "optional" || policy === "required";
+}
+
+/** Exact-match requirement — garbage or absence never enforces. */
+export function isMethodRequired(policy: string | undefined): boolean {
+  return policy === "required";
 }
 
 // Export the $state directly — same pattern as userProfileState.
@@ -55,14 +71,25 @@ export async function loadAuthConfig(): Promise<void> {
 }
 
 export const authConfigStore = {
-  get enable_webauthn(): boolean {
-    return authConfigState.config?.enable_webauthn ?? false;
+  get passkey_policy(): AuthMethodPolicy | undefined {
+    return authConfigState.config?.passkey_policy;
+  },
+  get mfa_policy(): AuthMethodPolicy | undefined {
+    return authConfigState.config?.mfa_policy;
+  },
+  /** Passkey enrollment/sign-in exists in this deployment (fail-closed). */
+  get passkey_available(): boolean {
+    return isMethodAvailable(authConfigState.config?.passkey_policy);
+  },
+  /** MFA exists in this deployment (fail-closed). */
+  get mfa_available(): boolean {
+    return isMethodAvailable(authConfigState.config?.mfa_policy);
   },
   get passkey_required(): boolean {
-    return authConfigState.config?.passkey_required ?? false;
+    return isMethodRequired(authConfigState.config?.passkey_policy);
   },
-  get enable_mfa(): boolean {
-    return authConfigState.config?.enable_mfa ?? false;
+  get mfa_required(): boolean {
+    return isMethodRequired(authConfigState.config?.mfa_policy);
   },
   get loaded(): boolean {
     return authConfigState.loaded;

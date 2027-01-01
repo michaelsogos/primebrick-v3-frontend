@@ -8,11 +8,15 @@
   import { Choicebox } from '@primebrick/ui';
   import { t } from '$lib/i18n';
   import { apiFetch } from '$lib/api';
+  import { extJsonParse } from '$lib/api-ext';
   import { userProfileStore } from '$lib/user-profile-store.svelte';
-  import { authConfigState } from '$lib/auth-config-store.svelte';
+  import { authConfigState, isMethodAvailable, isMethodRequired } from '$lib/auth-config-store.svelte';
   import { isWebauthnSupported } from '$lib/webauthn/codec';
   import { enforcerStore, hideEnforcer } from '$lib/auth-enforcer-store.svelte';
   import { sessionExpiredStore } from '$lib/auth/session-expired-store.svelte';
+  import { pushNotification } from '$lib/errors/app-errors';
+  import { authErrorKeyFor } from '$lib/auth/error-copy';
+  import type { RFC7807Error } from '$lib/errors/rfc7807';
   import { ShieldCheck } from '@primebrick/ui/vendor/lucide';
   import { Fingerprint } from '@primebrick/ui/vendor/lucide';
   import { Smartphone } from '@primebrick/ui/vendor/lucide';
@@ -42,8 +46,9 @@
     open = enforcerStore.visible && !sessionExpiredStore.isOpen;
     if (open) {
       // Reset method selection when dialog opens.
-      // If passkey_required=true, auto-select passkey (no method selector shown).
-      selectedMethod = passkeyRequired ? 'passkey' : null;
+      // Exactly ONE required method ⇒ auto-select it (no method selector);
+      // both-or-neither required ⇒ the user picks the order themselves.
+      selectedMethod = passkeyRequired && !mfaRequired ? 'passkey' : mfaRequired && !passkeyRequired ? 'mfa' : null;
     }
   });
 
@@ -57,21 +62,47 @@
   // These come from authConfigState (loaded once from /auth/config, stable for
   // the session). They drive which choicebox items / buttons to render — NOT
   // whether the dialog should show (that's the store's job).
-  const passkeyRequired = $derived(authConfigState.config?.passkey_required ?? false);
-  const webauthnEnabled = $derived(authConfigState.config?.enable_webauthn ?? false);
-  const mfaEnabled = $derived(authConfigState.config?.enable_mfa ?? false);
+  const passkeyRequired = $derived(isMethodRequired(authConfigState.config?.passkey_policy));
+  const mfaRequired = $derived(isMethodRequired(authConfigState.config?.mfa_policy));
+  // Any required method ⇒ the dialog is enforcement, never a suggestion:
+  // no dismiss affordances, no close-without-enrollment paths.
+  const anyRequired = $derived(passkeyRequired || mfaRequired);
   const webauthnSupported = $derived(isWebauthnSupported());
 
   // Which methods can the user enroll? (config + browser capability)
   // Used to decide which choicebox items to render. The dialog is only visible
   // when the user has NEITHER method, so both of these being true means both
   // items show; if only one is available, only that item shows.
-  const canEnrollPasskey = $derived(webauthnEnabled && webauthnSupported);
-  const canEnrollMfa = $derived(mfaEnabled);
+  const canEnrollPasskey = $derived(isMethodAvailable(authConfigState.config?.passkey_policy) && webauthnSupported);
+  const canEnrollMfa = $derived(isMethodAvailable(authConfigState.config?.mfa_policy));
 
   // ─── Actions ────────────────────────────────────────────────────────────────
-  function handleEnrollmentComplete() {
-    hideEnforcer();
+  /**
+   * Enrollment completed — close ONLY when no required method is still
+   * missing. The possession truth is re-read from the server (/auth/me):
+   * in the matrix world enrolling one method never implies the enforcement
+   * is satisfied — both passkey_policy and mfa_policy can be required at
+   * once, and the dialog persists for the second enrollment.
+   */
+  async function handleEnrollmentComplete() {
+    try {
+      const resp = await apiFetch('/api/v1/auth/me');
+      if (resp.ok) {
+        const me = (await resp.text().then((txt) => extJsonParse(txt))) as { has_passkey?: boolean; has_mfa?: boolean };
+        const stillMissing =
+          (passkeyRequired && me.has_passkey !== true) || (mfaRequired && me.has_mfa !== true);
+        if (!stillMissing) {
+          hideEnforcer();
+          selectedMethod = null;
+          return;
+        }
+      }
+    } catch (error) {
+      logger.error('[AuthMethodsPromptDialog] post-enrollment recompute failed:', error);
+    }
+    // Still missing a required method (or the recompute is inconclusive — in
+    // the required world inconclusive never closes): reset to the selector
+    // for the remaining enrollment.
     selectedMethod = null;
   }
 
@@ -95,14 +126,32 @@
               auth_method_enforcer_dismissed: true,
             });
           }
+          hideEnforcer();
+        } else {
+          // Server REFUSED the dismissal (required enforcement, or any
+          // server-side verdict): the dialog stays open — closing anyway
+          // would make the enforcement a UI suggestion. Surface the refusal
+          // in the user's language when the code is a known contract.
+          const err = (await resp.text().then((txt) => extJsonParse(txt)).catch(() => null)) as RFC7807Error | null;
+          const key = authErrorKeyFor(err);
+          pushNotification({
+            impact: 'HIGH',
+            title: key ? $t(key) : (err?.title ?? $t('app.auth.auth_method_enforcer.dismiss_refused')),
+            detail: key ? undefined : err?.detail,
+          });
         }
+      } else {
+        // Session-only dismissal ("remind me later"): nothing is persisted —
+        // the enforcer returns at the next login. Reachable ONLY in the
+        // optional world: under any required policy the dismiss affordances
+        // do not render at all.
+        hideEnforcer();
       }
     } catch (error) {
       logger.error('[AuthMethodsPromptDialog] Failed to dismiss:', error);
     } finally {
       dismissing = false;
       dontAskAgain = false;
-      hideEnforcer();
     }
   }
 </script>
@@ -127,9 +176,12 @@
   </Dialog.Header>
 
   <div class="space-y-4 py-2">
-    {#if passkeyRequired}
-      <!-- passkey_required=true: passkey only, no method selector, no dismiss -->
+    {#if passkeyRequired && !mfaRequired}
+      <!-- solo passkey required: enrollment diretto, nessuna via di fuga -->
       <PasskeyEnrollmentSection oncomplete={handleEnrollmentComplete} />
+    {:else if mfaRequired && !passkeyRequired}
+      <!-- solo mfa required: enrollment diretto, nessuna via di fuga -->
+      <MfaEnrollmentSection oncomplete={handleEnrollmentComplete} />
     {:else if selectedMethod === null}
       <!-- Method selector: user picks passkey or MFA -->
       <Choicebox.Root value="" onValueChange={(v) => (selectedMethod = v as 'passkey' | 'mfa')}>
@@ -182,8 +234,8 @@
       </div>
     {/if}
 
-    <!-- Don't ask me again checkbox — only when passkey is NOT required -->
-    {#if !passkeyRequired}
+    <!-- Don't ask me again checkbox — mai nel mondo required -->
+    {#if !anyRequired}
       <div class="flex items-start space-x-2 pt-2">
         <Checkbox
           id="dont_ask_again"
@@ -198,8 +250,8 @@
     {/if}
   </div>
 
-  <!-- Footer: dismiss button only when passkey is NOT required -->
-  {#if !passkeyRequired}
+  <!-- Footer: dismiss button — mai nel mondo required -->
+  {#if !anyRequired}
     <Dialog.Footer class="gap-2 sm:space-x-0">
       <Button
         variant="secondary-outline"

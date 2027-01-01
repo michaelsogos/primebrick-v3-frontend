@@ -173,7 +173,7 @@ async function startStubBrain(port: number): Promise<Server> {
 test.describe("agentic assistant — wire contract (L1.b)", () => {
   test.describe.configure({ mode: "serial" });
 
-  // Dev posture truth (2026-12-17): passkey_required=true — the auth-method
+  // Dev posture truth (2026-12-17): passkey_policy=required — the auth-method
   // enforcer is mandatory (no dismiss) and covers every page until a passkey
   // exists. The virtual authenticator makes the enrollment ceremony real in
   // the test environment: the dialog completes it and closes itself, exactly

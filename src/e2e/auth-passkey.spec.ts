@@ -306,7 +306,7 @@ test.describe.serial("Suite B — User creation + passkey enrollment + passkey l
     // webauthnCredentials is bytea, LIKE on CAST(bytea AS text) never matches).
     await freshPage.getByTestId("login-username-input").fill(testUser.username);
 
-    // The passkey button should be visible (enable_webauthn=true in Casdoor).
+    // The passkey button should be visible (passkey_policy != off in the deployment).
     const passkeyButton = freshPage.getByTestId("login-passkey-button");
     await passkeyButton.waitFor({ state: "visible", timeout: WAIT_BUDGET_MS });
     await passkeyButton.click();

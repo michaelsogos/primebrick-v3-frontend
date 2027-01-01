@@ -25,10 +25,12 @@ import { extJsonParse, extJsonStringify } from "@primebrick/core/ext-json";
 export const AUTH_CONFIG_CACHE_KEY = "auth_config_cache";
 export const AUTH_CONFIG_CACHE_TTL_MS = 96 * 60 * 60 * 1000;
 
+/** Three-level method policy — the W3.5-B matrix vocabulary (closed set). */
+export type AuthMethodPolicy = "off" | "optional" | "required";
+
 export interface AuthConfigCachePayload {
-  enable_webauthn: boolean;
-  passkey_required: boolean;
-  enable_mfa: boolean;
+  passkey_policy: AuthMethodPolicy;
+  mfa_policy: AuthMethodPolicy;
 }
 
 interface CacheEnvelope {
@@ -50,7 +52,8 @@ export function readAuthConfigCache(): AuthConfigCachePayload | null {
     const parsed = extJsonParse<CacheEnvelope>(raw);
     // ext-json revives integers as bigint by contract — normalize before arithmetic.
     const cached_at = typeof parsed?.cached_at === "bigint" || typeof parsed?.cached_at === "number" ? Number(parsed.cached_at) : NaN;
-    if (!parsed || !Number.isFinite(cached_at) || !parsed.config || typeof parsed.config.enable_webauthn !== "boolean") {
+    const POLICIES: readonly string[] = ["off", "optional", "required"];
+if (!parsed || !Number.isFinite(cached_at) || !parsed.config || !POLICIES.includes(parsed.config.mfa_policy) || !POLICIES.includes(parsed.config.passkey_policy)) {
       return null;
     }
     if (Date.now() - cached_at >= AUTH_CONFIG_CACHE_TTL_MS) return null;

@@ -53,7 +53,7 @@ test.describe.serial("auth/config client cache", () => {
 
     const cached = await page.evaluate((k) => localStorage.getItem(k), CACHE_KEY);
     expect(cached, "cache entry exists in localStorage after first render").toBeTruthy();
-    const parsed = extJsonParse<{ config?: { enable_webauthn?: boolean }; cached_at?: number }>(cached ?? "null");
+    const parsed = extJsonParse<{ config?: { passkey_policy?: string }; cached_at?: number }>(cached ?? "null");
     expect(parsed?.config, "cached config payload present").toBeTruthy();
 
     await page.reload({ waitUntil: "domcontentloaded" });

@@ -16,7 +16,7 @@
   import { t } from "$lib/i18n";
   import { bumpAuthMethodsVersion, authMethodsInvalidationStore } from "$lib/auth-methods-invalidation-store.svelte";
   import { authErrorKeyFor } from "$lib/auth/error-copy";
-  import { authConfigState, loadAuthConfig } from "$lib/auth-config-store.svelte";
+  import { authConfigState, loadAuthConfig, isMethodAvailable } from "$lib/auth-config-store.svelte";
   import { Smartphone } from '@primebrick/ui/vendor/lucide';
   import { Plus } from '@primebrick/ui/vendor/lucide';
   import { Trash2 } from '@primebrick/ui/vendor/lucide';
@@ -31,7 +31,7 @@
 
   // Trigger the auth config fetch to check if MFA is enabled.
   void loadAuthConfig();
-  const mfaEnabled = $derived(authConfigState.config?.enable_mfa ?? false);
+  const mfaEnabled = $derived(isMethodAvailable(authConfigState.config?.mfa_policy));
 
   interface MfaFactorInfo {
     uuid: string;

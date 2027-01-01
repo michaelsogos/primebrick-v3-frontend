@@ -20,14 +20,14 @@
   import PasskeyButton from './PasskeyButton.svelte';
   import MfaChallenge from './MfaChallenge.svelte';
   import { isWebauthnSupported } from '$lib/webauthn/codec';
-  import { authConfigState, loadAuthConfig } from '$lib/auth-config-store.svelte';
+  import { authConfigState, loadAuthConfig, isMethodAvailable } from '$lib/auth-config-store.svelte';
   import { extJsonParse, extJsonStringify } from '$lib/api-ext';
 
   // Trigger the auth config fetch during component initialization.
   void loadAuthConfig();
 
   // Read $state directly — same pattern as userProfileState in the profile page.
-  const enableWebauthn = $derived(authConfigState.config?.enable_webauthn ?? false);
+  const passkeyAvailable = $derived(isMethodAvailable(authConfigState.config?.passkey_policy));
 
   // MFA challenge state — when login returns mfa_required, swap the form for
   // the MFA challenge UI. The user enters a TOTP code; on success, onsuccess
@@ -186,7 +186,7 @@
     </Button>
     {/if}
 
-    {#if !mfaChallenge && enableWebauthn && isWebauthnSupported()}
+    {#if !mfaChallenge && passkeyAvailable && isWebauthnSupported()}
       <div class="relative my-2">
         <div class="absolute inset-0 flex items-center">
           <span class="w-full border-t border-border"></span>

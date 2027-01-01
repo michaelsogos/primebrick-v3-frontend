@@ -17,7 +17,7 @@
  */
 
 import { isWebauthnSupported } from "$lib/webauthn/codec";
-import type { AuthConfigPublic } from "$lib/auth-config-store.svelte";
+import { isMethodAvailable, isMethodRequired, type AuthConfigPublic } from "$lib/auth-config-store.svelte";
 
 /**
  * Module-level singleton state. `visible` is the only field — no profile
@@ -49,15 +49,20 @@ export function hideEnforcer(): void {
  * values in hand. Returns `true` only when we are SURE the enforcer is
  * needed.
  *
- * Rules:
+ * Rules (W3.5-B policy matrix — enforcement is PER-METHOD):
  *   1. No config loaded → can't decide → hidden.
  *   2. `has_passkey` or `has_mfa` missing from the response → data
  *      incomplete → hidden (we do NOT default to `false`).
- *   3. User has at least one advanced method (passkey OR MFA) → hidden.
- *   4. User has NEITHER → check if there's at least one method they could
+ *   3. REQUIRED ENFORCEMENT — the user lacks a method whose policy is
+ *      `required` → show ALWAYS, ignoring any past dismissal. The check is
+ *      per-method: owning a passkey never satisfies a required MFA.
+ *      (Passkey enforcement additionally needs browser webauthn support —
+ *      a physically impossible enrollment cannot be demanded by a dialog.)
+ *   4. User has at least one advanced method (passkey OR MFA) and nothing
+ *      required is missing → hidden.
+ *   5. User has NEITHER → check if there's at least one method they could
  *      enroll (otherwise the dialog is useless) → hidden if nothing to offer.
- *   5. `passkey_required` + webauthn supported → show (mandatory, no dismiss).
- *   6. Not required + not dismissed → show.
+ *   6. Nothing required missing → show only if not dismissed.
  */
 export function shouldShowEnforcer(args: {
   has_passkey?: boolean;
@@ -73,20 +78,28 @@ export function shouldShowEnforcer(args: {
   // 2. Data incomplete → can't decide (NO fallback to false)
   if (has_passkey === undefined || has_mfa === undefined) return false;
 
-  // 3. User has at least one advanced method → no enforcer needed
+  const webauthnSupported = isWebauthnSupported();
+  const canEnrollPasskey = isMethodAvailable(config.passkey_policy) && webauthnSupported;
+  const canEnrollMfa = isMethodAvailable(config.mfa_policy);
+
+  // 3. Required enforcement — per-method, dismissal-proof
+  const missingRequiredMfa = isMethodRequired(config.mfa_policy) && !has_mfa;
+  const missingRequiredPasskey = isMethodRequired(config.passkey_policy) && !has_passkey && webauthnSupported;
+  if ((missingRequiredMfa && canEnrollMfa) || (missingRequiredPasskey && canEnrollPasskey)) return true;
+  // A required method the user lacks but cannot enroll right now (unsupported
+  // browser, or policy required while the other gates fail) still forces the
+  // dialog when at least one REQUIRED-and-enrollable method is missing —
+  // otherwise enforcement is impossible and we stay hidden rather than trap
+  // the user in a dead-end dialog.
+
+  // 4. User has at least one advanced method → no enforcer needed
   if (has_passkey || has_mfa) return false;
 
-  // 4. User has neither — is there at least one method they could enroll?
-  const webauthnSupported = isWebauthnSupported();
-  const canEnrollPasskey = config.enable_webauthn && webauthnSupported;
-  const canEnrollMfa = config.enable_mfa;
+  // 5. User has neither — is there at least one method they could enroll?
   if (!canEnrollPasskey && !canEnrollMfa) return false;
 
-  // 5. passkey_required + webauthn available → mandatory, show regardless of dismiss
-  if (config.passkey_required && canEnrollPasskey) return true;
-
-  // 6. Not required → show only if not dismissed
-  if (!config.passkey_required && !dismissed) return true;
+  // 6. Nothing required missing → show only if not dismissed
+  if (!dismissed) return true;
 
   return false;
 }
