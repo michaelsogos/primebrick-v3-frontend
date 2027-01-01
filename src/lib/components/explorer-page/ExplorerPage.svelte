@@ -141,7 +141,7 @@
 	// hover pill, selected = primary-gradient border surface, transparent
 	// border at rest so selection never reflows the layout
 	function rowChrome(selected: boolean): string {
-		const base = `w-full px-1 py-0.5 text-sm rounded-md border border-transparent ${menuListHoverNeutral}`;
+		const base = `w-full px-2 py-1.5 text-sm rounded-md border border-transparent ${menuListHoverNeutral}`;
 		return selected ? `${base} ${menuListSelectedSurfaceDropdownClasses}` : base;
 	}
 
