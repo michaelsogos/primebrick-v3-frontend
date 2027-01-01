@@ -251,16 +251,6 @@
 		});
 	});
 
-	function formatSize(bytes: number | null): string {
-		if (bytes == null) return '';
-		// display-only conversion: file sizes fit Number safe range by many
-		// orders of magnitude — the formatting boundary is the honest point
-		const n = Number(bytes);
-		if (n < 1024) return `${n} B`;
-		if (n < 1024 * 1024) return `${(n / 1024).toFixed(1)} KB`;
-		return `${(n / (1024 * 1024)).toFixed(1)} MB`;
-	}
-
 	function onSortChange(key: string | null, dir: SortDir) {
 		sortKey = key;
 		sortDir = dir;
@@ -330,7 +320,9 @@
 			     the muted sea would defeat its purpose -->
 			<TableCell {row} {column} datetimeIanaModeByKey={datetimeIanaModeByKey ?? {}} {sparklineData} />
 		{:else if column.key === 'size_bytes'}
-			<span class={shadow ? 'text-muted-foreground/50' : 'text-muted-foreground'}>{formatSize(row.size_bytes)}</span>
+			<span class={shadow ? 'text-muted-foreground/50' : 'text-muted-foreground'}>
+				<TableCell {row} {column} datetimeIanaModeByKey={datetimeIanaModeByKey ?? {}} {sparklineData} />
+			</span>
 		{:else if column.key === 'mime'}
 			<!-- mime humanization (R7.2, mime-loss repair): the server-seeded
 			     avalon.files.mime.* vocabulary wins; an unknown type renders
