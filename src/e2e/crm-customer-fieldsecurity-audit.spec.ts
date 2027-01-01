@@ -351,7 +351,7 @@ test.describe("crm customer fieldsecurity — audit/export/clone wire-leak due d
 
     await page.goto("/crm/customers", { waitUntil: "domcontentloaded" });
     const row = page.locator("tr").filter({ hasText: DISPLAY_NAME }).first();
-    await expect(row, "the seeded row is served in the list").toBeVisible({ timeout: 20_000 });
+    await expect(row, "the seeded row is served in the list").toBeVisible({ timeout: WAIT_BUDGET_MS });
     const sheet = page.getByTestId("entity-record-sheet");
     await actUntilMounted(
       () => row.dblclick({ timeout: 4_000 }),

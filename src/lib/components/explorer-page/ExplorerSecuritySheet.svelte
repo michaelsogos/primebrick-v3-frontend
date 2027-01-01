@@ -13,7 +13,7 @@
 	import { apiFetch, laneService } from '$lib/api';
 	import { extJsonParse, extJsonStringify } from '$lib/api-ext';
 	import { t } from '$lib/i18n';
-	import { DynamicIcon } from '@primebrick/ui';
+	import { DynamicIcon, formatBytes } from '@primebrick/ui';
 
 	let {
 		service: moduleName,
@@ -62,28 +62,40 @@
 	let loadError = $state<string | null>(null);
 
 	async function load() {
-		const res = await apiFetch(`/svc/${service}/api/v1/actions/files_object_security`, {
-			method: 'POST',
-			headers: { 'content-type': 'application/json' },
-			body: extJsonStringify({ object_uuid }),
-		});
-		if (!res.ok) {
-			loadError = `files_object_security failed (${res.status})`;
-			return;
+		// the sheet never hangs: any failure — transport, status, parse — lands
+		// in loadError, because `void load()` can never surface a rejection.
+		// Wire integers revive as BigInt through extjson — display numerics are
+		// coerced Number() at this boundary (dottrina 2026-12-24), because the
+		// render arithmetic is number-typed (misura 2027-01-01: il crash
+		// "Cannot mix BigInt" che teneva il pannello su Caricamento eterno).
+		try {
+			const res = await apiFetch(`/svc/${service}/api/v1/actions/files_object_security`, {
+				method: 'POST',
+				headers: { 'content-type': 'application/json' },
+				body: extJsonStringify({ object_uuid }),
+			});
+			if (!res.ok) {
+				loadError = `files_object_security failed (${res.status})`;
+				return;
+			}
+			const parsed = extJsonParse<Security>(await res.text());
+			parsed.versions.rows = parsed.versions.rows.map((v) => ({
+				...v,
+				version_seq: Number(v.version_seq),
+				size_bytes: Number(v.size_bytes),
+			}));
+			if (parsed.retention.policy?.keep_versions != null) {
+				parsed.retention.policy.keep_versions = Number(parsed.retention.policy.keep_versions);
+			}
+			data = parsed;
+		} catch (e) {
+			loadError = `files_object_security — ${e instanceof Error ? e.message : 'load failed'}`;
 		}
-		data = extJsonParse<Security>(await res.text());
 	}
 
 	$effect(() => {
 		void load();
 	});
-
-	function formatBytes(bytes: number): string {
-		if (bytes < 1024) return `${bytes} B`;
-		if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
-		if (bytes < 1024 * 1024 * 1024) return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
-		return `${(bytes / (1024 * 1024 * 1024)).toFixed(2)} GB`;
-	}
 
 	function formatWhen(iso: string | null): string {
 		if (!iso) return '—';
@@ -92,14 +104,19 @@
 	}
 
 	const stateKey = $derived(data?.scan.state ?? 'pending');
+	// the canonical security-state anatomy — the SAME mapping the row badge
+	// carries (avalon fileSecurityBadge): never a hand-rolled divergent copy.
+	// invalid is the ban shield in red exactly like in the row, filled anatomy.
 	const stateIcon = $derived(
 		stateKey === 'clean'
 			? { name: 'shield-check', cls: 'text-emerald-500' }
 			: stateKey === 'infected'
 				? { name: 'shield-x', cls: 'text-red-500' }
-				: stateKey === 'error'
-					? { name: 'shield-question-mark', cls: 'text-zinc-400' }
-					: { name: 'shield-ellipsis', cls: 'text-amber-500' },
+				: stateKey === 'invalid'
+					? { name: 'shield-ban', cls: 'text-red-500' }
+					: stateKey === 'error'
+						? { name: 'shield-question-mark', cls: 'text-zinc-400' }
+						: { name: 'shield-ellipsis', cls: 'text-amber-500' },
 	);
 
 	// the layer labels ride the same server-seeded vocabulary — the sheet
@@ -107,6 +124,25 @@
 	function layerLabelKey(layer: string): string {
 		return `avalon.files.security.layer.${layer}`;
 	}
+
+	// the conviction reason is the SAME humanized composition as the row
+	// tooltip — facts carried by the scan-event detail, words from the seeded
+	// vocabulary; the raw machine message survives only when no class exists.
+	type ScanDetail = { invalid_class?: string; claimed_format?: string; detected_format?: string };
+	const conviction = $derived.by(() => {
+		const ev = data?.scan.events
+			.filter((e) => e.result === 'invalid')
+			.map((e) => e.detail as ScanDetail)
+			.find((d) => d?.invalid_class);
+		if (!ev?.invalid_class) return null;
+		return {
+			key: `avalon.files.invalid_reason.${ev.invalid_class}`,
+			params: {
+				claimed: ev.claimed_format ? $t(`avalon.files.format.${ev.claimed_format}`) : '',
+				detected: ev.detected_format ? $t(`avalon.files.format.${ev.detected_format}`) : '',
+			},
+		};
+	});
 </script>
 
 <div class="flex h-full flex-col gap-4 overflow-y-auto p-4" data-testid="explorer-security-sheet">
@@ -117,7 +153,7 @@
 	{:else}
 		<!-- headline: the file identity + its scan state badge -->
 		<div class="flex items-center gap-2">
-			<DynamicIcon name={stateIcon.name} size={22} class={stateIcon.cls} />
+			<DynamicIcon name={stateIcon.name} size={22} filled class={stateIcon.cls} />
 			<div class="min-w-0">
 				<div class="truncate text-sm font-semibold">{object_name ?? data.key}</div>
 				<div class="text-xs text-muted-foreground">
@@ -213,9 +249,14 @@
 				<div class="rounded-md border border-red-500/40 bg-red-500/5 px-2.5 py-1.5 text-xs">
 					<div class="flex justify-between">
 						<span class="text-muted-foreground">{$t('avalon.files.security.quarantine_status')}</span>
-						<span class="font-medium text-red-600 dark:text-red-400">{data.quarantine.status}</span>
+						<span class="font-medium text-red-600 dark:text-red-400">{$t(`avalon.files.security.quarantine.${data.quarantine.status}`)}</span>
 					</div>
-					<div class="mt-0.5 text-muted-foreground">{data.quarantine.reason}</div>
+					{#if conviction}
+						<div class="mt-0.5 text-sm">{$t(conviction.key, conviction.params)}</div>
+						<div class="mt-0.5 text-xs text-muted-foreground">{data.quarantine.reason}</div>
+					{:else}
+						<div class="mt-0.5 text-muted-foreground">{data.quarantine.reason}</div>
+					{/if}
 				</div>
 			</section>
 		{/if}
