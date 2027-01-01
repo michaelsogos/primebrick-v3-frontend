@@ -506,10 +506,14 @@
 		const acquitted = r.outcomes.filter((o) => o.transition === 'acquitted').length;
 		const clean = r.outcomes.length - convicted - acquitted;
 		pushNotification({
-			impact: convicted > 0 ? 'HIGH' : acquitted > 0 ? 'LOW' : 'NONE',
+			impact: convicted > 0 ? 'MEDIUM' : 'NONE',
 			message: $t('avalon.files.rescan.summary', { convicted, acquitted, clean }),
 		});
 		invalidate();
+		// ordine verbatim utente 2027-01-01 — the rescan of a single file opens
+		// its security sheet on its own: the outcome of the re-examination is
+		// the sheet's content, never just a toast line.
+		if (rows.length === 1) securityRow(rows[0]);
 	}
 
 	// read-only preview slice (ratifiche 2026-12-31): the gesture opens the
