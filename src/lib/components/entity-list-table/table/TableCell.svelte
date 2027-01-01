@@ -42,7 +42,39 @@
     cellSnippet?: Snippet<[{ row: TRow; column: MetaColumn }]>;
   } = $props();
 
-  const value = $derived(row[column.key]);
+  // value_field (convict-row arc, user verbatim 2027-01-01): the column may
+  // project its value from a sibling field — the same fact viewed through a
+  // different anatomy (the scan shield IS scan_state in icon-only form) —
+  // zero duplicated truth on the wire.
+  const value = $derived(row[column.value_field ?? column.key]);
+  /** Row-derived tooltip composition (convict-row arc): the machine owns the
+   *  anatomy, the meta declares the composition — key placeholders resolve
+   *  against row fields, params humanize through the declared vocab with the
+   *  raw value as honest fallback. Empty when the gate field carries no fact
+   *  or the key resolves to itself (missing translation = no tooltip, never
+   *  a jargon box). */
+  const tooltipText = $derived.by(() => {
+    const decl = column.row_tooltip;
+    if (!decl) return '';
+    if (decl.when_field) {
+      const gate = row[decl.when_field];
+      if (gate === null || gate === undefined || gate === '') return '';
+    }
+    const key = decl.key.replace(/\{(\w+)\}/g, (_m, f) => toDisplayString((row as Record<string, unknown>)[f] ?? ''));
+    const params: Record<string, string> = {};
+    for (const [name, field] of Object.entries(decl.params ?? {})) {
+      const raw = toDisplayString((row as Record<string, unknown>)[field] ?? '');
+      if (decl.param_vocab && raw) {
+        const vocabKey = `${decl.param_vocab}.${raw.replace(/[^a-z0-9]+/gi, '_').toLowerCase()}`;
+        const humanized = $t(vocabKey);
+        params[name] = humanized !== vocabKey ? humanized : raw;
+      } else {
+        params[name] = raw;
+      }
+    }
+    const text = $t(key, params);
+    return text === key ? '' : text;
+  });
   /** Masked secured field (FLE contract, user-ratified 2026-12-13/14): the
    *  wire carries three distinct states — value present / `null` (legit
    *  empty) / prop ABSENT (masked). When the actor lacks
@@ -412,17 +444,43 @@
     {@const spec = column.badge!.values[entry]}
     {@const hasLabel = !!(spec?.label_text || spec?.label_key)}
     {#if spec?.icon && !hasLabel}
+      {@const iconName = spec.icon}
       {@const tokenColor = colorCssFromToken(spec.color ?? null)}
       {@const filled = column.badge!.icon_filled === true}
-      <span class="flex justify-center" data-testid="badge-icon-only-cell" title={entry}>
-        <DynamicIcon
-          name={spec.icon}
-          size={filled ? 20 : 16}
-          class="shrink-0"
-          filled={filled}
-          style={tokenColor ? `color: ${tokenColor}${filled ? '; stroke: white; paint-order: stroke' : ''}` : filled ? 'stroke: white; paint-order: stroke' : undefined}
-        />
-      </span>
+      {#if tooltipText}
+        <!-- Row-derived reason tooltip (convict-row arc): the icon IS the
+             badge and the hover tells WHY — machine-owned anatomy, meta-
+             declared composition, the consumer writes zero HTML. The native
+             title dies here: two overlapping anatomies never coexist. -->
+        <Tooltip.Root>
+          <Tooltip.Trigger>
+            {#snippet child({ props })}
+              <span {...props} class="flex justify-center" data-testid="badge-icon-only-cell">
+                <DynamicIcon
+                  name={iconName}
+                  size={filled ? 20 : 16}
+                  class="shrink-0"
+                  filled={filled}
+                  style={tokenColor ? `color: ${tokenColor}${filled ? '; stroke: white; paint-order: stroke' : ''}` : filled ? 'stroke: white; paint-order: stroke' : undefined}
+                />
+              </span>
+            {/snippet}
+          </Tooltip.Trigger>
+          <Tooltip.Content>
+            <p class="max-w-64 text-xs" data-testid="badge-icon-tooltip">{tooltipText}</p>
+          </Tooltip.Content>
+        </Tooltip.Root>
+      {:else}
+        <span class="flex justify-center" data-testid="badge-icon-only-cell" title={entry}>
+          <DynamicIcon
+            name={iconName}
+            size={filled ? 20 : 16}
+            class="shrink-0"
+            filled={filled}
+            style={tokenColor ? `color: ${tokenColor}${filled ? '; stroke: white; paint-order: stroke' : ''}` : filled ? 'stroke: white; paint-order: stroke' : undefined}
+          />
+        </span>
+      {/if}
     {:else}
       {@const entryColors = badgeClassesFromToken(spec?.color ?? null)}
       <Badge
