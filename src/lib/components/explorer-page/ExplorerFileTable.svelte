@@ -317,27 +317,18 @@
 		{@const scanState = toDisplayString((row as Record<string, unknown>).scan_state ?? 'clean')}
 		{@const shadow = scanState !== 'clean'}
 		{#if column.key === 'name'}
-			{@const scanClass = toDisplayString((row as Record<string, unknown>).scan_class ?? '')}
-			{@const claimedRaw = toDisplayString((row as Record<string, unknown>).scan_claimed_format ?? '')}
-			{@const detectedRaw = toDisplayString((row as Record<string, unknown>).scan_detected_format ?? '')}
-			{@const claimedKey = claimedRaw ? `avalon.files.format.${claimedRaw.replace(/[^a-z0-9]+/gi, '_').toLowerCase()}` : ''}
-			{@const detectedKey = detectedRaw ? `avalon.files.format.${detectedRaw.replace(/[^a-z0-9]+/gi, '_').toLowerCase()}` : ''}
-			{@const claimed = claimedKey && $t(claimedKey) !== claimedKey ? $t(claimedKey) : claimedRaw}
-			{@const detected = detectedKey && $t(detectedKey) !== detectedKey ? $t(detectedKey) : detectedRaw}
-			<div class="flex min-w-0 flex-col">
-				<span class={shadow ? 'truncate text-muted-foreground/50' : 'truncate'}>
-					<TableCell {row} {column} datetimeIanaModeByKey={datetimeIanaModeByKey ?? {}} {sparklineData} />
-				</span>
-				{#if scanState === 'invalid' && scanClass}
-					<!-- D3 verbatim: the row CARRIES the specific reason — humanized from
-					     the structured facts, in the user's language, never wire jargon.
-					     The security sheet remains the deep-dive; this line is why the
-					     file is off, readable without opening anything. -->
-					<span class="truncate text-[11px] text-red-500/90" data-testid="row-invalid-reason">
-						{$t(`avalon.files.invalid_reason.${scanClass}`, { claimed, detected })}
-					</span>
-				{/if}
-			</div>
+			<!-- convict-row arc (user verbatim 2027-01-01): the inline reason
+			     text is DEAD — the shield icon carries the fail state and the
+			     machine-owned tooltip tells why. The name cell is a plain cell
+			     again, dimmed with the rest of the shadow row. -->
+			<span class={shadow ? 'truncate text-muted-foreground/50' : 'truncate'}>
+				<TableCell {row} {column} datetimeIanaModeByKey={datetimeIanaModeByKey ?? {}} {sparklineData} />
+			</span>
+		{:else if column.key === 'security'}
+			<!-- the shield NEVER dims: the row reads disabled but the red
+			     shield screams why at full intensity — dimming the alarm in
+			     the muted sea would defeat its purpose -->
+			<TableCell {row} {column} datetimeIanaModeByKey={datetimeIanaModeByKey ?? {}} {sparklineData} />
 		{:else if column.key === 'size_bytes'}
 			<span class={shadow ? 'text-muted-foreground/50' : 'text-muted-foreground'}>{formatSize(row.size_bytes)}</span>
 		{:else if column.key === 'mime'}
