@@ -490,6 +490,28 @@
 		share_target = { uuid: toDisplayString(row.uuid ?? row.object_uuid), name: row.name };
 	}
 
+	// D2 ratificata 2027-01-01 — the rescan orchestration: one RPC for the
+	// whole set (single-file arrays included), the backend processes serially.
+	// NEVER gated by rowShadowed — the rescan is precisely the gesture that
+	// applies to convicted files; the summary notification reports the shape
+	// of what changed, the refreshed rows carry the truth afterwards.
+	async function rescanRows(rows: ExplorerActionRow[]) {
+		const uuids = rows.map((r) => toDisplayString(r.uuid ?? r.object_uuid)).filter(Boolean);
+		if (!uuids.length) return;
+		const r = await call<{ outcomes: Array<{ transition: string }> }>('files_rescan', {
+			object_uuids: uuids,
+		});
+		if (!r?.outcomes) return;
+		const convicted = r.outcomes.filter((o) => o.transition === 'convicted').length;
+		const acquitted = r.outcomes.filter((o) => o.transition === 'acquitted').length;
+		const clean = r.outcomes.length - convicted - acquitted;
+		pushNotification({
+			impact: convicted > 0 ? 'HIGH' : acquitted > 0 ? 'LOW' : 'NONE',
+			message: $t('avalon.files.rescan.summary', { convicted, acquitted, clean }),
+		});
+		invalidate();
+	}
+
 	// read-only preview slice (ratifiche 2026-12-31): the gesture opens the
 	// canonical right sheet — width contract verbatim user: 960px when the
 	// viewport keeps it under 80% (vw>1200), full-width takeover at vw<=1200.
@@ -649,6 +671,7 @@
 				onShareRow={shareRow}
 				onSecurityRow={securityRow}
 				onPreviewRow={previewRow}
+				onRescanRows={rescanRows}
 				empty_text={$t('avalon.files.empty')}
 			/>
 		{:else}
@@ -666,6 +689,7 @@
 				onShareRow={undefined}
 				onSecurityRow={securityRow}
 				onPreviewRow={previewRow}
+				onRescanRows={rescanRows}
 				readonly={true}
 				context_key={nav_mode === 'shared' ? `shared:${extJsonStringify(shared_filter)}` : `disk:${current_prefix}`}
 				empty_text={nav_mode === 'shared' ? $t('avalon.files.shared_empty') : $t('avalon.files.empty')}

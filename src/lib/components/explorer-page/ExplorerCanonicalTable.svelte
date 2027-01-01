@@ -50,6 +50,7 @@
 		onShareRow,
 		onSecurityRow,
 		onPreviewRow,
+		onRescanRows,
 		empty_text,
 	}: {
 		/** lane-aware service id (laneService already applied by the page) —
@@ -65,6 +66,10 @@
 		onShareRow?: (row: ExplorerCanonicalRow) => void;
 		onSecurityRow?: (row: ExplorerCanonicalRow) => void;
 		onPreviewRow?: (row: ExplorerCanonicalRow) => void;
+		/** D2 ratificata 2027-01-01 — the user-driven rescan gesture, ONE prop
+		 *  for both surfaces exactly like the controlled-table sibling: the row
+		 *  menu passes a one-element array, the selection toolbar the selection. */
+		onRescanRows?: (rows: ExplorerCanonicalRow[]) => void;
 		empty_text?: string;
 	} = $props();
 
@@ -124,7 +129,22 @@
 		share: (row) => onShareRow?.(row),
 		security_state: (row) => onSecurityRow?.(row),
 		preview: (row) => onPreviewRow?.(row),
+		rescan: (row) => onRescanRows?.([row]),
 	};
+	// the selection-toolbar surface of the same gesture — the machine owns the
+	// selection, the handler maps keys back to rows through the live listing
+	const bulkRescanHandler = $derived<Record<string, () => void> | undefined>(
+		onRescanRows
+			? {
+					rescan: () => {
+						// the file entity's uid IS uuid — the selection keys carry
+						// exactly those values, zero indirection
+						const chosen = list.rows.filter((r) => list.selectedKeys.includes(r.uuid));
+						if (chosen.length) onRescanRows(chosen);
+					},
+				}
+			: undefined,
+	);
 	const entityLevelCustomActionHandlers = {
 		new_folder: () => onNewFolder(),
 	};
@@ -162,6 +182,7 @@
 		rowActionsEnabled={true}
 		entityCustomActions={meta?.table?.row_custom_actions}
 		entityBulkCustomActions={meta?.table?.bulk_custom_actions}
+		bulkCustomActionHandlers={bulkRescanHandler}
 		entityLevelCustomActions={meta?.table?.entity_custom_actions}
 		entityActions={meta?.actions}
 		{customActionHandlers}
@@ -209,7 +230,27 @@
 		{#snippet cell({ row, column, datetimeIanaModeByKey, sparklineData }: CellArgs<ExplorerCanonicalRow>)}
 			{@const scanState = toDisplayString((row as Record<string, unknown>).scan_state ?? 'clean')}
 			{@const shadow = scanState !== 'clean'}
-			{#if column.key === 'size_bytes'}
+			{#if column.key === 'name'}
+				{@const scanClass = toDisplayString((row as Record<string, unknown>).scan_class ?? '')}
+				{@const claimedRaw = toDisplayString((row as Record<string, unknown>).scan_claimed_format ?? '')}
+				{@const detectedRaw = toDisplayString((row as Record<string, unknown>).scan_detected_format ?? '')}
+				{@const claimedKey = claimedRaw ? `avalon.files.format.${claimedRaw.replace(/[^a-z0-9]+/gi, '_').toLowerCase()}` : ''}
+				{@const detectedKey = detectedRaw ? `avalon.files.format.${detectedRaw.replace(/[^a-z0-9]+/gi, '_').toLowerCase()}` : ''}
+				{@const claimed = claimedKey && $t(claimedKey) !== claimedKey ? $t(claimedKey) : claimedRaw}
+				{@const detected = detectedKey && $t(detectedKey) !== detectedKey ? $t(detectedKey) : detectedRaw}
+				<div class="flex min-w-0 flex-col">
+					<span class={shadow ? 'truncate text-muted-foreground/50' : 'truncate'}>
+						<TableCell {row} {column} datetimeIanaModeByKey={datetimeIanaModeByKey ?? {}} {sparklineData} />
+					</span>
+					{#if scanState === 'invalid' && scanClass}
+						<!-- D3 verbatim: the row CARRIES the specific reason — humanized
+						     from the structured wire facts in the user's language -->
+						<span class="truncate text-[11px] text-red-500/90" data-testid="row-invalid-reason">
+							{$t(`avalon.files.invalid_reason.${scanClass}`, { claimed, detected })}
+						</span>
+					{/if}
+				</div>
+			{:else if column.key === 'size_bytes'}
 				<span class={shadow ? 'text-muted-foreground/50' : 'text-muted-foreground'}>{formatSize(row.size_bytes)}</span>
 			{:else if column.key === 'mime'}
 				<!-- mime humanization (R7.2, mime-loss repair): the server-seeded

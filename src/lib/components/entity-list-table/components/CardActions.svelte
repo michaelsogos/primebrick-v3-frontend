@@ -6,7 +6,7 @@
   import * as DropdownMenu from '$lib/components/ui/dropdown-menu';
   import type { RowCustomAction } from '$lib/entity-list/types';
   import type { EntityRowActions } from '../types';
-  import { isCustomActionVisible } from '$lib/entity-list';
+  import { isCustomActionVisible, isCustomActionDisabled } from '$lib/entity-list';
   import { cn } from '$lib/utils.js';
   import { MoreVertical } from '@primebrick/ui/vendor/lucide'
   import { Pencil } from '@primebrick/ui/vendor/lucide'
@@ -148,7 +148,7 @@
           {/if}
           {#if entityRowActions?.custom_actions && handleCustomAction}
             {#each entityRowActions.custom_actions.filter((a) => isCustomActionVisible(a, row)) as action (action.action_name)}
-              {@const isDisabled = action.disabled_when_deleted && rowDeleted}
+              {@const isDisabled = (action.disabled_when_deleted && rowDeleted) || isCustomActionDisabled(action, row)}
               <DropdownMenu.Item
                 onclick={(e) => { e.stopPropagation(); if (isDisabled) return; handleCustomAction(action, row); }}
                 class={isDisabled ? 'opacity-50 cursor-not-allowed pointer-events-none' : actionColorClass(action.color)}

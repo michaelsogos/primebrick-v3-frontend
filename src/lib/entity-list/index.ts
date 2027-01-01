@@ -12,7 +12,7 @@ export { isStaleFieldRejection } from './api-list-error';
 // Batch E2 — the invoker + endpoint machinery moved to `@primebrick/ui`
 // (remotes reach it through the vendor plane). The barrel re-exports so
 // host consumers keep their import sites unchanged.
-export { findActionEndpoint, fillActionPath, isCustomActionVisible, runEntityOp, entityOpState, settleEntityOpConfirm, teardownEntityOpConfirm } from '@primebrick/ui';
+export { findActionEndpoint, fillActionPath, isCustomActionVisible, isCustomActionDisabled, runEntityOp, entityOpState, settleEntityOpConfirm, teardownEntityOpConfirm } from '@primebrick/ui';
 export { entityOpMfa } from './entity-op-mfa';
 export type { EntityOpChrome, EntityOpFamily, EntityOpScope, EntityOpConfirmRequest, RunEntityOpArgs } from '@primebrick/ui';
 export { resolvePresetSelection, resolvePresetConditions, serviceApiBase } from '@primebrick/ui';

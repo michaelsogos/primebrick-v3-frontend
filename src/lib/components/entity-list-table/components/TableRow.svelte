@@ -28,7 +28,7 @@
   import { DynamicIcon, actionColorClass } from '@primebrick/ui';
   import type { CellArgs, EntityRowActions } from '../types';
   import type { RowCustomAction } from '$lib/entity-list/types';
-  import { isCustomActionVisible } from '$lib/entity-list';
+  import { isCustomActionVisible, isCustomActionDisabled } from '$lib/entity-list';
   import type { useStickyColumns } from '../composables/useStickyColumns.svelte';
 
   type TableRowCellArgs = CellArgs<TRow>;
@@ -109,6 +109,7 @@
   data-row-index={rowSelectionEnabled ? index : undefined}
   data-focused-row-index={rowFocused ? index : undefined}
   data-state={rowSelected ? 'selected' : undefined}
+  data-scan-state={typeof row.scan_state === 'string' ? row.scan_state : undefined}
   class={cn(
     'group/entity-row',
     rowSelected ? 'data-[state=selected]:bg-transparent!' : undefined
@@ -282,7 +283,7 @@
               {/if}
               {#if entityRowActions?.custom_actions && handleCustomAction}
                 {#each entityRowActions.custom_actions.filter((a) => isCustomActionVisible(a, row)) as action (action.action_name)}
-                  {@const isDisabled = action.disabled_when_deleted && isRowDeleted(row)}
+                  {@const isDisabled = (action.disabled_when_deleted && isRowDeleted(row)) || isCustomActionDisabled(action, row)}
                   <DropdownMenu.Item
                     onclick={(e) => { e.stopPropagation(); if (isDisabled) return; handleCustomAction(action, row); }}
                     class={isDisabled ? 'opacity-50 cursor-not-allowed pointer-events-none' : actionColorClass(action.color)}
