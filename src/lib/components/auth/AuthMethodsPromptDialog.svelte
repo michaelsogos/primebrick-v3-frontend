@@ -8,6 +8,7 @@
   import { Choicebox } from '@primebrick/ui';
   import { t } from '$lib/i18n';
   import { apiFetch } from '$lib/api';
+  import { extJsonParse } from '$lib/api-ext';
   import { userProfileStore } from '$lib/user-profile-store.svelte';
   import { authConfigState, isMethodAvailable, isMethodRequired } from '$lib/auth-config-store.svelte';
   import { isWebauthnSupported } from '$lib/webauthn/codec';
@@ -87,7 +88,7 @@
     try {
       const resp = await apiFetch('/api/v1/auth/me');
       if (resp.ok) {
-        const me = (await resp.json()) as { has_passkey?: boolean; has_mfa?: boolean };
+        const me = (await resp.text().then((txt) => extJsonParse(txt))) as { has_passkey?: boolean; has_mfa?: boolean };
         const stillMissing =
           (passkeyRequired && me.has_passkey !== true) || (mfaRequired && me.has_mfa !== true);
         if (!stillMissing) {
@@ -131,7 +132,7 @@
           // server-side verdict): the dialog stays open — closing anyway
           // would make the enforcement a UI suggestion. Surface the refusal
           // in the user's language when the code is a known contract.
-          const err = (await resp.json().catch(() => null)) as RFC7807Error | null;
+          const err = (await resp.text().then((txt) => extJsonParse(txt)).catch(() => null)) as RFC7807Error | null;
           const key = authErrorKeyFor(err);
           pushNotification({
             impact: 'HIGH',
