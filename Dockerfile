@@ -90,16 +90,25 @@ WORKDIR /lane
 # wins over the project npmrc, same mechanism as the dev shape (measured).
 ENV npm_config_store_dir=/pnpm-store
 COPY . .
-# The full prebuild gate chain runs here on purpose: the artifact that ships
-# to the edge must be the same honesty the host workflow enforces — never a
-# build that skipped the gates. i18n-fallback degrades gracefully without a
-# reachable backend (keeps the committed file — measured in the host chain).
+# Two RUN layers on purpose: install is cacheable across source edits (it
+# invalidates only when lockfile/manifests change), the build reruns.
+#
+# Why NO prebuild gate chain here — measured, not negotiated (2027-01-01):
+# the gates' honesty is already enforced on the SAME content upstream (lane
+# typecheck/lint/standards green before the merge — the image compiles
+# exactly that gated photocopy, same as the bricks compile their service
+# without re-litigating checks). Re-running them inside the image build
+# killed the host: lint alone allocates up to 8GB heap, the chain+install+
+# vite peak against 2GB-free host RAM wedged the docker daemon solid
+# (measured forensically: build healthy at 382s into vite emission, then
+# memory starvation — backend 154 CPU-minutes spinning, host RAM 2/31GB).
 # PUBLIC_API_ORIGIN is baked for SSR fetches only — in the browser every API
 # call stays a relative same-origin path and the EDGE routes /api to the
 # fleet gateway; the baked value satisfies the hooks.server.ts boot-time
 # validation and serves the in-container SSR/health paths.
-RUN cd primebrick-workspace && CI=true pnpm install --frozen-lockfile --filter 'frontend...' \
-    && cd ../primebrick-fe-v3 && PUBLIC_API_ORIGIN=http://lancelot:3001 pnpm build
+RUN cd primebrick-workspace && CI=true pnpm install --frozen-lockfile --filter 'frontend...'
+RUN cd primebrick-fe-v3 && PUBLIC_API_ORIGIN=http://lancelot:3001 pnpm vendor:build \
+    && PUBLIC_API_ORIGIN=http://lancelot:3001 pnpm vite build
 
 FROM node:24-bookworm-slim AS uat
 WORKDIR /app
