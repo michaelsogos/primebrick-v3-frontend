@@ -342,11 +342,24 @@ async function loginAs(page: Page, username: string, password: string): Promise<
   // callers choose loginAs exactly because they need the real thing.
   const hadSession = (await page.context().cookies()).length > 0;
   if (hadSession) {
-    await page.goto("/login", { waitUntil: "domcontentloaded" });
+    // The wipe needs no navigation at all — and navigating first is actively
+    // harmful: booting the shell on /login WITH the session still alive is
+    // exactly what arms the in-app guard, whose bounce back into the app
+    // then races (and in the production-shape shell, milliseconds-fast,
+    // BEATS) any navigation we issue — "interrupted by another navigation"
+    // measured against uat.localhost 2027-01-01 in both wipe positions. The
+    // page is already on the app origin in every re-login flow, so the
+    // storage wipe runs in place; if the page has no document there is
+    // nothing to wipe and the evaluate failure is the correct no-op.
     await page.evaluate(() => sessionStorage.clear()).catch(() => {});
     await page.context().clearCookies();
   }
-  await page.goto("/login", { waitUntil: "domcontentloaded" });
+  // `commit` + tolerance: with the session dead no guard can fire, but a
+  // dying in-flight navigation of the old document may still technically
+  // interrupt this goto — irrelevant either way, because whichever
+  // navigation wins lands on a cookieless /login, and the hydration retry
+  // loop below converges from any such state.
+  await page.goto("/login", { waitUntil: "commit" }).catch(() => {});
 
   // Wait for the LoginForm to hydrate — the username input is always visible
   // (form auth is an invariant, not gated by any config flag). Dev-edge
