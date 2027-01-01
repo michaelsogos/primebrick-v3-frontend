@@ -165,17 +165,32 @@ async function createKratosIdentity(
 /**
  * Bust the BE's role_mappings Redis cache (`be:role_mappings:all`, 5-min
  * TTL) after a raw SQL write — without it a warm cache would keep serving
- * the stale mapping for up to 5 minutes. Dependency-free: one RESP `DEL`
- * over a raw socket, best-effort (no redis_url → cache disabled anyway).
+ * the stale mapping for up to 5 minutes. Dependency-free: raw RESP commands
+ * over a raw socket, best-effort.
+ *
+ * Coordinate contract (measured 2027-01-01, P14 anatomy): `redis_url` in
+ * config_entries is the IN-NETWORK mesh coordinate (`primebrick-redis` — a
+ * docker DNS name that never resolves from the host), and this harness is
+ * ALWAYS host-side (the headed-browser mandate — docs/ai/e2e-browser-session).
+ * Reading the mesh coordinate made every invalidation a silent ENOTFOUND
+ * no-op: with the mesh alive the cache is warm 24/7 (refilled continuously
+ * by real traffic), so a freshly inserted e2e role never expanded and every
+ * login composed EMPTY permissions. The host-loopback default mirrors the
+ * DATABASE_URL / E2E_KRATOS_ADMIN pattern — redis is compose-published on
+ * 127.0.0.1:6379; in-container geometries set E2E_REDIS_URL explicitly
+ * (the in-network name resolves there).
+ *
+ * Parity with the BE's own invalidation (role.service.ts invalidateRole-
+ * MappingsCache): DEL the mappings key AND bump the global auth epoch —
+ * role/permission mutations must invalidate cached AuthUser snapshots too.
  */
 async function invalidateRoleMappingsCache(): Promise<void> {
-  const res = await getPool().query(
-    `SELECT value FROM system.config_entries WHERE key = 'redis_url'`,
-  );
-  const redisUrl = res.rows[0]?.value as string | undefined;
-  if (!redisUrl) return;
+  const redisUrl = process.env.E2E_REDIS_URL ?? "redis://127.0.0.1:6379";
   const key = "be:role_mappings:all";
-  const cmd = `*2\r\n$3\r\nDEL\r\n$${key.length}\r\n${key}\r\n`;
+  const epoch = String(Date.now());
+  const cmd =
+    `*2\r\n$3\r\nDEL\r\n$${key.length}\r\n${key}\r\n` +
+    `*3\r\n$3\r\nSET\r\n$10\r\nauth:epoch\r\n$${epoch.length}\r\n${epoch}\r\n`;
   const { hostname, port } = new URL(redisUrl);
   await new Promise<void>((resolve) => {
     const sock = new Socket();
